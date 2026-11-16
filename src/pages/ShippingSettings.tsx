@@ -7,6 +7,8 @@ import GrowcordShipCard from '../components/shipments/GrowcordShipCard';
 import ZoneRates from '../components/shipments/ZoneRates';
 import { useAuth } from '../contexts/AuthContext';
 import DispatchCalendarCard from '../components/shipments/DispatchCalendarCard';
+import CourierModeCard from '../components/shipments/CourierModeCard';
+import CourierScorecardCard from '../components/shipments/CourierScorecardCard';
 import { useSettingsSection } from '../hooks/useSettingsSection';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -533,6 +535,12 @@ const ShippingSettings: React.FC = () => {
         canManage={canManage}
         onChanged={refreshGrowcordShip}
       />
+
+      {/* Program FLOW (plan 35 section 3.3): how the courier is chosen, and the scorecard it reads. */}
+      <div className="mb-6 space-y-6">
+        <CourierModeCard />
+        <CourierScorecardCard />
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-6 pb-12">
         {/* Shipping Fees & COD */}

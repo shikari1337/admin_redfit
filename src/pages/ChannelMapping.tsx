@@ -10,9 +10,12 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Wand2, Save, Trash2, Upload, Download } from 'lucide-react';
-import { Pagination } from '@/components/erp';
+import { Pagination, TabBar } from '@/components/erp';
+import ChannelLayoutWizard from '../components/channels/ChannelLayoutWizard';
+import ChannelRecordFiles from '../components/channels/ChannelRecordFiles';
+import ChannelUnmapped from '../components/channels/ChannelUnmapped';
 
 interface Connection { id: string; platform_code: string; display_name?: string; }
 interface Mapping {
@@ -45,6 +48,9 @@ export default function ChannelMapping() {
   const [busyRow, setBusyRow] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const [connLoaded, setConnLoaded] = useState(false);
+  // Two jobs on one page: the SKU codes of a channel, and the columns of its files (the mapping wizard).
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'layouts' ? 'layouts' : 'codes';
 
   useEffect(() => { channelsAPI.getConnections().then((c: Connection[]) => {
     setConnections(c); if (c.length) setChannelId(c[0].id);
@@ -176,10 +182,15 @@ export default function ChannelMapping() {
     <div className="p-4 sm:p-6 space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Channel SKU Mapping</h1>
-          <p className="text-sm text-muted-foreground">Map each product to its ID on the selected channel. <Link to="/channels" className="text-primary">All channels</Link></p>
+          <h1 className="text-2xl font-semibold">Channel Mapping</h1>
+          <p className="text-sm text-muted-foreground">Which of their SKU codes is which of your products, and which of their columns is which of your fields. <Link to="/channels" className="text-primary">All channels</Link></p>
         </div>
       </div>
+
+      <TabBar tabs={[{ key: 'codes', label: 'SKU codes' }, { key: 'layouts', label: 'File columns' }]} active={tab}
+        onChange={(k) => setParams(k === 'layouts' ? { tab: 'layouts' } : {}, { replace: true })} />
+
+      {tab === 'layouts' ? <ChannelLayoutWizard /> : (<>
 
       <Card><CardContent className="p-4 flex flex-wrap items-end gap-3">
         <div className="w-full sm:w-auto sm:min-w-[240px]">
@@ -252,6 +263,16 @@ export default function ChannelMapping() {
             </>
           )}
       </CardContent></Card>
+      {channelId && (
+        <>
+          <p className="text-xs text-muted-foreground">
+            The pack multiplier (how many of your units one of theirs holds) is set in the SKU mapping sheet below; the stock, price and order files all use it.
+          </p>
+          <ChannelUnmapped channelId={channelId} />
+          <ChannelRecordFiles channelId={channelId} kinds={['sku_mappings']} />
+        </>
+      )}
+      </>)}
     </div>
   );
 }

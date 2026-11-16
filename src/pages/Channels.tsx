@@ -16,9 +16,12 @@ import { useToast } from '@/hooks/use-toast';
 import { Link } from 'react-router-dom';
 import { localeDateTime } from '../utils/date';
 import { META_ROUTES } from './panels/marketing/meta/routes';
+import ChannelDoorsPanel, { CONNECTED_AS } from '../components/channels/ChannelDoorsPanel';
+import { getChannelDoors, type ChannelDoors } from '../lib/v2/flow';
+import { useAuth } from '../contexts/AuthContext';
 import {
   Plug, RefreshCw, Trash2, Settings2, Rss, CheckCircle2, XCircle, Link2, ExternalLink, ClipboardList, Upload,
-  AlertTriangle, Loader2,
+  AlertTriangle, Loader2, Workflow, FilePlus2,
 } from 'lucide-react';
 
 interface FieldDef { key: string; label: string; type: string; required?: boolean; secret?: boolean; default?: string; options?: string[]; }
@@ -92,6 +95,32 @@ export default function Channels() {
   const [saving, setSaving] = useState(false);
   // The connection an action (test, sync, feed, remove) is running on, so its buttons show it and cannot double fire.
   const [busyId, setBusyId] = useState<string | null>(null);
+  // FLOW-12 (plan 35 section 8a): how each connection works (plugin, files or mixed), read per connection.
+  const { hasPerm } = useAuth();
+  const [doors, setDoors] = useState<Record<string, ChannelDoors>>({});
+  const [howOpen, setHowOpen] = useState<Connection | null>(null);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customName, setCustomName] = useState('');
+  const [customNotes, setCustomNotes] = useState('');
+  const [customBusy, setCustomBusy] = useState(false);
+
+  const readDoors = async (list: Connection[]) => {
+    const out: Record<string, ChannelDoors> = {};
+    await Promise.all(list.map(async (c) => { try { out[c.id] = await getChannelDoors(c.id); } catch { /* an older server has no doors: the card simply shows no mode */ } }));
+    setDoors(out);
+  };
+
+  const addCustom = async () => {
+    setCustomBusy(true);
+    try {
+      await channelsAPI.createCustomChannel(customName.trim(), customNotes.trim() || undefined);
+      toast({ title: 'Channel added', description: customName.trim() });
+      setCustomOpen(false); setCustomName(''); setCustomNotes('');
+      await load();
+    } catch (e: any) {
+      toast({ title: 'The channel was not added', description: errText(e, 'Try again.'), variant: 'destructive' });
+    } finally { setCustomBusy(false); }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -99,6 +128,7 @@ export default function Channels() {
       channelsAPI.getPlatforms(), channelsAPI.getConnections(), channelsAPI.getLogs({ limit: 50 }),
     ]);
     setPlatforms(p); setConnections(c); setLogs(l); setLoading(false);
+    void readDoors(c);
   };
   useEffect(() => { load(); }, []);
 
@@ -270,7 +300,12 @@ export default function Channels() {
             {!loading && connections.length > 0 && <> {enabledCount} active{pausedCount > 0 ? `, ${pausedCount} paused` : ''}.</>}
           </p>
         </div>
-        <Button asChild variant="outline"><Link to="/channels/mapping"><Link2 className="h-4 w-4 mr-2" /> Mapping</Link></Button>
+        <div className="flex flex-wrap gap-2">
+          {hasPerm('channels.manage') && (
+            <Button variant="outline" onClick={() => setCustomOpen(true)}><FilePlus2 className="h-4 w-4 mr-2" /> Connect with files</Button>
+          )}
+          <Button asChild variant="outline"><Link to="/channels/mapping"><Link2 className="h-4 w-4 mr-2" /> Mapping</Link></Button>
+        </div>
       </div>
 
       {/* What to act on first: channels whose last push or newest run failed. */}
@@ -339,6 +374,7 @@ export default function Channels() {
 
                   {conn ? (
                     <>
+                      <ModeChips conn={conn} doors={doors[conn.id]} logs={logs} onOpen={() => setHowOpen(conn)} />
                       <div className="text-xs text-muted-foreground space-y-1">
                         {native ? (
                           <div>{nativeHelp(p.code)}</div>
@@ -423,6 +459,7 @@ export default function Channels() {
                     </div>
                     {conn.is_active ? <Badge className="bg-green-100 text-green-700">Active</Badge> : <Badge variant="secondary">Paused</Badge>}
                   </div>
+                  <ModeChips conn={conn} doors={doors[conn.id]} logs={logs} onOpen={() => setHowOpen(conn)} />
                   <div className="text-xs text-muted-foreground">{nativeHelp('custom')}</div>
                   <div className="flex flex-wrap gap-2 pt-1">
                     <Button size="sm" variant="outline" asChild><Link to="/channels/import"><Upload className="h-3.5 w-3.5 mr-1" /> Import file</Link></Button>
@@ -472,6 +509,31 @@ export default function Channels() {
           )}
         </CardContent>
       </Card>
+
+      {/* How one channel works: the door of each step, and the profile (FLOW-12). */}
+      <Dialog open={!!howOpen} onOpenChange={(o) => { if (!o) setHowOpen(null); }}>
+        <DialogContent className="max-w-3xl max-h-[88vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>How {howOpen?.display_name || howOpen?.platform_code} works</DialogTitle></DialogHeader>
+          {howOpen && <ChannelDoorsPanel channelId={howOpen.id} name={howOpen.display_name || howOpen.platform_code} onChanged={() => void load()} />}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={customOpen} onOpenChange={(o) => { if (!o && !customBusy) setCustomOpen(false); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>Connect a channel with files</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            For any channel, with or without an API. You upload the channel's order file and download the stock file it expects. The first time, you match the file's columns to ours.
+          </p>
+          <div className="space-y-3">
+            <div><Label htmlFor="custom-name">Channel name</Label><Input id="custom-name" value={customName} maxLength={80} onChange={(e) => setCustomName(e.target.value)} placeholder="For example: Tata 1mg" /></div>
+            <div><Label htmlFor="custom-notes">Note for your team (optional)</Label><Input id="custom-notes" value={customNotes} maxLength={300} onChange={(e) => setCustomNotes(e.target.value)} /></div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCustomOpen(false)} disabled={customBusy}>Cancel</Button>
+            <Button onClick={() => void addCustom()} disabled={customBusy || customName.trim().length < 2}>{customBusy ? 'Adding' : 'Add the channel'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Configure dialog */}
       <Dialog open={!!dialogPlatform} onOpenChange={(o) => { if (!o) { setDialogPlatform(null); setEditing(null); } }}>
@@ -561,6 +623,23 @@ export default function Channels() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** The connection's mode and health in two chips, and the way into how it works. */
+function ModeChips({ conn, doors, logs, onOpen }: { conn: Connection; doors?: ChannelDoors; logs: SyncLog[]; onOpen: () => void }) {
+  const newest = logs.find((l) => l.channel_id === conn.id && l.direction !== 'test');
+  const failed = !!conn.last_error || (newest && (newest.status === 'failed' || newest.status === 'partial'));
+  const health = !conn.is_active ? { text: 'Paused', cls: 'bg-gray-100 text-gray-700' }
+    : failed ? { text: 'Needs attention', cls: 'bg-red-100 text-red-700' }
+    : newest ? { text: 'Working', cls: 'bg-green-100 text-green-700' }
+    : { text: 'Not run yet', cls: 'bg-amber-100 text-amber-800' };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {doors && <span className="rounded bg-blue-50 px-2 py-0.5 text-xs text-blue-700">{CONNECTED_AS[doors.connected_as] ?? doors.connected_as}</span>}
+      <span className={`rounded px-2 py-0.5 text-xs ${health.cls}`}>{health.text}</span>
+      <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={onOpen}><Workflow className="mr-1 h-3.5 w-3.5" /> How it works</Button>
     </div>
   );
 }

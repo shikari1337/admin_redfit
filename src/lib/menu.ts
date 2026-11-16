@@ -333,7 +333,7 @@ export const MENU: MenuGroup[] = [
             { label: 'Channels', to: '/channels', perm: 'channels.read', modules: ['channel_sync'], tip: 'Marketplaces and feeds this catalog is sold on.' },
             { label: 'Daily file', to: '/channels/daily', perm: 'channels.read', modules: ['channel_sync'], tip: 'The manual upload and download for marketplaces with no API.' },
             { label: 'Excel Import', to: '/channels/import', perm: 'channels.manage', modules: ['channel_sync'], tip: "Bring a marketplace's orders in from their sheet." },
-            { label: 'Mapping', to: '/channels/mapping', perm: 'channels.manage', modules: ['channel_sync'], tip: 'Which of their columns is which of your fields.' },
+            { label: 'Mapping', to: '/channels/mapping', perm: 'channels.manage', modules: ['channel_sync'], tip: 'Which of their SKU codes and file columns are which of yours.' },
             { label: 'Allocation', to: '/channels/allocation', perm: 'channels.manage', modules: ['channel_sync'], tip: 'How much stock each channel may sell.' },
           ],
         },

@@ -29,6 +29,7 @@ import { fmtMinor, fmtRupees } from '../lib/money';
 import { saveBlob } from '../lib/saveBlob';
 import { localeDateTime } from '../utils/date';
 import { channelFileRefusal } from '../lib/v2/areas/channels';
+import ChannelRecordFiles, { InventoryFileSchedule } from '../components/channels/ChannelRecordFiles';
 import {
   UploadCloud, Download, FileSpreadsheet, CheckCircle2, AlertTriangle, Loader2,
   RotateCcw, Info, ArrowRight, PackageSearch, ClipboardList, Copy,
@@ -98,7 +99,9 @@ interface PreviewResponse {
 }
 
 interface CreateResult {
-  created: Array<{ order_ref: string; order_id: string; order_number: string; total: number; lines: number; units: number; commission_tier: string | null; stock_deducted: boolean }>;
+  created: Array<{ order_ref: string; order_id: string; order_number: string; total: number; lines: number; units: number; commission_tier: string | null; stock_deducted: boolean;
+    /** FLOW-12: a channel order joins the order flow; these say where it stands. */
+    stock_held?: boolean; status?: string; hold_reason?: string | null }>;
   duplicates: Array<{ order_ref: string; order_number: string | null }>;
   problems: RowProblem[];
   rejected: boolean; partial: boolean;
@@ -220,9 +223,12 @@ export default function ChannelDaily() {
       setResult(res);
       setResultMessage(
         res.created.length
-          ? `${res.created.length} order${res.created.length === 1 ? '' : 's'} created.`
+          ? `${res.created.length} order${res.created.length === 1 ? '' : 's'} created${res.partial ? ', but the file was NOT fully accepted' : ''}.`
           : 'Nothing new to create.');
-      toast({ title: 'Done', description: `${res.created.length} order(s) created, ${res.duplicates.length} already here.` });
+      // A partial result is never shown as a success.
+      toast(res.partial || res.rejected
+        ? { title: 'Only part of the file went through', description: 'Read the problems below. Fix them and upload the file again.', variant: 'destructive' }
+        : { title: 'Done', description: `${res.created.length} order(s) created, ${res.duplicates.length} already here.` });
       loadChannel(channelId);
     } catch (e: any) {
       // A refusal is a real answer, not a crash: the server sends back the rows
@@ -477,7 +483,7 @@ export default function ChannelDaily() {
                           <Notice tone="bad" icon={<AlertTriangle className="h-4 w-4" />}
                             title={`${plan.problemCount} row${plan.problemCount === 1 ? '' : 's'} need attention`}>
                             <ul className="space-y-0.5 max-h-40 overflow-y-auto">
-                              {plan.problems.slice(0, 25).map((p, i) => <li key={i}>{p.message}</li>)}
+                              {plan.problems.slice(0, 25).map((p, i) => <li key={i}>{p.row ? `Row ${p.row}: ` : ''}{p.message}</li>)}
                             </ul>
                           </Notice>
                         )}
@@ -569,7 +575,9 @@ export default function ChannelDaily() {
                           {result.created.slice(0, 30).map((c) => (
                             <div key={c.order_id}>
                               {c.order_ref}: <Link className="underline font-medium" to={`/orders/${c.order_id}`}>{c.order_number}</Link>
-                              {', '}{fmtRupees(c.total)}{c.stock_deducted ? ', stock taken off' : ', stock NOT changed'}
+                              {', '}{fmtRupees(c.total)}
+                              {c.status === 'on_hold' ? `, held for a person${c.hold_reason ? `: ${c.hold_reason}` : ''}` : c.status === 'confirmed' ? ', confirmed' : c.status ? ', waiting to be confirmed' : ''}
+                              {c.stock_held !== undefined ? (c.stock_held ? ', stock held' : ', stock NOT held') : (c.stock_deducted ? ', stock taken off' : ', stock NOT changed')}
                               {c.commission_tier ? `, ${TIER_WORDS[c.commission_tier]}` : ''}
                             </div>
                           ))}
@@ -577,7 +585,7 @@ export default function ChannelDaily() {
                       )}
                       {result.problems.length > 0 && (
                         <ul className="mt-2 space-y-0.5 max-h-40 overflow-y-auto">
-                          {result.problems.slice(0, 25).map((p, i) => <li key={i}>{p.message}</li>)}
+                          {result.problems.slice(0, 25).map((p, i) => <li key={i}>{p.row ? `Row ${p.row}: ` : ''}{p.message}</li>)}
                         </ul>
                       )}
                     </Notice>
@@ -656,11 +664,12 @@ export default function ChannelDaily() {
                 </p>
                 <Button className="w-full" onClick={downloadStockFile} disabled={busy !== ''}>
                   {busy === 'export' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Download className="h-4 w-4 mr-1" />}
-                  Download the {cfg?.export.format.toUpperCase()} file
+                  Download inventory file for all SKUs ({cfg?.export.format.toUpperCase()})
                 </Button>
                 <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={downloadSample} disabled={busy !== ''}>
                   Download a one-row sample
                 </Button>
+                <InventoryFileSchedule channelId={channelId} />
                 <div className="mt-3 text-[11px] text-gray-500">
                   <div className="font-medium text-gray-600 mb-0.5">Columns it will have</div>
                   {info.exportColumns.map((c) => c.header).join(', ') || 'None configured yet.'}
@@ -695,17 +704,20 @@ export default function ChannelDaily() {
                 <ul className="space-y-1">
                   <li><strong>Commission:</strong> {TIER_WORDS[cfg?.commission_tier ?? 'retail']} — stamped on every order this file creates.</li>
                   <li><strong>New orders arrive as:</strong> {cfg?.orders.order_status}, payment {cfg?.orders.payment_status === 'completed' ? 'already collected by the marketplace' : 'pending'}.</li>
-                  <li><strong>Stock:</strong> {cfg?.orders.deduct_stock ? 'taken off when the order is created' : 'not changed'}.</li>
+                  <li><strong>Stock:</strong> held for the order when it is created and taken off when it is packed, as for a website order. A marketplace order is an order: it goes through the same picking and packing screens.</li>
                   <li><strong>Prices and GST:</strong> exactly as the file states them. We never re-price a marketplace order.</li>
                 </ul>
                 <p className="pt-1 text-gray-500">
-                  A super admin sets the columns and the commission tier for this channel.
+                  The columns of each file are yours to change: open <Link to="/channels/mapping?tab=layouts" className="font-medium underline">Mapping, File columns</Link>. A super admin sets the commission tier.
                 </p>
               </CardContent>
             </Card>
           </div>
         </div>
       )}
+
+      {/* The other files of the channel (FLOW-12): dispatch and price out, returns and settlement in. */}
+      {!loading && info && channelId && <ChannelRecordFiles channelId={channelId} channelName={info.channel.display_name} kinds={['dispatch', 'price', 'returns', 'settlement']} />}
     </Page>
   );
 }

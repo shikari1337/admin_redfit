@@ -227,7 +227,7 @@ const form = (file: File, parts: Record<string, string>) => { const f = new Form
 export const previewChannelFile = (id: string, file: File, purpose: string) =>
   v2call<RecordPreview>('POST', `${CH(id)}/import/preview`, { data: form(file, { purpose }) });
 export const applyRecordFile = async (id: string, file: File, purpose: string, mapping: Record<string, string>, dryRun: boolean): Promise<RecordFile> => {
-  const d: any = await v2call('POST', `${CH(id)}/import/apply`, { data: form(file, { purpose, mapping: JSON.stringify(mapping), dry_run: String(dryRun), dryRun: String(dryRun) }) });
+  const d: any = await v2call('POST', `${CH(id)}/import/apply`, { data: form(file, { purpose, mapping: JSON.stringify(mapping), dry_run: String(dryRun) }) });
   return (d?.records ?? d) as RecordFile;
 };
 /** A record file is all or nothing: the 422 carries the report in `details.result`. */
