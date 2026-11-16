@@ -12,7 +12,9 @@ export type ErpRole =
   // Growcord Warehouse (program 11, W2) — the shift lead.
   | 'warehouse_supervisor'
   // Growcord Ship — the courier shop / aggregator organisation's own staff.
-  | 'ship_counter' | 'ship_ops' | 'ship_finance';
+  | 'ship_counter' | 'ship_ops' | 'ship_finance'
+  // Order to dispatch (program FLOW): the two floor roles, in step with the generated mirror.
+  | 'picker' | 'packer';
 
 export const ROLE_LABELS: Record<ErpRole, string> = {
   admin: 'Administrator',
@@ -30,6 +32,14 @@ export const ROLE_LABELS: Record<ErpRole, string> = {
   ship_counter: 'Ship Counter Clerk',
   ship_ops: 'Ship Operations',
   ship_finance: 'Ship Finance',
+  picker: 'Picker (picks orders)',
+  packer: 'Packer (packs and seals)',
+};
+
+/** One plain sentence per role the chooser has to explain (the Staff screen shows it under the choice). */
+export const ROLE_DESCRIPTIONS: Partial<Record<ErpRole, string>> = {
+  picker: 'Walks the shelves with the phone and picks the orders given to them. Sees no prices and no customer names.',
+  packer: 'Works at the pack bench: checks the picked items, seals the parcel and sticks the label. Sees no prices and no customer names.',
 };
 
 export const ASSIGNABLE_ROLES: ErpRole[] = [
@@ -37,6 +47,7 @@ export const ASSIGNABLE_ROLES: ErpRole[] = [
   'warehouse_supervisor', 'marketing_manager', 'warehouse_worker', 'dispatcher',
   'purchasing_officer', 'pos_operator',
   'ship_counter', 'ship_ops', 'ship_finance',
+  'picker', 'packer',
 ];
 
 /**
@@ -125,6 +136,10 @@ const ROLE_PERMISSIONS: Record<ErpRole, string[]> = {
   ship_counter: ['ship.book', 'orders.manage', 'customers.manage', 'products.read'],
   ship_ops: ['ship.ops', 'ship.book'],
   ship_finance: ['ship.finance', 'ship.read', 'billing.read', 'accounting.read', 'reports.read'],
+  // Order to dispatch (FLOW-3): the floor roles carry the same permissions as the scanner worker, as the
+  // generated mirror (growcord-rs/lib/kernel/auth/generated/admin-rbac.ts) has them.
+  picker: ['warehouse.operate', 'products.read'],
+  packer: ['warehouse.operate', 'products.read'],
 };
 
 // `run` (payroll.run) implies payroll.read — mirrors the backend's IMPLIES_READ.
@@ -191,6 +206,8 @@ export const ROLE_WORKSPACES: Record<ErpRole, WorkspaceKey[]> = {
   ship_counter: ['orders'],
   ship_ops: ['orders'],
   ship_finance: ['accounting'],
+  picker: ['inventory'],
+  packer: ['inventory'],
 };
 
 export function workspacesFor(role?: string): WorkspaceKey[] {

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { staffAPI } from '../services/api';
-import { ASSIGNABLE_ROLES, ROLE_LABELS } from '../lib/rbac';
+import { ASSIGNABLE_ROLES, ROLE_LABELS, ROLE_DESCRIPTIONS, type ErpRole } from '../lib/rbac';
 import PermissionPicker, { usePermissionCatalog, type Catalog } from '../components/PermissionPicker';
 import WarehouseAreaPicker, { type WarehouseAreaValue } from '../components/staff/WarehouseAreaPicker';
 import { useAuth } from '../contexts/AuthContext';
@@ -537,7 +537,7 @@ const Staff: React.FC = () => {
                   ))}
                 </select>
                 <p className="text-xs text-muted-foreground">
-                  The role decides which panels they work in and what they may do there. Extra permissions below add to it.
+                  {ROLE_DESCRIPTIONS[createForm.role as ErpRole] ?? 'The role decides which panels they work in and what they may do there.'} Extra permissions below add to it.
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -626,7 +626,9 @@ const Staff: React.FC = () => {
                     <option key={r} value={r}>{roleLabel(r)}</option>
                   ))}
                 </select>
-                <p className="text-xs text-muted-foreground">To take access away, pick a narrower role.</p>
+                <p className="text-xs text-muted-foreground">
+                  {ROLE_DESCRIPTIONS[editRole as ErpRole] ? `${ROLE_DESCRIPTIONS[editRole as ErpRole]} ` : ''}To take access away, pick a narrower role.
+                </p>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">
