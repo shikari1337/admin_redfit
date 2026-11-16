@@ -40,3 +40,6 @@ export { default as ApplyOrderDiscountModal } from './ApplyOrderDiscountModal';
 // `OrderFulfillmentCard` above, which is the SHIPMENT picture — hence the
 // unambiguous component name.
 export { WarehouseFulfilmentCard } from './FulfilmentCard';
+// Order to dispatch (program FLOW): the run's steps with their actions, and why this courier.
+export { default as FulfilmentTimelineCard } from './FulfilmentTimelineCard';
+export { default as CourierChoiceCard } from './CourierChoiceCard';

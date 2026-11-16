@@ -72,6 +72,8 @@ export interface MenuItem {
   external?: boolean;
   /** Collapsible sub-items (rendered with a chevron, as the admin always did). */
   children?: MenuItem[];
+  /** A live count shown beside the label (read by `hooks/useMenuBadges`); absent or zero shows nothing. */
+  badge?: 'needs_person';
 }
 
 export interface MenuSubGroup {
@@ -173,6 +175,8 @@ export const MENU: MenuGroup[] = [
         { label: 'Dashboard', to: '/analytics/dashboard', perm: 'reports.read', modules: ['analytics'], tip: 'Sales, orders and customers over a period.' },
         { label: 'Sales Insights', to: '/analytics/insights', perm: 'reports.read', modules: ['analytics'], tip: 'Brand, item and campaign sales, what moved, and what to act on.' },
         { label: 'Delivery & RTO', to: '/analytics/outcomes', perm: 'orders.read', modules: ['analytics'], tip: 'Delivered, returned and RTO orders by payment, campaign, source and ads vs organic.' },
+        // FLOW-9 (plan 35 sections 3.3 and 3.7): time per stage against target, the courier scorecard, promise kept by day.
+        { label: 'Order to dispatch', to: '/analytics/fulfilment', perm: 'reports.read', modules: ['analytics'], tip: 'Time per stage against target, how each courier performs, and the share of orders sent on time.' },
         { label: 'Store', to: '/analytics/store', perm: 'reports.read', modules: ['analytics'], tip: 'Products, categories and the checkout funnel.' },
         { label: 'Marketing', to: '/analytics/marketing', perm: 'reports.read', modules: ['analytics'], tip: 'Which channel brought the order.' },
         { label: 'Users', to: '/analytics/users', perm: 'reports.read', modules: ['analytics'], tip: 'Who is visiting, on what, and from where.' },
@@ -191,6 +195,8 @@ export const MENU: MenuGroup[] = [
       owns: ['/orders/:id'],
       children: [
         { label: 'All Orders', to: '/orders', perm: 'orders.read', tip: 'Every order, from every channel.' },
+        // FLOW-9 (plan 35 section 3.1): the orders the automatic rule held and the steps that stopped, with the count beside it.
+        { label: 'Needs a person', to: '/orders/needs-person', perm: 'orders.read', tip: 'Orders the automatic rule held, and steps that stopped, each with its reason.', badge: 'needs_person' },
         { label: 'Create Order', to: '/orders/new', perm: 'orders.manage', tip: 'Key in an order on a customer’s behalf.' },
         { label: 'Abandoned Carts', to: '/orders/abandoned-carts', perm: 'orders.read', tip: 'Carts that were filled but never paid for.', owns: ['/orders/abandoned-carts/:id'] },
         { label: 'Quotations', to: '/panel/orders/quotations', perm: 'orders.read', tip: 'Prices offered to a buyer before an order exists.' },
@@ -427,6 +433,8 @@ export const MENU: MenuGroup[] = [
         { label: 'Invoice', to: '/settings/invoice', perm: 'settings.manage', tip: 'Legal name, GSTIN, licences, bank and the layout.' },
         { label: 'Order Numbering', to: '/settings/order-numbering', perm: 'settings.manage', tip: 'The prefix and counter new orders take.' },
         { label: 'Shipping', to: '/settings/shipping', perm: 'settings.manage', tip: 'Fees, free-shipping threshold, zones and couriers.' },
+        // FLOW-9: what happens to an order on its own, in sentences with switches.
+        { label: 'Order Automation', to: '/settings/order-automation', perm: 'settings.read', tip: 'Confirm, courier, invoice and message by rule, and the time targets.' },
         // HMAPP design 60 AD05, AD06, AD08 and the app's order words (HMAPP-T4c), beside the other store settings.
         { label: 'Mobile App', to: '/settings/app', perm: 'settings.read', tip: 'Versions, switches, banners, support, sign in, legal pages and privacy for the app.' },
         { label: 'App Audience', to: '/settings/app/audience', perm: 'settings.read', tip: 'The who are you and interests lists the app asks, and the answers so far.' },

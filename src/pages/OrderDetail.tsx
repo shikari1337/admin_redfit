@@ -43,6 +43,8 @@ import {
   // The WAREHOUSE card — pick/pack/parcel/label/where-to-find-it. NOT
   // `OrderFulfillmentCard` above (double "l"), which is the SHIPMENT picture.
   WarehouseFulfilmentCard,
+  FulfilmentTimelineCard,
+  CourierChoiceCard,
 } from '../components/order';
 import type { RazorpayAuditResult, RefundOutcome } from '../components/order';
 import { PickupModal } from '../components/shipments';
@@ -1396,6 +1398,13 @@ const OrderDetail: React.FC = () => {
               has the floor picked them, what box are they in, what does it
               weigh, which bin and which batch. Reading it reserves nothing. */}
           <WarehouseFulfilmentCard orderId={order._id || order.id} />
+
+          {/* ORDER TO DISPATCH (program FLOW): every step of the run with its state, tries, error in words and who
+              acted, the time against the targets, and the actions for a held step; then why the courier was chosen. */}
+          {hasPerm('orders.read') && <FulfilmentTimelineCard orderId={String(order._id || order.id)} onChanged={() => void fetchOrder()} />}
+          {canAccess('shipping') && hasPerm('shipments.read') && (order.shipments?.length ?? 0) > 0 && (
+            <CourierChoiceCard shipments={order.shipments} />
+          )}
 
           {/* WHAT EACH ITEM MAY STILL COME BACK FOR (DEC-086): the server enforces each
               item's return policy, so the desk sees the same windows and refusals the shopper

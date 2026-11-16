@@ -26,6 +26,7 @@ import { ChevronRight, ChevronsUpDown, LogOut } from 'lucide-react';
 import type { MenuItem } from '../lib/menu';
 import { visibleMenu, activeItemPath, type VisibleGroup } from './menu/menuAccess';
 import { prefetchGroup } from './menu/prefetch';
+import { useMenuBadges, type MenuBadges } from '../hooks/useMenuBadges';
 
 export interface AppSidebarProps {
   userPerms: { role?: string; permissions?: string[]; name?: string; email?: string };
@@ -44,9 +45,10 @@ function containsPath(item: MenuItem, activePath: string | null): boolean {
 }
 
 /** An item with children: a chevron row that opens its sub-items. */
-const FoldingItem: React.FC<{ item: MenuItem; activePath: string | null }> = ({ item, activePath }) => {
+const FoldingItem: React.FC<{ item: MenuItem; activePath: string | null; badges: MenuBadges }> = ({ item, activePath, badges }) => {
   const childActive = containsPath(item, activePath);
   const [open, setOpen] = useState(childActive);
+  const waiting = (item.children ?? []).reduce((n, c) => n + (c.badge ? badges[c.badge] ?? 0 : 0), 0);
   // Arriving on a child from elsewhere (a link, a deep URL) opens the fold.
   useEffect(() => { if (childActive) setOpen(true); }, [childActive]);
   return (
@@ -56,7 +58,10 @@ const FoldingItem: React.FC<{ item: MenuItem; activePath: string | null }> = ({ 
           <SidebarMenuButton tooltip={item.tip} isActive={childActive && !open}>
             {item.icon && <item.icon />}
             <span>{item.label}</span>
-            <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+            {!open && waiting > 0 && (
+              <span className="ml-auto rounded-full bg-amber-100 px-1.5 text-[11px] font-medium tabular-nums text-amber-800" aria-label={`${waiting} waiting`}>{waiting}</span>
+            )}
+            <ChevronRight className={`${!open && waiting > 0 ? '' : 'ml-auto '} transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90`} />
           </SidebarMenuButton>
         </CollapsibleTrigger>
         <CollapsibleContent>
@@ -67,7 +72,14 @@ const FoldingItem: React.FC<{ item: MenuItem; activePath: string | null }> = ({ 
                   {child.external ? (
                     <a href={child.to}><span>{child.label}</span></a>
                   ) : (
-                    <Link to={child.to}><span>{child.label}</span></Link>
+                    <Link to={child.to}>
+                      <span>{child.label}</span>
+                      {child.badge && (badges[child.badge] ?? 0) > 0 && (
+                        <span className="ml-auto rounded-full bg-amber-100 px-1.5 text-[11px] font-medium tabular-nums text-amber-800" aria-label={`${badges[child.badge]} waiting`}>
+                          {badges[child.badge]}
+                        </span>
+                      )}
+                    </Link>
                   )}
                 </SidebarMenuSubButton>
               </SidebarMenuSubItem>
@@ -83,6 +95,7 @@ export function AppSidebar({ userPerms, onLogout, hasPerm, canAccess, storeName 
   const location = useLocation();
   const { isMobile } = useSidebar();
 
+  const badges = useMenuBadges(hasPerm('orders.read'));
   const groups: VisibleGroup[] = useMemo(() => visibleMenu({ hasPerm, canAccess }), [hasPerm, canAccess]);
   const activePath = useMemo(() => activeItemPath(groups, location.pathname), [groups, location.pathname]);
 
@@ -124,7 +137,7 @@ export function AppSidebar({ userPerms, onLogout, hasPerm, canAccess, storeName 
                 <SidebarMenu>
                   {items.map((item) =>
                     item.children?.length ? (
-                      <FoldingItem key={item.to} item={item} activePath={activePath} />
+                      <FoldingItem key={item.to} item={item} activePath={activePath} badges={badges} />
                     ) : (
                       <SidebarMenuItem key={item.to}>
                         <SidebarMenuButton asChild tooltip={item.tip} isActive={item.to === activePath}>

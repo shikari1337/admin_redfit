@@ -45,6 +45,9 @@ const ApiIntegrationSettings = lazyRetry(() => import('./pages/ApiIntegrationSet
 const PaymentGatewaySettings = lazyRetry(() => import('./pages/PaymentGatewaySettings'));
 const GstSettings = lazyRetry(() => import('./pages/GstSettings'));
 const OrderNumbering = lazyRetry(() => import('./pages/OrderNumbering'));
+const OrderAutomation = lazyRetry(() => import('./pages/OrderAutomation'));
+const OrdersNeedsPerson = lazyRetry(() => import('./pages/OrdersNeedsPerson'));
+const FulfilmentInsights = lazyRetry(() => import('./pages/analytics/FulfilmentInsights'));
 const InvoiceSettings = lazyRetry(() => import('./pages/InvoiceSettings'));
 const Settings = lazyRetry(() => import('./pages/Settings'));
 const SettingsCenter = lazyRetry(() => import('./pages/SettingsCenter'));
@@ -486,6 +489,7 @@ function App() {
           <Route path="analytics/realtime" element={<RealtimeAnalytics />} />
           <Route path="analytics/insights" element={<SalesInsights />} />
           <Route path="analytics/outcomes" element={<DeliveryOutcomes />} />
+          <Route path="analytics/fulfilment" element={<FulfilmentInsights />} />
           <Route path="analytics/custom" element={<CustomAnalytics />} />
           <Route path="analytics/marketing" element={<MarketingAnalytics />} />
           <Route path="analytics/app" element={<AppAnalytics />} />
@@ -512,6 +516,7 @@ function App() {
           <Route path="gallery" element={<Gallery />} />
           <Route path="orders" element={<Orders />} />
           <Route path="orders/new" element={<ManualOrderCreate />} />
+          <Route path="orders/needs-person" element={<OrdersNeedsPerson />} />
           <Route path="orders/abandoned-carts" element={<AbandonedCarts />} />
           <Route path="orders/abandoned-carts/:id" element={<AbandonedCartDetail />} />
           <Route path="orders/:id" element={<OrderDetail />} />
@@ -573,6 +578,7 @@ function App() {
           <Route path="settings/gst" element={<GstSettings />} />
           <Route path="settings/markets" element={<Markets />} />
           <Route path="settings/order-numbering" element={<OrderNumbering />} />
+          <Route path="settings/order-automation" element={<OrderAutomation />} />
           <Route path="settings/invoice" element={<InvoiceSettings />} />
           <Route path="settings/shipping" element={<ShippingSettings />} />
           <Route path="settings/modules" element={<Modules />} />
