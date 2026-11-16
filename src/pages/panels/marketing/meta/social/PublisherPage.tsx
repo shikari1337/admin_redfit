@@ -23,7 +23,7 @@ import { connectionsHref } from '../routes';
 import Composer, { type ComposerCan } from './Composer';
 import PublisherSettings from './PublisherSettings';
 import LivePanel from './LivePanel';
-import { ChannelMark, STATUS_DOT, channelName, civilDay as dayFmt, failedChannels, firstLine, postTime, statusTone, statusWord, useSetup, useSocialChannels } from './shared';
+import { ChannelMark, OpenInSocial, STATUS_DOT, channelName, civilDay as dayFmt, failedChannels, firstLine, postTime, statusTone, statusWord, useSetup, useSocialChannels } from './shared';
 
 /* Days as `YYYY-MM-DD` on the store's calendar; the arithmetic runs on UTC noon so no zone shifts a day. */
 const toUtc = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d, 12)); };
@@ -146,6 +146,7 @@ const PublisherPage: React.FC = () => {
               </ul>
             </Lead>
           )}
+          <OpenInSocial posts={postsQ.data?.posts ?? []} />
           {!failed.length && !blocked.length && chQ.data && (
             <Lead tone="good" title="Nothing waiting on you">{soon.length ? `${plural(soon.length, 'post')} going out in the next 7 days.` : 'Nothing is scheduled for the next 7 days.'}</Lead>
           )}

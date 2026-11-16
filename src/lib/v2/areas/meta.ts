@@ -1359,7 +1359,7 @@ export interface SocialChannel {
   reason: string | null;
 }
 
-export type SocialPostStatus = 'draft' | 'scheduled' | 'publishing' | 'published' | 'failed';
+export type SocialPostStatus = 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'rejected';
 export type SocialPostKind = 'feed' | 'reel' | 'story' | 'carousel';
 export interface SocialMedia { gallery_id: string | null; key: string; kind: string; name: string | null; url: string | null }
 export interface SocialPostChannel {
@@ -1380,6 +1380,10 @@ export interface SocialPostChannel {
 }
 export interface SocialPost {
   id: string;
+  /** SOCIAL-2: the post's version (a content change makes a new one and voids its approval). */
+  version?: number;
+  /** SOCIAL-2: the post's page in Growcord Social, where approvals happen; null when not set up. */
+  app_url?: string | null;
   kind: SocialPostKind | string;
   status: SocialPostStatus | string;
   text: string | null;

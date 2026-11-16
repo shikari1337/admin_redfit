@@ -4,11 +4,11 @@
  * always come from `GET /marketing/social/channels` (the `social` store setting); nothing here holds a number of Meta's.
  */
 import React from 'react';
-import { AtSign, Facebook, Instagram } from 'lucide-react';
+import { AtSign, ExternalLink, Facebook, Instagram } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { metaApi, metaSocialApi, type SocialChannel, type SocialLimits, type SocialPost } from '@/lib/v2/areas/meta';
 import { localeDateTime } from '@/utils/date';
-import { useLoad, type Tone } from '../common';
+import { Lead, linkCls, useLoad, type Tone } from '../common';
 
 /* Channels */
 
@@ -40,11 +40,18 @@ export const useSetup = () => useLoad(() => metaApi.setup(), []);
 
 export const POST_STATUS: Record<string, { text: string; tone: Tone }> = {
   draft: { text: 'Draft', tone: 'neutral' },
+  /* SOCIAL-2 (contract 4.5): approval states, decided in Growcord Social. */
+  in_review: { text: 'Waiting for approval', tone: 'warn' },
+  changes_requested: { text: 'Changes asked', tone: 'warn' },
+  approved: { text: 'Approved', tone: 'info' },
+  rejected: { text: 'Not approved', tone: 'bad' },
   scheduled: { text: 'Scheduled', tone: 'info' },
   publishing: { text: 'Publishing', tone: 'info' },
   pending: { text: 'Waiting', tone: 'neutral' },
   published: { text: 'Published', tone: 'good' },
   failed: { text: 'Failed', tone: 'bad' },
+  /* A channel whose send may or may not have reached the network (contract 4.6): never sent again by itself. */
+  unknown: { text: 'Not known if it went out', tone: 'warn' },
 };
 export const statusWord = (s: string | null | undefined) => (s ? POST_STATUS[s]?.text ?? s.replace(/_/g, ' ') : '');
 export const statusTone = (s: string | null | undefined): Tone => (s ? POST_STATUS[s]?.tone ?? 'neutral' : 'neutral');
@@ -52,14 +59,48 @@ export const statusTone = (s: string | null | undefined): Tone => (s ? POST_STAT
 /** The calendar dot and border colours per status (state, so the admin's status tokens, always beside a word). */
 export const STATUS_DOT: Record<string, string> = {
   draft: 'bg-gray-400', scheduled: 'bg-blue-500', publishing: 'bg-blue-500', published: 'bg-emerald-600', failed: 'bg-red-600',
+  in_review: 'bg-amber-500', changes_requested: 'bg-amber-500', approved: 'bg-blue-500', rejected: 'bg-red-600', unknown: 'bg-amber-500',
+};
+
+/* Growcord Social (SOCIAL-2): approvals happen there, not here */
+
+/** The post states decided in Growcord Social (contract 4.5), and a channel nobody knows went out (4.6). */
+export const IN_SOCIAL_STATES = ['in_review', 'changes_requested', 'approved', 'rejected'];
+export const isInSocial = (p: SocialPost) => IN_SOCIAL_STATES.includes(String(p.status)) || p.channels.some((c) => c.status === 'unknown');
+
+/**
+ * "Open in Growcord Social" beside each post in a state this screen cannot act on (waiting for
+ * approval, changes asked, approved, not approved, or a channel not known to have gone out). The
+ * link is Rust's `app_url`; a post without one is listed without a link.
+ */
+export const OpenInSocial: React.FC<{ posts: SocialPost[] }> = ({ posts }) => {
+  const shown = posts.filter(isInSocial);
+  if (!shown.length) return null;
+  return (
+    <Lead tone="info" title={shown.length === 1 ? '1 post is in Growcord Social' : `${shown.length} posts are in Growcord Social`}>
+      <p>Approvals happen in Growcord Social.</p>
+      <ul className="mt-1 space-y-0.5">
+        {shown.map((p) => (
+          <li key={p.id} className="flex flex-wrap items-baseline gap-x-2">
+            <span><b>{statusWord(p.status)}:</b> {firstLine(p)}</span>
+            {p.app_url && (
+              <a className={cn(linkCls, 'inline-flex items-center gap-1')} href={p.app_url} target="_blank" rel="noreferrer noopener">
+                Open in Growcord Social <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Lead>
+  );
 };
 
 /** When the post goes or went out: published time, else the scheduled time. */
 export const postTime = (p: SocialPost): string | null => p.published_at ?? p.schedule_at ?? null;
 /** A post's channels failed somewhere, published nowhere yet, or both. */
 export const failedChannels = (p: SocialPost) => p.channels.filter((c) => c.status === 'failed');
-/** Once a channel is published or publishing, the server refuses edits and deletes (409). */
-export const isLocked = (p: SocialPost) => p.channels.some((c) => c.status === 'published' || c.status === 'publishing');
+/** Once a channel is published, publishing, or may have gone out, the server refuses edits and deletes (409). */
+export const isLocked = (p: SocialPost) => p.channels.some((c) => c.status === 'published' || c.status === 'publishing' || c.status === 'unknown');
 /** A store calendar day (`YYYY-MM-DD`) in words; read at noon UTC so no zone moves it to another day. */
 export const civilDay = (iso: string, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }) => {
   const [y, m, d] = iso.split('-').map(Number);
