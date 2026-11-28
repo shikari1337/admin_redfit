@@ -3378,10 +3378,10 @@ export const shipmentsAPI = {
     /** The parcel's e-way bill number (12 digits); none = the one the order holds (GS-FEAT-1 F3). */
     ewaybillNumber?: string;
   }) => {
-    // A server without one of these optional fields (before lanes GS-FIX-5 and GS-FEAT-1) refuses the whole request as
-    // an unknown field, before anything is booked: the same booking is sent again without that field, as the board's
-    // search falls back. Nothing else is ever left out (several boxes, for one, are never dropped).
-    const optional: Record<string, 'packageBoxId' | 'ewaybillNumber'> = { package_box_id: 'packageBoxId', ewaybill_number: 'ewaybillNumber' };
+    // A server without the box field (before lane GS-FIX-5) refuses the whole request as an unknown field, before
+    // anything is booked: the same booking is sent again without the box, as the board's search falls back. Nothing
+    // else is ever left out: a typed e-way bill number is never dropped (a server without it refuses in its own words).
+    const optional: Record<string, 'packageBoxId'> = { package_box_id: 'packageBoxId' };
     let body: typeof data = data;
     for (let tries = 0; ; tries += 1) {
       try {

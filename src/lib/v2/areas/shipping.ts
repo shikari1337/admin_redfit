@@ -323,9 +323,9 @@ export const SHIPPING_ROUTES: V2Route[] = [
   { m: 'GET', from: '/pincode/:pincode', row: 'commerce pincode.ts:13', to: '/api/v2/commerce/public/pincodes/{pincode}', reply: indiaPost }, // PincodeView (commerce views/storefront.rs:295) → India Post's array
   { m: 'GET', from: '/shipments', row: 'ship routes/shipments.ts', to: '/api/v2/ship/shipments', qs: ['end_date','limit','offset','page','q','shipping_provider','start_date','status','tab','warehouse_id'], reply: shipmentBoard }, // BoardView (ship views/store.rs:486): statusCounts, pagination, warehouse_id; `q` (SHIP-NDR) searches AWB, order number, customer name or phone
   // `manual_shipping_charge` (rupees, sent as Money): what the store paid its own carrier for a manual parcel; required for manual.
-  // `package_box_id`: the box picked in the create window (lane GS-FIX-5 adds it to CreateIn). `ewaybill_number`: the
-  // parcel's e-way bill number (GS-FEAT-1 F3). services/api.ts shipmentsAPI.create sends the booking again without
-  // either when an older server refuses it (both are optional there).
+  // `package_box_id`: the box picked in the create window (lane GS-FIX-5 adds it to CreateIn; services/api.ts
+  // shipmentsAPI.create sends the booking again without it when an older server refuses it). `ewaybill_number`: the
+  // parcel's e-way bill number (GS-FEAT-1 F3), never dropped: a server without it refuses the booking.
   { m: 'POST', from: '/shipments', row: 'ship routes/shipments.ts', to: '/api/v2/ship/shipments', reply: bookingReply, bs: {'breadth':'s','courier_company_id':'s','customs':'j','delhivery_service_type':'s','existing_awb':'s','height':'s','item_selections':[{'quantity':'i','sku':'s'}],'item_skus':['s'],'length':'s','manual_carrier_name':'s','manual_shipping_charge':'m','manual_tracking_id':'s','manual_tracking_url':'s','ewaybill_number':'s','order_ids':['s'],'package_box_id':'s','service_mode':'s','shipping_provider':'s','warehouse_id':'s','weight':'s'} },
   { m: 'GET', from: '/shipments/:id', row: 'ship routes/shipments.ts', to: '/api/v2/ship/shipments/{id}', reply: shipmentRow }, // ShipmentView (ship views/store.rs:423): warehouse → warehouse_id (here the bare id: get_one joins no name, api/shipments.rs:1260)
   // A parcel's own facts a person may correct (ShipmentPatch, ship api/shipments.rs:512): its tracking number, carrier
