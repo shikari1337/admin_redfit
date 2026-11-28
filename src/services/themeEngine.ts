@@ -76,7 +76,24 @@ const obj = (v: unknown): Record<string, any> => (v && typeof v === 'object' && 
  */
 const revisions = new Map<string, number | null>();
 
+/** One turn of the design chat (LAUNCH-0 L7, growcord-rs themes service/design_chat.rs). */
+export interface DesignTurn {
+  outcome: 'refused' | 'applied' | 'nothing' | string;
+  refusal?: string | null;
+  done: string[];
+  left_out: string[];
+  draft?: { revision: number } | null;
+}
+
 export const themeEngineAPI = {
+  /** LAUNCH-0 L7: ask the design chat; its checked edits are saved to the DRAFT (preview, then publish). */
+  designChat: (themeId: string, message: string): Promise<DesignTurn> =>
+    v2call<DesignTurn>('POST', `${T}/${encodeURIComponent(themeId)}/design-chat`, { data: { message }, timeout: 120000 }),
+  /** The newest design chat turns of a theme, as recorded. */
+  designHistory: async (themeId: string): Promise<any[]> => {
+    const d = await v2call<{ turns?: any[] }>('GET', `${T}/${encodeURIComponent(themeId)}/design-chat`);
+    return Array.isArray(d?.turns) ? d.turns : [];
+  },
   /** The store's themes, the live one marked. */
   list: async (): Promise<{ activeThemeId: string | null; themes: ThemeMeta[] }> => {
     const rows = await v2call<any[]>('GET', T, { params: { limit: 100 } });

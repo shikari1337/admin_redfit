@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft, ChevronLeft, ChevronDown, ChevronUp, Eye, EyeOff, GripVertical,
-  Loader2, Monitor, Plus, Settings2, Smartphone, Tablet, Trash2, X, LayoutTemplate,
+  Loader2, Monitor, Plus, Settings2, Smartphone, Tablet, Trash2, X, LayoutTemplate, Sparkles,
 } from 'lucide-react';
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent,
@@ -14,6 +14,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { themeEngineAPI, EditorPayload, SectionSchema } from '../services/themeEngine';
 import { formatDateTime, fromStoreDateTimeInput } from '../utils/date';
 import ThemeSettingField from '../components/themeEditor/ThemeSettingField';
+import DesignChatPanel from '../components/themeEditor/DesignChatPanel';
 import { useThemeLookups, ThemeLookups } from '../components/themeEditor/useThemeLookups';
 
 /**
@@ -131,6 +132,8 @@ export default function ThemeCustomizer() {
   // Why the last draft save was refused (a check report, or someone else's newer draft); shown in the top bar.
   const [draftError, setDraftError] = useState<string | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  // LAUNCH-0 L7: the Grow AI design chat panel.
+  const [chatOpen, setChatOpen] = useState(false);
   const [scheduleAt, setScheduleAt] = useState('');
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
@@ -422,6 +425,16 @@ export default function ThemeCustomizer() {
     }
   };
 
+  // The design chat saved its edits to the draft on the server: load them into the editor and the preview.
+  const onChatApplied = async () => {
+    if (!themeId) return;
+    const data = await themeEngineAPI.getEditor(themeId);
+    setPayload(data);
+    adoptState(data.settingsData, data.templates, data.groups);
+    setDirty(false);
+    setIframeRev((r) => r + 1);
+  };
+
   const onDiscard = async () => {
     if (!themeId || !payload) return;
     if (dirty && !window.confirm('Discard all unsaved changes?')) return;
@@ -510,6 +523,11 @@ export default function ThemeCustomizer() {
               </div>
             )}
           </div>
+          <button onClick={() => setChatOpen((o) => !o)}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[13px] font-semibold border ${chatOpen ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'}`}
+            title="Describe a change in words">
+            <Sparkles className="h-3.5 w-3.5" /> Grow AI
+          </button>
           <button onClick={onPublish} disabled={saving}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 text-white rounded-lg text-[13px] font-bold hover:bg-indigo-700 disabled:opacity-60">
             {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Publish
@@ -605,6 +623,14 @@ export default function ThemeCustomizer() {
             />
           )}
         </div>
+        {chatOpen && (
+          <DesignChatPanel
+            themeId={themeId}
+            busy={dirty || saving}
+            onApplied={() => { void onChatApplied(); }}
+            onClose={() => setChatOpen(false)}
+          />
+        )}
       </div>
 
       {/* ── Add-section picker ── */}
