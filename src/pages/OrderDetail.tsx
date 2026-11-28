@@ -1703,7 +1703,7 @@ const OrderDetail: React.FC = () => {
                   <CardTitle className="flex items-center justify-between text-sm font-semibold uppercase tracking-wide text-slate-700">
                     <span className="flex items-center gap-1.5">
                       Order authenticity
-                      <InfoTip text="A score out of 100 from signals on the order itself — the address, the payment, the customer's trust band on the Growcord network. It advises; it never blocks an order." />
+                      <InfoTip text="A score out of 100 from signals on the order itself: the address, the payment, where it was placed, the buyer's other orders at this store (returned, failed deliveries, cancellations, failed payments) and their trust band on the Growcord network. The score advises; the COD rules in Payment settings decide who may pay on delivery." />
                     </span>
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${tone.chip}`}>
                       {tone.label}
@@ -1742,6 +1742,27 @@ const OrderDetail: React.FC = () => {
                       {networkReasons.length > 0 && <> · {networkReasons.join(' · ')}</>}
                     </p>
                   )}
+                  {(() => {
+                    // The store's own record of the buyer (every OTHER order of theirs here, by account or phone).
+                    const h = order.risk.storeHistory;
+                    if (!h || typeof h !== 'object') return null;
+                    const parts = [
+                      [h.delivered, 'delivered'],
+                      [h.rto, 'returned undelivered (RTO)'],
+                      [h.returned, 'returned after delivery'],
+                      [h.failed_delivery, 'waiting after a failed delivery'],
+                      [h.open_cod, 'COD not delivered yet'],
+                      [h.cancelled, 'cancelled'],
+                      [h.payment_failed, 'payment failed'],
+                    ].filter(([n]) => typeof n === 'number' && n > 0).map(([n, label]) => `${n} ${label}`);
+                    return (
+                      <p className="mt-3 border-t pt-3 text-xs text-slate-500">
+                        {h.orders > 0
+                          ? <>This buyer's other orders here: {h.orders}{parts.length > 0 && <> ({parts.join(', ')})</>}</>
+                          : <>No other orders from this buyer here.</>}
+                      </p>
+                    );
+                  })()}
                   {order.risk.ipGeo && (
                     <p className="mt-2 text-xs text-slate-500">
                       Order IP geolocates to {[order.risk.ipGeo.city, order.risk.ipGeo.region, order.risk.ipGeo.country].filter(Boolean).join(', ') || 'an unknown location'}.

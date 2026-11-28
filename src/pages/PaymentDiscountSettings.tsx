@@ -123,10 +123,11 @@ const DEFAULT_FORM_DATA = {
 
 type FormData = typeof DEFAULT_FORM_DATA;
 
-// ── Checkout setting `cod.block_after_rto` (growcord-rs apps/checkout/docs/SETTINGS.md) ─────────
-// Layered: Growcord's default → the organisation → this store; the deeper layer wins. The backend
-// answers the value in force and the layer it came from; each PUT replaces its layer whole, so the
-// layer read is sent back with this one key changed (lib/v2/areas/payments.ts, checkout rows).
+// ── Checkout settings `cod.block_*`: cash on delivery holds on the buyer's order history ─────────
+// growcord-rs apps/checkout/docs/SETTINGS.md (COD-RTO-1, 4 Nov; COD-HIST-1, 28 Nov 2026). Layered: Growcord's
+// default, then the organisation, then this store; the deeper layer wins. The backend answers the value in force
+// and the layer it came from; each PUT replaces its layer whole, so the layer read is sent back with one key changed
+// (lib/v2/areas/payments.ts, checkout rows). A buyer is the same account or the same phone.
 
 type Layer = Record<string, any> | null | undefined;
 interface CheckoutSettingsView {
@@ -136,71 +137,152 @@ interface CheckoutSettingsView {
   merchant_layer?: Layer;
 }
 
-const RTO_KEY = 'block_after_rto';
-const RTO_PATH = `cod.${RTO_KEY}`;
+type HoldValue = boolean | number;
+interface Hold {
+  key: string;
+  kind: 'bool' | 'days';
+  title: string;
+  hint: string;
+}
+
+/** The holds, in the order the backend checks them (the first that applies is the one the buyer is told). */
+const HOLDS: Hold[] = [
+  {
+    key: 'block_after_rto',
+    kind: 'bool',
+    title: 'After a returned order (RTO)',
+    hint: 'An earlier order was returned to origin (refused or not received). COD comes back once a later prepaid order of theirs is delivered.',
+  },
+  {
+    key: 'block_after_failed_delivery',
+    kind: 'bool',
+    title: 'While a delivery attempt has failed',
+    hint: 'An earlier order is waiting after a failed delivery attempt (NDR). It lifts when that order is delivered, or a later prepaid order is.',
+  },
+  {
+    key: 'block_while_cod_open',
+    kind: 'bool',
+    title: 'While a COD order is not delivered',
+    hint: 'An earlier cash on delivery order is placed, packed or on its way. It lifts when that order is delivered or cancelled.',
+  },
+  {
+    key: 'block_after_cancel_days',
+    kind: 'days',
+    title: 'After a recent cancellation',
+    hint: 'An order placed within this many days was cancelled by the buyer or by staff. Unpaid online orders the system cancels do not count. 0 turns it off.',
+  },
+  {
+    key: 'block_after_failed_payment_days',
+    kind: 'days',
+    title: 'After a recent failed payment',
+    hint: 'An order placed within this many days had its online payment fail (Failed on the Orders page). 0 turns it off.',
+  },
+];
 const LAYER_LABEL: Record<string, string> = { platform: "Growcord's default", merchant: 'the organisation', store: 'this store' };
 
-/** The layer's own value, or undefined when the layer does not set it (it inherits). */
-const ownValue = (layer: Layer): boolean | undefined => {
-  const v = layer && typeof layer === 'object' ? (layer as any).cod?.[RTO_KEY] : undefined;
-  return typeof v === 'boolean' ? v : undefined;
+const asHold = (hold: Hold, v: unknown): HoldValue | undefined => {
+  if (hold.kind === 'bool') return typeof v === 'boolean' ? v : undefined;
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 };
 
+/** The layer's own value, or undefined when the layer does not set it (it inherits). */
+const ownValue = (layer: Layer, hold: Hold): HoldValue | undefined =>
+  asHold(hold, layer && typeof layer === 'object' ? (layer as any).cod?.[hold.key] : undefined);
+
 /** The layer with the key set to `value` (or removed: `undefined` = inherit), every other key kept. */
-const withValue = (layer: Layer, value: boolean | undefined): Record<string, any> => {
+const withValue = (layer: Layer, key: string, value: HoldValue | undefined): Record<string, any> => {
   const base: Record<string, any> = layer && typeof layer === 'object' && !Array.isArray(layer) ? { ...layer } : {};
   const cod: Record<string, any> = base.cod && typeof base.cod === 'object' ? { ...base.cod } : {};
-  if (value === undefined) delete cod[RTO_KEY];
-  else cod[RTO_KEY] = value;
+  if (value === undefined) delete cod[key];
+  else cod[key] = value;
   if (Object.keys(cod).length) base.cod = cod;
   else delete base.cod;
   return base;
 };
 
 const errorOf = (e: any, fallback: string): string => e?.response?.data?.message || e?.message || fallback;
-const onOff = (v: boolean | undefined) => (v === undefined ? '' : v ? ' (On)' : ' (Off)');
+const describe = (hold: Hold, v: HoldValue | undefined): string => {
+  if (v === undefined) return '';
+  if (hold.kind === 'bool') return v ? 'On' : 'Off';
+  return v === 0 ? 'Off' : `${v} days`;
+};
 
-/** One layer's switch: its own value when it sets one, else the value it inherits (when known). */
-const RtoLayerRow: React.FC<{
+/** One layer's control: its own value when it sets one, else the value it inherits (when known). */
+const HoldLayerRow: React.FC<{
+  hold: Hold;
   title: string;
   hint: string;
-  own: boolean | undefined;
-  inherited: boolean | undefined;
+  own: HoldValue | undefined;
+  inherited: HoldValue | undefined;
   parent: string;
   busy: boolean;
   disabled?: boolean;
-  onChange: (value: boolean | undefined) => void;
-}> = ({ title, hint, own, inherited, parent, busy, disabled, onChange }) => (
-  <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
-    <div className="space-y-0.5">
-      <p className="text-sm font-medium text-foreground">{title}</p>
-      <p className="text-xs text-muted-foreground">{hint}</p>
-      <p className="text-xs text-muted-foreground">
-        {own === undefined ? (
-          <>Not set here, follows {parent}{onOff(inherited)}.</>
+  onChange: (value: HoldValue | undefined) => void;
+}> = ({ hold, title, hint, own, inherited, parent, busy, disabled, onChange }) => {
+  const shown = own ?? inherited;
+  const [draft, setDraft] = useState<string>(shown === undefined ? '' : String(shown));
+  useEffect(() => { setDraft(shown === undefined ? '' : String(shown)); }, [shown]);
+  const days = Number(draft);
+  const daysValid = draft.trim() !== '' && Number.isInteger(days) && days >= 0 && days <= 365;
+  const inheritedText = describe(hold, inherited);
+  return (
+    <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+      <div className="space-y-0.5">
+        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p className="text-xs text-muted-foreground">
+          {own === undefined ? (
+            <>Not set here, follows {parent}{inheritedText ? ` (${inheritedText})` : ''}.</>
+          ) : (
+            <>
+              Set here.{' '}
+              <button type="button" className="text-primary underline disabled:opacity-50" disabled={busy || disabled} onClick={() => onChange(undefined)}>
+                Follow {parent} instead
+              </button>
+            </>
+          )}
+        </p>
+      </div>
+      <div className="flex items-center gap-2 pt-0.5">
+        {busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+        {hold.kind === 'bool' ? (
+          <Switch checked={(shown as boolean | undefined) ?? false} disabled={busy || disabled} onCheckedChange={(c) => onChange(c)} aria-label={`${hold.title}: ${title}`} />
         ) : (
           <>
-            Set here.{' '}
-            <button type="button" className="text-primary underline disabled:opacity-50" disabled={busy || disabled} onClick={() => onChange(undefined)}>
-              Follow {parent} instead
-            </button>
+            <Input
+              type="number"
+              min={0}
+              max={365}
+              step={1}
+              className="h-8 w-20"
+              value={draft}
+              disabled={busy || disabled}
+              onChange={(e) => setDraft(e.target.value)}
+              aria-label={`${hold.title}: ${title}, days`}
+            />
+            <span className="text-xs text-muted-foreground">days</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy || disabled || !daysValid || days === shown}
+              onClick={() => onChange(days)}
+            >
+              Save
+            </Button>
           </>
         )}
-      </p>
+      </div>
     </div>
-    <div className="flex items-center gap-2 pt-0.5">
-      {busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-      <Switch checked={own ?? inherited ?? false} disabled={busy || disabled} onCheckedChange={(c) => onChange(c)} aria-label={title} />
-    </div>
-  </div>
-);
+  );
+};
 
-/** "Turn off COD after a returned COD order (until a prepaid order is delivered)". */
+/** "Turn off COD for risky buyers": every hold on the buyer's order history, at the organisation and the store. */
 const CodAfterRtoCard: React.FC = () => {
   const [view, setView] = useState<CheckoutSettingsView | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [saving, setSaving] = useState<'store' | 'organisation' | null>(null);
+  const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
@@ -217,16 +299,16 @@ const CodAfterRtoCard: React.FC = () => {
   };
   useEffect(() => { load(); }, []);
 
-  const save = async (layer: 'store' | 'organisation', value: boolean | undefined) => {
+  const save = async (layer: 'store' | 'organisation', key: string, value: HoldValue | undefined) => {
     if (!view) return;
-    setSaving(layer);
+    setSaving(`${layer}:${key}`);
     setError(null);
     try {
       if (layer === 'store') {
-        const r = await api.put('/checkout/merchant/settings', withValue(view.store_layer, value));
+        const r = await api.put('/checkout/merchant/settings', withValue(view.store_layer, key, value));
         setView((r.data as CheckoutSettingsView) ?? view);
       } else {
-        await api.put('/checkout/merchant/settings/organisation', withValue(view.merchant_layer, value));
+        await api.put('/checkout/merchant/settings/organisation', withValue(view.merchant_layer, key, value));
         await load();
       }
     } catch (e) {
@@ -236,14 +318,6 @@ const CodAfterRtoCard: React.FC = () => {
     }
   };
 
-  const inForceRaw = view?.settings?.cod?.[RTO_KEY];
-  const inForce = typeof inForceRaw === 'boolean' ? inForceRaw : undefined;
-  const source = view?.sources?.[RTO_PATH];
-  const orgOwn = ownValue(view?.merchant_layer);
-  const storeOwn = ownValue(view?.store_layer);
-  // Growcord's default is known only while it is the value in force (the answer carries no platform layer).
-  const platformValue = source === 'platform' ? inForce : undefined;
-  const orgEffective = orgOwn ?? platformValue;
   const hasOrganisation = !!view?.merchant_layer && typeof view.merchant_layer === 'object';
 
   return (
@@ -253,55 +327,70 @@ const CodAfterRtoCard: React.FC = () => {
           <RotateCcw className="w-6 h-6 text-amber-600" />
         </div>
         <div>
-          <CardTitle>Turn off COD after a returned COD order</CardTitle>
+          <CardTitle>Turn off COD for risky buyers</CardTitle>
           <CardDescription>
-            Until a prepaid order is delivered. A buyer (the same account or the same phone) whose earlier
-            cash-on-delivery order was returned to origin (RTO) can only pay online; COD comes back once a later
-            prepaid order of theirs is delivered. Online payment is never affected.
+            A buyer (the same account or the same phone) whose order history at this store meets one of these can only
+            pay online. Online payment is never affected. The order page's risk panel reads the same history.
           </CardDescription>
         </div>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-5">
         {loading ? (
           <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : loadError || !view ? (
           <div className="rounded-md border bg-muted/50 px-4 py-3 text-sm space-y-1">
-            <p className="font-medium text-foreground">Read-only: the value in force could not be read here.</p>
+            <p className="font-medium text-foreground">Read-only: the values in force could not be read here.</p>
             <p className="text-muted-foreground">{loadError}</p>
             <p className="text-muted-foreground">
-              These switches work for a store set up for Growcord Checkout. Without your change the rule follows Growcord's default.
+              These controls work for a store set up for Growcord Checkout. Without your change the rules follow Growcord's default.
             </p>
           </div>
         ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-muted-foreground">In force for this store:</span>
-              <Badge variant="outline" className={inForce ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-muted text-muted-foreground'}>
-                {inForce === undefined ? 'Unknown' : inForce ? 'On: COD turned off after a returned COD order' : 'Off'}
-              </Badge>
-              {source && <span className="text-muted-foreground">set by {LAYER_LABEL[source] ?? source}</span>}
-            </div>
-            <RtoLayerRow
-              title="Organisation"
-              hint={hasOrganisation ? 'Every store of the organisation, unless a store sets its own. Needs the settings permission of the organisation.' : 'This store has no Growcord Checkout organisation.'}
-              own={orgOwn}
-              inherited={platformValue}
-              parent={LAYER_LABEL.platform}
-              busy={saving === 'organisation'}
-              disabled={!hasOrganisation || saving !== null}
-              onChange={(v) => save('organisation', v)}
-            />
-            <RtoLayerRow
-              title="This store"
-              hint="Overrides the organisation for this store only."
-              own={storeOwn}
-              inherited={orgEffective}
-              parent={orgOwn === undefined ? LAYER_LABEL.platform : LAYER_LABEL.merchant}
-              busy={saving === 'store'}
-              disabled={saving !== null}
-              onChange={(v) => save('store', v)}
-            />
-          </>
+          HOLDS.map((hold) => {
+            const path = `cod.${hold.key}`;
+            const inForce = asHold(hold, view.settings?.cod?.[hold.key]);
+            const source = view.sources?.[path];
+            const orgOwn = ownValue(view.merchant_layer, hold);
+            const storeOwn = ownValue(view.store_layer, hold);
+            // Growcord's default is known only while it is the value in force (the answer carries no platform layer).
+            const platformValue = source === 'platform' ? inForce : undefined;
+            const orgEffective = orgOwn ?? platformValue;
+            const on = hold.kind === 'bool' ? inForce === true : typeof inForce === 'number' && inForce > 0;
+            return (
+              <div key={hold.key} className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="font-medium text-foreground">{hold.title}</span>
+                  <Badge variant="outline" className={on ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-muted text-muted-foreground'}>
+                    {inForce === undefined ? 'Unknown' : describe(hold, inForce)}
+                  </Badge>
+                  {source && <span className="text-muted-foreground">set by {LAYER_LABEL[source] ?? source}</span>}
+                </div>
+                <p className="text-xs text-muted-foreground">{hold.hint}</p>
+                <HoldLayerRow
+                  hold={hold}
+                  title="Organisation"
+                  hint={hasOrganisation ? 'Every store of the organisation, unless a store sets its own. Needs the settings permission of the organisation.' : 'This store has no Growcord Checkout organisation.'}
+                  own={orgOwn}
+                  inherited={platformValue}
+                  parent={LAYER_LABEL.platform}
+                  busy={saving === `organisation:${hold.key}`}
+                  disabled={!hasOrganisation || saving !== null}
+                  onChange={(v) => save('organisation', hold.key, v)}
+                />
+                <HoldLayerRow
+                  hold={hold}
+                  title="This store"
+                  hint="Overrides the organisation for this store only."
+                  own={storeOwn}
+                  inherited={orgEffective}
+                  parent={orgOwn === undefined ? LAYER_LABEL.platform : LAYER_LABEL.merchant}
+                  busy={saving === `store:${hold.key}`}
+                  disabled={saving !== null}
+                  onChange={(v) => save('store', hold.key, v)}
+                />
+              </div>
+            );
+          })
         )}
         {error && (
           <div className="flex items-start justify-between gap-4 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
