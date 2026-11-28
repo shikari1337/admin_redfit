@@ -182,7 +182,7 @@ export const GROWSHIP_TABS: MenuItem[] = [
 export const GROWSHIP_MORE_GROUPS: MenuSubGroup[] = [
   { label: 'Money', items: [
     { label: 'COD payouts', to: '/growship/cod-payouts', perm: 'orders.read', modules: ['shipping'], tip: 'Cash Growcord Ship collected on delivery: each payout it made to you, and what it still holds.' },
-    { label: 'Weight disputes', to: '/growship/weight-disputes', perm: 'shipments.read', modules: ['shipping'], tip: 'Where the courier billed more than the parcel weighs.' },
+    { label: 'Weight disputes', to: '/growship/weight-disputes', perm: 'shipments.read', modules: ['shipping'], tip: 'Weight charges Growcord Ship made after a courier reweighed a parcel: fight one with a reason and a photo, or accept it.' },
   ] },
   { label: 'Tools', items: [
     { label: 'Rate calculator', to: '/growship/rates', perm: 'shipments.read', modules: ['shipping'], tip: 'Price a parcel between two pincodes, courier by courier.' },

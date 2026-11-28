@@ -2,8 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Scale, Plus, Loader2, X, CheckCircle2, ShieldAlert, Camera, Clock,
 } from 'lucide-react';
-import { api } from '../../services/api';
+import { useSearchParams } from 'react-router-dom';
+import { api, uploadAPI, errorText } from '../../services/api';
 import { payload } from '@/lib/unwrap';
+import { plainKey } from '@/lib/csv';
+import { providerLabel } from '../../components/shipments/shipmentFacts';
 import {
   Page, PageHeader, Btn, FilterBar, Field, TextInput, SelectInput,
   StatCard, StatGrid, TableShell, THead, Th, TBody, Tr, Td, EmptyRow, EmptyState, Chip,
@@ -102,7 +105,15 @@ const blankManual = () => ({
   billedOn: '', note: '',
 });
 
+/** Growcord Ship's own weight charges (GS-FEAT-1 F5): it decides the dispute, the store fights or accepts it. */
+const GS_KEY = 'growcord_ship';
+const isGsDispute = (d: { courier?: string | null } | null | undefined) => !!d && plainKey(String(d.courier ?? '')) === plainKey(GS_KEY);
+
 const WeightDisputes: React.FC = () => {
+  // `?courier=<carrier>` shows one courier's disputes (Growcord Ship's menu opens ?courier=growcord_ship).
+  const [params, setParams] = useSearchParams();
+  const only = (params.get('courier') ?? '').trim();
+  const isOnly = (d: Dispute) => !only || plainKey(String(d.courier ?? '')) === plainKey(only);
   const [list, setList] = useState<Dispute[] | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [config, setConfig] = useState<{ thresholdPercent: number; windowDays: number; divisor: number } | null>(null);
@@ -121,6 +132,18 @@ const WeightDisputes: React.FC = () => {
   // drawer actions
   const [actionNote, setActionNote] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
+  const [photoBusy, setPhotoBusy] = useState(false);
+  /** A photo of the weighing slip or the packed parcel, uploaded to the store's files; its link goes in the evidence. */
+  const uploadPhoto = async (file: File) => {
+    setPhotoBusy(true); setMsg('');
+    try {
+      const r: any = await uploadAPI.uploadSingle(file, 'weight-disputes');
+      const url = r?.url || r?.data?.url || r?.data?.data?.url;
+      if (!url) throw new Error('No link came back for the photo');
+      setPhotoUrl(String(url));
+    } catch (e: any) { setMsg(errorText(e, 'The photo could not be uploaded.')); }
+    finally { setPhotoBusy(false); }
+  };
 
   const reload = async (nextStatus = status) => {
     try {
@@ -190,6 +213,11 @@ const WeightDisputes: React.FC = () => {
 
   const transition = async (to: string) => {
     if (!detail) return;
+    // Growcord Ship reads the reason: a dispute of its charge says why (GS-FEAT-1 F5).
+    if (to === 'disputing' && isGsDispute(detail) && actionNote.trim().length < 4) {
+      setMsg('Say why the weight Growcord Ship charged is wrong (for example what your scale read at dispatch), then fight it.');
+      return;
+    }
     setBusy(true); setMsg(''); setOkMsg('');
     try {
       await api.post(`/weight-disputes/${detail.id}/transition`, {
@@ -197,7 +225,8 @@ const WeightDisputes: React.FC = () => {
         evidence: photoUrl.trim() ? [{ kind: 'photo', url: photoUrl.trim() }] : undefined,
       });
       setOkMsg(
-        to === 'disputing' ? 'Dispute filed. Keep the courier reference handy and record their answer here.'
+        to === 'disputing' && isGsDispute(detail) ? 'Dispute sent to Growcord Ship with your reason and evidence. Its answer and any refund show here.'
+        : to === 'disputing' ? 'Dispute filed. Keep the courier reference handy and record their answer here.'
         : to === 'accepted' ? 'Charge accepted — this one is closed.'
         : to === 'won' ? 'Recorded. The refund you expect is shown on the dispute.'
         : 'Recorded.');
@@ -378,6 +407,12 @@ const WeightDisputes: React.FC = () => {
                 <Field label="Photo link (weighing slip, packed parcel)">
                   <TextInput value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} placeholder="https://…" />
                 </Field>
+                <Field label="Or upload a photo">
+                  <input type="file" accept="image/*" disabled={photoBusy || busy} aria-label="Upload a photo"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPhoto(f); e.target.value = ''; }}
+                    className="block text-sm file:mr-2 file:rounded-md file:border file:border-gray-200 file:bg-white file:px-2 file:py-1 file:text-sm" />
+                  {photoBusy && <span className="text-xs text-gray-500">Uploading...</span>}
+                </Field>
               </FilterBar>
               <div className="flex flex-wrap items-center gap-2">
                 <Btn variant="outline" disabled={busy} onClick={addEvidence}><Camera className="h-4 w-4" />Add to evidence</Btn>
@@ -387,18 +422,34 @@ const WeightDisputes: React.FC = () => {
                     <Btn variant="outline" disabled={busy} onClick={() => transition('accepted')}>Accept the charge</Btn>
                   </>
                 )}
-                {detail.status === 'disputing' && (
+                {detail.status === 'disputing' && !isGsDispute(detail) && (
                   <>
                     <Btn variant="success" disabled={busy} onClick={() => transition('won')}><CheckCircle2 className="h-4 w-4" />Courier refunded it</Btn>
                     <Btn variant="danger" disabled={busy} onClick={() => transition('lost')}>Courier said no</Btn>
                   </>
                 )}
               </div>
+              {isGsDispute(detail) ? (
+                <p className="text-xs text-gray-500">
+                  {detail.status === 'disputing'
+                    ? 'Growcord Ship decides this dispute: you will see the outcome here. A refund goes back to your wallet. You can still add evidence.'
+                    : 'Fight it sends your reason and evidence to Growcord Ship, which refunds the charge to your wallet or keeps it, with its note. Accept it if the weight is right.'}
+                </p>
+              ) : (
               <p className="text-xs text-gray-500">
                 "Fight it" records your objection and the evidence you attached — file it in the courier's panel too and put their
                 ticket number in the note. Winning records the refund you expect; the money landing in your courier wallet is not
                 posted to your books automatically.
               </p>
+              )}
+            </div>
+          )}
+
+          {isGsDispute(detail) && ['won', 'lost'].includes(detail.status) && (
+            <div className={`rounded-lg border px-3 py-2 text-sm ${detail.status === 'won' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-gray-200 bg-gray-50 text-gray-700'}`}>
+              {detail.status === 'won'
+                ? `Growcord Ship refunded ${inr(detail.refund_expected_minor)} to your wallet.`
+                : 'Growcord Ship kept the charge.'}
             </div>
           )}
 
@@ -434,6 +485,14 @@ const WeightDisputes: React.FC = () => {
       )}
 
       {/* ── The queue ──────────────────────────────────────────────────── */}
+      {only && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+          <span className="min-w-0 flex-1">
+            {providerLabel(only)} only{plainKey(only) === plainKey(GS_KEY) ? ': the weight charges Growcord Ship made after a courier reweighed a parcel. Fight one with a reason and a photo, and Growcord Ship answers here.' : '.'}
+          </span>
+          <button type="button" className="font-medium underline" onClick={() => { const next = new URLSearchParams(params); next.delete('courier'); setParams(next, { replace: true }); }}>Show every courier</button>
+        </div>
+      )}
       <FilterBar>
         <Field label="Show">
           <SelectInput value={status} onChange={(e) => { setStatus(e.target.value); reload(e.target.value); }}>
@@ -453,14 +512,14 @@ const WeightDisputes: React.FC = () => {
           <TBody>
             {list == null ? (
               <EmptyRow colSpan={9}>Loading disputes…</EmptyRow>
-            ) : list.length === 0 ? (
+            ) : list.filter(isOnly).length === 0 ? (
               <EmptyRow colSpan={9}>
                 <EmptyState
                   title="No weight disputes"
                   description="Upload your courier's weight-reconciliation report above and we will check every parcel against the weight you declared."
                 />
               </EmptyRow>
-            ) : list.map((d) => (
+            ) : list.filter(isOnly).map((d) => (
               <Tr key={d.id} className="cursor-pointer" onClick={() => openDetail(d.id)}>
                 <Td className="font-mono text-xs">
                   {d.awb || '—'}
