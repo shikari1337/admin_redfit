@@ -3,7 +3,7 @@ import {
   Scale, Plus, Loader2, X, CheckCircle2, ShieldAlert, Camera, Clock,
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { api, uploadAPI, errorText } from '../../services/api';
+import { api } from '../../services/api';
 import { payload } from '@/lib/unwrap';
 import { plainKey } from '@/lib/csv';
 import { providerLabel } from '../../components/shipments/shipmentFacts';
@@ -132,18 +132,11 @@ const WeightDisputes: React.FC = () => {
   // drawer actions
   const [actionNote, setActionNote] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
-  const [photoBusy, setPhotoBusy] = useState(false);
-  /** A photo of the weighing slip or the packed parcel, uploaded to the store's files; its link goes in the evidence. */
-  const uploadPhoto = async (file: File) => {
-    setPhotoBusy(true); setMsg('');
-    try {
-      const r: any = await uploadAPI.uploadSingle(file, 'weight-disputes');
-      const url = r?.url || r?.data?.url || r?.data?.data?.url;
-      if (!url) throw new Error('No link came back for the photo');
-      setPhotoUrl(String(url));
-    } catch (e: any) { setMsg(errorText(e, 'The photo could not be uploaded.')); }
-    finally { setPhotoBusy(false); }
-  };
+  /*
+   * No photo upload here (review of GS-FEAT-1 F5): the store's media files are public, and a dispute's evidence item
+   * (ship weight_disputes.rs EvidenceItemIn: kind, url, text) holds no private attachment id yet, so a photo is given
+   * as a link the store already holds.
+   */
 
   const reload = async (nextStatus = status) => {
     try {
@@ -407,12 +400,6 @@ const WeightDisputes: React.FC = () => {
                 <Field label="Photo link (weighing slip, packed parcel)">
                   <TextInput value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} placeholder="https://…" />
                 </Field>
-                <Field label="Or upload a photo">
-                  <input type="file" accept="image/*" disabled={photoBusy || busy} aria-label="Upload a photo"
-                    onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadPhoto(f); e.target.value = ''; }}
-                    className="block text-sm file:mr-2 file:rounded-md file:border file:border-gray-200 file:bg-white file:px-2 file:py-1 file:text-sm" />
-                  {photoBusy && <span className="text-xs text-gray-500">Uploading...</span>}
-                </Field>
               </FilterBar>
               <div className="flex flex-wrap items-center gap-2">
                 <Btn variant="outline" disabled={busy} onClick={addEvidence}><Camera className="h-4 w-4" />Add to evidence</Btn>
@@ -488,7 +475,7 @@ const WeightDisputes: React.FC = () => {
       {only && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
           <span className="min-w-0 flex-1">
-            {providerLabel(only)} only{plainKey(only) === plainKey(GS_KEY) ? ': the weight charges Growcord Ship made after a courier reweighed a parcel. Fight one with a reason and a photo, and Growcord Ship answers here.' : '.'}
+            {providerLabel(only)} only{plainKey(only) === plainKey(GS_KEY) ? ': the weight charges Growcord Ship made after a courier reweighed a parcel. Fight one with a reason and a photo link, and Growcord Ship answers here.' : '.'}
           </span>
           <button type="button" className="font-medium underline" onClick={() => { const next = new URLSearchParams(params); next.delete('courier'); setParams(next, { replace: true }); }}>Show every courier</button>
         </div>
