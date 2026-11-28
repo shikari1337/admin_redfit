@@ -243,6 +243,17 @@ const ProductImportExport: React.FC = () => {
         )}
       </div>
 
+      {/* LAUNCH-0 L5: a seller's own listing file (an Amazon report or any sheet) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
+        <div>
+          <p className="font-medium text-gray-900">Selling on Amazon, or have your products in a sheet?</p>
+          <p className="text-sm text-gray-600">Upload your Amazon listing report or any CSV or Excel file. You see the products before anything is saved.</p>
+        </div>
+        <Button variant="outline" onClick={() => navigate('/products/listing-import')}>
+          <Upload className="mr-2 h-4 w-4" /> Import from a listing file
+        </Button>
+      </div>
+
       {/* Import: file picker */}
       <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5 space-y-4">
         <div className="flex items-center gap-2">
