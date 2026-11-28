@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Upload, Loader2, Check, X, FileDown, AlertTriangle, Minus } from 'lucide-react';
-import { api, shipmentsAPI, shippingAPI, warehousesAPI, packagesAPI, errorText, type ParcelBox } from '../../services/api';
+import { api, shipmentsAPI, shippingAPI, warehousesAPI, packagesAPI, errorText } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { fmtRupees } from '@/lib/money';
 import { formatDate } from '../../utils/date';
@@ -117,8 +117,6 @@ const GrowshipBulk: React.FC = () => {
   const [warehouseId, setWarehouseId] = useState('');
   const [boxes, setBoxes] = useState<any[]>([]);
   const [boxId, setBoxId] = useState('');
-  // GS-FEAT-1 F1: how many boxes each order goes in (1 = one box, as before).
-  const [boxCount, setBoxCount] = useState(1);
   const [orders, setOrders] = useState<any[] | null>(null);
   const [ordersTotal, setOrdersTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -225,7 +223,7 @@ const GrowshipBulk: React.FC = () => {
     setPlans((p) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, {
       ...v, quotes: undefined, chosen: undefined, quoteError: undefined, ...(v.autoWeight ? { weightKg: undefined } : {}),
     }])));
-  }, [boxId, warehouseId, boxCount]);
+  }, [boxId, warehouseId]);
 
   const shownOrders = handedMode ? handed!.orders : orders;
   const rows = shownOrders ?? [];
@@ -250,18 +248,6 @@ const GrowshipBulk: React.FC = () => {
    * An order with no line weighs the box's own weight, 0.5 kg only when the box weighs nothing, as before.
    */
   const weighOrder = (order: any): number => orderWeightKg(order, box.deadWeightKg) || Math.round(box.deadWeightKg * 100) / 100 || 0.5;
-  /**
-   * An order in `boxCount` boxes of the chosen box (GS-FEAT-1 F1): its weight shared evenly, each box's own weight
-   * added once per box; undefined while it is one box. `weight` is the order's whole weight, one box's own included.
-   */
-  const boxesFor = (weight: number): ParcelBox[] | undefined => {
-    if (boxCount < 2) return undefined;
-    const goods = Math.max(weight - box.deadWeightKg, 0) / boxCount;
-    const each = Math.max(Math.round((goods + box.deadWeightKg) * 100) / 100, 0.05);
-    return Array.from({ length: boxCount }, () => ({
-      ...(boxId ? { packageBoxId: boxId } : {}), weight: each, length: box.length, breadth: box.breadth, height: box.height,
-    }));
-  };
   const weightFor = async (id: string, order?: any): Promise<number> => {
     const typed = parseFloat(plans[id]?.weightKg ?? '');
     if (typed > 0) return typed;
@@ -277,7 +263,7 @@ const GrowshipBulk: React.FC = () => {
       setPlan(id, { quoting: true, quoteError: undefined });
       try {
         const weight = await weightFor(id);
-        const res = await shippingAPI.getCourierRates(id, warehouseId, { weight, length: box.length, breadth: box.breadth, height: box.height, boxes: boxesFor(weight) }, GS);
+        const res = await shippingAPI.getCourierRates(id, warehouseId, { weight, length: box.length, breadth: box.breadth, height: box.height }, GS);
         const quotes = courierRatesOf(res);
         const first = pickFor(quotes, pickBy);
         setPlan(id, { quoting: false, quotes, chosen: first ? String(first.courierCompanyId) : '', quoteError: quotes.length ? undefined : 'No courier can take this parcel.' });
@@ -313,21 +299,11 @@ const GrowshipBulk: React.FC = () => {
     // outcome), the one the bulk bar's Create shipments uses too.
     await pooled(ids, 2, async (id) => {
       setPlan(id, { booking: true });
-      const result = await bookOrder(id, async (order) => {
-        const weight = await weightFor(id, order);
-        const boxes = boxesFor(weight);
-        // Several boxes book through the store booking, which takes them (GS-FEAT-1 F1); one box as before.
-        return boxes
-          ? shipmentsAPI.create({
-            orderIds: [id], warehouseId, shippingProvider: GS, boxes,
-            ...(plans[id]?.chosen ? { courierCompanyId: plans[id].chosen } : {}),
-          })
-          : shippingAPI.createShipment(id, {
-            warehouseId, shippingProvider: GS,
-            ...(plans[id]?.chosen ? { courierCode: plans[id].chosen } : {}),
-            dimensions: { weight, length: box.length, breadth: box.breadth, height: box.height },
-          });
-      });
+      const result = await bookOrder(id, async (order) => shippingAPI.createShipment(id, {
+        warehouseId, shippingProvider: GS,
+        ...(plans[id]?.chosen ? { courierCode: plans[id].chosen } : {}),
+        dimensions: { weight: await weightFor(id, order), length: box.length, breadth: box.breadth, height: box.height },
+      }));
       setPlan(id, { booking: false, result });
     });
     setRunning(null);
@@ -506,19 +482,7 @@ const GrowshipBulk: React.FC = () => {
                   ))}
                 </SelectInput>
               </Field>
-              <Field label="Boxes per order">
-                <TextInput type="number" min={1} max={30} value={boxCount}
-                  onChange={(e) => setBoxCount(Math.min(30, Math.max(1, Math.round(Number(e.target.value) || 1))))}
-                  aria-label="Boxes per order" className="w-24" />
-              </Field>
             </div>
-            {boxCount > 1 && (
-              <p className="mt-2 text-xs text-gray-600">
-                Each order goes as {boxCount} boxes of this box, priced and labelled together: its weight is shared evenly
-                across them and each box's own weight is added. A courier that takes one box per waybill is left out of the
-                prices and says so. For boxes of different sizes, use the order's own Create shipment.
-              </p>
-            )}
           </SectionCard>
 
           <SectionCard

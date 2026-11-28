@@ -93,8 +93,7 @@ export async function bookOrder(id: string, send: (order: any) => Promise<any>, 
   if (why) return { ok: false, skip: true, text: `Skipped: ${why}` };
   try {
     const res: any = await send(checked.order);
-    // The carrier booking answers {shipment}; the store booking (several boxes) its facts flat (lib/v2 bookingReply).
-    const s = res?.shipment ?? res?.data?.shipment ?? res ?? {};
+    const s = res?.shipment ?? res?.data?.shipment ?? {};
     const awb = s.awbCode ?? s.awb_code ?? s.waybill;
     return { ok: true, text: [s.courierName ?? s.courier, awb ? `AWB ${awb}` : 'waiting for its AWB'].filter(Boolean).join(', ') };
   } catch (e) {
