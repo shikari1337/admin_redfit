@@ -56,7 +56,10 @@ const DesignChatPanel: React.FC<Props> = ({ themeId, busy, onApplied, onClose })
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto p-3 text-sm">
         {lines.length === 0 && (
-          <p className="text-gray-500">Tell me how your store should look. For example: make the buttons orange, use a bigger font for headings, put the reviews above the newsletter. I change only the draft; you publish it.</p>
+          <div className="space-y-2 text-gray-500">
+            <p>Tell me how your store should look. For example: make the buttons orange, use a bigger font for headings, put the reviews above the newsletter. I change only the draft; you publish it.</p>
+            <p className="text-xs">What you type here and the text already on your theme are sent to the AI. Phone numbers and e-mail addresses are hidden from it; your store's own phone and e-mail are filled in by us.</p>
+          </div>
         )}
         {lines.map((l, i) => (
           <div key={i} className={l.from === 'you' ? 'ml-6 rounded-lg bg-indigo-50 px-3 py-2 text-gray-900' : 'mr-6 rounded-lg bg-gray-50 px-3 py-2 text-gray-800'}>
