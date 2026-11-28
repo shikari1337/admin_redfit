@@ -674,6 +674,12 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
               <FaFileUpload size={14} /> Ship from a file
             </Link>
           )}
+          {/* GS-FEAT-1 F6: parcels sent with the store's own carrier, brought up to date in bulk (not on a carrier's board). */}
+          {!fixedProvider && (
+            <Link to="/shipments/entered-by-hand" className="flex items-center gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:border-brand-200 hover:bg-brand-50">
+              Parcels entered by hand
+            </Link>
+          )}
           <button
             onClick={async () => {
               setFetchingStatus(true);

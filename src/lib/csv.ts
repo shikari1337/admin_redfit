@@ -118,3 +118,40 @@ export function parseCsvRecords(text: string): Record<string, string>[] {
     return rec;
   });
 }
+
+/** A header to compare, forgiving case, spaces, symbols and units: "Weight (kg)" is weight, "Order #" is order. */
+export const headerKey = (h: string): string => h.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z]/g, '');
+
+/**
+ * Which of a file's headers holds each column: for each column the first of its usual names the file has, compared by
+ * headerKey, each header used once (Ship from a file, the tracking upload for parcels entered by hand).
+ */
+export function columnsOf<C extends string>(headers: string[], names: Record<C, readonly string[]>): Partial<Record<C, string>> {
+  const out: Partial<Record<C, string>> = {};
+  const taken = new Set<string>();
+  for (const col of Object.keys(names) as C[]) {
+    for (const name of names[col]) {
+      const h = headers.find((x) => !taken.has(x) && headerKey(x) === headerKey(name));
+      if (h) { out[col] = h; taken.add(h); break; }
+    }
+  }
+  return out;
+}
+
+/** Letters and digits only, lower case: "#SM-13448", "sm 13448" and "SM13448" all read as sm13448. */
+export const plainKey = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** A date as a sheet writes it (dd/mm/yyyy, dd-mm-yyyy or yyyy-mm-dd) to yyyy-mm-dd; null when it is not a date. */
+export function sheetDate(s: string): string | null {
+  const t = s.trim();
+  let y: number; let m: number; let d: number;
+  let hit = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  if (hit) { y = +hit[1]; m = +hit[2]; d = +hit[3]; } else {
+    hit = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(t);
+    if (!hit) return null;
+    d = +hit[1]; m = +hit[2]; y = +hit[3];
+  }
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}

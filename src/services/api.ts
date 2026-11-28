@@ -3392,6 +3392,20 @@ export const shipmentsAPI = {
       throw e;
     }
   },
+  /**
+   * Corrects a parcel's own facts (PATCH /ship/shipments/{id}): for a parcel entered by hand its tracking number
+   * (`awb`), carrier (`courierName`) and tracking link. Only the fields given change; the status moves through
+   * updateStatus. Answers the shipment.
+   */
+  update: async (id: string, data: {
+    awb?: string;
+    courierName?: string;
+    trackingUrl?: string;
+    notes?: string;
+  }) => {
+    const response = await api.patch(`/shipments/${id}`, data);
+    return response.data;
+  },
   addOrders: async (id: string, orderIds: string[]) => {
     const response = await api.post(`/shipments/${id}/add-orders`, { orderIds });
     return response.data;

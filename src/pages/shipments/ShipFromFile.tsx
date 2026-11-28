@@ -18,7 +18,7 @@ import { Check, Download, FileUp, Loader2, Minus, Truck, X } from 'lucide-react'
 import { ordersAPI, invoicesAPI, packagesAPI, shippingAPI, warehousesAPI, errorText } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { fmtRupees } from '@/lib/money';
-import { downloadCsv, parseCsv, parseCsvRecords } from '@/lib/csv';
+import { columnsOf, downloadCsv, parseCsv, parseCsvRecords, plainKey, sheetDate } from '@/lib/csv';
 import { courierRatesOf, type CourierRate } from '../../components/order/ShipmentCreationModal';
 import {
   boxLabel, boxOf, listOf, orderNo, orderWeightKg, outcomeAfterError, pickOffers, pickedBy, pooled, recheckOrder, type Outcome, type PickBy,
@@ -88,49 +88,22 @@ const HEADERS = {
 } as const;
 type Col = keyof typeof HEADERS;
 
-/** A header to compare, forgiving case, spaces, symbols and units: "Weight (kg)" is weight, "Order #" is order. */
-const norm = (h: string) => h.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z]/g, '');
-/** Which of the file's headers holds each column: the first usual name found, each header used once. */
-function columnsOf(headers: string[]): Partial<Record<Col, string>> {
-  const out: Partial<Record<Col, string>> = {};
-  const taken = new Set<string>();
-  for (const col of Object.keys(HEADERS) as Col[]) {
-    for (const name of HEADERS[col]) {
-      const h = headers.find((x) => !taken.has(x) && norm(x) === norm(name));
-      if (h) { out[col] = h; taken.add(h); break; }
-    }
-  }
-  return out;
-}
-/** Letters and digits only, lower case: "#SM-13448", "sm 13448" and "SM13448" all read as SM-13448; "Box-1" as Box 1. */
-const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** Which of the file's headers holds each column (lib/csv columnsOf: the first usual name found, each header once). */
+const colsOf = (headers: string[]): Partial<Record<Col, string>> => columnsOf(headers, HEADERS);
+/** Letters and digits only, lower case (lib/csv plainKey): "#SM-13448" reads as sm13448; "Box-1" as box1. */
+const plain = plainKey;
 const num = (s: string): number | null => {
   if (!s) return null;
   const n = Number(s.replace(/,/g, ''));
   return Number.isFinite(n) && n > 0 ? n : NaN;
 };
 
-/** dd/mm/yyyy, dd-mm-yyyy or yyyy-mm-dd to yyyy-mm-dd; null when it is not a date. */
-function isoDate(s: string): string | null {
-  const t = s.trim();
-  let y: number; let m: number; let d: number;
-  let hit = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
-  if (hit) { y = +hit[1]; m = +hit[2]; d = +hit[3]; } else {
-    hit = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(t);
-    if (!hit) return null;
-    d = +hit[1]; m = +hit[2]; y = +hit[3];
-  }
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
-  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-}
-
 /** A file read: its headers, the required columns it lacks (rows are then not read), and its rows. */
 interface ReadFile { headers: string[]; missing: string[]; rows: FileRow[] }
 
 function readFile(text: string): ReadFile {
   const headers = (parseCsv(text)[0] ?? []).map((h) => h.trim()).filter(Boolean);
-  const cols = columnsOf(headers);
+  const cols = colsOf(headers);
   const missing: string[] = [];
   if (!cols.orderNumber) missing.push(`the order number (named ${HEADERS.orderNumber.join(', ')})`);
   if (!cols.box && !(cols.weight && cols.length && cols.breadth && cols.height)) {
@@ -157,7 +130,7 @@ function readFile(text: string): ReadFile {
     const problems: string[] = [];
     if (!row.orderNumber) problems.push('no order number');
     if (rawDate) {
-      const iso = isoDate(rawDate);
+      const iso = sheetDate(rawDate);
       if (iso) row.invoiceDate = iso; else problems.push(`invoice date "${rawDate}" is not a date (use dd/mm/yyyy)`);
     }
     for (const [k, v] of [['weight', row.weightKg], ['length', row.length], ['breadth', row.breadth], ['height', row.height]] as const) {
