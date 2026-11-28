@@ -1085,22 +1085,27 @@ export const productsAPI = {
     return response.data?.data ?? response.data;
   },
   /** LAUNCH-0 L5: what a seller's own listing file (an Amazon report or any sheet) will become; nothing is written. */
-  previewListing: async (file: File, source?: string) => {
+  previewListing: async (file: File, source?: string, activate = false) => {
     const form = new FormData();
     form.append('file', file);
-    const response = await api.post(`/products/listing-import/preview${source ? `?source=${encodeURIComponent(source)}` : ''}`, form, {
+    const qs = new URLSearchParams();
+    if (source) qs.set('source', source);
+    if (activate) qs.set('activate', 'true');
+    const q = qs.toString();
+    const response = await api.post(`/products/listing-import/preview${q ? `?${q}` : ''}`, form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
     const body = response.data?.data ?? response.data;
     return body?.report ?? body;
   },
   /** LAUNCH-0 L5: the listing file written through the bulk sheet's writer (all or nothing, or partial). */
-  importListing: async (file: File, options: { source?: string; partial?: boolean } = {}) => {
+  importListing: async (file: File, options: { source?: string; partial?: boolean; activate?: boolean } = {}) => {
     const form = new FormData();
     form.append('file', file);
     const qs = new URLSearchParams();
     if (options.source) qs.set('source', options.source);
     if (options.partial) qs.set('mode', 'partial');
+    if (options.activate) qs.set('activate', 'true');
     const q = qs.toString();
     const response = await api.post(`/products/listing-import${q ? `?${q}` : ''}`, form, {
       headers: { 'Content-Type': 'multipart/form-data' },

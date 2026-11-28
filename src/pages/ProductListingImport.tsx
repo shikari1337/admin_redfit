@@ -20,6 +20,8 @@ interface Preview {
   unused: string[];
   rows: number;
   rows_with_a_name: number;
+  rows_without_a_price?: number;
+  price_problems?: { line: number; name?: string; problem: string }[];
   sample: { line: number; product: Record<string, string>; not_written: Record<string, string> }[];
 }
 interface Result {
@@ -46,6 +48,7 @@ const ProductListingImport: React.FC = () => {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [source, setSource] = useState<string>('');
   const [partial, setPartial] = useState(false);
+  const [activate, setActivate] = useState(false);
   const [busy, setBusy] = useState<'preview' | 'import' | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +58,7 @@ const ProductListingImport: React.FC = () => {
     setError(null);
     setResult(null);
     try {
-      const p: Preview = await productsAPI.previewListing(f, chosen || undefined);
+      const p: Preview = await productsAPI.previewListing(f, chosen || undefined, activate);
       setPreview(p);
       setSource(p.source);
     } catch (e) {
@@ -78,7 +81,7 @@ const ProductListingImport: React.FC = () => {
     setBusy('import');
     setError(null);
     try {
-      setResult(await productsAPI.importListing(file, { source, partial }));
+      setResult(await productsAPI.importListing(file, { source, partial, activate }));
     } catch (e: any) {
       const report = e?.response?.data?.details?.report;
       if (report) setResult(report);
@@ -145,6 +148,14 @@ const ProductListingImport: React.FC = () => {
             )}
           </div>
 
+          {(preview.rows_without_a_price ?? 0) > 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <p className="flex items-center gap-2 font-medium"><AlertTriangle className="h-4 w-4" />{preview.rows_without_a_price} products have no clear price and will be saved hidden from shoppers.</p>
+              <ul className="mt-1 list-inside list-disc">
+                {(preview.price_problems ?? []).slice(0, 8).map((p) => <li key={p.line}>Row {p.line}, {p.name}: {p.problem}</li>)}
+              </ul>
+            </div>
+          )}
           {preview.rows_with_a_name < preview.rows && (
             <p className="flex items-center gap-2 text-sm text-amber-800"><AlertTriangle className="h-4 w-4" />{preview.rows - preview.rows_with_a_name} rows have no product name and will be left out.</p>
           )}
@@ -171,10 +182,16 @@ const ProductListingImport: React.FC = () => {
           <p className="text-xs text-gray-500">Stock from the file is not saved here: set it in Inventory after the import. Picture links are kept as they are in the file.</p>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="flex items-center gap-2 text-sm text-gray-700">
-              <input type="checkbox" checked={partial} onChange={(e) => setPartial(e.target.checked)} />
-              Save the good rows even if some rows fail
-            </label>
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" checked={activate} onChange={(e) => setActivate(e.target.checked)} />
+                Show these products to shoppers now (otherwise they are saved hidden, to check first)
+              </label>
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" checked={partial} onChange={(e) => setPartial(e.target.checked)} />
+                Save the good rows even if some rows fail
+              </label>
+            </div>
             <Button onClick={() => void run()} disabled={busy !== null} className="bg-red-600 hover:bg-red-700">
               {busy === 'import' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
               Import {preview.rows_with_a_name} products
