@@ -160,10 +160,10 @@ const HOLDS: Hold[] = [
     hint: 'An earlier order is waiting after a failed delivery attempt (NDR). It lifts when that order is delivered, or a later prepaid order is.',
   },
   {
-    key: 'block_while_cod_open',
-    kind: 'bool',
+    key: 'block_while_cod_open_days',
+    kind: 'days',
     title: 'While a COD order is not delivered',
-    hint: 'An earlier cash on delivery order is placed, packed or on its way. It lifts when that order is delivered or cancelled.',
+    hint: 'An earlier cash on delivery order placed within this many days is placed, packed or on its way. It lifts when that order is delivered or cancelled. Older open orders do not count (stale tracking). 0 turns it off.',
   },
   {
     key: 'block_after_cancel_days',
