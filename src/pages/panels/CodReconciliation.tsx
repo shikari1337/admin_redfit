@@ -112,6 +112,8 @@ const LIST_CAP = 2000;
 
 const CodReconciliation: React.FC = () => {
   const [list, setList] = useState<Remittance[] | null>(null);
+  /** More payouts than LIST_CAP exist: the page says only the newest were read. */
+  const [listCapped, setListCapped] = useState(false);
   const [detail, setDetail] = useState<Remittance | null>(null);
   const [msg, setMsg] = useState(''); const [ok, setOk] = useState('');
   const [busy, setBusy] = useState(false);
@@ -150,12 +152,15 @@ const CodReconciliation: React.FC = () => {
   const loadList = async () => {
     try {
       const out: Remittance[] = [];
+      let capped = false;
       for (let offset = 0; ; offset += 200) {
         const page = payload<Remittance[]>(await api.get('/logistics/cod-remittances', { params: { limit: 200, offset } })) ?? [];
         out.push(...page);
-        if (page.length < 200 || out.length >= LIST_CAP) break;
+        if (page.length < 200) break;
+        if (out.length >= LIST_CAP) { capped = true; break; }
       }
       setList(out);
+      setListCapped(capped);
     } catch (e: any) {
       setList([]); setMsg(e?.response?.data?.message ?? e.message);
     }
@@ -561,7 +566,10 @@ const CodReconciliation: React.FC = () => {
 
       {/* LIST */}
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-gray-800">Payouts</h2>
+        <h2 className="text-sm font-semibold text-gray-800">
+          Payouts
+          {listCapped && <span className="ml-2 text-xs font-normal text-amber-700">Only the newest {LIST_CAP} payouts are listed.</span>}
+        </h2>
         <ExportMenu filename={only ? `cod-payouts-${only}` : 'cod-payouts'} columns={LIST_CSV} rows={shownList ?? []} disabled={!shownList?.length} />
       </div>
       <TableShell>
