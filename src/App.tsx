@@ -561,7 +561,8 @@ function App() {
             <Route path="failed-delivery" element={<Navigate to={GROWSHIP_FAILED_DELIVERY.opens} replace />} />
             <Route path="rto" element={<Navigate to="/panel/orders/rto" replace />} />
             <Route path="weight-disputes" element={<Navigate to="/panel/orders/weight-disputes" replace />} />
-            <Route path="cod-payouts" element={<Navigate to="/panel/orders/cod-recon" replace />} />
+            {/* GS-FEAT-1 F4: Growcord Ship's own COD payouts to the store, and the cash it still holds. */}
+            <Route path="cod-payouts" element={<Navigate to="/panel/orders/cod-recon?courier=growcord_ship" replace />} />
             <Route path="settings" element={<Navigate to="/settings/shipping" replace />} />
             <Route path="pickup-locations" element={<Navigate to="/warehouses" replace />} />
           </Route>

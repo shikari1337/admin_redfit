@@ -168,7 +168,7 @@ const GrowshipOverview: React.FC = () => {
           sub={charges ? `${charges.counted.toLocaleString('en-IN')} Growcord Ship parcel${charges.counted === 1 ? '' : 's'}${charges.unknown ? `, ${charges.unknown} with no charge recorded` : ''}. By period: Billing and charges.` : undefined}
         />
         {hasPerm('orders.read') && (
-          <Link to="/panel/orders/cod-recon" className="block">
+          <Link to="/growship/cod-payouts" className="block">
             <StatCard
               label="COD still with Growcord Ship"
               value={codPayers ? fmtMinor(gsOwed) : '...'}

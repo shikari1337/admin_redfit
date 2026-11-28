@@ -16,6 +16,8 @@ import {
 } from '../payments/data';
 import { DEFAULT_FROM, DEFAULT_TO, FailureNotice, RangeFields, useUrlFilters } from '../payments/common';
 import CodPayoutRecorder, { payerName } from './CodPayoutRecorder';
+import { providerLabel } from '../../components/shipments/shipmentFacts';
+import { plainKey } from '@/lib/csv';
 
 /**
  * COD remittance reconciliation (migration 064; PAY-0 §3 / §5 deductions, import and summary, lane
@@ -105,6 +107,9 @@ const LIST_CSV: CsvColumn<Remittance>[] = [
   { key: 'status', label: 'Status' },
 ];
 
+/** The most payouts the page lists. */
+const LIST_CAP = 2000;
+
 const CodReconciliation: React.FC = () => {
   const [list, setList] = useState<Remittance[] | null>(null);
   const [detail, setDetail] = useState<Remittance | null>(null);
@@ -114,7 +119,12 @@ const CodReconciliation: React.FC = () => {
   // summary (date range kept in the URL)
   const defaults = useMemo(() => ({ from: DEFAULT_FROM(), to: DEFAULT_TO() }), []);
   // `?remittance=<id>` opens that payout (the order page links here); `?record=1` opens the recorder.
-  const [range, setRange] = useUrlFilters(['from', 'to', 'remittance', 'record', 'order', 'payer'] as const, defaults);
+  const [range, setRange] = useUrlFilters(['from', 'to', 'remittance', 'record', 'order', 'payer', 'courier'] as const, defaults);
+  // `?courier=<payer key>` shows one courier's payouts and what it still holds (Growcord Ship's own COD payouts to the
+  // store open here as ?courier=growcord_ship, GS-FEAT-1 F4); the summary still covers every courier.
+  const only = (range.courier ?? '').trim();
+  const onlyName = only ? providerLabel(only) : '';
+  const isOnly = (name: string | null | undefined) => !only || plainKey(String(name ?? '')) === plainKey(only);
   const days = Math.round((Date.parse(`${range.to}T00:00:00Z`) - Date.parse(`${range.from}T00:00:00Z`)) / 86400000) + 1;
   const [summary, setSummary] = useState<CodSummary | null>(null);
   const [summaryFail, setSummaryFail] = useState<LoadFailure | null>(null);
@@ -136,9 +146,20 @@ const CodReconciliation: React.FC = () => {
   const [impProblems, setImpProblems] = useState<Array<{ row: string; field: string; problem: string }>>([]);
   const isExcel = !!impFile && /\.(xlsx|xls)$/i.test(impFile.name);
 
-  const loadList = () => api.get('/logistics/cod-remittances')
-    .then((r) => setList(payload<Remittance[]>(r) ?? []))
-    .catch((e) => { setList([]); setMsg(e?.response?.data?.message ?? e.message); });
+  /** Every payout, newest first, read 200 at a time (the route's most) up to LIST_CAP: one courier's view needs them all. */
+  const loadList = async () => {
+    try {
+      const out: Remittance[] = [];
+      for (let offset = 0; ; offset += 200) {
+        const page = payload<Remittance[]>(await api.get('/logistics/cod-remittances', { params: { limit: 200, offset } })) ?? [];
+        out.push(...page);
+        if (page.length < 200 || out.length >= LIST_CAP) break;
+      }
+      setList(out);
+    } catch (e: any) {
+      setList([]); setMsg(e?.response?.data?.message ?? e.message);
+    }
+  };
   useEffect(() => { loadList(); }, []);
 
   const loadPayers = useCallback(() => {
@@ -278,11 +299,14 @@ const CodReconciliation: React.FC = () => {
   const colCount = (showDeductions ? 9 : 5) + (showShip ? 1 : 0);
   const s = summary;
   const sc = s?.currency ?? 'INR';
+  // One courier's view (`?courier=`): its payouts and the parcels it still holds cash for; every courier otherwise.
+  const shownPayers = payers ? payers.filter((p) => isOnly(p.key) || isOnly(p.provider)) : payers;
+  const shownList = list ? list.filter((r) => isOnly(r.courier)) : list;
 
   return (
     <Page>
       <PageHeader
-        title="COD payouts"
+        title={only ? `COD payouts from ${onlyName}` : 'COD payouts'}
         icon={Banknote}
         description="The courier collects cash at the door and later pays you a lump sum, minus its charges. Record or import each payout, and every parcel is matched to its delivered order, flagging anything paid short, over, or with no matching order."
         actions={(
@@ -290,22 +314,32 @@ const CodReconciliation: React.FC = () => {
             <Link to={LINK.settlements} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-700 shadow-sm hover:bg-gray-50">Settlements</Link>
             <Link to={LINK.analytics} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 text-sm text-gray-700 shadow-sm hover:bg-gray-50"><LineChart className="h-4 w-4" />Payment analytics</Link>
             <Btn variant="outline" onClick={() => { setImporting((v) => !v); setCreating(false); setDetail(null); setMsg(''); setOk(''); }}><Upload className="h-4 w-4" />{importing ? 'Close import' : 'Import courier file'}</Btn>
-            <Btn variant={creating ? 'outline' : 'primary'} onClick={() => { setCreating(!creating); setImporting(false); setDetail(null); setMsg(''); setOk(''); }}><Plus className="h-4 w-4" />{creating ? 'Close' : 'Record COD payout'}</Btn>
+            <Btn variant={creating ? 'outline' : 'primary'} onClick={() => { setCreating(!creating, only || undefined); setImporting(false); setDetail(null); setMsg(''); setOk(''); if (only && !impCourier) setImpCourier(onlyName); }}><Plus className="h-4 w-4" />{creating ? 'Close' : 'Record COD payout'}</Btn>
           </>
         )}
       />
 
+      {only && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+          <span className="min-w-0 flex-1">
+            {onlyName} only: each payout it made to you (date, amount, parcels, UTR) and the cash on delivered parcels it has
+            not paid yet. Record a payout when it reaches your bank. The summary below covers every courier.
+          </span>
+          <button type="button" className="font-medium underline" onClick={() => setRange({ courier: '' })}>Show every courier</button>
+        </div>
+      )}
+
       {/* WHO STILL OWES: delivered COD parcels no payout names yet, by courier (the answer to "where do I enter it"). */}
       {payersFail ? (
         <FailureNotice failure={payersFail} what="The list of delivered COD parcels waiting for a payout is not on this server yet. Payouts can still be imported or recorded by hand." onRetry={loadPayers} />
-      ) : payers && payers.length > 0 ? (
+      ) : shownPayers && shownPayers.length > 0 ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
           <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-amber-900"><Truck className="h-4 w-4" aria-hidden />Waiting for a courier payout</p>
           <TableShell>
             <table className="w-full text-sm">
               <THead><Th>Paid out by</Th><Th num>Delivered COD parcels</Th><Th num>Cash the courier holds</Th><Th num>Their shipping charges</Th><Th> </Th></THead>
               <TBody>
-                {payers.map((p) => (
+                {shownPayers.map((p) => (
                   <Tr key={p.key}>
                     <Td className="font-medium">{payerName(p)}{p.provider === 'manual' && <span className="block text-[11px] font-normal text-gray-500">your own carrier</span>}</Td>
                     <Td num>{p.parcels}</Td>
@@ -318,8 +352,8 @@ const CodReconciliation: React.FC = () => {
             </table>
           </TableShell>
         </div>
-      ) : payers ? (
-        <p className="text-sm text-gray-500">No delivered COD parcel is waiting for a courier payout.</p>
+      ) : shownPayers ? (
+        <p className="text-sm text-gray-500">{only ? `No delivered COD parcel is waiting for a payout from ${onlyName}.` : 'No delivered COD parcel is waiting for a courier payout.'}</p>
       ) : null}
 
       {/* SUMMARY */}
@@ -528,7 +562,7 @@ const CodReconciliation: React.FC = () => {
       {/* LIST */}
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-gray-800">Payouts</h2>
-        <ExportMenu filename="cod-payouts" columns={LIST_CSV} rows={list ?? []} disabled={!list?.length} />
+        <ExportMenu filename={only ? `cod-payouts-${only}` : 'cod-payouts'} columns={LIST_CSV} rows={shownList ?? []} disabled={!shownList?.length} />
       </div>
       <TableShell>
         <table className="w-full text-sm">
@@ -536,11 +570,11 @@ const CodReconciliation: React.FC = () => {
             <Th>Courier / reference</Th><Th>Paid on</Th><Th num>Paid</Th><Th num>Matched</Th><Th num>Parcels</Th><Th num>Unmatched</Th><Th>Status</Th>
           </THead>
           <TBody>
-            {list == null ? (
+            {shownList == null ? (
               <EmptyRow colSpan={7}>Loading payouts…</EmptyRow>
-            ) : list.length === 0 ? (
-              <EmptyRow colSpan={7}><EmptyState title="No COD payouts yet" description="When a courier pays out the cash it collected, press Record COD payout (or import its report) to check it against your delivered COD orders." /></EmptyRow>
-            ) : list.map((r) => {
+            ) : shownList.length === 0 ? (
+              <EmptyRow colSpan={7}><EmptyState title={only ? `No COD payout from ${onlyName} recorded yet` : 'No COD payouts yet'} description="When a courier pays out the cash it collected, press Record COD payout (or import its report) to check it against your delivered COD orders." /></EmptyRow>
+            ) : shownList.map((r) => {
               const paid = minorOf(r, 'remitted_amount') ?? minorOf(r, 'net_remitted');
               const matched = minorOf(r, 'matched_amount');
               return (

@@ -181,7 +181,7 @@ export const GROWSHIP_TABS: MenuItem[] = [
  */
 export const GROWSHIP_MORE_GROUPS: MenuSubGroup[] = [
   { label: 'Money', items: [
-    { label: 'COD payouts', to: '/growship/cod-payouts', perm: 'orders.read', modules: ['shipping'], tip: 'Cash collected on delivery: what is still owed, and each payout.' },
+    { label: 'COD payouts', to: '/growship/cod-payouts', perm: 'orders.read', modules: ['shipping'], tip: 'Cash Growcord Ship collected on delivery: each payout it made to you, and what it still holds.' },
     { label: 'Weight disputes', to: '/growship/weight-disputes', perm: 'shipments.read', modules: ['shipping'], tip: 'Where the courier billed more than the parcel weighs.' },
   ] },
   { label: 'Tools', items: [
