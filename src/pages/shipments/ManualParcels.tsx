@@ -402,7 +402,7 @@ const ManualParcels: React.FC = () => {
 
       <SectionCard
         title="2. Tracking numbers from a file"
-        description="A CSV with the order or shipment number, the carrier, the tracking number and the tracking link. Check first: nothing is saved until you press Save."
+        description="A CSV with the order or shipment number, the carrier, the tracking number and the tracking link. Check first: nothing is saved until you press Save. The customer is not told the new tracking number: send it to them yourself if they need it."
         action={<Btn variant="outline" onClick={template}><Download /> Template</Btn>}
       >
         <Field label="CSV file">
