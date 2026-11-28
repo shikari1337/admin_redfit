@@ -203,24 +203,43 @@ const ManualParcels: React.FC = () => {
     return { stop: 'No parcel entered by hand has this number. A parcel booked with a courier is tracked by itself; an order with no parcel yet is shipped from the order page.' };
   };
 
-  /** Check every usable row: its parcel, and what it holds now. Writes nothing. */
+  /**
+   * Check every usable row: its parcel, and what it holds now. Writes nothing. Rows that name the same parcel are all
+   * stopped, each saying which lines clash (the file decides, never the order rows happen to be saved in).
+   */
   const check = async () => {
     setRunning('check');
+    const found: Record<number, RowPlan> = {};
     await pooled(rows.filter((r) => !r.problem), 3, async (row) => {
       setPlan(row.line, { checking: true, stop: undefined, result: undefined, replaces: undefined, shipment: undefined });
+      let plan: RowPlan;
       try {
         const hit = await findParcel(row.ref);
-        if ('stop' in hit) { setPlan(row.line, { checking: false, stop: hit.stop }); return; }
-        const now = shipmentAwb(hit.shipment);
-        if (now && now.trim().toLowerCase() === row.tracking.trim().toLowerCase()) {
-          setPlan(row.line, { checking: false, shipment: hit.shipment, stop: 'It already has this tracking number.' });
-          return;
+        if ('stop' in hit) plan = { checking: false, stop: hit.stop };
+        else {
+          const now = shipmentAwb(hit.shipment);
+          plan = now && now.trim().toLowerCase() === row.tracking.trim().toLowerCase()
+            ? { checking: false, shipment: hit.shipment, stop: 'It already has this tracking number.' }
+            : { checking: false, shipment: hit.shipment, replaces: now ?? undefined };
         }
-        setPlan(row.line, { checking: false, shipment: hit.shipment, replaces: now ?? undefined });
       } catch (e) {
-        setPlan(row.line, { checking: false, stop: `Could not be checked: ${errorText(e, 'no answer')}` });
+        plan = { checking: false, stop: `Could not be checked: ${errorText(e, 'no answer')}` };
       }
+      found[row.line] = plan;
+      setPlan(row.line, plan);
     });
+    const linesOf = new Map<string, number[]>();
+    for (const [line, p] of Object.entries(found)) {
+      const id = p.shipment?._id ? String(p.shipment._id) : '';
+      if (id) linesOf.set(id, [...(linesOf.get(id) ?? []), Number(line)]);
+    }
+    for (const lines of linesOf.values()) {
+      if (lines.length < 2) continue;
+      const sorted = [...lines].sort((a, b) => a - b);
+      for (const line of sorted) {
+        setPlan(line, { stop: `Lines ${sorted.join(', ')} name the same parcel: keep one of them in the file and check again.` });
+      }
+    }
     setRunning(null);
   };
 
@@ -240,6 +259,17 @@ const ManualParcels: React.FC = () => {
       const s = plans[row.line].shipment;
       setPlan(row.line, { sending: true });
       try {
+        // Read again just before writing: a tracking number entered since the check is never overwritten without Replace.
+        const fresh: any = await shipmentsAPI.getById(s._id);
+        const now = shipmentAwb(fresh?.data ?? fresh);
+        if (now && now.trim().toLowerCase() === row.tracking.trim().toLowerCase()) {
+          setPlan(row.line, { sending: false, result: { ok: true, text: `${numberOf(s)} already has this tracking number` } });
+          return;
+        }
+        if (now && now !== plans[row.line].replaces && !replace) {
+          setPlan(row.line, { sending: false, result: { ok: false, text: `Not saved: ${numberOf(s)} got tracking number ${now} since the check. Tick Replace and check again to change it.` } });
+          return;
+        }
         await shipmentsAPI.update(s._id, {
           awb: row.tracking,
           ...(row.carrier ? { courierName: row.carrier } : {}),
