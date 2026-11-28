@@ -3114,6 +3114,21 @@ const growcordShipOf = (g: any): GrowcordShipConnection | null => (g && typeof g
   }
   : null);
 
+/**
+ * One box of a parcel that travels as several boxes (GS-FEAT-1 F1): its weight packed (kg) and its sides (cm), or a
+ * box of the store's list (`packageBoxId`, whose sides and own weight the server takes).
+ */
+export interface ParcelBox { packageBoxId?: string; weight: number; length?: number; breadth?: number; height?: number }
+
+/** The boxes as the rates query takes them: the list as JSON text, in the booking's own field names. */
+export const boxesQuery = (boxes: ParcelBox[]): string => JSON.stringify(boxes.map((b) => ({
+  ...(b.packageBoxId ? { package_box_id: b.packageBoxId } : {}),
+  weight: b.weight,
+  ...(b.length ? { length: b.length } : {}),
+  ...(b.breadth ? { breadth: b.breadth } : {}),
+  ...(b.height ? { height: b.height } : {}),
+})));
+
 export const shippingAPI = {
   /** Which carriers are actually configured, and whose account is in effect. */
   getProviderStatus: async (): Promise<ShippingProviderStatus[]> => {
@@ -3272,7 +3287,7 @@ export const shippingAPI = {
   getCourierRates: async (
     orderId: string,
     warehouseId?: string,
-    options?: { weight?: number; length?: number; breadth?: number; height?: number },
+    options?: { weight?: number; length?: number; breadth?: number; height?: number; boxes?: ParcelBox[] },
     provider: 'shiprocket' | 'growcord_ship' = 'shiprocket'
   ) => {
     const params = new URLSearchParams({ orderId });
@@ -3288,6 +3303,8 @@ export const shippingAPI = {
     if (options?.length && options.length > 0) params.append('length', String(options.length));
     if (options?.breadth && options.breadth > 0) params.append('breadth', String(options.breadth));
     if (options?.height && options.height > 0) params.append('height', String(options.height));
+    // Two boxes or more are priced together (GS-FEAT-1 F1); one box stays the plain weight and sides.
+    if (options?.boxes && options.boxes.length > 1) params.append('boxes', boxesQuery(options.boxes));
     const response = await api.get(`/shipping/${provider}/rates?${params.toString()}`);
     return response.data;
   },
@@ -3295,7 +3312,7 @@ export const shippingAPI = {
     orderId: string,
     warehouseId?: string,
     serviceType?: 'express' | 'surface',
-    options?: { weight?: number; length?: number; breadth?: number; height?: number }
+    options?: { weight?: number; length?: number; breadth?: number; height?: number; boxes?: ParcelBox[] }
   ) => {
     const params = new URLSearchParams({ orderId });
     if (warehouseId) {
@@ -3311,6 +3328,7 @@ export const shippingAPI = {
     if (options?.length && options.length > 0) params.append('length', String(options.length));
     if (options?.breadth && options.breadth > 0) params.append('breadth', String(options.breadth));
     if (options?.height && options.height > 0) params.append('height', String(options.height));
+    if (options?.boxes && options.boxes.length > 1) params.append('boxes', boxesQuery(options.boxes));
     const response = await api.get(`/shipping/delhivery/rates?${params.toString()}`);
     return response.data;
   },
@@ -3377,6 +3395,8 @@ export const shipmentsAPI = {
     packageBoxId?: string;
     /** The parcel's e-way bill number (12 digits); none = the one the order holds (GS-FEAT-1 F3). */
     ewaybillNumber?: string;
+    /** Two to thirty boxes travelling as one parcel (GS-FEAT-1 F1); the single weight and sides are then not used. */
+    boxes?: ParcelBox[];
   }) => {
     // A server without one of these optional fields (before lanes GS-FIX-5 and GS-FEAT-1) refuses the whole request as
     // an unknown field, before anything is booked: the same booking is sent again without that field, as the board's
