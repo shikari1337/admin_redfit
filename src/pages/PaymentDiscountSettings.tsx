@@ -154,10 +154,10 @@ const HOLDS: Hold[] = [
     hint: 'An earlier order was returned to origin (refused or not received). COD comes back once a later prepaid order of theirs is delivered.',
   },
   {
-    key: 'block_after_failed_delivery',
-    kind: 'bool',
+    key: 'block_after_failed_delivery_days',
+    kind: 'days',
     title: 'While a delivery attempt has failed',
-    hint: 'An earlier order is waiting after a failed delivery attempt (NDR). It lifts when that order is delivered, or a later prepaid order is.',
+    hint: 'An earlier order placed within this many days is waiting after a failed delivery attempt (NDR). It lifts when that order is delivered, or a later prepaid order is. Older ones do not count (stale tracking). 0 turns it off.',
   },
   {
     key: 'block_while_cod_open_days',
@@ -169,7 +169,7 @@ const HOLDS: Hold[] = [
     key: 'block_after_cancel_days',
     kind: 'days',
     title: 'After a recent cancellation',
-    hint: 'An order placed within this many days was cancelled by the buyer or by staff. Unpaid online orders the system cancels do not count. 0 turns it off.',
+    hint: 'An order placed within this many days was cancelled by the buyer, or was a COD order your staff cancelled (fake order, no answer). Prepaid orders your staff cancelled and unpaid online orders the system cancels do not count. 0 turns it off.',
   },
   {
     key: 'block_after_failed_payment_days',
