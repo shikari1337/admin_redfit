@@ -3120,6 +3120,15 @@ const growcordShipOf = (g: any): GrowcordShipConnection | null => (g && typeof g
  */
 export interface ParcelBox { packageBoxId?: string; weight: number; length?: number; breadth?: number; height?: number }
 
+/**
+ * Several boxes go as one parcel only through Growcord Ship: the server refuses them on any other provider in these
+ * words (ship provider::refuse_boxes_on), so the window says the same before sending.
+ */
+export const BOXES_ONLY_GROWCORD_SHIP = 'Several boxes as one parcel are booked through Growcord Ship for now. With your own courier account, book each box as its own shipment.';
+
+/** What a person should know of cash on delivery on several boxes (the server's MPS rule, GS-FEAT-1 F1 review n4'). */
+export const BOXES_COD_NOTE = 'On cash on delivery, Delhivery collects the amount due for several boxes rounded to the nearest rupee (Rs 1249.50 is collected as Rs 1250).';
+
 /** The boxes as the rates query takes them: the list as JSON text, in the booking's own field names. */
 export const boxesQuery = (boxes: ParcelBox[]): string => JSON.stringify(boxes.map((b) => ({
   ...(b.packageBoxId ? { package_box_id: b.packageBoxId } : {}),
@@ -3303,8 +3312,9 @@ export const shippingAPI = {
     if (options?.length && options.length > 0) params.append('length', String(options.length));
     if (options?.breadth && options.breadth > 0) params.append('breadth', String(options.breadth));
     if (options?.height && options.height > 0) params.append('height', String(options.height));
-    // Two boxes or more are priced together (GS-FEAT-1 F1); one box stays the plain weight and sides.
-    if (options?.boxes && options.boxes.length > 1) params.append('boxes', boxesQuery(options.boxes));
+    // Two boxes or more are priced together (GS-FEAT-1 F1), on Growcord Ship only (any other provider refuses them);
+    // one box stays the plain weight and sides.
+    if (provider === 'growcord_ship' && options?.boxes && options.boxes.length > 1) params.append('boxes', boxesQuery(options.boxes));
     const response = await api.get(`/shipping/${provider}/rates?${params.toString()}`);
     return response.data;
   },
@@ -3312,7 +3322,7 @@ export const shippingAPI = {
     orderId: string,
     warehouseId?: string,
     serviceType?: 'express' | 'surface',
-    options?: { weight?: number; length?: number; breadth?: number; height?: number; boxes?: ParcelBox[] }
+    options?: { weight?: number; length?: number; breadth?: number; height?: number }
   ) => {
     const params = new URLSearchParams({ orderId });
     if (warehouseId) {
@@ -3328,7 +3338,6 @@ export const shippingAPI = {
     if (options?.length && options.length > 0) params.append('length', String(options.length));
     if (options?.breadth && options.breadth > 0) params.append('breadth', String(options.breadth));
     if (options?.height && options.height > 0) params.append('height', String(options.height));
-    if (options?.boxes && options.boxes.length > 1) params.append('boxes', boxesQuery(options.boxes));
     const response = await api.get(`/shipping/delhivery/rates?${params.toString()}`);
     return response.data;
   },

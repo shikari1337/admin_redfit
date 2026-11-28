@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Upload, Loader2, Check, X, FileDown, AlertTriangle, Minus } from 'lucide-react';
-import { api, shipmentsAPI, shippingAPI, warehousesAPI, packagesAPI, errorText, type ParcelBox } from '../../services/api';
+import { api, shipmentsAPI, shippingAPI, warehousesAPI, packagesAPI, errorText, BOXES_COD_NOTE, type ParcelBox } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { fmtRupees } from '@/lib/money';
 import { formatDate } from '../../utils/date';
@@ -516,7 +516,7 @@ const GrowshipBulk: React.FC = () => {
               <p className="mt-2 text-xs text-gray-600">
                 Each order goes as {boxCount} boxes of this box, priced and labelled together: its weight is shared evenly
                 across them and each box's own weight is added. A courier that takes one box per waybill is left out of the
-                prices and says so. For boxes of different sizes, use the order's own Create shipment.
+                prices and says so. For boxes of different sizes, use the order's own Create shipment. {BOXES_COD_NOTE}
               </p>
             )}
           </SectionCard>

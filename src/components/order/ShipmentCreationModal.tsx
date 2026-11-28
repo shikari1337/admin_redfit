@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FaTruck, FaRupeeSign, FaSpinner, FaPlane, FaBox, FaMoneyBillWave, FaClock, FaSync, FaGlobe, FaExclamationTriangle } from 'react-icons/fa';
 import Modal from './Modal';
-import api, { shippingAPI, packagesAPI, walletAPI, type ParcelBox } from '../../services/api';
+import api, { shippingAPI, packagesAPI, walletAPI, BOXES_COD_NOTE, BOXES_ONLY_GROWCORD_SHIP, type ParcelBox } from '../../services/api';
 import { boxLabel, itemUnitWeightKg, lineKeyOf } from '../../lib/bulkShip';
 import { toMoney } from '../../lib/v2/money';
 
@@ -508,8 +508,8 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
           length: parseFloat(length) || undefined,
           breadth: parseFloat(breadth) || undefined,
           height: parseFloat(height) || undefined,
-          // Several boxes are priced together (GS-FEAT-1 F1).
-          boxes: boxesOf(),
+          // Several boxes are priced together, on Growcord Ship only (GS-FEAT-1 F1).
+          boxes: provider === 'growcord_ship' ? boxesOf() : undefined,
         },
         provider
       );
@@ -578,7 +578,6 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
         length: parseFloat(length) || undefined,
         breadth: parseFloat(breadth) || undefined,
         height: parseFloat(height) || undefined,
-        boxes: boxesOf(),
       };
       const [expressResult, surfaceResult] = await Promise.allSettled([
         shippingAPI.getDelhiveryRates(orderId, warehouseIdStr, 'express', dims),
@@ -833,7 +832,8 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
       if (!(parseFloat(x.weight) > 0)) return `Enter the packed weight of box ${i + 2} (kg)`;
       if (!x.boxId && ![x.length, x.breadth, x.height].every((v) => parseFloat(v) > 0)) return `Pick box ${i + 2} from your boxes, or enter its three sides (cm)`;
     }
-    if (extraBoxes.length && selectedShippingProvider === 'manual') return 'Several boxes are booked with a courier; a parcel sent with your own carrier is entered as one';
+    // GS-FEAT-1 F1: several boxes go only through Growcord Ship, in the server's own words.
+    if (extraBoxes.length && selectedShippingProvider !== 'growcord_ship') return BOXES_ONLY_GROWCORD_SHIP;
     if (selectedShippingProvider === 'manual') {
       if (!manualTrackingId.trim() || !manualCarrierName.trim()) {
         return 'Enter the tracking ID (AWB) and the carrier name';
@@ -1021,7 +1021,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
             selectedCourierId: selectedShippingProvider === 'shiprocket' || selectedShippingProvider === 'growcord_ship' ? selectedCourierId : undefined,
             existingAwb: selectedShippingProvider === 'growcord_ship' && existingAwb.trim() ? existingAwb.trim() : undefined,
             ewaybillNumber: ewaybill.replace(/\s/g, '') || undefined,
-            boxes: selectedShippingProvider === 'manual' ? undefined : boxesOf(),
+            boxes: selectedShippingProvider === 'growcord_ship' ? boxesOf() : undefined,
             selectedDelhiveryType: selectedShippingProvider === 'delhivery' ? selectedDelhiveryType || null : undefined,
             weight: parseFloat(weight),
             length: parseFloat(length),
@@ -1410,9 +1410,13 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                 <div className="mt-5 space-y-3">
                   {extraBoxes.length > 0 && (
                     <p className="text-xs text-gray-600">
-                      This parcel goes as {extraBoxes.length + 1} boxes: the box above is box 1 and its weight is box 1's
-                      packed weight. Each box is priced and labelled; a courier that takes one box per waybill says so.
+                      This parcel goes as {extraBoxes.length + 1} boxes through Growcord Ship: the box above is box 1 and its
+                      weight is box 1's packed weight. Each box is priced and labelled; a courier that takes one box per waybill
+                      says so. {BOXES_COD_NOTE}
                     </p>
+                  )}
+                  {extraBoxes.length > 0 && selectedShippingProvider !== 'growcord_ship' && (
+                    <p role="alert" className="text-xs font-medium text-red-700">{BOXES_ONLY_GROWCORD_SHIP}</p>
                   )}
                   {extraBoxes.map((x, i) => (
                     <div key={i} className="rounded-lg border border-gray-200 p-3">
@@ -1453,7 +1457,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                       </div>
                     </div>
                   ))}
-                  {selectedShippingProvider !== 'manual' && extraBoxes.length < 29 && (
+                  {selectedShippingProvider === 'growcord_ship' && extraBoxes.length < 29 && (
                     <button
                       type="button"
                       onClick={() => {
