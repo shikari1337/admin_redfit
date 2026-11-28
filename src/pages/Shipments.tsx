@@ -391,7 +391,9 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
       const pk = res?.pickup ?? res?.data?.pickup ?? {};
       const when = pk.scheduledFor || pk.scheduledDate || pickupDate;
       const tokenBits = [pk.pickupId, pk.pickupToken].filter(Boolean).join(', ');
-      const before = pickupMove && res?.cancelled ? `${pickupCancelText(res.cancelled)}\n` : '';
+      // The store's move answers the courier's word on the old visit at its top (courierTold, courierMessage), so a
+      // courier that takes no cancellation says to call it.
+      const before = pickupMove ? `${pickupCancelText(res)}\n` : '';
       alert(before + (pk.source === 'carrier' || res?.meta?.alreadyScheduled
         ? `A pickup was already booked with the courier for ${when}${tokenBits ? ` (${tokenBits})` : ''}. Recorded on the shipment.`
         : `Pickup ${pickupMove ? 'moved to' : 'scheduled for'} ${when}${tokenBits ? ` (${tokenBits})` : ''}.`));
