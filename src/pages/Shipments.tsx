@@ -524,6 +524,8 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
       if ((selectedShippingProvider as string) === 'growcord_ship' && modalData?.existingAwb) {
         shipmentData.existingAwb = modalData.existingAwb;
       }
+      // GS-FEAT-1 F3: the e-way bill number typed for this parcel (none = the order's own).
+      if (modalData?.ewaybillNumber) shipmentData.ewaybillNumber = modalData.ewaybillNumber;
       if (selectedShippingProvider === 'delhivery' && modalData?.selectedDelhiveryType) {
         shipmentData.delhiveryServiceType = modalData.selectedDelhiveryType;
       }

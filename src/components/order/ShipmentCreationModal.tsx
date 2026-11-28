@@ -155,6 +155,8 @@ interface ShipmentCreationModalProps {
     selectedCourierId?: number | string | null;
     /** Growcord Ship: a waybill its courier already issued for this order, taken over instead of a new booking. */
     existingAwb?: string;
+    /** The parcel's e-way bill number (12 digits), when typed; none = the one the order holds. */
+    ewaybillNumber?: string;
     selectedDelhiveryType?: 'express' | 'surface' | null;
     weight?: number;
     length?: number;
@@ -344,6 +346,8 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
   const [selectedCourierId, setSelectedCourierId] = useState<number | string | null>(null);
   /** Owner 26 Nov 2026 ("can't i sync by awb no"): a waybill the courier already issued on Growcord Ship's account. */
   const [existingAwb, setExistingAwb] = useState('');
+  /** GS-FEAT-1 F3: the e-way bill number a parcel worth the e-way bill limit or more needs before booking. */
+  const [ewaybill, setEwaybill] = useState('');
   // What the store paid its own carrier for a manual parcel (owner, 23 Nov 2026: "in manual always ask shipping
   // charges"). Kept here and handed over with the submit, so both callers send it without new props.
   const [manualCharge, setManualCharge] = useState('');
@@ -741,6 +745,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
 
   const handleClose = () => {
     setExistingAwb('');
+    setEwaybill('');
     onManualTrackingIdChange('');
     onManualCarrierNameChange('');
     onManualTrackingUrlChange('');
@@ -798,6 +803,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
     if (!length || parseFloat(length) <= 0) return 'Please enter package length (cm)';
     if (!breadth || parseFloat(breadth) <= 0) return 'Please enter package breadth (cm)';
     if (!height || parseFloat(height) <= 0) return 'Please enter package height (cm)';
+    if (ewaybill.trim() && !/^\d{12}$/.test(ewaybill.replace(/\s/g, ''))) return 'An e-way bill number has 12 digits';
     if (selectedShippingProvider === 'manual') {
       if (!manualTrackingId.trim() || !manualCarrierName.trim()) {
         return 'Enter the tracking ID (AWB) and the carrier name';
@@ -984,6 +990,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
           onSubmit({
             selectedCourierId: selectedShippingProvider === 'shiprocket' || selectedShippingProvider === 'growcord_ship' ? selectedCourierId : undefined,
             existingAwb: selectedShippingProvider === 'growcord_ship' && existingAwb.trim() ? existingAwb.trim() : undefined,
+            ewaybillNumber: ewaybill.replace(/\s/g, '') || undefined,
             selectedDelhiveryType: selectedShippingProvider === 'delhivery' ? selectedDelhiveryType || null : undefined,
             weight: parseFloat(weight),
             length: parseFloat(length),
@@ -1405,6 +1412,27 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                       : 'No shipping provider is switched on for this warehouse'}
                   </p>
                 </div>
+              </div>
+
+              {/* GS-FEAT-1 F3: the e-way bill number. The booking itself says when the parcel's value needs one (the
+                  limit is the server's, from the statutory rules), so the field is offered on every parcel. */}
+              <div className="border-2 border-gray-200 rounded-xl p-5 bg-white shadow-sm">
+                <label className="block text-sm font-semibold text-gray-900 mb-2" htmlFor="ship-ewaybill">E-way bill number</label>
+                <input
+                  id="ship-ewaybill"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={14}
+                  value={ewaybill}
+                  onChange={(e) => setEwaybill(e.target.value.replace(/[^0-9\s]/g, ''))}
+                  placeholder="12 digits"
+                  className={`w-full px-4 py-3 text-sm border-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${ewaybill.trim() && !/^\d{12}$/.test(ewaybill.replace(/\s/g, '')) ? 'border-red-300 bg-red-50' : 'border-gray-300'}`}
+                />
+                <p className="text-[11px] text-gray-500 mt-1">
+                  A parcel worth the e-way bill limit or more needs one before it can be booked; the booking says so if it is
+                  missing. Leave it empty to use the number already on the order. It goes to the courier where the courier
+                  takes it, and on Growcord Ship's label.
+                </p>
               </div>
 
               {/* ══ CUSTOMS — only for a destination outside India ═════════ */}

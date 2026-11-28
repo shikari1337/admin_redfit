@@ -3375,21 +3375,29 @@ export const shipmentsAPI = {
     existingAwb?: string;
     /** The box picked for the parcel (the store's box list); kept on the shipment. */
     packageBoxId?: string;
+    /** The parcel's e-way bill number (12 digits); none = the one the order holds (GS-FEAT-1 F3). */
+    ewaybillNumber?: string;
   }) => {
-    try {
-      const response = await api.post('/shipments', data);
-      return response.data;
-    } catch (e: any) {
-      // A server without the box field (before lane GS-FIX-5) refuses the whole request as an unknown field, before
-      // anything is booked: the same booking is sent once more without the box, as the board's search falls back.
-      const d = e?.response?.data;
-      const field = String(d?.details?.field ?? '');
-      if (data.packageBoxId && e?.response?.status === 400 && d?.code === 'resource.unknown_field' && field.endsWith('package_box_id')) {
-        const { packageBoxId: _box, ...rest } = data;
-        const response = await api.post('/shipments', rest);
+    // A server without one of these optional fields (before lanes GS-FIX-5 and GS-FEAT-1) refuses the whole request as
+    // an unknown field, before anything is booked: the same booking is sent again without that field, as the board's
+    // search falls back. Nothing else is ever left out (several boxes, for one, are never dropped).
+    const optional: Record<string, 'packageBoxId' | 'ewaybillNumber'> = { package_box_id: 'packageBoxId', ewaybill_number: 'ewaybillNumber' };
+    let body: typeof data = data;
+    for (let tries = 0; ; tries += 1) {
+      try {
+        const response = await api.post('/shipments', body);
         return response.data;
+      } catch (e: any) {
+        const d = e?.response?.data;
+        const field = String(d?.details?.field ?? '').split('.').pop() ?? '';
+        const key = optional[field];
+        if (tries < 2 && key && body[key] && e?.response?.status === 400 && d?.code === 'resource.unknown_field') {
+          const { [key]: _gone, ...rest } = body;
+          body = rest as typeof data;
+          continue;
+        }
+        throw e;
       }
-      throw e;
     }
   },
   /**
