@@ -177,6 +177,25 @@ export interface GsWalletLeg {
   created_at?: string | null;
 }
 
+/** A pickup visit on Growcord Ship (`PickupOwnerView`): one courier at one address on one day. */
+export interface GsPickup {
+  id: string;
+  location_id?: string | null;
+  courier_id?: string | null;
+  pickup_date?: string | null;
+  slot?: string | null;
+  courier_pickup_token?: string | null;
+  courier_reference?: string | null;
+  expected_pieces?: number | null;
+  picked_pieces?: number | null;
+  status?: string | null;
+  missed_count?: number | null;
+  /** What the courier said, in plain words. */
+  connector_answer?: unknown;
+  notes?: string | null;
+  created_at?: string | null;
+}
+
 /** A bulk sheet run or a past job (`BulkRunOwnerView`, `BulkJobOwnerView`). */
 export interface GsBulkRun {
   job_id?: string | null;
@@ -283,6 +302,20 @@ export const growshipAPI = {
 
   /** One sheet run with its rows. */
   bulkJob: (id: string): Promise<GsBulkRun> => v2call<GsBulkRun>('GET', `${SHIP}/bulk/${seg(id)}`),
+
+  /** The pickup visits asked on Growcord Ship, between two days (YYYY-MM-DD) and of one status when given. */
+  pickups: async (f: { from?: string; to?: string; status?: string } = {}): Promise<GsPickup[]> => {
+    const d = await v2call<any>('GET', `${SHIP}/pickups`, { params: f });
+    return Array.isArray(d) ? d : Array.isArray(d?.items) ? d.items : [];
+  },
+  /**
+   * Cancels a pickup visit with the reason (GS-FEAT-1 F2): its parcels leave it, and the courier is told where its
+   * system takes it (`courier_told`: api, phone or not_needed, with `courier_message`).
+   */
+  cancelPickup: (id: string, reason: string): Promise<any> => v2call('POST', `${SHIP}/pickups/${seg(id)}/cancel`, { data: { reason } }),
+  /** Moves a pickup visit to another day or slot: the visit cancelled and a new one asked in one step. */
+  movePickup: (id: string, b: { pickup_date: string; slot?: string; notes?: string; reason?: string }): Promise<any> =>
+    v2call('POST', `${SHIP}/pickups/${seg(id)}/move`, { data: b }),
 };
 
 /**

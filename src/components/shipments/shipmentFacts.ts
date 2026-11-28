@@ -118,6 +118,24 @@ export function chargeEditable(s: any): boolean {
   return providerOf(s) === 'manual' || !c || c.basis === 'entered';
 }
 
+/**
+ * A pickup the store may cancel or move (GS-FEAT-1 F2): one is booked for a carrier parcel the courier has not picked
+ * up yet. The one rule for the board's row and the shipment drawer.
+ */
+export function pickupChangeable(s: any): boolean {
+  return providerOf(s) !== 'manual' && !!(s?.pickup?.scheduledDate || s?.pickup?.pickupId)
+    && ['pending', 'pickup_scheduled'].includes(String(s?.status || ''));
+}
+
+/** What a pickup cancel answered, in words: the courier's own when it gave any, else whether it was told. */
+export function pickupCancelText(res: any): string {
+  const told = String(res?.courierTold ?? res?.courier_told ?? '');
+  const said = String(res?.courierMessage ?? res?.courier_message ?? '').trim();
+  if (said) return said;
+  if (told === 'phone') return 'Pickup cancelled here. Call the courier to cancel the visit: its system takes no cancellation.';
+  return 'Pickup cancelled.';
+}
+
 /** A parcel the carrier has documents for: a booked (not manual) parcel with an AWB, still on its way. */
 export function hasCarrierDocuments(s: any): boolean {
   return providerOf(s) !== 'manual' && !!shipmentAwb(s) && !isTerminal(s?.status);

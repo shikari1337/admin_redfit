@@ -32,6 +32,8 @@ interface PickupModalProps {
   onTimeSlotChange: (slot: string) => void;
   onNotesChange: (notes: string) => void;
   isSubmitting: boolean;
+  /** GS-FEAT-1 F2: the window moves a booked pickup (the old visit is cancelled and this one asked in one step). */
+  isMove?: boolean;
 }
 
 const PickupModal: React.FC<PickupModalProps> = ({
@@ -47,12 +49,18 @@ const PickupModal: React.FC<PickupModalProps> = ({
   onTimeSlotChange,
   onNotesChange,
   isSubmitting,
+  isMove = false,
 }) => {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>{isBulk ? 'Schedule Bulk Pickup' : 'Schedule Pickup'}</DialogTitle>
+          <DialogTitle>{isMove ? 'Move Pickup' : isBulk ? 'Schedule Bulk Pickup' : 'Schedule Pickup'}</DialogTitle>
+          {isMove && (
+            <p className="text-sm text-muted-foreground mt-2">
+              The pickup booked now is cancelled with the courier and a new one is asked for the day below, in one step.
+            </p>
+          )}
           {isBulk && (
             <p className="text-sm text-muted-foreground mt-2">
               Scheduling pickup for <strong>{shipmentCount}</strong> shipment(s)
@@ -115,7 +123,7 @@ const PickupModal: React.FC<PickupModalProps> = ({
             disabled={isSubmitting || !pickupDate || !pickupTimeSlot}
             className="bg-red-600 hover:bg-red-700 text-white"
           >
-            {isSubmitting ? 'Scheduling...' : isBulk ? `Schedule Pickup (${shipmentCount})` : 'Schedule Pickup'}
+            {isSubmitting ? (isMove ? 'Moving...' : 'Scheduling...') : isMove ? 'Move Pickup' : isBulk ? `Schedule Pickup (${shipmentCount})` : 'Schedule Pickup'}
           </Button>
         </DialogFooter>
       </DialogContent>

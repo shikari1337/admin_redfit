@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, ClipboardList, Download, FileText, Eye } from 'lucide-react';
+import { Calendar, CalendarClock, ClipboardList, Download, FileText, Eye } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -31,7 +31,7 @@ import { fmtRupees } from '@/lib/money';
 import { formatDate, formatPickupWhen } from '../../utils/date';
 import {
   type NdrAction, chargeBasisText, chargeLine, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
-  ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, nextStatuses, nextStep, providerLabel, providerOf,
+  ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
   shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentTags,
 } from './shipmentFacts';
 import { NdrActionButtons } from './NdrActions';
@@ -88,6 +88,8 @@ interface ShipmentTableProps {
    */
   onNdrAction?: (shipment: Shipment, action: NdrAction) => void;
   onViewDetails?: (shipmentId: string) => void;
+  /** GS-FEAT-1 F2: move or cancel the pickup booked for a parcel the courier has not picked up (pickupChangeable). */
+  onChangePickup?: (shipment: Shipment, how: 'move' | 'cancel') => void;
   /** The store's carrier names by code (GET /shipping/providers); a code not in it is spelled out. */
   providerNames?: Record<string, string>;
   /**
@@ -111,6 +113,7 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
   onDownloadPickupReceipt,
   onNdrAction,
   onViewDetails,
+  onChangePickup,
   providerNames,
   notBooked,
 }) => {
@@ -366,6 +369,19 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                         >
                           <Calendar className="h-4 w-4" />
                         </Button>
+                      )}
+                      {onChangePickup && pickupChangeable(shipment) && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="text-green-700 hover:bg-green-50" title="Move or cancel the pickup">
+                              <CalendarClock className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => onChangePickup(shipment, 'move')}>Move the pickup to another day</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onChangePickup(shipment, 'cancel')}>Cancel the pickup</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       )}
                       {/* Label and manifest: a booked parcel with an AWB, still on its way (a manual parcel's label is its carrier's). */}
                       {docs && onDownloadLabel && (

@@ -19,7 +19,7 @@ import ShipmentTimeline from './ShipmentTimeline';
 import {
   chargeBasisText, chargeEditable, chargeHistory, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
   ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, ndrPhoneOf, needsNdrAnswer, nextStep, providerLabel, providerOf,
-  shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentTags,
+  pickupCancelText, pickupChangeable, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentTags,
 } from './shipmentFacts';
 import { NdrActionButtons, NdrActionDialog, type NdrTarget } from './NdrActions';
 import PickupModal from './PickupModal';
@@ -83,6 +83,8 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
   // The parcel's own actions, as the shipments board has them (owner 26 Nov 2026: "make sure we can schedule
   // pickup, download labels and manifest from here also"): the same calls and the same pickup dialog.
   const [pickupOpen, setPickupOpen] = useState(false);
+  // GS-FEAT-1 F2: the pickup window books a new pickup, or moves the one booked (a cancel and a new request at once).
+  const [pickupMove, setPickupMove] = useState(false);
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTimeSlot, setPickupTimeSlot] = useState('');
   const [pickupNotes, setPickupNotes] = useState('');
@@ -134,6 +136,7 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
   const canPickup = !!shipment && !manual && shipment.status === 'pending' && !shipment.pickup?.scheduledDate;
   const canManifest = docs && ['pending', 'pickup_scheduled'].includes(shipment?.status);
   const canReceipt = !!shipment?.pickup?.pickupId && !isTerminal(shipment?.status) && !manual;
+  const canChangePickup = !!shipment && pickupChangeable(shipment);
 
   /** One document download; its refusal shows here in words. */
   const fetchDoc = async (key: string, run: () => Promise<unknown>, fallback: string) => {
@@ -146,22 +149,39 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
     if (!pickupDate) { setDocError('Choose the pickup date.'); return; }
     setBusyDoc('pickup'); setDocError(null); setDocNote(null);
     try {
-      const res: any = await shipmentsAPI.schedulePickup(shipmentId, {
-        scheduledDate: pickupDate,
-        pickupTimeSlot: pickupTimeSlot || undefined,
-        notes: pickupNotes || undefined,
-      });
+      const asked = { scheduledDate: pickupDate, pickupTimeSlot: pickupTimeSlot || undefined, notes: pickupNotes || undefined };
+      const res: any = pickupMove ? await shipmentsAPI.movePickup(shipmentId, asked) : await shipmentsAPI.schedulePickup(shipmentId, asked);
       const pk = res?.pickup ?? res?.data?.pickup ?? {};
       const when = pk.scheduledFor || pk.scheduledDate || pickupDate;
       const tokenBits = [pk.pickupId, pk.pickupToken].filter(Boolean).join(', ');
-      setDocNote(pk.source === 'carrier' || res?.meta?.alreadyScheduled
+      const before = pickupMove && res?.cancelled ? `${pickupCancelText(res.cancelled)} ` : '';
+      setDocNote(`${before}${pk.source === 'carrier' || res?.meta?.alreadyScheduled
         ? `A pickup was already booked with the courier for ${when}${tokenBits ? ` (${tokenBits})` : ''}. Recorded on the shipment.`
-        : `Pickup scheduled for ${when}${tokenBits ? ` (${tokenBits})` : ''}.`);
-      setPickupOpen(false); setPickupDate(''); setPickupTimeSlot(''); setPickupNotes('');
+        : `Pickup ${pickupMove ? 'moved to' : 'scheduled for'} ${when}${tokenBits ? ` (${tokenBits})` : ''}.`}`);
+      setPickupOpen(false); setPickupMove(false); setPickupDate(''); setPickupTimeSlot(''); setPickupNotes('');
       load(shipmentId);
       onChanged?.();
     } catch (e: any) {
       setDocError(errorText(e, 'The pickup could not be scheduled.'));
+    } finally {
+      setBusyDoc(null);
+    }
+  };
+
+  /** Cancels the booked pickup with the reason asked for; the courier's words (or that it must be called) show here. */
+  const cancelPickup = async () => {
+    if (!shipmentId) return;
+    const reason = window.prompt('Cancel this pickup. Why? (kept in the parcel\'s history)');
+    if (reason === null) return;
+    if (reason.trim().length < 3) { setDocError('Say why the pickup is cancelled, in a few words.'); return; }
+    setBusyDoc('pickupCancel'); setDocError(null); setDocNote(null);
+    try {
+      const res: any = await shipmentsAPI.cancelPickup(shipmentId, reason.trim());
+      setDocNote(pickupCancelText(res));
+      load(shipmentId);
+      onChanged?.();
+    } catch (e: any) {
+      setDocError(errorText(e, 'The pickup could not be cancelled.'));
     } finally {
       setBusyDoc(null);
     }
@@ -220,13 +240,23 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
               <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Next: {step}</p>
             )}
 
-            {(canPickup || docs || canReceipt) && (
+            {(canPickup || docs || canReceipt || canChangePickup) && (
               <div className="space-y-2">
                 <div className="flex flex-wrap gap-2">
                   {canPickup && (
-                    <Button size="sm" onClick={() => { setDocError(null); setPickupOpen(true); }} disabled={!!busyDoc}>
+                    <Button size="sm" onClick={() => { setDocError(null); setPickupMove(false); setPickupOpen(true); }} disabled={!!busyDoc}>
                       Schedule pickup
                     </Button>
+                  )}
+                  {canChangePickup && (
+                    <>
+                      <Button size="sm" variant="outline" onClick={() => { setDocError(null); setPickupMove(true); setPickupOpen(true); }} disabled={!!busyDoc}>
+                        Move pickup
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={cancelPickup} disabled={!!busyDoc}>
+                        {busyDoc === 'pickupCancel' ? 'Cancelling...' : 'Cancel pickup'}
+                      </Button>
+                    </>
                   )}
                   {docs && (
                     <>
@@ -507,7 +537,7 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
         <PickupModal
           isOpen={pickupOpen}
           isBulk={false}
-          onClose={() => { setPickupOpen(false); setPickupDate(''); setPickupTimeSlot(''); setPickupNotes(''); }}
+          onClose={() => { setPickupOpen(false); setPickupMove(false); setPickupDate(''); setPickupTimeSlot(''); setPickupNotes(''); }}
           onSubmit={submitPickup}
           pickupDate={pickupDate}
           pickupTimeSlot={pickupTimeSlot}
@@ -516,6 +546,7 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
           onTimeSlotChange={setPickupTimeSlot}
           onNotesChange={setPickupNotes}
           isSubmitting={busyDoc === 'pickup'}
+          isMove={pickupMove}
         />
       </SheetContent>
     </Sheet>

@@ -61,6 +61,7 @@ const GrowshipBulk = lazyRetry(() => import('./pages/growship/Bulk'));
 const GrowshipWallet = lazyRetry(() => import('./pages/growship/Wallet'));
 const GrowshipBilling = lazyRetry(() => import('./pages/growship/Billing'));
 const GrowshipRates = lazyRetry(() => import('./pages/growship/Rates'));
+const GrowshipPickups = lazyRetry(() => import('./pages/growship/Pickups'));
 const Users = lazyRetry(() => import('./pages/Users'));
 const UserDetail = lazyRetry(() => import('./pages/UserDetail'));
 const Customers = lazyRetry(() => import('./pages/Customers'));
@@ -558,6 +559,7 @@ function App() {
             <Route path="wallet" element={<GrowshipWallet />} />
             <Route path="billing" element={<GrowshipBilling />} />
             <Route path="rates" element={<GrowshipRates />} />
+            <Route path="pickups" element={<GrowshipPickups />} />
             <Route path="failed-delivery" element={<Navigate to={GROWSHIP_FAILED_DELIVERY.opens} replace />} />
             <Route path="rto" element={<Navigate to="/panel/orders/rto" replace />} />
             <Route path="weight-disputes" element={<Navigate to="/panel/orders/weight-disputes" replace />} />

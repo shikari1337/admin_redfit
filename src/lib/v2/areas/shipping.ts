@@ -348,6 +348,11 @@ export const SHIPPING_ROUTES: V2Route[] = [
   { m: 'POST', from: '/shipments/:id/ndr-change-address', row: 'ship SHIP-NDR', to: '/api/v2/ship/shipments/{id}/ndr/address', bs: {'address':{'city':'s','landmark':'s','line1':'s','line2':'s','name':'s','pincode':'s','state':'s'}} },
   { m: 'POST', from: '/shipments/:id/ndr-reschedule', row: 'ship SHIP-NDR', to: '/api/v2/ship/shipments/{id}/ndr/reschedule', bs: {'date':'s','remarks':'s'} },
   { m: 'POST', from: '/shipments/:id/schedule-pickup', row: 'ship routes/shipments.ts', to: '/api/v2/ship/shipments/{id}/pickup', bs: {'notes':'s','pickup_time_slot':'s','scheduled_date':'s'}, reply: pickupReply }, // PickupOneView → {pickup, meta}
+  // GS-FEAT-1 F2 (.runs/GS-AUDIT/feat-api.md): cancel a booked pickup with the reason, or move it to another day or slot
+  // (a cancel and a new request in one step). The cancel answers {cancelled, courierTold, courierMessage, pickupId,
+  // shipment}; the move the schedule answer with `cancelled` beside it.
+  { m: 'POST', from: '/shipments/:id/pickup-cancel', row: 'ship GS-FEAT-1 F2', to: '/api/v2/ship/shipments/{id}/pickup/cancel', bs: {'reason':'s'} },
+  { m: 'POST', from: '/shipments/:id/pickup-move', row: 'ship GS-FEAT-1 F2', to: '/api/v2/ship/shipments/{id}/pickup/move', bs: {'notes':'s','pickup_time_slot':'s','reason':'s','scheduled_date':'s'}, reply: pickupReply },
   { m: 'PUT', from: '/shipments/:id/status', row: 'ship routes/shipments.ts', method: 'POST', to: '/api/v2/ship/shipments/{id}/status', bs: {'notes':'s','status':'s','tracking_number':'s'} },
   { m: 'POST', from: '/shipments/:id/cod-rebook', row: 'ship COD-SENT-1', to: '/api/v2/ship/shipments/{id}/cod-rebook', bs: {'note':'s'} }, // CodRebookView (ship views/store.rs)
   { m: 'POST', from: '/shipments/attach-awb', row: 'ship routes/shipments.ts', to: '/api/v2/ship/shipments/attach-awb', bs: {'awb':'s','order_id':'s','provider':'s'} },

@@ -16,7 +16,7 @@ import ShipmentCreationModal, { type ShipProviderId } from '../components/order/
 import OrderBulkBar from '../components/order/OrderBulkBar';
 import PrintLabelsDialog from '../components/shipments/PrintLabelsDialog';
 import { getStatusLabel } from '../components/order/StatusBadge';
-import { isTerminal, providerLabel, providerOf, shipmentAwb, shipmentMatches } from '../components/shipments/shipmentFacts';
+import { isTerminal, pickupCancelText, providerLabel, providerOf, shipmentAwb, shipmentMatches } from '../components/shipments/shipmentFacts';
 import { fmtRupees } from '@/lib/money';
 import { NOT_TAKEN_TEXT, notTakenBookings, notTakenMatcher, type GsConsignment } from '@/lib/v2/growship';
 
@@ -69,6 +69,8 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   const [pickupTimeSlot, setPickupTimeSlot] = useState('');
   const [pickupNotes, setPickupNotes] = useState('');
   const [schedulingPickup, setSchedulingPickup] = useState(false);
+  // GS-FEAT-1 F2: the single pickup window moves the booked pickup instead of booking one.
+  const [pickupMove, setPickupMove] = useState(false);
   const [schedulingBulkPickup, setSchedulingBulkPickup] = useState(false);
   const [fetchingStatus, setFetchingStatus] = useState(false);
   const [showReconcileModal, setShowReconcileModal] = useState(false);
@@ -348,7 +350,28 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
 
   const handleSchedulePickup = async (shipment: any) => {
     setSelectedShipment(shipment);
+    setPickupMove(false);
     setShowPickupModal(true);
+  };
+
+  /** Move the booked pickup (the pickup window, in move mode) or cancel it with a reason (GS-FEAT-1 F2). */
+  const handleChangePickup = async (shipment: any, how: 'move' | 'cancel') => {
+    if (how === 'move') {
+      setSelectedShipment(shipment);
+      setPickupMove(true);
+      setShowPickupModal(true);
+      return;
+    }
+    const reason = prompt(`Cancel the pickup of ${shipment.shipmentNumber ?? 'this shipment'}. Why? (kept in its history)`);
+    if (reason === null) return;
+    if (reason.trim().length < 3) { alert('Say why the pickup is cancelled, in a few words.'); return; }
+    try {
+      const res: any = await shipmentsAPI.cancelPickup(shipment._id, reason.trim());
+      alert(pickupCancelText(res));
+      fetchShipments();
+    } catch (error: any) {
+      alert(`Not cancelled: ${errorText(error, 'the pickup could not be cancelled.')}`);
+    }
   };
 
   const handleSubmitPickup = async () => {
@@ -359,20 +382,21 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
 
     setSchedulingPickup(true);
     try {
-      const res: any = await shipmentsAPI.schedulePickup(selectedShipment._id, {
-        scheduledDate: pickupDate,
-        pickupTimeSlot: pickupTimeSlot || undefined,
-        notes: pickupNotes || undefined,
-      });
+      const asked = { scheduledDate: pickupDate, pickupTimeSlot: pickupTimeSlot || undefined, notes: pickupNotes || undefined };
+      const res: any = pickupMove
+        ? await shipmentsAPI.movePickup(selectedShipment._id, asked)
+        : await shipmentsAPI.schedulePickup(selectedShipment._id, asked);
       // The api client unwraps {success,data} → data; `message`/`meta` may be
       // siblings (dropped) or present — read the shipment's own pickup record.
       const pk = res?.pickup ?? res?.data?.pickup ?? {};
       const when = pk.scheduledFor || pk.scheduledDate || pickupDate;
       const tokenBits = [pk.pickupId, pk.pickupToken].filter(Boolean).join(', ');
-      alert(pk.source === 'carrier' || res?.meta?.alreadyScheduled
+      const before = pickupMove && res?.cancelled ? `${pickupCancelText(res.cancelled)}\n` : '';
+      alert(before + (pk.source === 'carrier' || res?.meta?.alreadyScheduled
         ? `A pickup was already booked with the courier for ${when}${tokenBits ? ` (${tokenBits})` : ''}. Recorded on the shipment.`
-        : `Pickup scheduled for ${when}${tokenBits ? ` (${tokenBits})` : ''}.`);
+        : `Pickup ${pickupMove ? 'moved to' : 'scheduled for'} ${when}${tokenBits ? ` (${tokenBits})` : ''}.`));
       setShowPickupModal(false);
+      setPickupMove(false);
       setPickupDate('');
       setPickupTimeSlot('');
       setPickupNotes('');
@@ -885,6 +909,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
               }
             }}
             onNdrAction={(shipment, action) => setNdrTarget({ shipment, action })}
+            onChangePickup={handleChangePickup}
             onViewDetails={setDetailShipmentId}
             notBooked={notBooked}
           />
@@ -978,7 +1003,9 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           setPickupTimeSlot('');
           setPickupNotes('');
           setSelectedShipment(null);
+          setPickupMove(false);
         }}
+        isMove={pickupMove}
         onSubmit={handleSubmitPickup}
         pickupDate={pickupDate}
         pickupTimeSlot={pickupTimeSlot}

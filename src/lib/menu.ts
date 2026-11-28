@@ -186,6 +186,8 @@ export const GROWSHIP_MORE_GROUPS: MenuSubGroup[] = [
   ] },
   { label: 'Tools', items: [
     { label: 'Rate calculator', to: '/growship/rates', perm: 'shipments.read', modules: ['shipping'], tip: 'Price a parcel between two pincodes, courier by courier.' },
+    // GS-FEAT-1 F2: the courier visits asked on Growcord Ship, to move or cancel.
+    { label: 'Pickups', to: '/growship/pickups', perm: 'shipments.read', modules: ['shipping'], tip: 'Every courier visit asked on Growcord Ship: move one to another day, or cancel it.' },
   ] },
   { label: 'Setup', items: [
     { label: 'Pickup locations', to: '/growship/pickup-locations', perm: 'inventory.read', modules: ['shipping', 'inventory'], tip: 'The warehouses couriers collect from.' },

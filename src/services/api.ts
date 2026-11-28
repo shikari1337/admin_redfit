@@ -3427,6 +3427,20 @@ export const shipmentsAPI = {
     return response.data;
   },
   /**
+   * Cancels the pickup booked for a parcel (GS-FEAT-1 F2), with the reason (3 characters or more). Answers whether the
+   * courier was told (`courierTold`: api, phone or not_needed) and its words (`courierMessage`); refused when the
+   * courier has the parcel already or nothing is booked.
+   */
+  cancelPickup: async (id: string, reason: string) => {
+    const response = await api.post(`/shipments/${id}/pickup-cancel`, { reason });
+    return response.data;
+  },
+  /** Moves a parcel's pickup to another day or slot: the old visit cancelled and the new one asked in one step. */
+  movePickup: async (id: string, data: { scheduledDate: string; pickupTimeSlot?: string; notes?: string; reason?: string }) => {
+    const response = await api.post(`/shipments/${id}/pickup-move`, data);
+    return response.data;
+  },
+  /**
    * One request for the whole selection — the backend groups by provider +
    * warehouse and books ONE carrier pickup per group (one pickup token covering
    * every shipment in it). Response: `{ scheduled[], failed[], groups, scheduledDate }`.
