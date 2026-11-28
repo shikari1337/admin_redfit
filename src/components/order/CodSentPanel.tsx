@@ -139,6 +139,10 @@ const CodSentPanel: React.FC<{
             </span>
           </Amount>
           <Amount label={delivered ? 'Due when booked' : 'Due from customer'} value={Number(cod.due) || 0} />
+          {/* GS-FEAT-1 F1: several boxes are collected in whole rupees, rounded down; the server names the paise kept. */}
+          {Number(cod.round_off ?? cod.roundOff) > 0 && (
+            <Amount label="Round-off kept by the store (several boxes, whole rupees)" value={Number(cod.round_off ?? cod.roundOff) || 0} />
+          )}
 
           {basis !== 'recorded' && (
             <p className="text-[11px] leading-snug text-slate-500">

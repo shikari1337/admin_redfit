@@ -3126,8 +3126,12 @@ export interface ParcelBox { packageBoxId?: string; weight: number; length?: num
  */
 export const BOXES_ONLY_GROWCORD_SHIP = 'Several boxes as one parcel are booked through Growcord Ship for now. With your own courier account, book each box as its own shipment.';
 
-/** What a person should know of cash on delivery on several boxes (the server's MPS rule, GS-FEAT-1 F1 review n4'). */
-export const BOXES_COD_NOTE = 'On cash on delivery, Delhivery collects the amount due for several boxes rounded to the nearest rupee (Rs 1249.50 is collected as Rs 1250).';
+/**
+ * What a person should know of cash on delivery on several boxes (the server's rule, ship contract
+ * cod_sent::several_box_cod). Delhivery is named: it is the one courier that books several boxes through Growcord
+ * Ship today (ship carriers takes_several_boxes: Delhivery and Delhivery B2B).
+ */
+export const BOXES_COD_NOTE = 'On cash on delivery with several boxes, Delhivery collects the amount due in whole rupees, rounded down; the store keeps the paise.';
 
 /** The boxes as the rates query takes them: the list as JSON text, in the booking's own field names. */
 export const boxesQuery = (boxes: ParcelBox[]): string => JSON.stringify(boxes.map((b) => ({

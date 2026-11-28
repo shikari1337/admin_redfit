@@ -368,7 +368,8 @@ const CodReconciliation: React.FC = () => {
       ) : (
         <StatGrid cols={4}>
           <StatCard label={<span className="inline-flex items-center gap-1">Expected <InfoTip text="The COD amount due on orders delivered in this period (the order total for COD orders not paid online)." /></span>}
-            value={s ? money(s.expected_minor, sc) : '…'} sub={s ? `${s.delivered_cod_count} delivered COD orders` : undefined} />
+            value={s ? money(s.expected_minor, sc) : '…'}
+            sub={s ? `${s.delivered_cod_count} delivered COD orders${(s.round_off_minor ?? 0) > 0 ? `, ${money(s.round_off_minor, sc)} round-off kept (several boxes, whole rupees)` : ''}` : undefined} />
           <StatCard label={<span className="inline-flex items-center gap-1">Collected <InfoTip text="What the couriers say they collected at the door." /></span>} value={s ? money(s.collected_minor, sc) : '…'} />
           <StatCard label={<span className="inline-flex items-center gap-1">Remitted <InfoTip text="What the couriers actually paid into your bank, after their deductions." /></span>} value={s ? money(s.remitted_minor, sc) : '…'} tone="good" />
           <StatCard label={<span className="inline-flex items-center gap-1">Pending <InfoTip text="Collected or due but not paid to you yet." /></span>} value={s ? money(s.pending_minor, sc) : '…'} tone={(s?.pending_minor ?? 0) > 0 ? 'warn' : 'default'}

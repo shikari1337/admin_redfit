@@ -129,6 +129,8 @@ export interface CodSummary {
   cod_fee_from_shoppers_minor: number | null;
   /** COD fee from shoppers (without GST) − courier COD charges. */
   cod_margin_minor: number | null;
+  /** The paise kept by the store on several-box parcels (couriers collect whole rupees there): in expected, never pending. */
+  round_off_minor: number | null;
   mismatched_count: number;
   /** What shipping these delivered COD orders cost: their parcels' charges (courier quotes, or entered). */
   ship_charges_minor: number | null;
@@ -363,6 +365,7 @@ export function toCodSummary(r: any): CodSummary {
     other_deductions_minor: minorOf(r, 'other_deductions', currency),
     cod_fee_from_shoppers_minor: minorOf(r, 'cod_fee_from_shoppers', currency),
     cod_margin_minor: minorOf(r, 'cod_margin', currency),
+    round_off_minor: minorOf(r, 'round_off', currency),
     mismatched_count: int(r?.mismatched_count),
     ship_charges_minor: minorOf(r, 'ship_charges', currency),
     ship_charges_unpriced: int(r?.ship_charges_unpriced),
