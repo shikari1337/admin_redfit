@@ -118,13 +118,16 @@ export function chargeEditable(s: any): boolean {
   return providerOf(s) === 'manual' || !c || c.basis === 'entered';
 }
 
+/** The statuses a parcel's pickup can still be cancelled or moved in: the backend's own four (GS-FEAT-1 F2). */
+const PICKUP_CHANGEABLE = ['created', 'pending', 'shipped', 'pickup_scheduled'];
+
 /**
- * A pickup the store may cancel or move (GS-FEAT-1 F2): one is booked for a carrier parcel the courier has not picked
- * up yet. The one rule for the board's row and the shipment drawer.
+ * A pickup the store may cancel or move (GS-FEAT-1 F2): a day is booked (`pickup.scheduledDate`) for a carrier parcel
+ * the courier has not picked up yet. The one rule for the board's row and the shipment drawer.
  */
 export function pickupChangeable(s: any): boolean {
-  return providerOf(s) !== 'manual' && !!(s?.pickup?.scheduledDate || s?.pickup?.pickupId)
-    && ['pending', 'pickup_scheduled'].includes(String(s?.status || ''));
+  return providerOf(s) !== 'manual' && !!s?.pickup?.scheduledDate
+    && PICKUP_CHANGEABLE.includes(String(s?.status || ''));
 }
 
 /** What a pickup cancel answered, in words: the courier's own when it gave any, else whether it was told. */
