@@ -1118,7 +1118,7 @@ const ShippingSettings: React.FC = () => {
                     <Checkbox checked={zoneForm.cod_enabled} onCheckedChange={c => setZoneForm(f => ({ ...f, cod_enabled: c as boolean }))} />
                     <span className="text-sm">Cash on delivery</span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">Off: shoppers with an address in this zone pay online only.</p>
+                  <p className="text-[11px] text-muted-foreground">Off: shoppers with an address in this zone pay online only. Works while "Price Indian orders by the shipping zones" is on.</p>
                 </div>
               )}
               <div className="flex gap-2">
