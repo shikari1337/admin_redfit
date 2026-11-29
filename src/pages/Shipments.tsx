@@ -17,6 +17,7 @@ import OrderBulkBar from '../components/order/OrderBulkBar';
 import PrintLabelsDialog from '../components/shipments/PrintLabelsDialog';
 import { getStatusLabel } from '../components/order/StatusBadge';
 import { isTerminal, pickupCancelText, providerLabel, providerOf, shipmentAwb, shipmentMatches } from '../components/shipments/shipmentFacts';
+import { cancelShipmentAsked } from '../components/shipments/cancelShipment';
 import { fmtRupees } from '@/lib/money';
 import { NOT_TAKEN_TEXT, notTakenBookings, notTakenMatcher, type GsConsignment } from '@/lib/v2/growship';
 
@@ -498,13 +499,15 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   const handleBulkDownloadManifest = useCallback(() => handleBulkDocuments('manifests'), [handleBulkDocuments]);
 
   const handleUpdateStatus = async (shipmentId: string, status: string) => {
+    // A cancel goes to the courier first (Growcord Ship always; every carrier with lane GS-FIX-5): the one cancel
+    // flow every screen shares (components/shipments/cancelShipment.ts).
+    if (status === 'cancelled') {
+      const shipment = shipments.find((s) => s._id === shipmentId) ?? { _id: shipmentId };
+      if (await cancelShipmentAsked(shipment)) fetchShipments();
+      return;
+    }
     const label = getStatusLabel('shipment', status);
-    // A cancel goes to the courier first (Growcord Ship always; every carrier with lane GS-FIX-5): when the courier
-    // refuses, the parcel stays as it is and the courier's own words are shown.
-    const cancel = status === 'cancelled';
-    const notes = prompt(cancel
-      ? 'Cancel this shipment. The courier is asked to cancel it first; if it refuses, nothing changes and you see why. A note for its history (optional):'
-      : `Move this shipment to "${label}". A note for its history (optional):`);
+    const notes = prompt(`Move this shipment to "${label}". A note for its history (optional):`);
     if (notes === null) return; // User cancelled
 
     try {
@@ -513,10 +516,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
       fetchShipments();
     } catch (error: any) {
       console.error('Failed to update status:', error);
-      // The server's words, the courier's refusal of a cancel included (errorText reads either shape).
-      alert(cancel
-        ? `Not cancelled: ${errorText(error, 'the courier did not cancel this shipment.')}`
-        : errorText(error, 'Failed to update status'));
+      alert(errorText(error, 'Failed to update status'));
     }
   };
 
@@ -885,6 +885,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
             onSelectAll={(checked) => setSelectedShipments(checked ? selectableIds : [])}
             onSchedulePickup={handleSchedulePickup}
             onUpdateStatus={handleUpdateStatus}
+            canManage={hasPerm('shipments.manage')}
             onPrintLabels={(shipmentId) => setLabelIds([shipmentId])}
             onDownloadLabel={async (shipmentId, size) => {
               try {

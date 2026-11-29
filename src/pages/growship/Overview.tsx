@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Truck, Upload, Calculator, Receipt, AlertTriangle } from 'lucide-react';
+import { Truck, Upload, Calculator, Receipt, AlertTriangle, XCircle } from 'lucide-react';
 import { api, shipmentsAPI, errorText } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { payload } from '@/lib/unwrap';
@@ -12,7 +12,8 @@ import {
 import StatusBadge from '../../components/order/StatusBadge';
 import { WalletCard, useStoreWallet } from '../../components/growship/WalletCard';
 import type { TabType } from '../../components/shipments';
-import { shipmentAwb, shipmentCharge, shipmentCourier } from '../../components/shipments/shipmentFacts';
+import { canCancelShipment, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentValue } from '../../components/shipments/shipmentFacts';
+import { cancelShipmentAsked } from '../../components/shipments/cancelShipment';
 import {
   NOT_TAKEN_TEXT, growshipAPI, isNotEnabled, notTakenBookings, notTakenMatcher, type GsAccount, type GsConsignment,
 } from '@/lib/v2/growship';
@@ -54,16 +55,11 @@ const GrowshipOverview: React.FC = () => {
   const [notTaken, setNotTaken] = useState<GsConsignment[]>([]);
   const [codError, setCodError] = useState<string | null>(null);
   const [disputes, setDisputes] = useState<any | null>(null);
+  // Cancel is offered to whoever may change a parcel (POST /shipments/:id/status takes shipments.manage).
+  const canManage = hasPerm('shipments.manage');
 
-  useEffect(() => {
-    // Bookings no courier took: refunded at once, so they are listed apart and never read as live parcels.
-    if (hasPerm('shipments.read')) notTakenBookings(20).then(setNotTaken).catch(() => setNotTaken([]));
-
-    growshipAPI.account()
-      .then((a) => setAccount(a))
-      .catch((e) => { setAccount(null); setNotOn(isNotEnabled(e)); setAccountError(errorText(e, 'The Growcord Ship account could not be read.')); });
-
-    // One board read: the latest parcels, how many there are, and the board's own sum of their charges.
+  // One board read: the latest parcels, how many there are, and the board's own sum of their charges.
+  const loadRecent = () =>
     shipmentsAPI.getAll({ shippingProvider: GS, page: 1, limit: 8 })
       .then((r: any) => {
         setRecent(Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : []);
@@ -75,6 +71,24 @@ const GrowshipOverview: React.FC = () => {
         }
       })
       .catch((e) => { setRecent([]); setListError(errorText(e, 'The parcels could not be read.')); });
+
+  /** Cancel one parcel (the courier is asked first), then read the parcels and the wallet again (the refund). */
+  const cancelOne = async (s: any) => {
+    if (await cancelShipmentAsked(s)) {
+      loadRecent();
+      reloadWallet();
+    }
+  };
+
+  useEffect(() => {
+    // Bookings no courier took: refunded at once, so they are listed apart and never read as live parcels.
+    if (hasPerm('shipments.read')) notTakenBookings(20).then(setNotTaken).catch(() => setNotTaken([]));
+
+    growshipAPI.account()
+      .then((a) => setAccount(a))
+      .catch((e) => { setAccount(null); setNotOn(isNotEnabled(e)); setAccountError(errorText(e, 'The Growcord Ship account could not be read.')); });
+
+    loadRecent();
 
     if (hasPerm('orders.read')) {
       codPayoutsAPI.awaiting()
@@ -199,15 +213,19 @@ const GrowshipOverview: React.FC = () => {
         <TableShell className="rounded-none border-0 shadow-none">
           <table className="w-full text-sm">
             <THead>
-              <Th>Booked</Th><Th>Order</Th><Th>AWB</Th><Th>Courier</Th><Th>Status</Th><Th num>Charge</Th>
+              <Th>Booked</Th><Th>Order</Th><Th>AWB</Th><Th>Courier</Th><Th>Status</Th>
+              <Th num>Order value</Th><Th num>COD</Th><Th num>Charge</Th>
+              {canManage && <Th />}
             </THead>
             <TBody>
-              {recent === null && <EmptyRow colSpan={6}>Reading...</EmptyRow>}
-              {recent && recent.length === 0 && <EmptyRow colSpan={6}>No parcel has been booked with Growcord Ship yet.</EmptyRow>}
+              {recent === null && <EmptyRow colSpan={canManage ? 9 : 8}>Reading...</EmptyRow>}
+              {recent && recent.length === 0 && <EmptyRow colSpan={canManage ? 9 : 8}>No parcel has been booked with Growcord Ship yet.</EmptyRow>}
               {(recent ?? []).map((s) => {
                 const order = Array.isArray(s.orders) ? s.orders[0] : null;
                 const charge = shipmentCharge(s);
                 const refused = notTakenOf(s);
+                const value = shipmentValue(s);
+                const cod = shipmentCod(s);
                 return (
                   <Tr key={s._id || s.id}>
                     <Td muted>{formatDate(s.createdAt ?? s.created_at, 'dd MMM, HH:mm', '')}</Td>
@@ -215,7 +233,28 @@ const GrowshipOverview: React.FC = () => {
                     <Td className="font-mono text-xs">{shipmentAwb(s) || <span className="text-gray-400">None yet</span>}</Td>
                     <Td>{shipmentCourier(s) || ''}</Td>
                     <Td>{refused ? <Chip tone="neutral">{NOT_TAKEN_TEXT}</Chip> : s.status ? <StatusBadge status={s.status} type="shipment" className="text-xs" /> : null}</Td>
+                    <Td num>
+                      {value.order !== null ? fmtRupees(value.order) : value.parcel !== null ? fmtRupees(value.parcel) : ''}
+                      {value.partial && value.parcel !== null && (
+                        <div className="text-[11px] text-gray-500">this parcel {fmtRupees(value.parcel)}</div>
+                      )}
+                    </Td>
+                    <Td num>{cod !== null ? fmtRupees(cod) : <span className="text-xs text-gray-500">Prepaid</span>}</Td>
                     <Td num>{refused ? <span className="text-xs text-gray-500">Refunded</span> : charge ? fmtRupees(charge.total) : ''}</Td>
+                    {canManage && (
+                      <Td className="text-right">
+                        {!refused && canCancelShipment(s) && (
+                          <button
+                            type="button"
+                            onClick={() => cancelOne(s)}
+                            className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 hover:text-red-700"
+                            title="Cancel this shipment: the courier is asked to cancel it first, and Growcord Ship gives the charge back to your wallet"
+                          >
+                            <XCircle className="h-3.5 w-3.5" /> Cancel
+                          </button>
+                        )}
+                      </Td>
+                    )}
                   </Tr>
                 );
               })}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Calendar, CalendarClock, ClipboardList, Download, FileText, Eye } from 'lucide-react';
+import { Calendar, CalendarClock, ClipboardList, Download, FileText, Eye, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -30,9 +30,9 @@ import StatusBadge, { getStatusLabel } from '@/components/order/StatusBadge';
 import { fmtRupees } from '@/lib/money';
 import { formatDate, formatPickupWhen } from '../../utils/date';
 import {
-  type NdrAction, chargeBasisText, chargeLine, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
+  type NdrAction, canCancelShipment, chargeBasisText, chargeLine, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
   ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
-  shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentTags,
+  shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentOrderIds, shipmentTags, shipmentValue,
 } from './shipmentFacts';
 import { NdrActionButtons } from './NdrActions';
 
@@ -97,6 +97,11 @@ interface ShipmentTableProps {
    * show: they read as such, carry no charge and offer no parcel actions. The Growcord Ship board passes it.
    */
   notBooked?: Record<string, string>;
+  /**
+   * The person may change a parcel (shipments.manage, the permission POST /shipments/:id/status takes): the plain
+   * Cancel button is offered only then. Unset reads true, as the page decides.
+   */
+  canManage?: boolean;
 }
 
 const ShipmentTable: React.FC<ShipmentTableProps> = ({
@@ -116,6 +121,7 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
   onChangePickup,
   providerNames,
   notBooked,
+  canManage = true,
 }) => {
   const safeFormatDate = (date: any, fmt: string) => formatDate(date, fmt, '');
   const selectable = new Set(selectableIds);
@@ -123,12 +129,19 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
 
   // What this page of parcels costs to ship and carries in COD (the board's own total over the whole filter
   // is shown above the table).
-  let pageCharge = 0; let pageUnpriced = 0; let pageCod = 0;
+  let pageCharge = 0; let pageUnpriced = 0; let pageCod = 0; let pageOrderValue = 0;
+  // A split order's parcels each list the same order: its value counts once on the page.
+  const countedOrders = new Set<string>();
   for (const s of shipments) {
     const c = shipmentCharge(s);
     if (notBooked?.[s._id]) continue;
     if (c && s.status !== 'cancelled') pageCharge += c.total; else if (s.status !== 'cancelled') pageUnpriced += 1;
     pageCod += shipmentCod(s) ?? 0;
+    const ids = shipmentOrderIds(s);
+    if (s.status !== 'cancelled' && ids.length > 0 && !ids.every((id) => countedOrders.has(id))) {
+      ids.forEach((id) => countedOrders.add(id));
+      pageOrderValue += shipmentValue(s).order ?? 0;
+    }
   }
 
   return (
@@ -152,6 +165,7 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
             <TableHead>Carrier</TableHead>
             <TableHead>AWB</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead className="text-right">Order value</TableHead>
             <TableHead className="text-right">COD</TableHead>
             <TableHead className="text-right">Shipping charge</TableHead>
             <TableHead>Pickup</TableHead>
@@ -162,7 +176,7 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
         <TableBody>
           {shipments.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={10} className="h-24 text-center">
+              <TableCell colSpan={11} className="h-24 text-center">
                 No shipments found.
               </TableCell>
             </TableRow>
@@ -173,6 +187,7 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
               const awb = shipmentAwb(shipment);
               const courier = shipmentCourier(shipment);
               const cod = shipmentCod(shipment);
+              const value = shipmentValue(shipment);
               const charge = shipmentCharge(shipment);
               const moves = nextStatuses(shipment.status);
               const step = nextStep(shipment);
@@ -272,6 +287,20 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                     {failed && !needsNdrAnswer(shipment) && <div className="text-xs text-green-700 mt-1">Answered</div>}
                     {step && <div className="text-xs text-amber-700 mt-1 max-w-[200px]">Next: {step}</div>}
                     </>)}
+                  </TableCell>
+                  <TableCell className="text-right text-sm tabular-nums">
+                    {value.order !== null ? (
+                      <>
+                        <div>{fmtRupees(value.order)}</div>
+                        {value.partial && value.parcel !== null && (
+                          <div className="text-[11px] text-muted-foreground" title="This parcel carries only part of its order">
+                            this parcel {fmtRupees(value.parcel)}
+                          </div>
+                        )}
+                      </>
+                    ) : value.parcel !== null ? (
+                      <span title="The parcel's own value: no order total was read">{fmtRupees(value.parcel)}</span>
+                    ) : <span className="text-muted-foreground">Not known</span>}
                   </TableCell>
                   <TableCell className="text-right text-sm tabular-nums">
                     {cod !== null ? fmtRupees(cod) : <span className="text-muted-foreground">Prepaid</span>}
@@ -433,6 +462,19 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                           <Download className="h-4 w-4" />
                         </Button>
                       )}
+                      {/* Owner 29 Nov 2026: a plain Cancel, not only an entry under Set status. The courier is asked first. */}
+                      {canManage && canCancelShipment(shipment) && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onUpdateStatus(shipment._id, 'cancelled')}
+                          className="h-8 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+                          title="Cancel this shipment: the courier is asked to cancel it first"
+                        >
+                          <XCircle className="h-4 w-4 mr-1" />
+                          Cancel
+                        </Button>
+                      )}
                       {moves.length > 0 && (
                         <div className="w-[150px]">
                           <Select onValueChange={(value) => value && onUpdateStatus(shipment._id, value)} value="">
@@ -462,6 +504,7 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                 This page: {shipments.length} shipment{shipments.length === 1 ? '' : 's'}
                 {pageUnpriced > 0 ? `, ${pageUnpriced} with no shipping charge recorded` : ''}
               </TableCell>
+              <TableCell className="text-right text-sm font-semibold tabular-nums" title="Each order counted once, cancelled parcels left out">{fmtRupees(pageOrderValue)}</TableCell>
               <TableCell className="text-right text-sm font-semibold tabular-nums">{fmtRupees(pageCod)}</TableCell>
               <TableCell className="text-right text-sm font-semibold tabular-nums">{fmtRupees(pageCharge)}</TableCell>
               <TableCell colSpan={3} />

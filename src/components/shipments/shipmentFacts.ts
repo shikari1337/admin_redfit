@@ -59,6 +59,30 @@ export function shipmentCod(s: any): number | null {
   return n !== null && n > 0 ? n : null;
 }
 
+/** The orders a parcel carries, as the board lists them (id, number, total). */
+const linkedOrders = (s: any): any[] =>
+  (Array.isArray(s?.orders) ? s.orders : []).filter((o: any) => o && typeof o === 'object');
+
+/**
+ * What the parcel's order is worth, and what this parcel carries (rupees). Owner 29 Nov 2026: the Growcord Ship
+ * screens show the order value beside the COD amount. `order` adds up every order the parcel carries (null when
+ * none states a total); `parcel` is the parcel's own declared value; `partial` says the parcel carries only part
+ * of its order (a split order), so the two differ.
+ */
+export function shipmentValue(s: any): { order: number | null; parcel: number | null; partial: boolean } {
+  const totals = linkedOrders(s)
+    .map((o: any) => num(o.total ?? o.orderTotal ?? o.order_total))
+    .filter((n: number | null): n is number => n !== null);
+  const order = totals.length ? totals.reduce((a: number, b: number) => a + b, 0) : null;
+  const parcel = num(s?.totalValue ?? s?.total_value);
+  const partial = order !== null && parcel !== null && Math.abs(order - parcel) >= 0.01;
+  return { order, parcel, partial };
+}
+
+/** The order ids a parcel carries, so a page total counts a split order once. */
+export const shipmentOrderIds = (s: any): string[] =>
+  linkedOrders(s).map((o: any) => String(o._id ?? o.id ?? o.orderId ?? o.order_id ?? '')).filter(Boolean);
+
 export type ChargeBasis = 'gst_included' | 'quoted' | 'entered';
 
 export interface ShipCharge {
@@ -161,6 +185,12 @@ const NEXT: Record<string, string[]> = {
 export function nextStatuses(status: string | null | undefined): string[] {
   return NEXT[String(status || '')] ?? [];
 }
+
+/**
+ * The parcel can still be cancelled: the courier has not picked it up (the same moves the board's Set status
+ * offers). The cancel itself always goes to the courier first (cancelShipmentAsked in ./cancelShipment).
+ */
+export const canCancelShipment = (s: any): boolean => nextStatuses(s?.status).includes('cancelled');
 
 /** The one step a person most likely takes next on this parcel, in words (null when the courier drives it). */
 export function nextStep(s: any): string | null {
