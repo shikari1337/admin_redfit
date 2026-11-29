@@ -500,7 +500,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
     const exact = (discountBaseValue * pct) / 100;
     if (Math.abs(exact - amount) < 0.005) return null;
     const base = discountOnEligible
-      ? `${money(discountBaseValue)} (${googleLineCount === 1 ? "the line at Google's price takes" : `the ${googleLineCount} lines at Google's price take`} no order discount)`
+      ? `${money(discountBaseValue)} (the ${googleLineCount === 1 ? 'line' : `${googleLineCount} lines`} at Google's price take no order discount)`
       : money(discountBaseValue);
     return `${pct}% of ${base} = ${money(exact)}, rounded to ${money(amount)}`;
   };
