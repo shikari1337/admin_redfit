@@ -76,6 +76,10 @@ export interface OrderMoneyInput {
 /** Courier invoices are GST-inclusive at 18% — that embedded tax is claimable ITC. */
 export const SHIPPING_GST_RATE = 18;
 
+/** The name staff read for an order's COD charge (stored key "COD handling"; owner 29 Nov 2026: "COD roundoff
+ *  fee"). It holds the round-up of the cash to collect, plus a fixed COD fee if the store sets one. */
+export const COD_FEE_LABEL = 'COD roundoff fee';
+
 export function deriveOrderMoney(input: OrderMoneyInput) {
   const { subtotal, shipping, discount, total, gst, amountReceived } = input;
 

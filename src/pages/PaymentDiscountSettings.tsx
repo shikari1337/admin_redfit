@@ -543,9 +543,9 @@ const CodAdvanceCard: React.FC = () => {
           <CreditCard className="w-6 h-6 text-emerald-600" />
         </div>
         <div>
-          <CardTitle>COD convenience fee paid online</CardTitle>
+          <CardTitle>Fixed COD fee paid online</CardTitle>
           <CardDescription>
-            A cash-on-delivery buyer pays the COD convenience fee (set on Shipping settings) online at checkout,
+            A cash-on-delivery buyer pays the fixed COD fee (set on Shipping settings) online at checkout,
             and the courier collects the rest. It cuts orders that are placed and then refused at the door. Until
             the fee is paid, no order is placed.
           </CardDescription>
@@ -562,7 +562,7 @@ const CodAdvanceCard: React.FC = () => {
         ) : (
           <>
             <SwitchRow
-              title="Take the COD convenience fee online at checkout"
+              title="Take the fixed COD fee online at checkout"
               hint="Off: cash on delivery works as before (the buyer confirms with a code and pays everything at the door)."
               checked={form.on}
               disabled={saving}
@@ -803,7 +803,7 @@ const PaymentDiscountSettings: React.FC = () => {
         <p className="text-sm text-muted-foreground mt-2">
           Prepaid discount, quantity discounts, and <strong>Payment Method Rules</strong>: switch off cash on delivery, every
           online payment, or one method such as UPI, card or bank transfer, by order value, PIN code or customer type (for
-          example no COD from ₹2,000). COD on or off and the COD convenience fee live under Settings, Shipping; taking that fee
+          example no COD from ₹2,000). COD on or off and the fixed COD fee live under Settings, Shipping; taking that fee
           online at checkout is set below.
         </p>
       </div>

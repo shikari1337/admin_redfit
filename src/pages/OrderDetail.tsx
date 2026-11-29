@@ -64,6 +64,7 @@ import {
   DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
+import { COD_FEE_LABEL } from "@/lib/orderMoney";
 
 /**
  * Legal order-status moves, mirroring ALLOWED_TRANSITIONS in
@@ -473,7 +474,7 @@ const OrderDetail: React.FC = () => {
   };
 
   const handleRemoveCharge = async (charge: 'shipping' | 'cod') => {
-    const label = charge === 'shipping' ? 'shipping' : 'COD convenience fee';
+    const label = charge === 'shipping' ? 'shipping' : COD_FEE_LABEL;
     if (!confirm(`Remove the ${label} charge from this order? This reduces the order total and cannot be undone from here.`)) return;
 
     setRemovingCharge(charge);
@@ -1846,7 +1847,7 @@ const OrderDetail: React.FC = () => {
                         <TrackRow k="Paid online" v={
                           <span className="block">
                             <span className="block font-semibold text-slate-900 tabular-nums">{fmtRupees(received)}</span>
-                            <span className="block text-[12px] text-slate-600">{isFee ? 'COD convenience fee' : 'Received before delivery'}</span>
+                            <span className="block text-[12px] text-slate-600">{isFee ? COD_FEE_LABEL : 'Received before delivery'}</span>
                             <span className="block break-all font-mono text-[11px] text-slate-400" title="Razorpay payment">{payId}</span>
                           </span>
                         } />

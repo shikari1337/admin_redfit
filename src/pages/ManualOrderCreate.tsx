@@ -42,6 +42,7 @@ import CustomerPicker, { loadPickedCustomer, type AccountChoice, type PickedCust
 import OrderLinesTable, { type BasketLine } from '../components/sales/OrderLinesTable';
 import BulkAddFromSheet from '../components/sales/BulkAddFromSheet';
 import { EMAIL_INVALID_MESSAGE, isEmailShape, ownEmailOrEmpty } from '@/lib/email';
+import { COD_FEE_LABEL } from '@/lib/orderMoney';
 
 /** A labelled field — one shape for every input on this page. */
 const Field: React.FC<{
@@ -676,7 +677,7 @@ const ManualOrderCreate: React.FC = () => {
                   <Row label="Items value" value={money(preview.subtotal)} />
                   {preview.discount > 0 && <Row label="Order discount" value={`− ${money(preview.discount)}`} good />}
                   {preview.shipping_cost > 0 && <Row label="Delivery" value={money(preview.shipping_cost)} />}
-                  {preview.cod_fee > 0 && <Row label="Cash-on-delivery fee" value={money(preview.cod_fee)} />}
+                  {preview.cod_fee > 0 && <Row label={COD_FEE_LABEL} value={money(preview.cod_fee)} />}
                   {gstRows.map((g) => <Row key={g.label} label={g.label} value={money(g.amount)} />)}
                   {!gst?.taxType && (
                     <p className="pt-1 text-[11px] text-ink-soft">

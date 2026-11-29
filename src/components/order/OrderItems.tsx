@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 /** Same env var Settings / PageBuilder / Categories read for storefront links. */
-import { deriveOrderMoney, type GstInfo } from '../../lib/orderMoney';
+import { deriveOrderMoney, COD_FEE_LABEL, type GstInfo } from '../../lib/orderMoney';
 
 interface OrderItem {
   // The `items` array arrives as an opaque JSONB blob (the API interceptor
@@ -1102,8 +1102,8 @@ const OrderItems: React.FC<OrderItemsProps> = ({
                           info={nextFact()}
                           label={
                             <>{/* The stored charge key "COD handling" (migration 345 reads it) shows
-                                 under the fee's name, the COD convenience fee (lane PAY-ADV-1). */}
-                              {/^COD handling$/i.test(c.label ?? '') ? 'COD convenience fee' : c.label}
+                                 under the fee's name, COD_FEE_LABEL (owner 29 Nov 2026). */}
+                              {/^COD handling$/i.test(c.label ?? '') ? COD_FEE_LABEL : c.label}
                               {remove && (
                                 <button type="button" onClick={remove} disabled={busy}
                                   className="ml-2 text-xs font-semibold text-red-600 hover:underline disabled:no-underline disabled:opacity-50">

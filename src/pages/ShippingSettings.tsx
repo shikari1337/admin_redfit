@@ -580,7 +580,7 @@ const ShippingSettings: React.FC = () => {
               </div>
               <div>
                 <CardTitle>Shipping Fees & COD</CardTitle>
-                <CardDescription>Set the flat shipping fee, the free shipping threshold, the COD convenience fee, and shipping by payment method</CardDescription>
+                <CardDescription>Set the flat shipping fee, the free shipping threshold, the fixed COD fee, and shipping by payment method</CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -623,7 +623,7 @@ const ShippingSettings: React.FC = () => {
                 </p>
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-foreground">COD convenience fee (₹)</label>
+                <label className="text-sm font-medium text-foreground">Fixed COD fee (₹)</label>
                 <Input
                   type="number"
                   min="0"
@@ -633,7 +633,7 @@ const ShippingSettings: React.FC = () => {
                 />
                 <p className="text-[11px] text-muted-foreground">
                   Added to cash-on-delivery orders (0 = no fee). To have buyers pay it online at checkout and the
-                  rest on delivery, switch on "COD convenience fee paid online" under Payment settings.
+                  rest on delivery, switch on "Fixed COD fee paid online" under Payment settings.
                 </p>
               </div>
               <div className="space-y-2">

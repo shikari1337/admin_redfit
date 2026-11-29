@@ -5,6 +5,7 @@ import { formatDate } from '../../utils/date';
 import { fmtCurrencyMinor } from '../../lib/money';
 import { useParams } from 'react-router-dom';
 import OrderPaymentLedger from '../../pages/payments/OrderPaymentLedger';
+import { COD_FEE_LABEL } from '@/lib/orderMoney';
 
 export interface RazorpayAuditResult {
   verified: boolean;
@@ -118,7 +119,7 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
   const auditOnFee = razorpayAuditResult
     ? (razorpayAuditResult.basis ?? (feeBasisLikely ? 'cod_fee' : 'order_total')) === 'cod_fee'
     : feeBasisLikely;
-  const expectedLabel = auditOnFee ? 'COD convenience fee' : 'order total';
+  const expectedLabel = auditOnFee ? COD_FEE_LABEL : 'order total';
 
   /**
    * What this order was ACTUALLY paid through, evidenced by the ids it carries.
@@ -235,7 +236,7 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
                     </button>
                     <p className="text-xs text-gray-500 mt-1">
                       Re-checks this payment id directly against Razorpay: confirms it&apos;s really captured and the
-                      amount matches {auditOnFee ? 'the COD convenience fee paid online at checkout' : "this order's total"},
+                      amount matches {auditOnFee ? `the ${COD_FEE_LABEL} paid online at checkout` : "this order's total"},
                       to catch a tampered or mismatched transaction id.
                     </p>
                   </div>
