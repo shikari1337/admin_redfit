@@ -42,6 +42,9 @@ export interface GstCharge {
 export interface GstInfo {
   /** Breakdown was back-filled from GST-inclusive prices after placement. */
   reconstructed?: boolean;
+  /** DISC-SPLIT-1: "eligible" when the order's discount sits only on the lines it was worked out on
+   *  (lines at Google's price take none); absent on orders placed before, which spread it over every line. */
+  discountSpread?: string;
   /** @deprecated blended rate from the old order-level calc; new orders use `breakdown`. */
   gstRate?: number;
   cgst: number;

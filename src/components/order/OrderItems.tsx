@@ -270,6 +270,29 @@ const OrderItems: React.FC<OrderItemsProps> = ({
   const lineTotals = (items ?? []).map((i) => (Number(i.price) || 0) * (Number(i.quantity) || 0));
   const itemsValue = lineTotals.reduce((s, v) => s + v, 0);
 
+  /**
+   * The lines the order-level discounts (coupon, online payment discount) were worked out on.
+   * Owner 20 Nov 2026, "No coupon on Google lines": a line priced by Google's automated discount
+   * (price source `google_auto`) pays exactly Google's price and takes no order discount (backend
+   * `DiscountBase`, growcord-rs apps/commerce/core/src/service/orders/totals.rs). Splitting the
+   * order discount over every line put a share of a coupon on lines it never touched, and the
+   * explanation quoted "5% of" the whole basket and called the gap rounding (owner 29 Nov:
+   * "wtf is this calculation").
+   */
+  const isGoogleLine = (i: OrderItem) => (i.priceSource ?? i.price_source) === 'google_auto';
+  const eligibleValue = (items ?? []).reduce(
+    (s, i, k) => (isGoogleLine(i) ? s : s + lineTotals[k]), 0);
+  const googleLineCount = (items ?? []).filter(isGoogleLine).length;
+  /**
+   * Whether this order's discount sits only on the lines it was worked out on: the backend marks
+   * every order placed from DISC-SPLIT-1 on (`gst.discountSpread = "eligible"`,
+   * growcord_commerce_contract::totals) and taxes, refunds and credits it that way; an order without
+   * the mark spread its discount over every line, and the page shows it as it was taxed.
+   */
+  const discountOnEligible = googleLineCount > 0 && eligibleValue < itemsValue
+    && gst?.discountSpread === 'eligible';
+  const discountBaseValue = discountOnEligible ? eligibleValue : itemsValue;
+
   const hasGst = !!gst?.taxType;
   const inclusive = gst?.productsIncludeGst !== false;
   /** Tax columns only when the order actually HAS a GST snapshot — otherwise two
@@ -343,7 +366,9 @@ const OrderItems: React.FC<OrderItemsProps> = ({
     const qty = Number(item.quantity) || 0;
     const lineTotal = price * qty;
     const mrpDiscount = mrp !== undefined && mrp > price ? (mrp - price) * qty : 0;
-    const orderShare = itemsValue > 0 ? (orderDiscount * lineTotal) / itemsValue : 0;
+    const orderShare = discountOnEligible && isGoogleLine(item)
+      ? 0
+      : discountBaseValue > 0 ? (orderDiscount * lineTotal) / discountBaseValue : 0;
     /**
      * PER-UNIT twins of the two discounts.
      *
@@ -464,10 +489,13 @@ const OrderItems: React.FC<OrderItemsProps> = ({
    */
   const roundingNote = (reason: string, amount: number | undefined): string | null => {
     const pct = nominalPctOf(reason);
-    if (pct == null || amount == null || totalGross <= 0) return null;
-    const exact = (totalGross * pct) / 100;
+    if (pct == null || amount == null || discountBaseValue <= 0) return null;
+    const exact = (discountBaseValue * pct) / 100;
     if (Math.abs(exact - amount) < 0.005) return null;
-    return `${pct}% of ${money(totalGross)} = ${money(exact)}, rounded to ${money(amount)}`;
+    const base = discountOnEligible
+      ? `${money(discountBaseValue)} (${googleLineCount === 1 ? "the line at Google's price takes" : `the ${googleLineCount} lines at Google's price take`} no order discount)`
+      : money(discountBaseValue);
+    return `${pct}% of ${base} = ${money(exact)}, rounded to ${money(amount)}`;
   };
 
   /**
