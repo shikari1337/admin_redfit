@@ -18,18 +18,20 @@ export async function cancelShipmentAsked(shipment: any): Promise<boolean> {
   if (!id) return false;
   const name = shipment?.shipmentNumber ?? shipment?.shipment_number ?? 'this shipment';
   const gs = providerOf(shipment) === 'growcord_ship';
-  // The backend moves the order to follow its parcels (board decide_order_status): when this is the order's last
-  // parcel still live, the ORDER is marked cancelled too, without telling the buyer, restocking or refunding.
+  // GS-CANCEL-OPEN (owner 30 Nov 2026: "depends whether order was cancelled or just the shipment"): cancelling a
+  // shipment never cancels its order. When every parcel of the order is cancelled, the backend puts the order back to
+  // ship (board decide_order_status REOPEN, db rollup.reopen); only an order cancel, on the order page, cancels it.
   const notes = prompt(
     `Cancel ${name}. The courier is asked to cancel it first; if it refuses, nothing changes and you see why.`
     + (gs ? ' Growcord Ship gives the shipping charge back to your wallet.' : '')
-    + ' If this is the order\'s last parcel, the order is marked cancelled too.'
+    + ' The order is not cancelled: once none of its parcels is left, it goes back to the orders to ship.'
+    + ' To cancel the order itself, use Cancel on the order page.'
     + ' A note for its history (optional):',
   );
   if (notes === null) return false;
   try {
     await shipmentsAPI.updateStatus(id, 'cancelled', notes.trim() || undefined);
-    alert(`${name} is cancelled. If it was its order's last parcel, the order is now cancelled too: open the order to check.`);
+    alert(`${name} is cancelled. Its order is not cancelled: once none of its parcels is left, it goes back to the orders to ship.`);
     return true;
   } catch (error: any) {
     // The server's words, the courier's refusal included (errorText reads either shape).
