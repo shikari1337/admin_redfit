@@ -30,9 +30,12 @@ interface ShippingZone {
    *  it applies below (null: always). Absent from a backend that does not keep them yet. */
   remote_fee?: number | null;
   remote_fee_below?: number | null;
+  /** COD-ZONE-1: false = an address in this zone pays online only (no cash on delivery). Absent from a backend that
+   *  does not keep it yet. */
+  cod_enabled?: boolean;
 }
 
-const emptyZoneForm = { id: '', name: '', countries: '', states: '', pincodes: '', remote_fee: '', remote_fee_below: '', is_active: true };
+const emptyZoneForm = { id: '', name: '', countries: '', states: '', pincodes: '', remote_fee: '', remote_fee_below: '', is_active: true, cod_enabled: true };
 
 /** "Remote location fee ₹50 below ₹999" (or "on every order"), or null when the zone adds none. */
 function remoteFeeText(z: ShippingZone): string | null {
@@ -155,6 +158,8 @@ const ShippingSettings: React.FC = () => {
   // The backend answers remote_fee and remote_fee_below on its zones once it keeps them (SHIP-MC-1); before, the
   // form does not offer them.
   const remoteFeeKept = zones.some(z => 'remote_fee' in z);
+  // Likewise the zone's cash on delivery switch (COD-ZONE-1, migration 498).
+  const codSwitchKept = zones.some(z => 'cod_enabled' in z);
   /** Typed text against the loaded value: blank and null are the same, numbers compare as numbers. */
   const remoteChanged = (typed: string, loaded: unknown) => {
     const t = typed.trim();
@@ -172,6 +177,7 @@ const ShippingSettings: React.FC = () => {
       remote_fee: z.remote_fee == null ? '' : String(z.remote_fee),
       remote_fee_below: z.remote_fee_below == null ? '' : String(z.remote_fee_below),
       is_active: z.is_active,
+      cod_enabled: z.cod_enabled !== false,
     });
     setShowZoneForm(true);
   };
@@ -193,6 +199,8 @@ const ShippingSettings: React.FC = () => {
         // Empty clears it (no fee, or on every order).
         ...(remoteChanged(zoneForm.remote_fee, loadedZone?.remote_fee) ? { remote_fee: zoneForm.remote_fee.trim() } : {}),
         ...(remoteChanged(zoneForm.remote_fee_below, loadedZone?.remote_fee_below) ? { remote_fee_below: zoneForm.remote_fee_below.trim() } : {}),
+        // The cash on delivery switch the same way (409 until migration 498): sent only when changed.
+        ...(zoneForm.cod_enabled !== (loadedZone ? loadedZone.cod_enabled !== false : true) ? { cod_enabled: zoneForm.cod_enabled } : {}),
       };
       if (zoneForm.id) {
         const updated = await shippingZonesAPI.update(zoneForm.id, payload);
@@ -1104,6 +1112,15 @@ const ShippingSettings: React.FC = () => {
                 <Checkbox checked={zoneForm.is_active} onCheckedChange={c => setZoneForm(f => ({ ...f, is_active: c as boolean }))} />
                 <span className="text-sm">Active</span>
               </div>
+              {codSwitchKept && (
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Checkbox checked={zoneForm.cod_enabled} onCheckedChange={c => setZoneForm(f => ({ ...f, cod_enabled: c as boolean }))} />
+                    <span className="text-sm">Cash on delivery</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">Off: shoppers with an address in this zone pay online only.</p>
+                </div>
+              )}
               <div className="flex gap-2">
                 <Button size="sm" onClick={saveZone} disabled={savingZone}>
                   {savingZone && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
@@ -1130,6 +1147,7 @@ const ShippingSettings: React.FC = () => {
                     <TableCell className="font-medium">
                       {z.name}
                       {remoteFeeText(z) && <div className="text-xs font-normal text-muted-foreground">{remoteFeeText(z)}</div>}
+                      {z.cod_enabled === false && <div className="text-xs font-normal text-muted-foreground">No cash on delivery</div>}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {(() => {
