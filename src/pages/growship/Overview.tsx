@@ -62,6 +62,7 @@ const GrowshipOverview: React.FC = () => {
   const loadRecent = () =>
     shipmentsAPI.getAll({ shippingProvider: GS, page: 1, limit: 8 })
       .then((r: any) => {
+        setListError(null);
         setRecent(Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : []);
         const t = Number(r?.pagination?.total);
         setRecentTotal(Number.isFinite(t) ? t : null);
@@ -70,7 +71,8 @@ const GrowshipOverview: React.FC = () => {
           setCharges({ total: ct.total == null ? null : Number(ct.total), counted: Number(ct.counted) || 0, unknown: Number(ct.unknown) || 0 });
         }
       })
-      .catch((e) => { setRecent([]); setListError(errorText(e, 'The parcels could not be read.')); });
+      // A failed read again keeps the parcels already shown (a first read that fails shows none) and says why.
+      .catch((e) => { setRecent((prev) => prev ?? []); setListError(errorText(e, 'The parcels could not be read.')); });
 
   /** Cancel one parcel (the courier is asked first), then read the parcels and the wallet again (the refund). */
   const cancelOne = async (s: any) => {

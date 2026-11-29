@@ -79,9 +79,14 @@ export function shipmentValue(s: any): { order: number | null; parcel: number | 
   return { order, parcel, partial };
 }
 
-/** The order ids a parcel carries, so a page total counts a split order once. */
-export const shipmentOrderIds = (s: any): string[] =>
-  linkedOrders(s).map((o: any) => String(o._id ?? o.id ?? o.orderId ?? o.order_id ?? '')).filter(Boolean);
+/**
+ * Each order a parcel carries with its own total (rupees, null when not stated), so a page total adds every order
+ * once however the parcels share them.
+ */
+export const shipmentOrderTotals = (s: any): { id: string; total: number | null }[] =>
+  linkedOrders(s)
+    .map((o: any) => ({ id: String(o._id ?? o.id ?? o.orderId ?? o.order_id ?? ''), total: num(o.total ?? o.orderTotal ?? o.order_total) }))
+    .filter((o: { id: string }) => o.id);
 
 export type ChargeBasis = 'gst_included' | 'quoted' | 'entered';
 

@@ -32,7 +32,7 @@ import { formatDate, formatPickupWhen } from '../../utils/date';
 import {
   type NdrAction, canCancelShipment, chargeBasisText, chargeLine, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
   ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
-  shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentOrderIds, shipmentTags, shipmentValue,
+  shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentOrderTotals, shipmentTags, shipmentValue,
 } from './shipmentFacts';
 import { NdrActionButtons } from './NdrActions';
 
@@ -130,17 +130,19 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
   // What this page of parcels costs to ship and carries in COD (the board's own total over the whole filter
   // is shown above the table).
   let pageCharge = 0; let pageUnpriced = 0; let pageCod = 0; let pageOrderValue = 0;
-  // A split order's parcels each list the same order: its value counts once on the page.
+  // A split order's parcels each list the same order: every order's own total counts once on the page. A cancelled
+  // parcel carries nothing, so it adds no order value and no COD.
   const countedOrders = new Set<string>();
   for (const s of shipments) {
     const c = shipmentCharge(s);
     if (notBooked?.[s._id]) continue;
     if (c && s.status !== 'cancelled') pageCharge += c.total; else if (s.status !== 'cancelled') pageUnpriced += 1;
+    if (s.status === 'cancelled') continue;
     pageCod += shipmentCod(s) ?? 0;
-    const ids = shipmentOrderIds(s);
-    if (s.status !== 'cancelled' && ids.length > 0 && !ids.every((id) => countedOrders.has(id))) {
-      ids.forEach((id) => countedOrders.add(id));
-      pageOrderValue += shipmentValue(s).order ?? 0;
+    for (const o of shipmentOrderTotals(s)) {
+      if (countedOrders.has(o.id)) continue;
+      countedOrders.add(o.id);
+      pageOrderValue += o.total ?? 0;
     }
   }
 
@@ -505,7 +507,7 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                 {pageUnpriced > 0 ? `, ${pageUnpriced} with no shipping charge recorded` : ''}
               </TableCell>
               <TableCell className="text-right text-sm font-semibold tabular-nums" title="Each order counted once, cancelled parcels left out">{fmtRupees(pageOrderValue)}</TableCell>
-              <TableCell className="text-right text-sm font-semibold tabular-nums">{fmtRupees(pageCod)}</TableCell>
+              <TableCell className="text-right text-sm font-semibold tabular-nums" title="Cancelled parcels left out">{fmtRupees(pageCod)}</TableCell>
               <TableCell className="text-right text-sm font-semibold tabular-nums">{fmtRupees(pageCharge)}</TableCell>
               <TableCell colSpan={3} />
             </TableRow>
