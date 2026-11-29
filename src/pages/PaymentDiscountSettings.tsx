@@ -169,13 +169,13 @@ const HOLDS: Hold[] = [
     key: 'block_after_cancel_days',
     kind: 'days',
     title: 'After a recent cancellation',
-    hint: 'An order placed within this many days was cancelled by the buyer, or was a COD order your staff cancelled (fake order, no answer). Prepaid orders your staff cancelled and unpaid online orders the system cancels do not count. 0 turns it off.',
+    hint: 'The buyer cancelled an order placed within this many days. Orders your staff cancelled do not count yet, whatever the reason (stock, test, courier loss), and neither do unpaid online orders the system cancels. Keep it at 0 until the cancel screen asks for a reason. 0 turns it off.',
   },
   {
     key: 'block_after_failed_payment_days',
     kind: 'days',
     title: 'After a recent failed payment',
-    hint: 'An order placed within this many days had its online payment fail (Failed on the Orders page). 0 turns it off.',
+    hint: 'An order placed within this many days had its online payment fail (Failed on the Orders page). Off by default: a buyer whose UPI payment just failed should still be able to choose COD. 0 turns it off.',
   },
 ];
 const LAYER_LABEL: Record<string, string> = { platform: "Growcord's default", merchant: 'the organisation', store: 'this store' };
