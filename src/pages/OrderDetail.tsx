@@ -1752,7 +1752,7 @@ const OrderDetail: React.FC = () => {
                       [h.returned, 'returned after delivery'],
                       [h.failed_delivery, 'waiting after a failed delivery'],
                       [h.open_cod, 'COD not delivered yet'],
-                      [h.cancelled, 'cancelled'],
+                      [h.cancelled, 'cancelled by the buyer'],
                       [h.payment_failed, 'payment failed'],
                     ].filter(([n]) => typeof n === 'number' && n > 0).map(([n, label]) => `${n} ${label}`);
                     return (
