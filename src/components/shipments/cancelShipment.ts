@@ -24,14 +24,14 @@ export async function cancelShipmentAsked(shipment: any): Promise<boolean> {
   const notes = prompt(
     `Cancel ${name}. The courier is asked to cancel it first; if it refuses, nothing changes and you see why.`
     + (gs ? ' Growcord Ship gives the shipping charge back to your wallet.' : '')
-    + ' The order is not cancelled: once none of its parcels is left, it goes back to the orders to ship.'
+    + ' The order is not cancelled: once every parcel of the order is cancelled, it goes back to the orders to ship.'
     + ' To cancel the order itself, use Cancel on the order page.'
     + ' A note for its history (optional):',
   );
   if (notes === null) return false;
   try {
     await shipmentsAPI.updateStatus(id, 'cancelled', notes.trim() || undefined);
-    alert(`${name} is cancelled. Its order is not cancelled: once none of its parcels is left, it goes back to the orders to ship.`);
+    alert(`${name} is cancelled. Its order is not cancelled: once every parcel of the order is cancelled, it goes back to the orders to ship.`);
     return true;
   } catch (error: any) {
     // The server's words, the courier's refusal included (errorText reads either shape).
