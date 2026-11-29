@@ -378,7 +378,7 @@ const CodReconciliation: React.FC = () => {
             value={s ? money(s.courier_cod_charges_minor, sc) : '…'}
             sub={s && (s.freight_deducted_minor || s.other_deductions_minor) ? `+ ${money(s.freight_deducted_minor ?? 0, sc)} freight, ${money(s.other_deductions_minor ?? 0, sc)} other deducted` : undefined} />
           <StatCard label={<span className="inline-flex items-center gap-1">{COD_FEE_LABEL} collected <InfoTip text={`The ${COD_FEE_LABEL} your shoppers paid, without its GST.`} /></span>} value={s ? money(s.cod_fee_from_shoppers_minor, sc) : '…'} sub="excl. GST" />
-          <StatCard label={<span className="inline-flex items-center gap-1">COD margin <InfoTip text="COD margin = the COD roundoff fee from shoppers (without GST) − courier COD charges. Negative means COD costs you more than you charge for it." /></span>}
+          <StatCard label={<span className="inline-flex items-center gap-1">COD margin <InfoTip text={`COD margin = the ${COD_FEE_LABEL} from shoppers (without GST) − courier COD charges. Negative means COD costs you more than you charge for it.`} /></span>}
             value={s ? money(s.cod_margin_minor, sc) : '…'} sub="fee excl. GST − courier charges" tone={(s?.cod_margin_minor ?? 0) < 0 ? 'bad' : 'default'} />
           <StatCard label={<span className="inline-flex items-center gap-1">Shipping charges <InfoTip text="What the parcels of these delivered COD orders cost to ship: each parcel's courier quote at booking, or the amount entered for your own carrier." /></span>}
             value={s ? money(s.ship_charges_minor, sc) : '…'}

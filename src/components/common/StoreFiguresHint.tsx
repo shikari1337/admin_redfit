@@ -10,7 +10,7 @@ import React from 'react';
 export const STORE_FIGURES: Array<{ key: string; words: string }> = [
   { key: 'free_shipping_threshold', words: 'free delivery from' },
   { key: 'shipping_fee', words: 'delivery fee' },
-  { key: 'cod_fee', words: 'cash on delivery fee' },
+  { key: 'cod_fee', words: 'fixed COD fee' },
 ];
 
 /** `{{free_shipping_threshold}}` as staff type it. */
