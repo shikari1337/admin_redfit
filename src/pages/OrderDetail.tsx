@@ -51,6 +51,7 @@ import { OrderProfitCard } from '../components/analytics/ProfitFunnel';
 import { OrderFactsStrip } from '../components/order/OrderFactsStrip';
 import { PickupModal } from '../components/shipments';
 import CodSentPanel from '../components/order/CodSentPanel';
+import type { ShipProviderId } from '../components/order/ShipmentCreationModal';
 import { OrderReturnTermsCard } from '../components/returns/ReturnTerms';
 import { OrderReturnsCard, returnParcelsOf, useOrderReturns } from '../components/returns/OrderReturns';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -131,7 +132,10 @@ const OrderDetail: React.FC = () => {
   const [warehouses, setWarehouses] = useState<any[]>([]);
   const [shippingProviders, setShippingProviders] = useState<any[]>([]);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>('');
-  const [selectedShippingProvider, setSelectedShippingProvider] = useState<'shiprocket' | 'delhivery' | 'manual'>('shiprocket');
+  // The booking window opens on Growcord Ship when the store has it, as the Shipments board does (pages/Shipments.tsx
+  // fetchProviders). Before 30 Nov 2026 it started on 'shiprocket' and never moved, so a parcel booked from an order
+  // page went to the store's own Shiprocket even when Growcord Ship was cheaper (owner: "why we are not getting order").
+  const [selectedShippingProvider, setSelectedShippingProvider] = useState<ShipProviderId>('manual');
   const [showShipmentModal, setShowShipmentModal] = useState(false);
   const [confirmingOrder, setConfirmingOrder] = useState(false);
   const [manualTrackingId, setManualTrackingId] = useState('');
@@ -376,9 +380,11 @@ const OrderDetail: React.FC = () => {
       
       if (providersData.length > 0) {
         setShippingProviders(providersData);
-        if (!selectedShippingProvider && providersData.length > 0) {
-          setSelectedShippingProvider(providersData[0].id || 'manual');
-        }
+        // Growcord Ship first (the one aggregator), else the first own account, else a manual entry: the board's rule.
+        const enabled = providersData.filter((p: any) => p && p.id && p.enabled !== false);
+        const first = enabled.find((p: any) => p.id === 'growcord_ship')
+          ?? enabled.find((p: any) => p.id === 'shiprocket' || p.id === 'delhivery');
+        setSelectedShippingProvider((first?.id as ShipProviderId) ?? 'manual');
       } else {
         setShippingProviders([]);
         setSelectedShippingProvider('manual');
