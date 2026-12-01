@@ -74,7 +74,6 @@ function codesDone(a: StockApplyView): { done: number; total: number } {
 /** The phases during which the run can be stopped (the server may still be working, or has gone silent). */
 const STOPPABLE = ['downloading', 'saving', 'applying', 'interrupted'] as const;
 
-/** "Stopped by you at 18:40 — 1,500 of 4,210 codes were processed; 212 SKUs were updated." */
 /** Who stopped the run and when: "Stopped by you at 18:40". */
 function stoppedHead(s: ErpStockRunState): string {
   const a = s.apply;
@@ -82,6 +81,7 @@ function stoppedHead(s: ErpStockRunState): string {
   return `${who}${a?.finished_us ? ` at ${clock(new Date(a.finished_us / 1000))}` : ''}`;
 }
 
+/** "Stopped by you at 18:40. 1,500 of 4,210 codes were processed; 212 SKUs were updated." */
 function stoppedSentence(s: ErpStockRunState): string {
   const a = s.apply;
   if (!a || a.erp_items <= 0) return `${stoppedHead(s)}, before any stock was changed.`;
