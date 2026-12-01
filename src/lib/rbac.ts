@@ -9,6 +9,8 @@ export type ErpRole =
   | 'admin' | 'staff' | 'accountant' | 'auditor' | 'store_manager' | 'warehouse_manager'
   | 'marketing_manager' | 'warehouse_worker' | 'dispatcher' | 'purchasing_officer'
   | 'pos_operator'
+  // Warehouse floor roles: pick by rack, pack and print the label.
+  | 'picker' | 'packer'
   // Growcord Warehouse (program 11, W2) — the shift lead.
   | 'warehouse_supervisor'
   // Growcord Ship — the courier shop / aggregator organisation's own staff.
@@ -24,6 +26,8 @@ export const ROLE_LABELS: Record<ErpRole, string> = {
   warehouse_supervisor: 'Warehouse Supervisor (shift lead)',
   marketing_manager: 'Marketing Manager',
   warehouse_worker: 'Warehouse Worker (scanner)',
+  picker: 'Picker (picks orders by rack)',
+  packer: 'Packer (checks, packs, prints the label)',
   dispatcher: 'Dispatcher (shipments)',
   purchasing_officer: 'Purchasing Officer',
   pos_operator: 'POS Operator (counter sales)',
@@ -34,7 +38,7 @@ export const ROLE_LABELS: Record<ErpRole, string> = {
 
 export const ASSIGNABLE_ROLES: ErpRole[] = [
   'staff', 'accountant', 'auditor', 'store_manager', 'warehouse_manager',
-  'warehouse_supervisor', 'marketing_manager', 'warehouse_worker', 'dispatcher',
+  'warehouse_supervisor', 'marketing_manager', 'warehouse_worker', 'picker', 'packer', 'dispatcher',
   'purchasing_officer', 'pos_operator',
   'ship_counter', 'ship_ops', 'ship_finance',
 ];
@@ -101,6 +105,8 @@ const ROLE_PERMISSIONS: Record<ErpRole, string[]> = {
   // same permission. `/wms/*` accepts EITHER during the dual-accept window
   // (W2.5), so nothing on the floor breaks the day this ships.
   warehouse_worker: ['warehouse.operate', 'products.read'],
+  picker: ['warehouse.operate', 'products.read'],
+  packer: ['warehouse.operate', 'products.read'],
   // The shift lead: the floor, plus accepting a counted variance (gate WH7 —
   // the counter never accepts their own). Deliberately NOT `warehouse.dispose`:
   // deciding that stock is worthless is the manager's call. `orders.read`
@@ -182,6 +188,8 @@ export const ROLE_WORKSPACES: Record<ErpRole, WorkspaceKey[]> = {
   warehouse_supervisor: ['inventory', 'orders'],
   marketing_manager: ['marketing', 'commerce'],
   warehouse_worker: ['inventory'],
+  picker: ['inventory'],
+  packer: ['inventory'],
   dispatcher: ['orders'],
   purchasing_officer: ['purchasing'],
   pos_operator: ['orders'],

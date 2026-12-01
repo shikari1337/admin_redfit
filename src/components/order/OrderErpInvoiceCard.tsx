@@ -52,7 +52,12 @@ function describe(p: OrderErpPush): { label: string; tone: Tone; text: string } 
     case 'sent':
     case 'confirmed': // the ledger's word once an invoice echoed the order
       return p.invoice_number
-        ? { label: 'Invoiced', tone: 'green', text: 'Placed in the ERP, and the ERP has issued its invoice.' }
+        ? {
+          label: 'Invoiced', tone: 'green',
+          text: p.self_billed
+            ? 'Placed in the ERP under the store\'s own self billing account. The buyer\'s invoice is Growcord\'s own; this number is the ERP\'s bill to itself.'
+            : 'Placed in the ERP, and the ERP has issued its invoice.',
+        }
         : { label: 'Sent', tone: 'green', text: 'Placed in the ERP. Waiting for the ERP to issue the invoice; its number appears here when it comes back.' };
     case 'failed':
       return { label: 'Failed', tone: 'red', text: 'Sending this order to the ERP did not work.' };
@@ -177,8 +182,11 @@ const OrderErpInvoiceCard: React.FC<Props> = ({ orderId }) => {
         {push && d && (
           <>
             <p className="text-sm text-slate-700">{d.text}</p>
+            {push.needs_erp_cancel && (
+              <p className="text-sm text-amber-700">The order was cancelled after it reached the ERP. Cancel its ERP bill in the ERP, then mark it done on the ERP orders screen.</p>
+            )}
             {push.invoice_number && (
-              <Row k="ERP invoice"><span className="font-mono font-medium text-slate-900">{push.invoice_number}</span></Row>
+              <Row k={push.self_billed ? 'ERP self bill' : 'ERP invoice'}><span className="font-mono font-medium text-slate-900">{push.invoice_number}</span></Row>
             )}
             {push.customer_code && (
               <Row k={push.b2b ? 'Buyer code' : 'Booked to'}><span className="font-mono text-slate-900">{push.customer_code}</span></Row>

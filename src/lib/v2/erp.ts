@@ -250,6 +250,10 @@ export interface OrderErpPush {
   invoice_number: string | null;
   push_id: string | null;
   error: string | null;
+  /** Self billing: the ERP's number is its own bill to itself, never the buyer's invoice. */
+  self_billed: boolean;
+  /** Cancelled after it reached the ERP; the ERP bill must be cancelled in the ERP. */
+  needs_erp_cancel: boolean;
 }
 
 export interface ErpCanonicalField {
@@ -660,6 +664,8 @@ export function readOrderPush(value: unknown, orderId: string): OrderErpPush {
     invoice_number: strOrNull(o.invoice_number),
     push_id: strOrNull(o.push_id),
     error: strOrNull(o.error),
+    self_billed: o.self_billed === true,
+    needs_erp_cancel: o.needs_erp_cancel === true,
   };
 }
 
