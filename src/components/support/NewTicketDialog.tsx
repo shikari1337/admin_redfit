@@ -1,7 +1,7 @@
 /**
  * New ticket to Growcord (TICKETS-1, owner 25 Nov 2026: "priority, images, videos files screenshot
  * option and date timing ... related to option"). Saves the ticket, then sends its files in one
- * upload, then opens the ticket. Needs support.manage (the page shows the button only then).
+ * upload, then opens the ticket. Any signed-in member may raise one (SUP-ALL-1, owner 1 Dec 2026).
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';

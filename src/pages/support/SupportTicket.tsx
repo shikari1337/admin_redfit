@@ -4,8 +4,9 @@
  * The store's messages sit on the right, Growcord's on the left, status lines small in the middle.
  * Files sit under the message they came with; files sent with the ticket itself sit under its
  * first words. Read on open, after the person's own reply or close, and when they come back to
- * this browser tab (at most every 30 seconds); never on a timer. Without support.manage the page
- * is read only: no reply box and no Close button.
+ * this browser tab (at most every 30 seconds); never on a timer. Reply and Close are offered when the backend
+ * says this person may answer the ticket (`may_answer`, SUP-ALL-1: the one who raised it, or someone holding
+ * support.manage); otherwise the page is read only.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -18,7 +19,7 @@ import { formatDateTime } from '@/utils/date';
 import { cn } from '@/lib/utils';
 import { useRefetchOnReturn } from '@/lib/pageActive';
 import {
-  PRIORITY_TONE, STATUS_TONE, asDetail, priorityText, relatedText, statusText,
+  PRIORITY_TONE, STATUS_TONE, asDetail, personName, priorityText, relatedText, statusText,
   type Attachment, type TicketDetail, type TicketFile,
 } from '@/lib/support';
 import AttachmentPicker from '@/components/support/AttachmentPicker';
@@ -204,7 +205,9 @@ export default function SupportTicket() {
   const done = t.status === 'closed' || t.status === 'resolved';
   const late = !!t.due_at && !done && new Date(t.due_at).getTime() < Date.now();
   const me = (user?.email ?? '').toLowerCase();
-  const storeName = (name: string) => (me && name.toLowerCase() === me ? 'You' : name || 'Your team');
+  const storeName = (name: string) => personName(name, me);
+  // The backend's answer (SUP-ALL-1); a backend older than that sends none, and then support.manage decides as before.
+  const canAnswer = t.may_answer ?? canManage;
 
   return (
     <Page width="narrow">
@@ -233,7 +236,7 @@ export default function SupportTicket() {
               <StatusChip status={t.priority} tone={PRIORITY_TONE[t.priority] ?? 'neutral'} label={`${priorityText(t.priority)} priority`} />
             </div>
           </div>
-          {canManage && t.status !== 'closed' && (
+          {canAnswer && t.status !== 'closed' && (
             <Btn variant="outline" onClick={closeTicket} disabled={closing}>
               {closing ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} Close ticket
             </Btn>
@@ -291,7 +294,7 @@ export default function SupportTicket() {
         })}
       </section>
 
-      {canManage ? (
+      {canAnswer ? (
         <SectionCard title="Reply to Growcord" description={done ? `This ticket is ${t.status === 'closed' ? 'closed' : 'solved'}. Your reply opens it again.` : undefined}>
           <div className="space-y-3" data-ticket-reply>
             <Textarea
@@ -308,7 +311,7 @@ export default function SupportTicket() {
           </div>
         </SectionCard>
       ) : (
-        <p className="text-center text-xs text-gray-500">You can read this ticket. To reply, ask your store admin for the support permission.</p>
+        <p className="text-center text-xs text-gray-500">You can read this ticket. The person who raised it, or someone who manages the store's support, can reply to it or close it.</p>
       )}
     </Page>
   );

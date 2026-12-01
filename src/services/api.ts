@@ -4621,8 +4621,8 @@ export const billingAPI = {
 };
 
 // ─── SUPPORT TICKETS API ─────────────────────────────────────────────────────
-// TICKETS-1 (owner 25 Nov 2026): the store's tickets to Growcord. Reading needs
-// support.read; raising, replying, adding files and closing need support.manage.
+// TICKETS-1 (owner 25 Nov 2026): the store's tickets to Growcord. Since SUP-ALL-1 (owner 1 Dec 2026) any
+// member raises and follows their own; support.read reads all, support.manage answers all (ticket.may_answer).
 export const supportAPI = {
   list: async (status: 'open' | 'closed' | 'all' = 'open') => {
     const response = await api.get('/support/tickets', { params: { status } });

@@ -460,8 +460,10 @@ export const MENU: MenuGroup[] = [
       { label: 'Billing', to: '/settings/billing', perm: 'billing.read', section: 'Team and plan', tip: 'Your plan, commission and Growcord\'s invoices to you.' },
       { label: 'Logs', to: '/logs', icon: FileText, perm: 'audit.read', section: 'Team and plan', tip: 'What happened in this admin, and who did it.' },
     ]),
-    // TICKETS-1 (owner 25 Nov 2026): tickets to Growcord; /support/:id is under the same gate.
-    { label: 'Help and support', to: '/support', icon: LifeBuoy, perm: 'support.read', tip: 'Ask Growcord for help, and read and answer the replies.' },
+    // TICKETS-1 (owner 25 Nov 2026): tickets to Growcord; /support/:id is under the same gate. No `perm` since SUP-ALL-1
+    // (owner 1 Dec 2026: "every one get help and support option"): every signed-in member raises tickets and follows
+    // their own, the backend's rule (growcord-rs support_tickets.rs Member); support.read shows the whole store's.
+    { label: 'Help and support', to: '/support', icon: LifeBuoy, tip: 'Ask Growcord for help, and read and answer the replies.' },
   ]),
 ];
 

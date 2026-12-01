@@ -58,7 +58,7 @@ const list = <T,>(d: unknown, key?: string): T[] => {
 };
 
 /** One product and its plans; the plans are asked for when this card scrolls into view. */
-function ProductCard({ product, onBuy, canAsk }: { product: Product; onBuy: (product: Product, plan: Plan) => void; canAsk: boolean }) {
+function ProductCard({ product, onBuy }: { product: Product; onBuy: (product: Product, plan: Plan) => void }) {
   const [ref, inView] = useInView<HTMLDivElement>();
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -122,7 +122,7 @@ function ProductCard({ product, onBuy, canAsk }: { product: Product; onBuy: (pro
                 ) : (
                   <span className="text-xs text-gray-600">
                     Not sold online.{' '}
-                    {canAsk ? <Link to="/support" className="font-medium text-gray-900 underline">Ask Growcord</Link> : 'Ask Growcord.'}
+                    {/* Every member may ask (SUP-ALL-1, owner 1 Dec 2026). */}<Link to="/support" className="font-medium text-gray-900 underline">Ask Growcord</Link>
                   </span>
                 )}
               </div>
@@ -219,7 +219,7 @@ export default function BuyProducts({ loadCheckout }: {
   /** The Billing page's Razorpay Checkout loader (one loader, not a second copy). */
   loadCheckout: () => Promise<boolean>;
 }) {
-  const { user, hasPerm } = useAuth();
+  const { user } = useAuth();
   const [ref, inView] = useInView<HTMLDivElement>();
   const [products, setProducts] = useState<Product[] | null>(null);
   const [productsError, setProductsError] = useState<string | null>(null);
@@ -338,7 +338,7 @@ export default function BuyProducts({ loadCheckout }: {
           ) : (
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {products.map((p) => (
-                <ProductCard key={p.code} product={p} canAsk={hasPerm('support.read')} onBuy={(product, plan) => { setError(null); setPaid(null); setBuying({ product, plan }); }} />
+                <ProductCard key={p.code} product={p} onBuy={(product, plan) => { setError(null); setPaid(null); setBuying({ product, plan }); }} />
               ))}
             </div>
           )}

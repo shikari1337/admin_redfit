@@ -5,6 +5,11 @@
  * who wrote last, and "Growcord replied" stands out so an answer is never missed. The list is read
  * when the page opens, when the tab changes, after the person's own action, and when they come
  * back to this browser tab (at most every 30 seconds); never on a timer.
+ *
+ * Who sees what is the backend's rule (SUP-ALL-1, owner 1 Dec 2026: "every one get help and support option ... all
+ * people can see their own tickets and admin can see all tickets for all users"): every signed-in member raises a
+ * ticket and sees the ones they raised; someone holding support.read sees every ticket of the store, and then the
+ * list says who raised each one.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -16,7 +21,7 @@ import { errorText, supportAPI } from '@/services/api';
 import { formatDateTime } from '@/utils/date';
 import { useRefetchOnReturn } from '@/lib/pageActive';
 import {
-  PRIORITY_TONE, STATUS_TONE, asTickets, priorityText, relatedText, statusText, type Ticket,
+  PRIORITY_TONE, STATUS_TONE, asTickets, personName, priorityText, relatedText, statusText, type Ticket,
 } from '@/lib/support';
 import NewTicketDialog from '@/components/support/NewTicketDialog';
 
@@ -39,8 +44,8 @@ function LastBy({ t }: { t: Ticket }) {
 
 export default function SupportTickets() {
   const navigate = useNavigate();
-  const { hasPerm } = useAuth();
-  const canManage = hasPerm('support.manage');
+  const { user } = useAuth();
+  const me = (user?.email ?? '').toLowerCase();
   const [tab, setTab] = useState<Tab>('open');
   const [rows, setRows] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,6 +73,8 @@ export default function SupportTickets() {
   useEffect(() => { void load(tab); }, [tab, load]);
   useRefetchOnReturn(() => { void load(tab, true); });
 
+  // Someone who reads the whole store's tickets sees who raised each one; a list of only their own needs no column.
+  const others = rows.some((t) => !me || t.raised_by_name.toLowerCase() !== me);
   const empty = tab === 'open'
     ? 'No open tickets. Ask Growcord when you need help.'
     : tab === 'closed' ? 'No closed tickets yet.' : 'No tickets yet. Ask Growcord when you need help.';
@@ -78,9 +85,7 @@ export default function SupportTickets() {
         icon={LifeBuoy}
         title="Help and support"
         description="Ask Growcord for help. You get the answer here, and you can reply with photos, files, a voice note or a screenshot."
-        actions={canManage ? (
-          <Btn onClick={() => setCreating(true)}><Plus /> New ticket</Btn>
-        ) : undefined}
+        actions={<Btn onClick={() => setCreating(true)}><Plus /> New ticket</Btn>}
       />
 
       <SectionCard
@@ -101,7 +106,7 @@ export default function SupportTickets() {
           <EmptyState
             icon={LifeBuoy}
             title={empty}
-            action={canManage && tab !== 'closed' ? <Btn onClick={() => setCreating(true)}><Plus /> New ticket</Btn> : undefined}
+            action={tab !== 'closed' ? <Btn onClick={() => setCreating(true)}><Plus /> New ticket</Btn> : undefined}
           />
         ) : (
           <div className="overflow-x-auto">
@@ -110,6 +115,7 @@ export default function SupportTickets() {
                 <TableRow>
                   <TableHead>Number</TableHead>
                   <TableHead>Subject</TableHead>
+                  {others && <TableHead>Raised by</TableHead>}
                   <TableHead>Priority</TableHead>
                   <TableHead>About</TableHead>
                   <TableHead>Status</TableHead>
@@ -131,6 +137,7 @@ export default function SupportTickets() {
                     <TableCell className="min-w-[220px] max-w-[360px]">
                       <span className="line-clamp-2 text-gray-900">{t.subject}</span>
                     </TableCell>
+                    {others && <TableCell className="whitespace-nowrap text-sm text-gray-700">{personName(t.raised_by_name, me)}</TableCell>}
                     <TableCell><StatusChip status={t.priority} tone={PRIORITY_TONE[t.priority] ?? 'neutral'} label={priorityText(t.priority)} /></TableCell>
                     <TableCell className="whitespace-nowrap text-sm text-gray-700">
                       {relatedText(t.related_to)}
@@ -157,7 +164,7 @@ export default function SupportTickets() {
         )}
       </SectionCard>
 
-      {canManage && <NewTicketDialog open={creating} onOpenChange={setCreating} />}
+      <NewTicketDialog open={creating} onOpenChange={setCreating} />
     </Page>
   );
 }

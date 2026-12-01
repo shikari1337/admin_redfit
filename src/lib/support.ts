@@ -35,6 +35,11 @@ export interface Ticket {
   created_at: string | null;
   file_count: number;
   message_count: number;
+  /**
+   * Whether the person asking may reply, add files and close (SUP-ALL-1): the one who raised it, or someone holding
+   * support.manage. The backend decides; absent only from a backend older than SUP-ALL-1.
+   */
+  may_answer?: boolean;
 }
 
 export interface TicketMessage {
@@ -113,6 +118,15 @@ export const PRIORITY_TONE: Record<string, 'green' | 'amber' | 'red' | 'blue' | 
 const words = (v: string) => {
   const s = String(v || '').replace(/_/g, ' ').trim();
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+};
+
+/**
+ * A store person's name on a ticket, as the reader sees it: "You" for their own (the backend names a store's staff
+ * member by e-mail), else the name, else "Your team".
+ */
+export const personName = (name: string | null | undefined, myEmail: string): string => {
+  const n = String(name ?? '');
+  return myEmail && n.toLowerCase() === myEmail.toLowerCase() ? 'You' : n || 'Your team';
 };
 
 export const statusText = (s: string | null | undefined): string => STATUS_TEXT[String(s ?? '')] ?? words(String(s ?? ''));
