@@ -183,11 +183,13 @@ const carrierData = (d: any) => (d && typeof d === 'object' && !Array.isArray(d)
 /** ShipmentView (ship views/store.rs:423) names its warehouse `warehouse` ({id, name, code} on the board, else the id); ShipmentTable.tsx:183 and ShipmentDetailDrawer.tsx:88 read the old `warehouseId`. */
 const shipmentRow = (s: any) => (s && typeof s === 'object' && !Array.isArray(s) ? { ...s, warehouse_id: s.warehouse_id ?? s.warehouse ?? null } : s);
 /**
- * BoardView {items, total, limit, offset, status_counts, charges} (ship views/store.rs) as rows plus the `statusCounts` /
- * `pagination` Shipments.tsx reads, and `chargeTotals` {total (rupees), unknown, counted}: the shipping charge of every
- * shipment the filter matches, not only this page.
+ * BoardView {items, total, limit, offset, status_counts, charges, on_the_way} (ship views/store.rs) as rows plus the
+ * `statusCounts` / `pagination` Shipments.tsx reads, `chargeTotals` {total (rupees), unknown, counted}: the shipping
+ * charge of every shipment the filter matches, not only this page, and `onTheWay` (GS-COD-OTW-1, null unless the read
+ * names a carrier): that carrier's parcels not delivered yet {parcels, value_total, value_unknown, not_picked_up,
+ * cod_total, cod_parcels, cod_estimated}, amounts in rupees.
  */
-const shipmentBoard = (d: any) => (Array.isArray(d) ? listPlus(d, shipmentRow, { statusCounts: (d as any).status_counts, pagination: pagination(d), chargeTotals: (d as any).charges }) : d);
+const shipmentBoard = (d: any) => (Array.isArray(d) ? listPlus(d, shipmentRow, { statusCounts: (d as any).status_counts, pagination: pagination(d), chargeTotals: (d as any).charges, onTheWay: (d as any).on_the_way }) : d);
 
 /** BookingsView {created[], failed[]} (ship views/store.rs:551) → the booked facts Shipments.tsx:455 and OrderDetail.tsx:721 read; BookedView carries no shipment number. */
 const bookingReply = (d: any) => {

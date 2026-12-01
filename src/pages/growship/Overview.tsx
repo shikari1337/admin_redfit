@@ -21,6 +21,21 @@ import { codPayoutsAPI, type CodPayer } from '../payments/data';
 
 const GS = 'growcord_ship' as const;
 
+/** Growcord Ship parcels booked at a courier and not delivered yet (the board read's `onTheWay`, GS-COD-OTW-1), rupees. */
+interface NotDelivered {
+  parcels: number; value: number; valueUnknown: number; notPickedUp: number;
+  cod: number; codParcels: number; codEstimated: number;
+}
+const notDeliveredOf = (o: any): NotDelivered | null =>
+  o && typeof o === 'object'
+    ? {
+        parcels: Number(o.parcels) || 0, value: Number(o.value_total) || 0, valueUnknown: Number(o.value_unknown) || 0,
+        notPickedUp: Number(o.not_picked_up) || 0, cod: Number(o.cod_total) || 0, codParcels: Number(o.cod_parcels) || 0,
+        codEstimated: Number(o.cod_estimated) || 0,
+      }
+    : null;
+const parcelsText = (n: number) => `${n.toLocaleString('en-IN')} parcel${n === 1 ? '' : 's'}`;
+
 /** The board's tabs, in the order a parcel moves; their counts are on the Shipments page (one board read). */
 const TABS: Array<{ tab: TabType; label: string }> = [
   { tab: 'pending_orders', label: 'Orders to book' },
@@ -36,8 +51,9 @@ const TABS: Array<{ tab: TabType; label: string }> = [
 /**
  * Growcord Ship at a glance (owner 26 Nov 2026: a Growcord Ship menu with the complete panel): the wallet its
  * freight comes off with Add money, the account, the latest parcels with the charges so far, cash on delivery still
- * with Growcord Ship, open weight disputes, and bookings no courier took (refunded, listed apart, never shown as
- * live parcels). Six reads, once, when the page opens; the counts by status are on the Shipments page.
+ * with Growcord Ship, the COD and parcel value not delivered yet (the board read's own totals), open weight disputes,
+ * and bookings no courier took (refunded, listed apart, never shown as live parcels). Six reads, once, when the page
+ * opens; the counts by status are on the Shipments page.
  */
 const GrowshipOverview: React.FC = () => {
   const { hasPerm } = useAuth();
@@ -50,6 +66,7 @@ const GrowshipOverview: React.FC = () => {
   const [recent, setRecent] = useState<any[] | null>(null);
   const [recentTotal, setRecentTotal] = useState<number | null>(null);
   const [charges, setCharges] = useState<{ total: number | null; counted: number; unknown: number } | null>(null);
+  const [notDelivered, setNotDelivered] = useState<NotDelivered | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [codPayers, setCodPayers] = useState<CodPayer[] | null>(null);
   const [notTaken, setNotTaken] = useState<GsConsignment[]>([]);
@@ -70,6 +87,7 @@ const GrowshipOverview: React.FC = () => {
         if (ct && typeof ct === 'object') {
           setCharges({ total: ct.total == null ? null : Number(ct.total), counted: Number(ct.counted) || 0, unknown: Number(ct.unknown) || 0 });
         }
+        setNotDelivered(notDeliveredOf(r?.onTheWay));
       })
       // A failed read again keeps the parcels already shown (a first read that fails shows none) and says why.
       .catch((e) => { setRecent((prev) => prev ?? []); setListError(errorText(e, 'The parcels could not be read.')); });
@@ -177,7 +195,8 @@ const GrowshipOverview: React.FC = () => {
         <p className="text-xs text-gray-500">How many are in each is on the Shipments page.</p>
       </section>
 
-      <StatGrid cols={3}>
+      {/* One column on a phone and three on a wide screen (two rows), so no amount is cut off or pushes the page sideways. */}
+      <StatGrid cols={3} className="grid-cols-1">
         <StatCard
           label="Shipping charges so far"
           value={charges ? (charges.total == null ? 'None yet' : fmtRupees(charges.total)) : '...'}
@@ -194,6 +213,22 @@ const GrowshipOverview: React.FC = () => {
             />
           </Link>
         )}
+        {/* Owner 2 Dec 2026: the COD still to be collected and the value of the parcels not delivered yet. Booked at a
+            courier (a waybill) and not delivered: waiting for pickup, on the way, out for delivery or a failed attempt. */}
+        <StatCard
+          label="COD not delivered yet"
+          value={notDelivered ? fmtRupees(notDelivered.cod) : '...'}
+          sub={notDelivered
+            ? `${parcelsText(notDelivered.codParcels)} with cash on delivery, booked and not delivered yet.${notDelivered.codEstimated ? ` ${notDelivered.codEstimated} estimated from the saved COD amount.` : ''}`
+            : undefined}
+        />
+        <StatCard
+          label="Parcels not delivered yet"
+          value={notDelivered ? fmtRupees(notDelivered.value) : '...'}
+          sub={notDelivered
+            ? `Parcel value of ${parcelsText(notDelivered.parcels)}, COD and prepaid.${notDelivered.notPickedUp ? ` ${notDelivered.notPickedUp.toLocaleString('en-IN')} not picked up yet.` : ''}${notDelivered.valueUnknown ? ` ${notDelivered.valueUnknown.toLocaleString('en-IN')} with no value recorded.` : ''}`
+            : undefined}
+        />
         <Link to="/panel/orders/weight-disputes" className="block">
           <StatCard
             label="Weight disputes open"
