@@ -119,7 +119,7 @@ const OPTIONAL_COLUMNS: OptionalColumn[] = [
   {
     key: 'discount', label: 'Discount', defaultOn: false, align: 'right',
     cell: (o) => num(o.discount) > 0
-      ? <span className="tabular-nums text-emerald-700">− {fmtRupees(num(o.discount))}</span>
+      ? <span className="tabular-nums text-emerald-700">-{fmtRupees(num(o.discount))}</span>
       : <span className="text-muted-foreground">—</span>,
   },
   {

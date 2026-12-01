@@ -78,7 +78,7 @@ const Gallery: React.FC = () => {
 
           {Object.entries(grouped).map(([entity, specs]) => (
             <div key={entity} className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-              <h2 className="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-50 border-b border-gray-200">{ENTITY_LABELS[entity] || entity}</h2>
+              <h2 className="px-4 py-2 text-sm font-semibold text-gray-600 bg-gray-50 border-b border-gray-200"><span className="first-letter:uppercase inline-block">{ENTITY_LABELS[entity] || entity}</span></h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead><tr className="text-left text-xs text-gray-500"><th className="px-4 py-2 font-medium">Slot</th><th className="px-4 py-2 font-medium">Needs</th><th className="px-4 py-2 font-medium hidden md:table-cell">Where it shows</th><th className="px-4 py-2 font-medium hidden lg:table-cell">Other websites</th><th className="px-4 py-2 font-medium hidden md:table-cell">Key</th></tr></thead>

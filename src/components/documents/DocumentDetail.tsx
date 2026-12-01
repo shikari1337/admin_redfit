@@ -192,7 +192,7 @@ const DocumentDetail: React.FC<DocumentDetailProps> = ({ id, canPost, onBack, on
         <SectionCard title="Totals">
           <dl className="space-y-1.5 text-sm">
             <div className="flex justify-between"><dt className="text-gray-500">Taxable value</dt><dd className="tabular-nums">{fmtMinor(doc.taxable_minor)}</dd></div>
-            {Number(doc.discount_minor) > 0 && <div className="flex justify-between"><dt className="text-gray-500">Discount</dt><dd className="tabular-nums">− {fmtMinor(doc.discount_minor)}</dd></div>}
+            {Number(doc.discount_minor) > 0 && <div className="flex justify-between"><dt className="text-gray-500">Discount</dt><dd className="tabular-nums">-{fmtMinor(doc.discount_minor)}</dd></div>}
             {Number(doc.gst?.cgst ?? 0) > 0 && <div className="flex justify-between"><dt className="text-gray-500">CGST</dt><dd className="tabular-nums">{fmtMinor(Number(doc.gst.cgst) * 100)}</dd></div>}
             {Number(doc.gst?.sgst ?? 0) > 0 && <div className="flex justify-between"><dt className="text-gray-500">SGST</dt><dd className="tabular-nums">{fmtMinor(Number(doc.gst.sgst) * 100)}</dd></div>}
             {Number(doc.gst?.igst ?? 0) > 0 && <div className="flex justify-between"><dt className="text-gray-500">IGST</dt><dd className="tabular-nums">{fmtMinor(Number(doc.gst.igst) * 100)}</dd></div>}

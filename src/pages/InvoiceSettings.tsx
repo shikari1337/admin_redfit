@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Save, Loader2, FileText, Eye, Plus, Trash2, AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { invoicesAPI } from '../services/api';
 import { lookupIfsc } from '../lib/v2/reference';
+import InfoTip from '../components/common/InfoTip';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,11 +26,11 @@ type Missing = { field: string; label: string };
 const TABS = ['Business', 'Licences', 'GST registrations', 'Bank', 'Numbering', 'Design', 'Wording'] as const;
 type Tab = typeof TABS[number];
 
-const Field: React.FC<{ label: string; hint?: string; children: React.ReactNode; required?: boolean; missing?: boolean }> =
-  ({ label, hint, children, required, missing }) => (
+const Field: React.FC<{ label: string; hint?: string; tip?: string; children: React.ReactNode; required?: boolean; missing?: boolean }> =
+  ({ label, hint, tip, children, required, missing }) => (
     <div className="space-y-1.5">
       <Label className={missing ? 'text-red-600' : ''}>
-        {label}{required && <span className="text-red-500"> *</span>}
+        {label}{required && <span className="text-red-500"> *</span>}{tip && <> <InfoTip text={tip} /></>}
       </Label>
       {children}
       {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
@@ -334,7 +335,7 @@ const InvoiceSettings: React.FC = () => {
               </CardDescription>
             </div>
             <div className="flex items-end gap-2">
-              <Field label="Warn this many days before expiry" hint="Amber from here, red once expired.">
+              <Field label="Warn this many days before expiry" hint="Amber from here, red once expired." tip="Settings reference 4.4.">
                 <Input
                   type="number" min={1} max={365} className="w-28"
                   value={cfg.licence_warning_days ?? 60}

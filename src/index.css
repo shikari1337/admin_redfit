@@ -260,16 +260,18 @@ table tbody td:first-child { color: var(--ink); font-weight: 500; }
 
 /* Kerning on; running text avoids a lone last word (headings already balance). */
 html { font-kerning: normal; }
-p, li, dd { text-wrap: pretty; }
+p, li, dd { text-wrap-style: pretty; }
 
 /* Mono only for real code. Identifiers (AWB, SKU, GSTIN, order and payment ids) and
    figures read in the text face with tabular, slashed-zero figures: they still line
    up and 0 is never mistaken for O, without a typewriter face on every screen. */
-.font-mono:not(pre):not(code):not(kbd):not(samp):not(textarea) {
+.font-mono:not(pre):not(code):not(kbd):not(samp):not(textarea):not(.whitespace-pre):not(.whitespace-pre-wrap):not(#pos-receipt):not(#pos-receipt *):not([data-keep-mono]):not([data-keep-mono] *) {
   font-family: var(--font);
   font-variant-numeric: tabular-nums slashed-zero;
   font-feature-settings: "tnum" 1, "zero" 1;
 }
+/* Printed POS slips (#pos-receipt), template text staff compare character by character
+   (whitespace-pre, whitespace-pre-wrap) and anything marked data-keep-mono stay monospaced. */
 pre, code, kbd, samp, textarea.font-mono {
   font-family: ui-monospace, "Cascadia Mono", Consolas, "Noto Sans Mono", monospace;
 }
@@ -284,14 +286,13 @@ pre, code, kbd, samp, textarea.font-mono {
   transform-origin: var(--radix-popper-transform-origin);
 }
 
-/* Touch targets: on a touch screen every button and icon button gets at least a
-   44px hit area, drawn size and layout unchanged. Zero specificity (:where), so a
-   button's own position or after: utilities always win over this floor. */
+/* Touch targets: on a touch screen a small icon button marked .tap-44 gets a 44px hit area,
+   drawn size and layout unchanged. Opt in only on isolated buttons: on every button, a later
+   button's area would cover its neighbour (review 2 Dec: "move down" taps landing on "remove"),
+   and the position it needs lifts buttons over sticky headers. */
 @media (pointer: coarse) {
-  :where(button:not([data-sidebar]):not([role="checkbox"]):not([role="switch"]):not([role="radio"]), [role="button"]) {
-    position: relative;
-  }
-  :where(button:not([data-sidebar]):not([role="checkbox"]):not([role="switch"]):not([role="radio"]), [role="button"])::after {
+  :where(.tap-44) { position: relative; }
+  :where(.tap-44)::after {
     content: "";
     position: absolute;
     left: 50%;
@@ -300,11 +301,4 @@ pre, code, kbd, samp, textarea.font-mono {
     height: max(100%, 44px);
     transform: translate(-50%, -50%);
   }
-}
-
-/* Optical centre: a short dialog (no max height of its own) sits a little above the
-   middle of the window, where the eye expects the centre to be. Tall dialogs stay
-   centred so their top edge is never cut. */
-[role="dialog"].fixed.top-\[50\%\]:not([class*="max-h-"]) {
-  top: 46%;
 }

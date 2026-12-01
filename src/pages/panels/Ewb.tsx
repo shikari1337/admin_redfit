@@ -132,7 +132,7 @@ const Ewb: React.FC = () => {
           <button onClick={() => setShowSettings(true)}
             className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm hover:bg-gray-50">
             <span className={`inline-block h-2 w-2 rounded-full ${conn?.configured ? 'bg-emerald-500' : 'bg-gray-300'}`} />
-            API {conn?.configured ? 'connected' : 'not set up'}, settings
+            API {conn?.configured ? 'connected' : 'not set up'}. Settings
           </button>
         }
       />

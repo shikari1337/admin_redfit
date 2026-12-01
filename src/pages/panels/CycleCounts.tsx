@@ -166,7 +166,7 @@ const CycleCounts: React.FC = () => {
                     <Td className="font-mono">{i.bin_code}</Td>
                     <Td className="font-mono">{i.sku}</Td>
                     <Td>{i.batch_number ?? '—'}</Td>
-                    <Td num>{i.expected_qty ?? 'hidden'}</Td>
+                    <Td num>{i.expected_qty ?? 'Hidden'}</Td>
                     <Td num>
                       {detail.status === 'counting' ? (
                         <input type="number" min={0}

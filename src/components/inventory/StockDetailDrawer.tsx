@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ExternalLink } from 'lucide-react';
 import { inventoryAPI } from '../../services/api';
 import { formatDay, formatDateTime } from '../../utils/date';
 import { movementLabel, refDocLabel, shortHash } from './ledgerLabels';
@@ -109,7 +110,7 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
                   <a href={productHref} target="_blank" rel="noopener noreferrer" data-testid="drawer-site-link" style={{
                     border: '1px solid var(--n-200)', background: 'var(--surface)', color: 'var(--n-700)', borderRadius: 6,
                     padding: '4px 10px', fontSize: 12, textDecoration: 'none',
-                  }}>{sku.product_url ? 'Open on website' : 'Open website'}</a>
+                  }}>{sku.product_url ? 'Open on website' : 'Open website'} <ExternalLink className="inline h-3 w-3 align-baseline" aria-hidden /></a>
                 )}
               </div>
             )}

@@ -171,7 +171,7 @@ const ChannelAllocation: React.FC = () => {
         <>
           <StatGrid>
             <StatCard label="Product" value={v.sku || '—'} sub={v.name || undefined} />
-            <StatCard label="Shared pool (sellable)" value={v.pool} sub="stock − reserved" />
+            <StatCard label="Shared pool (sellable)" value={v.pool} sub="stock minus reserved" />
             <StatCard label="Promised across channels" value={data.published_sum} tone={data.published_sum > v.pool ? 'warn' : 'default'} />
             <StatCard label="Unallocated" value={data.unallocated} sub="not promised to anyone" />
           </StatGrid>

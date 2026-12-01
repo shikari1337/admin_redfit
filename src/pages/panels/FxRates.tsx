@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../../services/api';
 import { payload } from '../../lib/unwrap';
+import InfoTip from '../../components/common/InfoTip';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   Page, PageHeader, SectionCard, Btn, Chip,
@@ -314,7 +315,7 @@ const FxRates: React.FC = () => {
             <TBody>
               {loading && <EmptyRow colSpan={6}>Loading…</EmptyRow>}
               {!loading && currencies.length === 0 &&
-                <EmptyRow colSpan={6}>No currency master yet. The server may need a restart to set it up.</EmptyRow>}
+                <EmptyRow colSpan={6}>No currency master yet. The server may need a restart to set it up. <InfoTip text="The currency master comes from migration 088; a server restart applies it." /></EmptyRow>}
               {!loading && currencies.map((c) => (
                 <Tr key={c.code}>
                   <Td className="font-medium">{c.symbol ? `${c.symbol} ` : ''}{c.name}</Td>

@@ -756,7 +756,7 @@ const Consignment: React.FC = () => {
                       <Td muted>{s.period_from} to {s.period_to}</Td>
                       <Td num>{num(s.qty_sold)}</Td>
                       <Td num>{inr(s.gross_minor)}</Td>
-                      <Td num>−{inr(s.partner_margin_minor)}</Td>
+                      <Td num>-{inr(s.partner_margin_minor)}</Td>
                       <Td num>{inr(s.tax_minor)}</Td>
                       <Td num className="font-semibold">{inr(s.net_due_minor)}</Td>
                     </Tr>
@@ -785,7 +785,7 @@ const Consignment: React.FC = () => {
                   <SelectInput value={oPartnerId} onChange={(e) => setOPartnerId(e.target.value)}>
                     <option value="">Choose a partner…</option>
                     {partners.filter((p) => p.is_active && p.model === 'outright').map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}, buys at catalogue −{p.margin_pct}%</option>
+                      <option key={p.id} value={p.id}>{p.name}, buys at catalogue less {p.margin_pct}%</option>
                     ))}
                   </SelectInput>
                 </Field>
@@ -832,7 +832,7 @@ const Consignment: React.FC = () => {
                           </Td>
                           <Td num>
                             <input className="w-24 rounded-md border border-gray-300 px-2 py-1 text-right text-sm"
-                              value={l.price} placeholder="catalogue − margin"
+                              value={l.price} placeholder="catalogue minus margin"
                               onChange={(e) => { const n = [...oLines]; n[i].price = e.target.value; setOLines(n); }} />
                           </Td>
                           <Td num>
@@ -1158,7 +1158,7 @@ const Consignment: React.FC = () => {
                         <Td muted>{s.period_from} to {s.period_to}</Td>
                         <Td num>{num(s.qty_sold)}</Td>
                         <Td num>{inr(s.gross_minor)}</Td>
-                        <Td num>−{inr(s.partner_margin_minor)}</Td>
+                        <Td num>-{inr(s.partner_margin_minor)}</Td>
                         <Td num>{inr(s.tax_minor)}</Td>
                         <Td num className="font-semibold">{inr(s.net_due_minor)}</Td>
                       </Tr>

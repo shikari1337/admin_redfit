@@ -58,7 +58,7 @@ const AiImageDialog: React.FC<AiImageDialogProps> = ({
   useEffect(() => {
     if (!open) return;
     setResults([]); setPicked(''); setModifyOf(''); setModifyText(''); setError(null);
-    const seed = [local?.heading, local?.title, local?.itemTitle].filter(Boolean).join(' — ');
+    const seed = [local?.heading, local?.title, local?.itemTitle].filter(Boolean).join(', ');
     setPrompt(seed ? `Image for: ${seed}` : '');
   }, [open, local?.heading, local?.title, local?.itemTitle]);
 

@@ -4,6 +4,7 @@ import Modal from './Modal';
 import api, { shippingAPI, packagesAPI, walletAPI, BOXES_COD_NOTE, oneBoxRefusal, takesSeveralBoxes, type ParcelBox } from '../../services/api';
 import { boxLabel, itemUnitWeightKg, lineKeyOf } from '../../lib/bulkShip';
 import { toMoney } from '../../lib/v2/money';
+import InfoTip from '../common/InfoTip';
 
 interface Warehouse {
   _id: string;
@@ -1663,7 +1664,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                     <div>AD code: <strong>{exportIdentity.adCode || 'Not set'}</strong></div>
                     <div>LUT: <strong>{exportIdentity.lutNumber || 'Not set'}</strong></div>
                     <div className="mt-1 text-gray-500">
-                      From Settings &gt; GST engine &amp; exports. CSB-V needs both IEC and AD code.
+                      From Settings &gt; GST engine &amp; exports <InfoTip text="Settings reference 4.5." />. CSB-V needs both IEC and AD code.
                     </div>
                   </div>
 

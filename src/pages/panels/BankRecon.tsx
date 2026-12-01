@@ -429,7 +429,7 @@ const StatementDetail: React.FC<{
               sub={`Opening ${rup(summary.book.openingMinor)}`} />
             <StatCard label="Bank statement (net)" value={signedRup(summary.statement.netMinor)}
               sub={`In ${rup(summary.statement.moneyInMinor)}, out ${rup(summary.statement.moneyOutMinor)}`} />
-            <StatCard label="Difference (statement − books)" value={signedRup(summary.differenceMinor)}
+            <StatCard label="Difference (statement minus books)" value={signedRup(summary.differenceMinor)}
               tone={diff === 0 ? 'good' : 'bad'}
               sub={diff === 0 ? 'Movements agree' : 'Something is missing on one side'} />
             <StatCard label="Lines to review" value={summary.statement.unmatchedCount}

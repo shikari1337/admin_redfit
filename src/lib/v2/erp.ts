@@ -1118,7 +1118,7 @@ export function outcomeText(o: ErpRunOutcome): string {
 export function applyText(a: StockApplyView, label: string): string {
   if (a.status === 'skipped') return `Stock was not updated from ${label}${a.message ? `: ${a.message}` : '.'}`;
   if (a.status === 'failed') return `Stock was not updated from ${label}${a.message ? `: ${a.message}` : '.'}`;
-  let s = `Stock updated from ${label}: ${plural(a.changed, 'SKU')} changed (↑${n(a.units_up)} ↓${n(a.units_down)} units), ${n(a.unchanged)} unchanged`;
+  let s = `Stock updated from ${label}: ${plural(a.changed, 'SKU')} changed (+${n(a.units_up)} / -${n(a.units_down)} units), ${n(a.unchanged)} unchanged`;
   s += a.unmatched > 0 ? `, ${plural(a.unmatched, 'ERP code')} ${a.unmatched === 1 ? 'has' : 'have'} no matching SKU.` : '.';
   if (a.status === 'partial' && a.message) s += ` Not everything went through: ${a.message}`;
   return s;
