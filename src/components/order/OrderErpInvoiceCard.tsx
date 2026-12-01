@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import InfoTip from '../common/InfoTip';
 import { useAuth } from '../../contexts/AuthContext';
-import { erpApi, errorText, isNotServed, retryOrderPushById, type OrderErpPush } from '../../lib/v2/erp';
+import { erpApi, errorText, isNotServed, retryOrderPushById, markErpCancelledById, type OrderErpPush } from '../../lib/v2/erp';
 
 /**
  * ERP INVOICE — this order on its way to the ERP and the invoice number that comes back
@@ -55,10 +55,12 @@ function describe(p: OrderErpPush): { label: string; tone: Tone; text: string } 
         ? {
           label: 'Invoiced', tone: 'green',
           text: p.self_billed
-            ? 'Placed in the ERP under the store\'s own self billing account. The buyer\'s invoice is Growcord\'s own; this number is the ERP\'s bill to itself.'
+            ? 'The buyer\'s tax invoice is the one Growcord Books made (the HM/ number on this order); this number is the ERP\'s bill to itself.'
             : 'Placed in the ERP, and the ERP has issued its invoice.',
         }
-        : { label: 'Sent', tone: 'green', text: 'Placed in the ERP. Waiting for the ERP to issue the invoice; its number appears here when it comes back.' };
+        : { label: 'Sent', tone: 'green', text: p.self_billed
+          ? 'Sent to the ERP under the store\'s self billing account; the ERP makes its own bill to itself.'
+          : 'Placed in the ERP. Waiting for the ERP to issue the invoice; its number appears here when it comes back.' };
     case 'failed':
       return { label: 'Failed', tone: 'red', text: 'Sending this order to the ERP did not work.' };
     case 'refused':
@@ -88,7 +90,7 @@ const OrderErpInvoiceCard: React.FC<Props> = ({ orderId }) => {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState<'' | 'save' | 'retry'>('');
+  const [busy, setBusy] = useState<'' | 'save' | 'retry' | 'cancelled'>('');
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const seq = useRef(0);
 
@@ -145,6 +147,20 @@ const OrderErpInvoiceCard: React.FC<Props> = ({ orderId }) => {
     }
   };
 
+  const markCancelled = async () => {
+    if (!push?.push_id) return;
+    setBusy('cancelled');
+    setNote(null);
+    try {
+      await markErpCancelledById(push.push_id);
+      await load();
+    } catch (e) {
+      setNote({ ok: false, text: errorText(e) });
+    } finally {
+      setBusy('');
+    }
+  };
+
   const d = push ? describe(push) : null;
   const askCode = !!push && push.b2b && (push.state === 'waiting_customer_code' || push.state === 'not_sent');
 
@@ -183,7 +199,20 @@ const OrderErpInvoiceCard: React.FC<Props> = ({ orderId }) => {
           <>
             <p className="text-sm text-slate-700">{d.text}</p>
             {push.needs_erp_cancel && (
-              <p className="text-sm text-amber-700">The order was cancelled after it reached the ERP. Cancel its ERP bill in the ERP, then mark it done on the ERP orders screen.</p>
+              <div className="space-y-1.5">
+                <p className="text-sm text-amber-700">The order was cancelled after it reached the ERP. Cancel its ERP bill in the ERP, then press I cancelled it in the ERP.</p>
+                {push.push_id && (
+                  <Button
+                    size="sm" variant="outline" className="h-8"
+                    disabled={!canRetry || !!busy}
+                    title={canRetry ? 'The ERP bill is cancelled in the ERP' : 'You need the Manage settings permission.'}
+                    onClick={() => void markCancelled()}
+                  >
+                    {busy === 'cancelled' ? 'Saving…' : 'I cancelled it in the ERP'}
+                  </Button>
+                )}
+                {!canRetry && <p className="text-[11px] text-slate-500">An admin with the Manage settings permission can do this.</p>}
+              </div>
             )}
             {push.invoice_number && (
               <Row k={push.self_billed ? 'ERP self bill' : 'ERP invoice'}><span className="font-mono font-medium text-slate-900">{push.invoice_number}</span></Row>
