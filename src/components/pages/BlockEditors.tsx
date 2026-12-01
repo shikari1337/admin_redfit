@@ -74,7 +74,7 @@ export function ItemsField<T>({ label, items, onChange, blank, render, addLabel 
       <div className="space-y-3">
         {list.length === 0 && (
           <p className="text-xs text-gray-400 border-2 border-dashed rounded-md p-4 text-center">
-            None yet — use “{addLabel}”.
+            None yet. Use "{addLabel}".
           </p>
         )}
         {list.map((item, i) => (
@@ -280,7 +280,7 @@ export const FeaturesBlockEditor: React.FC<{ data: any; onChange: (data: any) =>
               onChange={(name) => set({ iconName: name, ...(name ? { icon: '' } : {}) })}
             />
             <TextField label="Or emoji / image URL" value={item.icon}
-              onChange={(v) => set({ icon: v, ...(v ? { iconName: '' } : {}) })} placeholder="✨ or https://..." />
+              onChange={(v) => set({ icon: v, ...(v ? { iconName: '' } : {}) })} placeholder="Emoji or https://..." />
           </div>
           <TextField label="Title" value={item.title} onChange={(v) => set({ title: v })} placeholder="Feature title" />
           <HtmlField label="Description" value={item.description} onChange={(v) => set({ description: v })} minHeight={90} />
@@ -334,7 +334,7 @@ export const ProductCategoriesBlockEditor: React.FC<{ data: any; onChange: (data
           onChange={(e) => onChange({ ...data, limit: parseInt(e.target.value, 10) || 8 })}
           className="w-full px-3 py-2 border border-gray-300 rounded-md"
         />
-        <p className="text-xs text-gray-500 mt-1">Number of categories to display (1–24)</p>
+        <p className="text-xs text-gray-500 mt-1">Number of categories to display (1 to 24)</p>
       </div>
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">Layout</label>
@@ -375,7 +375,7 @@ export const ProductCardsBlockEditor: React.FC<{ data: any; onChange: (data: any
           onChange={(e) => onChange({ ...data, limit: parseInt(e.target.value, 10) || 8 })}
           className="w-full px-3 py-2 border border-gray-300 rounded-md"
         />
-        <p className="text-xs text-gray-500 mt-1">Number of products to display (1–24)</p>
+        <p className="text-xs text-gray-500 mt-1">Number of products to display (1 to 24)</p>
       </div>
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">Sort By</label>
@@ -529,7 +529,7 @@ export const ProductBestSellersBlockEditor: React.FC<{ data: any; onChange: (dat
           onChange={(e) => onChange({ ...data, limit: parseInt(e.target.value, 10) || 8 })}
           className="w-full px-3 py-2 border border-gray-300 rounded-md"
         />
-        <p className="text-xs text-gray-500 mt-1">Number of products (1–24)</p>
+        <p className="text-xs text-gray-500 mt-1">Number of products (1 to 24)</p>
       </div>
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">Tag for Best Sellers</label>

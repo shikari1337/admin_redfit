@@ -35,7 +35,7 @@ const RecoverPaymentModal: React.FC<RecoverPaymentModalProps> = ({ isOpen, onClo
     setLoading(true); setError(null); setResult(null);
     try {
       const res = await paymentsAPI.markPaid(identifier.trim(), transactionId.trim(), notes.trim() || undefined);
-      setResult(`${res.message} — order ${res.data?.orderId ?? res.data?.order_id ?? ''}`);
+      setResult(`${res.message} (order ${res.data?.orderId ?? res.data?.order_id ?? ''})`);
       onRecovered();
     } catch (e: any) {
       setError(e?.response?.data?.message || 'Could not recover this payment.');
@@ -66,7 +66,7 @@ const RecoverPaymentModal: React.FC<RecoverPaymentModalProps> = ({ isOpen, onClo
         <p className="text-sm text-gray-600">
           For a payment Razorpay shows as paid that never turned into an order (the customer's
           browser dropped before the confirmation redirect finished). This verifies the payment
-          against Razorpay directly and creates the order — it will not touch an order that
+          against Razorpay directly and creates the order. It will not touch an order that
           already exists and is already paid.
         </p>
         <div>

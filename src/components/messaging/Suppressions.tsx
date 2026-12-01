@@ -158,7 +158,7 @@ const Suppressions: React.FC<{
             action={filtered ? <Button size="sm" variant="outline" onClick={clearAll}>Clear the filters</Button> : undefined} />
         ) : rows.length > 0 && (
           <table className="w-full min-w-[680px] text-sm" data-testid={`suppressions-${channel}`}>
-            <thead className="border-b border-line bg-surface-2 text-left text-xs font-semibold uppercase tracking-wide text-ink-soft">
+            <thead className="border-b border-line bg-surface-2 text-left text-xs font-semibold text-ink-soft">
               <tr>
                 <th scope="col" className="px-3 py-2">Since</th>
                 <th scope="col" className="px-3 py-2">{channel === 'email' ? 'Address' : 'Number'}</th>

@@ -14,7 +14,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Loader2, Plus, RefreshCw, Search, Sparkles, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Loader2, Plus, RefreshCw, Search, Target, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -394,7 +394,7 @@ const Flow: React.FC<{ opts: AdsOptions; ctx: ReturnType<typeof useMetaCtx>; onQ
           <div className="rounded-md border border-dashed bg-gray-50 px-3 py-2.5 text-sm">
             <p className="font-medium text-gray-900">Showing people the products they looked at?</p>
             <p className="text-gray-600">The remarketing quick start builds a catalog campaign from your pixel in five short steps.</p>
-            <Button size="sm" variant="outline" className="mt-2 bg-white" onClick={onQuickStart}><Sparkles /> Remarketing quick start</Button>
+            <Button size="sm" variant="outline" className="mt-2 bg-white" onClick={onQuickStart}><Target /> Remarketing quick start</Button>
           </div>
           <div>
             <Label htmlFor="ca-name">Campaign name</Label>
@@ -574,7 +574,7 @@ const Flow: React.FC<{ opts: AdsOptions; ctx: ReturnType<typeof useMetaCtx>; onQ
             <p className="text-sm font-medium text-gray-900">Places</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {(places ?? []).map((p) => (
-                <span key={`${p.kind}:${p.id}`} className="inline-flex items-center gap-1 rounded-full border bg-white px-2.5 py-1 text-xs">
+                <span key={`${p.kind}:${p.id}`} className="inline-flex items-center gap-1 rounded-md border bg-white px-2.5 py-1 text-xs">
                   {p.name}{p.kind !== 'country' && <span className="text-gray-500">({p.kind})</span>}
                   {p.kind === 'city' && (
                     <select aria-label={`Radius around ${p.name}`} value={p.radius_km ?? 25} onChange={(e) => setPlaces((places ?? []).map((x) => (x.id === p.id ? { ...x, radius_km: Number(e.target.value) } : x)))} className="rounded border bg-white text-xs">
@@ -891,7 +891,7 @@ const HitChips: React.FC<{ hits: TargetingHit[]; onRemove: (id: string) => void 
   hits.length ? (
     <div className="mt-1 flex flex-wrap gap-1.5">
       {hits.map((h) => (
-        <span key={h.id} className="inline-flex items-center gap-1 rounded-full border bg-white px-2.5 py-1 text-xs">
+        <span key={h.id} className="inline-flex items-center gap-1 rounded-md border bg-white px-2.5 py-1 text-xs">
           {h.name}
           <button type="button" aria-label={`Remove ${h.name}`} onClick={() => onRemove(h.id)} className="rounded-full p-0.5 text-gray-500 hover:bg-gray-100"><X className="h-3 w-3" /></button>
         </span>
@@ -1066,7 +1066,7 @@ const CountryPicks: React.FC<{ value: string[]; onChange: (v: string[]) => void 
     <div className="flex flex-wrap gap-1.5">
       {value.length === 0 && <span className="text-xs text-gray-500">None picked.</span>}
       {value.map((c) => (
-        <span key={c} className="inline-flex items-center gap-1 rounded-full border bg-white px-2 py-0.5 text-xs">
+        <span key={c} className="inline-flex items-center gap-1 rounded-md border bg-white px-2 py-0.5 text-xs">
           {COUNTRIES.find((x) => x.code === c)?.name ?? c}
           <button type="button" aria-label={`Remove ${c}`} onClick={() => onChange(value.filter((x) => x !== c))} className="text-gray-400 hover:text-gray-700"><X className="h-3 w-3" /></button>
         </span>

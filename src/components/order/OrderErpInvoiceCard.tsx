@@ -40,12 +40,12 @@ function describe(p: OrderErpPush): { label: string; tone: Tone; text: string } 
       return { label: 'Not sent', tone: 'gray', text: 'Orders are not sent to the ERP from this store: no ERP connection has sending orders switched on.' };
     case 'not_sent':
       return p.b2b
-        ? { label: 'Not sent', tone: 'gray', text: 'This B2B order has not gone to the ERP. Type the buyer’s ERP customer code below to send it for its invoice.' }
+        ? { label: 'Not sent', tone: 'gray', text: "This B2B order has not gone to the ERP. Type the buyer's ERP customer code below to send it for its invoice." }
         : { label: 'Not sent', tone: 'gray', text: 'This order has not gone to the ERP.' };
     case 'waiting_customer_code':
       return {
         label: 'Needs customer code', tone: 'amber',
-        text: 'Waiting for the buyer’s ERP customer code. A B2B order is invoiced to the buyer’s own account in the ERP, so it goes once that code is saved below.',
+        text: "Waiting for the buyer's ERP customer code. A B2B order is invoiced to the buyer's own account in the ERP, so it goes once that code is saved below.",
       };
     case 'queued':
       return { label: 'Queued', tone: 'blue', text: 'Queued: it is placed in the ERP within a few minutes.' };
@@ -77,7 +77,7 @@ function describe(p: OrderErpPush): { label: string; tone: Tone; text: string } 
 
 const Row: React.FC<{ k: string; children: React.ReactNode }> = ({ k, children }) => (
   <div className="flex items-baseline gap-2 text-sm">
-    <span className="w-[86px] shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{k}</span>
+    <span className="w-[86px] shrink-0 text-[11px] font-semibold text-slate-400">{k}</span>
     <span className="min-w-0 flex-1 break-words text-slate-700">{children}</span>
   </div>
 );
@@ -167,13 +167,13 @@ const OrderErpInvoiceCard: React.FC<Props> = ({ orderId }) => {
   return (
     <Card className="shadow-sm">
       <CardHeader className="border-b border-line px-4 py-2.5">
-        <CardTitle className="flex items-center justify-between gap-2 text-sm font-semibold uppercase tracking-wide text-slate-700">
+        <CardTitle className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-700">
           <span className="flex items-center gap-1.5">
             ERP invoice
             <InfoTip text="This order on its way to the store's ERP, and the invoice number the ERP issues for it. B2C orders go under the one ERP customer set on the ERP connection; a B2B order goes under the buyer's own ERP customer code, typed here." />
           </span>
           <span className="flex items-center gap-1.5">
-            {d && <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${CHIP[d.tone]}`}>{d.label}</span>}
+            {d && <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${CHIP[d.tone]}`}>{d.label}</span>}
             <Button
               variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-400 hover:text-slate-700"
               onClick={() => void load()} disabled={loading} aria-label="Read the ERP state again" title="Read it again"
@@ -231,7 +231,7 @@ const OrderErpInvoiceCard: React.FC<Props> = ({ orderId }) => {
                 className="space-y-1.5 border-t pt-3"
                 onSubmit={(e) => { e.preventDefault(); void saveCode(); }}
               >
-                <label htmlFor={`erp-code-${orderId}`} className="text-xs font-medium text-slate-600">Buyer’s ERP customer code</label>
+                <label htmlFor={`erp-code-${orderId}`} className="text-xs font-medium text-slate-600">Buyer's ERP customer code</label>
                 <div className="flex gap-2">
                   <Input
                     id={`erp-code-${orderId}`}

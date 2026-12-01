@@ -74,7 +74,7 @@ const ChannelTemplates: React.FC<{
           </Button>
         )}
         <Link to={`/settings/sms-templates`} className="ml-auto text-xs text-ink-soft underline underline-offset-2 hover:text-ink">
-          Every product’s templates
+          Every product's templates
         </Link>
       </div>
 
@@ -84,7 +84,7 @@ const ChannelTemplates: React.FC<{
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
         {loading ? <table className="w-full"><TableSkeleton rows={8} cols={3} /></table> : (
           <table className="w-full min-w-[560px] text-sm" data-testid={`templates-${channel}`}>
-            <thead className="border-b border-line bg-surface-2 text-left text-xs font-semibold uppercase tracking-wide text-ink-soft">
+            <thead className="border-b border-line bg-surface-2 text-left text-xs font-semibold text-ink-soft">
               <tr>
                 <th scope="col" className="px-3 py-2">Message</th>
                 <th scope="col" className="px-3 py-2">Text it sends</th>

@@ -34,7 +34,7 @@ const MarketingSettings: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-gray-900">Marketing Settings</h1>
+        <h1 className="text-xl font-semibold text-gray-900">Marketing settings</h1>
         <p className="text-sm text-gray-500">Consent policy, tracking defaults, push configuration and channel credentials.</p>
       </div>
       {error && <div className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}

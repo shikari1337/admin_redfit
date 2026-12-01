@@ -120,7 +120,7 @@ const ProductRelated: React.FC<ProductRelatedProps> = ({
 }) => {
   return (
     <FieldGroup title="Related products"
-      description="Link other products to show alongside this one — search by name and click to add.">
+      description="Link other products to show alongside this one. Search by name and click to add.">
       <div className="divide-y divide-gray-100">
         <div className="pb-4">
           <ProductSearchPicker

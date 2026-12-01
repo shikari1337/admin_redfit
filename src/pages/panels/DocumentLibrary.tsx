@@ -154,7 +154,7 @@ const DocumentLibrary: React.FC = () => {
         >
           <Folder className={`h-4 w-4 shrink-0 ${active ? 'text-white' : 'text-gray-400'}`} />
           <span className="min-w-0 flex-1 truncate">{folder.name}</span>
-          <span className={`text-xs ${active ? 'text-gray-300' : 'text-gray-400'}`}>{folder.fileCount || ''}</span>
+          <span className={`text-xs tabular-nums ${active ? 'text-gray-300' : 'text-gray-400'}`}>{folder.fileCount || ''}</span>
           {canManage && (
             <span className={`hidden shrink-0 gap-1 group-hover:flex ${active ? 'text-gray-200' : 'text-gray-400'}`}>
               <button title="Rename" onClick={(e) => { e.stopPropagation(); renameFolder(folder); }} className="hover:text-current">✎</button>
@@ -170,8 +170,8 @@ const DocumentLibrary: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title={<span className="inline-flex items-center gap-1.5">Document Library <InfoTip text="Your store's file cabinet — agreements, licences, certificates and scanned documents, organised in folders. Separate from generated invoices and record attachments." /></span>}
-        description="Your file cabinet — agreements, licences, certificates."
+        title={<span className="inline-flex items-center gap-1.5">Document library <InfoTip text="Your store's file cabinet: agreements, licences, certificates and scanned documents, organised in folders. Separate from generated invoices and record attachments." /></span>}
+        description="Your file cabinet: agreements, licences, certificates."
         actions={
           <div className="flex gap-2">
             <ExportMenu filename={`documents-${selectedName}`} columns={fileCols} rows={visibleFiles} canExport={canRead} disabled={loadingFiles} />

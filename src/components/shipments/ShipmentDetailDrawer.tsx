@@ -468,7 +468,7 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
                   {ndr && ndr.history.length > 0 && (
                     <div className="mt-3 space-y-1.5">
                       {ndr.history.map((h, i) => (
-                        <div key={i} className="text-xs border-l-2 border-red-200 pl-2">
+                        <div key={i} className="text-xs border-l-2 border-slate-200 pl-2">
                           <span className="font-medium">Attempt {h.attempt ?? i + 1}</span>
                           {': '}{h.reason || 'reason not given'}
                           {h.action && <span>, answered: {h.action}</span>}

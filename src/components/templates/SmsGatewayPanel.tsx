@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, CheckCircle2, XCircle, Plug, Save, Undo2, Wand2, AlertTriangle } from 'lucide-react';
+import { Loader2, CheckCircle2, XCircle, Plug, Save, Undo2, Link2, AlertTriangle } from 'lucide-react';
 import { smsConfigAPI } from '@/services/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -124,7 +124,7 @@ const SmsGatewayPanel: React.FC<{ canWrite: boolean; onChanged?: () => void; sho
       {(['live', 'test'] as const).map((mode) => (
         <div key={mode} className="space-y-3 rounded-lg border border-line bg-surface-2 p-4">
           <div className="flex items-center gap-2">
-            <p className="text-sm font-semibold uppercase tracking-wide text-ink">{mode}</p>
+            <p className="text-sm font-semibold uppercase text-ink">{mode}</p>
             {mode === environment && <Chip tone="blue">Active</Chip>}
             <span className="text-[11px] text-ink-soft">{config[mode].apiKeySet && config[mode].senderId ? 'Configured' : 'Not configured'}</span>
           </div>
@@ -180,7 +180,7 @@ const SmsGatewayPanel: React.FC<{ canWrite: boolean; onChanged?: () => void; sho
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={loadDlt}>Load list</Button>
           <Button type="button" size="sm" variant="outline" onClick={autoMap} disabled={!canWrite || autoMapping || !dltCount}>
-            {autoMapping ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Wand2 className="mr-1.5 h-3.5 w-3.5" />} Auto-map
+            {autoMapping ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Link2 className="mr-1.5 h-3.5 w-3.5" />} Auto-map
           </Button>
         </div>
         {dltCount === 0 && (

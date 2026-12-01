@@ -113,7 +113,7 @@ const LabelsBarcodes: React.FC = () => {
     if (!variation) return;
     try {
       const res = await api.post('/wms/barcodes/allocate-internal', { variationId: variation.id });
-      flash(`Internal barcode ${res.data?.barcode ?? ''} created. It is for your own shelves — never send it to a marketplace.`);
+      flash(`Internal barcode ${res.data?.barcode ?? ''} created. It is for your own shelves; never send it to a marketplace.`);
       loadCodes(variation.id);
     } catch (e) { fail(e); }
   };
@@ -136,7 +136,7 @@ const LabelsBarcodes: React.FC = () => {
   };
 
   const downloadLabels = async (format: 'zpl' | 'pdf') => {
-    if (!variation) { setError('Load a SKU first — a label needs to know what it is for.'); return; }
+    if (!variation) { setError('Load a SKU first: a label needs to know what it is for.'); return; }
     try {
       const res = await api.post('/wms/labels',
         { type: 'product', ids: [variation.id], format, size: labelSize },
@@ -199,7 +199,7 @@ const LabelsBarcodes: React.FC = () => {
                         <InfoTip
                           className="ml-1"
                           text="A GTIN is the code printed by the maker. An internal barcode is one you created for your own shelves."
-                          where="Internal codes use the GS1 restricted range (20–29) and are never sent to a marketplace feed."
+                          where="Internal codes use the GS1 restricted range (20 to 29) and are never sent to a marketplace feed."
                         />
                       </Th>
                       <Th>Where from</Th>
@@ -276,7 +276,7 @@ const LabelsBarcodes: React.FC = () => {
 
         <SectionCard
           title="What is this code?"
-          description="Scan or type anything on a pack or a shelf — the answer says what it is."
+          description="Scan or type anything on a pack or a shelf, and the answer says what it is."
         >
           <div className="flex gap-2">
             <TextInput
@@ -305,7 +305,7 @@ const LabelsBarcodes: React.FC = () => {
                 {SCAN_LABEL[hitType] ?? 'A match'}
                 {scanResult.matchedBy && (
                   <span className="ml-1 font-normal text-ink-soft">
-                    — found by {MATCHED_BY[scanResult.matchedBy] ?? scanResult.matchedBy}
+                    (found by {MATCHED_BY[scanResult.matchedBy] ?? scanResult.matchedBy})
                   </span>
                 )}
               </div>
@@ -316,7 +316,7 @@ const LabelsBarcodes: React.FC = () => {
                   <Fact label="SKU"><span className="font-mono">{scanResult.sku ?? '—'}</span></Fact>
                   {scanResult.barcode && <Fact label="Barcode"><span className="font-mono">{scanResult.barcode}</span></Fact>}
                   {scanResult.pack_qty != null && <Fact label="Units in the pack">{scanResult.pack_qty}</Fact>}
-                  {scanResult.is_internal && <Fact label="Barcode type">Internal — your own, never sent to a marketplace</Fact>}
+                  {scanResult.is_internal && <Fact label="Barcode type">Internal: your own, never sent to a marketplace</Fact>}
                 </>
               )}
               {hitType === 'bin' && (
@@ -337,7 +337,7 @@ const LabelsBarcodes: React.FC = () => {
                   {Array.isArray(scanResult.siblings) && scanResult.siblings.length > 0 && (
                     <p className="mt-2 rounded border border-warn-200 bg-warn-bg px-2 py-1.5 text-xs text-warn-ink">
                       This batch number is on {scanResult.siblings.length + 1} lots with different printed MRPs.
-                      The one above is the first to expire — the one a picker would be given.
+                      The one above is the first to expire, the one a picker would be given.
                     </p>
                   )}
                 </>

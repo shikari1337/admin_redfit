@@ -51,8 +51,8 @@ const MAPPING_CSV_COLS: CsvColumn<TaxRuleRow>[] = [
 /** Place-of-supply rule (IGST s.10) — see backend utils/placeOfSupply.ts. */
 type PosRule = 'ship_to' | 'bill_to_when_present';
 const POS_RULE_LABEL: Record<PosRule, string> = {
-  ship_to: 'Where the goods are delivered (ship-to) — s.10(1)(a)',
-  bill_to_when_present: 'The buyer\'s own state when it differs (bill-to) — s.10(1)(b)',
+  ship_to: 'Where the goods are delivered (ship-to), s.10(1)(a)',
+  bill_to_when_present: 'The buyer\'s own state when it differs (bill-to), s.10(1)(b)',
 };
 
 const GstRateCodes: React.FC = () => {
@@ -90,7 +90,7 @@ const GstRateCodes: React.FC = () => {
       setMsg({
         kind: 'ok',
         text: enabled
-          ? 'Date-effective rates are ON. Linked tax rules now resolve their rate from each document’s date.'
+          ? "Date-effective rates are ON. Linked tax rules now resolve their rate from each document's date."
           : 'Date-effective rates are OFF. Every tax rule uses the rate typed into it, exactly as before.',
       });
       await load();
@@ -110,7 +110,7 @@ const GstRateCodes: React.FC = () => {
       setMsg({
         kind: 'ok',
         text: rule === 'bill_to_when_present'
-          ? 'Place of supply now follows the BUYER’s state when it differs from the delivery address (IGST s.10(1)(b)). This changes CGST+SGST vs IGST on new bill-to/ship-to documents.'
+          ? "Place of supply now follows the BUYER's state when it differs from the delivery address (IGST s.10(1)(b)). This changes CGST+SGST vs IGST on new bill-to/ship-to documents."
           : 'Place of supply follows the DELIVERY address, exactly as before.',
       });
       await load();
@@ -124,7 +124,7 @@ const GstRateCodes: React.FC = () => {
     setMsg(null);
     try {
       await api.put(`/accounting/gst-rates/tax-rules/${taxRuleId}`, { ruleCode: ruleCode || null });
-      setMsg({ kind: 'ok', text: ruleCode ? `Linked to ${ruleCode}.` : 'Link removed — this rule uses its own rate.' });
+      setMsg({ kind: 'ok', text: ruleCode ? `Linked to ${ruleCode}.` : 'Link removed. This rule uses its own rate.' });
       await load();
     } catch (e: any) {
       setMsg({ kind: 'err', text: e?.response?.data?.message ?? 'Could not save the link.' });
@@ -137,7 +137,7 @@ const GstRateCodes: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title={<span className="inline-flex items-center gap-1.5">Statutory rate codes <InfoTip text="When the government changes a GST rate, documents automatically use the rate that was law on their date. Link each of your tax rules to the official rule it follows, and old invoices keep their old rate while new ones get the new one — without touching a single product." /></span>}
+        title={<span className="inline-flex items-center gap-1.5">Statutory rate codes <InfoTip text="When the government changes a GST rate, documents automatically use the rate that was law on their date. Link each of your tax rules to the official rule it follows, and old invoices keep their old rate while new ones get the new one, without touching a single product." /></span>}
         description="Link each tax rule to the official GST rate it follows."
         actions={
           <div className="flex flex-wrap items-end gap-2">
@@ -159,18 +159,18 @@ const GstRateCodes: React.FC = () => {
 
       <SectionCard
         title="Use the rate that was law on each document's date"
-        description="Off by default. While it is off nothing changes: every tax rule charges the rate typed into it. Turn it on only after a CA has checked the links below — it changes the tax printed on new documents."
+        description="Off by default. While it is off nothing changes: every tax rule charges the rate typed into it. Turn it on only after a CA has checked the links below: it changes the tax printed on new documents."
       >
         <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="text-sm text-gray-600">
             <div className="mb-1 font-medium text-gray-900">
               Currently{' '}
               {data?.dateEffectiveRates
-                ? <span className="text-emerald-700">ON — linked rules resolve by date</span>
-                : <span className="text-gray-700">OFF — every rule uses its own typed-in rate</span>}
+                ? <span className="text-emerald-700">ON: linked rules resolve by date</span>
+                : <span className="text-gray-700">OFF: every rule uses its own typed-in rate</span>}
             </div>
             Example: homoeopathic medicines were 12% until 21 September 2025 and 5% from 22 September 2025.
-            With this on, an invoice dated 1 September 2025 charges 12% and one dated 1 October 2025 charges 5% —
+            With this on, an invoice dated 1 September 2025 charges 12% and one dated 1 October 2025 charges 5%,
             from the same tax rule.
           </div>
           <Btn
@@ -192,13 +192,13 @@ const GstRateCodes: React.FC = () => {
             <div className="mb-1 font-medium text-gray-900">
               Currently{' '}
               {data?.posRule === 'bill_to_when_present'
-                ? <span className="text-amber-700">the buyer’s state (bill-to) when it differs</span>
+                ? <span className="text-amber-700">the buyer's state (bill-to) when it differs</span>
                 : <span className="text-gray-700">the delivery address (ship-to)</span>}
             </div>
             Example: a Delhi wholesaler buys from your Karnataka warehouse and asks you to deliver
-            straight to his customer in Karnataka. On “delivery address” that is an in-state sale
+            straight to his customer in Karnataka. On "delivery address" that is an in-state sale
             (CGST+SGST). Under IGST s.10(1)(b) the supply was made to the Delhi buyer, so it is an
-            inter-state sale (IGST). Only change this on a CA’s advice — it changes the tax printed on
+            inter-state sale (IGST). Only change this on a CA's advice: it changes the tax printed on
             new invoices. Where the buyer has a GSTIN, its first two digits decide the state.
           </div>
           <Field label="Place of supply follows">
@@ -218,7 +218,7 @@ const GstRateCodes: React.FC = () => {
 
       <SectionCard
         title="Your tax rules"
-        description="Link a rule to the official rate it follows. Leave it unlinked and the rule keeps charging the rate you typed in — that is always the safe default."
+        description="Link a rule to the official rate it follows. Leave it unlinked and the rule keeps charging the rate you typed in; that is always the safe default."
         action={
           <ExportMenu
             filename={`gst-rate-code-mapping-${data?.asOf ?? asOf}`}
@@ -244,7 +244,7 @@ const GstRateCodes: React.FC = () => {
             <TBody>
               {loading && <EmptyRow colSpan={5}>Loading…</EmptyRow>}
               {!loading && (data?.taxRules.length ?? 0) === 0 &&
-                <EmptyRow colSpan={5}>No tax rules yet. Create them under Settings → Tax rules.</EmptyRow>}
+                <EmptyRow colSpan={5}>No tax rules yet. Create them under Settings &gt; Tax rules.</EmptyRow>}
               {!loading && find && shownRules.length === 0 && (data?.taxRules.length ?? 0) > 0 &&
                 <EmptyRow colSpan={5}>No tax rule matches what you typed.</EmptyRow>}
               {!loading && shownRules.map((t) => (
@@ -262,10 +262,10 @@ const GstRateCodes: React.FC = () => {
                       onChange={(e) => linkRule(t.id, e.target.value)}
                       className="min-w-[19rem]"
                     >
-                      <option value="">— not linked (use my own rate) —</option>
+                      <option value="">Not linked (use my own rate)</option>
                       {codes.map((c) => (
                         <option key={c.ruleCode} value={c.ruleCode}>
-                          {c.ruleCode}{c.currentRatePct !== null ? ` — ${c.currentRatePct}% today` : ''}
+                          {c.ruleCode}{c.currentRatePct !== null ? `, ${c.currentRatePct}% today` : ''}
                         </option>
                       ))}
                     </SelectInput>
@@ -286,7 +286,7 @@ const GstRateCodes: React.FC = () => {
 
       <SectionCard
         title="Official rate rules on record"
-        description="Every rate here is stored with the notification it came from and the exact dates it applied. Click a code to see its full history — that is what a CA verifies."
+        description="Every rate here is stored with the notification it came from and the exact dates it applied. Click a code to see its full history; that is what a CA verifies."
       >
         <TableShell>
           <table className="w-full text-sm">
@@ -316,7 +316,7 @@ const GstRateCodes: React.FC = () => {
 
       {timeline && (
         <SectionCard
-          title={`Rate history — ${timeline.ruleCode}`}
+          title={`Rate history: ${timeline.ruleCode}`}
           description="Each row is one version of the rule, with the dates it applied and the source it was taken from. A document dated inside a row's window uses that row's rate."
         >
           <TableShell>
@@ -357,9 +357,9 @@ const GstRateCodes: React.FC = () => {
       <SectionCard title="What to know before switching this on" flush>
         <ul className="list-disc space-y-1 px-8 py-4 text-sm text-gray-600">
           <li>Nothing changes until you both link a tax rule AND switch the setting on. Unlinked rules always keep their own rate.</li>
-          <li>Rates come from the statutory registry with their source notification attached — they are never guessed.</li>
+          <li>Rates come from the statutory registry with their source notification attached; they are never guessed.</li>
           <li>If no official rule was in force on a document's date, that document falls back to your typed-in rate rather than failing.</li>
-          <li>Changing a rate affects the tax printed on documents. Have a CA confirm the links first — that is what the “Verified” column is for.</li>
+          <li>Changing a rate affects the tax printed on documents. Have a CA confirm the links first; that is what the "Verified" column is for.</li>
         </ul>
       </SectionCard>
     </Page>

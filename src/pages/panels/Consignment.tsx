@@ -263,7 +263,7 @@ const Consignment: React.FC = () => {
       .map(([itemId, q]) => ({ itemId, qty: Math.round(Number(q) || 0) }))
       .filter((l) => l.qty > 0);
     if (!body.length) { setMsg('Enter how many units the partner sold.'); return; }
-    act('sell-through', { lines: body }, 'Recorded — those units have left your stock.');
+    act('sell-through', { lines: body }, 'Recorded. Those units have left your stock.');
     setSold({});
   };
   const submitReturn = () => {
@@ -271,7 +271,7 @@ const Consignment: React.FC = () => {
       .map(([itemId, q]) => ({ itemId, qty: Math.round(Number(q) || 0) }))
       .filter((l) => l.qty > 0);
     if (!body.length) { setMsg('Enter how many units came back.'); return; }
-    act('return', { lines: body }, 'Recorded — the unsold units are back in your own stock.');
+    act('return', { lines: body }, 'Recorded. The unsold units are back in your own stock.');
     setBack({});
   };
 
@@ -459,7 +459,7 @@ const Consignment: React.FC = () => {
               <h2 className="text-lg font-semibold text-gray-900">Portal link for {portalLink.partnerName}</h2>
             </div>
             <p className="mt-2 text-sm text-gray-600">
-              Send this to the shop (WhatsApp, SMS — anything). No password: they open it on their phone and see
+              Send this to the shop (WhatsApp, SMS, anything). No password: they open it on their phone and see
               what is on their shelf, <strong>tell you what they sold</strong>, and see their settlements and royalty bills.
             </p>
             <div className="mt-4 flex items-center gap-2">
@@ -474,7 +474,7 @@ const Consignment: React.FC = () => {
               </Btn>
             </div>
             <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              <strong>Copy it now — we cannot show it again.</strong> Only a fingerprint of this link is stored, never the
+              <strong>Copy it now: we cannot show it again.</strong> Only a fingerprint of this link is stored, never the
               link itself, so nobody (including us) can look it up later. Lost it? Press "New portal link" and the old one
               stops working.
             </div>
@@ -516,15 +516,15 @@ const Consignment: React.FC = () => {
                   <ul className="list-disc space-y-1 pl-5 text-xs text-amber-800">
                     {switching.partner.model !== 'outright' ? (
                       <>
-                        <li>Everything still on their shelf is treated as <strong>sold to them today</strong> — a deemed sale, invoiced with GST.</li>
+                        <li>Everything still on their shelf is treated as <strong>sold to them today</strong>: a deemed sale, invoiced with GST.</li>
                         <li>Those units leave your stock for good. Their open consignments are settled and closed.</li>
                         <li>From then on, anything you send them is <strong>theirs on arrival</strong> and invoiced immediately.</li>
-                        <li><strong>This cannot be undone by editing a field.</strong> It is recorded permanently in the switch log — ask your CA if you are unsure about the tax date or value.</li>
+                        <li><strong>This cannot be undone by editing a field.</strong> It is recorded permanently in the switch log. Ask your CA if you are unsure about the tax date or value.</li>
                       </>
                     ) : (
                       <>
                         <li>Stock you send them from now on <strong>stays yours</strong> until they sell it.</li>
-                        <li>No money moves — they hold nothing of yours right now.</li>
+                        <li>No money moves: they hold nothing of yours right now.</li>
                         <li>The change is recorded permanently in the switch log.</li>
                       </>
                     )}
@@ -537,10 +537,10 @@ const Consignment: React.FC = () => {
             <Btn variant="danger" onClick={confirmSwitch} disabled={busy || !switching.shelf}>
               <ArrowRightLeft className="h-4 w-4" />
               {switching.partner.model === 'outright'
-                ? 'Yes — back to consignment'
+                ? 'Yes, back to consignment'
                 : switching.shelf && switching.shelf.qty_at_partner > 0
-                  ? `Yes — sell them the ${switching.shelf.qty_at_partner} units now`
-                  : 'Yes — switch to outright'}
+                  ? `Yes, sell them the ${switching.shelf.qty_at_partner} units now`
+                  : 'Yes, switch to outright'}
             </Btn>
             <Btn variant="outline" onClick={() => setSwitching(null)} disabled={busy}>Keep it as it is</Btn>
           </div>
@@ -559,7 +559,7 @@ const Consignment: React.FC = () => {
               <SelectInput value={partnerId} onChange={(e) => setPartnerId(e.target.value)}>
                 <option value="">Choose a partner…</option>
                 {partners.filter((p) => p.is_active && p.model !== 'outright').map((p) => (
-                  <option key={p.id} value={p.id}>{p.name} — keeps {p.margin_pct}%</option>
+                  <option key={p.id} value={p.id}>{p.name}, keeps {p.margin_pct}%</option>
                 ))}
               </SelectInput>
             </Field>
@@ -577,7 +577,7 @@ const Consignment: React.FC = () => {
                   return (
                     <button key={vid} onClick={() => addLine(r)} className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-gray-50">
                       <span className="min-w-0 truncate">{r.name}</span>
-                      <span className="shrink-0 font-mono text-xs text-gray-500">{[r.sku, r.brand_name].filter(Boolean).join(' · ')} · stock {r.stock ?? '—'}</span>
+                      <span className="shrink-0 font-mono text-xs text-gray-500">{[r.sku, r.brand_name].filter(Boolean).join(', ')}, stock {r.stock ?? '—'}</span>
                     </button>
                   );
                 })}
@@ -661,17 +661,17 @@ const Consignment: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-lg font-semibold text-gray-900">
-                {detail.consignment_number ?? 'Draft consignment'} · {detail.partner_name}
+                {detail.consignment_number ?? 'Draft consignment'}, {detail.partner_name}
               </div>
               <div className="text-xs text-gray-500">
-                Partner keeps {detail.margin_pct}% · {TAX_POINT_LABEL[detail.tax_point ?? ''] ?? detail.tax_point}
+                Partner keeps {detail.margin_pct}%, {TAX_POINT_LABEL[detail.tax_point ?? ''] ?? detail.tax_point}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <Btn variant="outline" onClick={() => setDetail(null)}>Back</Btn>
               {detail.status === 'draft' && (
                 <>
-                  <Btn onClick={() => act('dispatch', {}, 'Stock sent. It is still yours — it just sits at the partner now.')} disabled={busy}>
+                  <Btn onClick={() => act('dispatch', {}, 'Stock sent. It is still yours; it just sits at the partner now.')} disabled={busy}>
                     <Send className="h-4 w-4" />Send the stock
                   </Btn>
                   <Btn variant="danger" onClick={() => act('cancel', { reason: 'cancelled from admin' }, 'Cancelled.')} disabled={busy}>Cancel</Btn>
@@ -692,8 +692,8 @@ const Consignment: React.FC = () => {
           </div>
 
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            The stock below is still <strong>yours</strong> — it is only being held at {detail.partner_name}. It leaves your books when
-            you record that the partner sold it. When GST becomes payable on a consignment depends on your agreement — confirm the
+            The stock below is still <strong>yours</strong>; it is only being held at {detail.partner_name}. It leaves your books when
+            you record that the partner sold it. When GST becomes payable on a consignment depends on your agreement, so confirm the
             tax point with your CA.
           </div>
 
@@ -753,7 +753,7 @@ const Consignment: React.FC = () => {
                   {(detail.settlements ?? []).map((s) => (
                     <Tr key={s.id}>
                       <Td className="font-mono text-xs">{s.settlement_number}</Td>
-                      <Td muted>{s.period_from} → {s.period_to}</Td>
+                      <Td muted>{s.period_from} to {s.period_to}</Td>
                       <Td num>{num(s.qty_sold)}</Td>
                       <Td num>{inr(s.gross_minor)}</Td>
                       <Td num>−{inr(s.partner_margin_minor)}</Td>
@@ -779,13 +779,13 @@ const Consignment: React.FC = () => {
 
           {oCreating && (
             <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
-              <h3 className="text-sm font-semibold text-gray-800">Sell stock to a partner — theirs on arrival, invoiced now</h3>
+              <h3 className="text-sm font-semibold text-gray-800">Sell stock to a partner: theirs on arrival, invoiced now</h3>
               <FilterBar>
                 <Field label="Partner (outright only)">
                   <SelectInput value={oPartnerId} onChange={(e) => setOPartnerId(e.target.value)}>
                     <option value="">Choose a partner…</option>
                     {partners.filter((p) => p.is_active && p.model === 'outright').map((p) => (
-                      <option key={p.id} value={p.id}>{p.name} — buys at catalogue −{p.margin_pct}%</option>
+                      <option key={p.id} value={p.id}>{p.name}, buys at catalogue −{p.margin_pct}%</option>
                     ))}
                   </SelectInput>
                 </Field>
@@ -796,7 +796,7 @@ const Consignment: React.FC = () => {
               {partners.filter((p) => p.is_active && p.model === 'outright').length === 0 && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                   No partner buys outright yet. Add one on the <strong>Partners</strong> tab, or switch an existing partner over
-                  there — switching turns whatever is on their shelf into a sale, so read the confirmation carefully.
+                  there. Switching turns whatever is on their shelf into a sale, so read the confirmation carefully.
                 </div>
               )}
 
@@ -809,7 +809,7 @@ const Consignment: React.FC = () => {
                       return (
                         <button key={vid} onClick={() => oAddLine(r)} className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-gray-50">
                           <span className="min-w-0 truncate">{r.name}</span>
-                          <span className="shrink-0 font-mono text-xs text-gray-500">{[r.sku, r.brand_name].filter(Boolean).join(' · ')} · stock {r.stock ?? '—'}</span>
+                          <span className="shrink-0 font-mono text-xs text-gray-500">{[r.sku, r.brand_name].filter(Boolean).join(', ')}, stock {r.stock ?? '—'}</span>
                         </button>
                       );
                     })}
@@ -847,7 +847,7 @@ const Consignment: React.FC = () => {
                 </TableShell>
               )}
               <Btn onClick={sendOutright} disabled={busy}>
-                <ShoppingBag className="h-4 w-4" />Send it — theirs on arrival, invoiced now
+                <ShoppingBag className="h-4 w-4" />Send it: theirs on arrival, invoiced now
               </Btn>
             </div>
           )}
@@ -855,7 +855,7 @@ const Consignment: React.FC = () => {
           {outright === null ? <div className="p-6 text-sm text-gray-500">Loading…</div>
             : outright.length === 0
               ? <EmptyState icon={ShoppingBag} title="No outright sales yet"
-                  description="An outright partner buys your stock upfront — it is theirs on arrival and invoiced immediately." />
+                  description="An outright partner buys your stock upfront: it is theirs on arrival and invoiced immediately." />
               : (
                 <>
                   <StatGrid cols={3}>
@@ -920,8 +920,8 @@ const Consignment: React.FC = () => {
                 {!pForm.id ? (
                   <Field label="How do they take stock?">
                     <SelectInput value={pForm.model ?? 'consignment'} onChange={(e) => setPForm({ ...pForm, model: e.target.value })}>
-                      <option value="consignment">Consignment — it stays yours until they sell it</option>
-                      <option value="outright">Outright — they buy it, theirs on arrival</option>
+                      <option value="consignment">Consignment: it stays yours until they sell it</option>
+                      <option value="outright">Outright: they buy it, theirs on arrival</option>
                     </SelectInput>
                   </Field>
                 ) : (
@@ -947,7 +947,7 @@ const Consignment: React.FC = () => {
                 <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-gray-100 p-1">
                   {custHits.map((h) => (
                     <button key={h.customer_id}
-                      onClick={() => { setPForm({ ...pForm, customer_id: h.customer_id }); setCustLabel([h.name, h.company, h.phone].filter(Boolean).join(' · ')); setCustHits([]); }}
+                      onClick={() => { setPForm({ ...pForm, customer_id: h.customer_id }); setCustLabel([h.name, h.company, h.phone].filter(Boolean).join(', ')); setCustHits([]); }}
                       className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-gray-50">
                       <span className="truncate">{h.name ?? h.company ?? 'Customer'}</span>
                       <span className="shrink-0 font-mono text-xs text-gray-500">{h.phone}</span>
@@ -957,11 +957,11 @@ const Consignment: React.FC = () => {
               )}
               <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600">
                 Linking a customer lets us stop an <strong>outright</strong> dispatch that would push them past the credit limit
-                you set for them under Customers ▸ Credit. Leave it blank and no limit is checked.
+                you set for them under Customers &gt; Credit. Leave it blank and no limit is checked.
               </div>
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                <strong>Ask your CA before you choose.</strong> Under Schedule I of the CGST Act, sending goods to an <em>agent</em> can
-                count as a supply the moment they leave your godown — even though no money has changed hands. Whether your agreement is
+                <strong>Ask your CA before you choose.</strong> Under Schedule I of the CGST Act, sending goods to an agent can
+                count as a supply the moment they leave your godown, even though no money has changed hands. Whether your agreement is
                 agency (tax when sent) or a consignment sale (tax when sold) depends on the contract, in particular whose name the partner
                 invoices in. We default to the safer "tax when stock is SENT" and we will never change it silently.
               </div>
@@ -986,7 +986,7 @@ const Consignment: React.FC = () => {
                             <div className="mt-0.5 text-[11px] text-gray-500">switched {String(p.model_switched_at).slice(0, 10)}</div>
                           )}
                         </Td>
-                        <Td muted>{[p.contact_name, p.phone].filter(Boolean).join(' · ') || '—'}</Td>
+                        <Td muted>{[p.contact_name, p.phone].filter(Boolean).join(', ') || '—'}</Td>
                         <Td muted>{[p.city, p.state].filter(Boolean).join(', ') || '—'}</Td>
                         <Td num>{p.margin_pct}%</Td>
                         <Td muted className="text-xs">{p.model === 'outright' ? 'On the sale (invoice on dispatch)' : (TAX_POINT_LABEL[p.tax_point] ?? p.tax_point)}</Td>
@@ -1068,7 +1068,7 @@ const Consignment: React.FC = () => {
       {tab === 'partners' && (switches?.length ?? 0) > 0 && (
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
-            <History className="h-4 w-4 text-gray-500" />Model switches — the permanent record
+            <History className="h-4 w-4 text-gray-500" />Model switches: the permanent record
           </div>
           <TableShell>
             <table className="w-full text-sm">
@@ -1082,7 +1082,7 @@ const Consignment: React.FC = () => {
                     <Td muted className="text-xs">{String(e.effective_date ?? e.switched_at).slice(0, 10)}</Td>
                     <Td>{e.partner_name}</Td>
                     <Td className="text-xs">
-                      {MODEL_LABEL[e.from_model] ?? e.from_model} → <strong>{MODEL_LABEL[e.to_model] ?? e.to_model}</strong>
+                      {MODEL_LABEL[e.from_model] ?? e.from_model} to <strong>{MODEL_LABEL[e.to_model] ?? e.to_model}</strong>
                     </Td>
                     <Td num>{num(e.deemed_qty)}</Td>
                     <Td num>{inr(e.deemed_gross_minor)}</Td>
@@ -1155,7 +1155,7 @@ const Consignment: React.FC = () => {
                         <Td className="font-mono text-xs">{s.settlement_number}</Td>
                         <Td>{s.partner_name}</Td>
                         <Td muted className="font-mono text-xs">{s.consignment_number}</Td>
-                        <Td muted>{s.period_from} → {s.period_to}</Td>
+                        <Td muted>{s.period_from} to {s.period_to}</Td>
                         <Td num>{num(s.qty_sold)}</Td>
                         <Td num>{inr(s.gross_minor)}</Td>
                         <Td num>−{inr(s.partner_margin_minor)}</Td>

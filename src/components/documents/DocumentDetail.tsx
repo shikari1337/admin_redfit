@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ArrowLeft, Ban, Check, Download, FileCheck2, Loader2, Mail, Receipt, Send,
+  Ban, Check, Download, FileCheck2, Loader2, Mail, Receipt, Send,
 } from 'lucide-react';
 import SendDocumentDialog from './SendDocumentDialog';
 import { documentsAPI } from '@/services/api';
@@ -86,7 +86,7 @@ const DocumentDetail: React.FC<DocumentDetailProps> = ({ id, canPost, onBack, on
   if (loading) {
     return (
       <Page>
-        <PageHeader title="Loading the document…" actions={<Btn variant="ghost" onClick={onBack}><ArrowLeft className="h-4 w-4" /> Back</Btn>} />
+        <PageHeader title="Loading the document…" actions={<Btn variant="ghost" onClick={onBack}>Back</Btn>} />
         <div className="h-40 animate-pulse rounded-xl border border-gray-200 bg-gray-50" />
       </Page>
     );
@@ -96,7 +96,7 @@ const DocumentDetail: React.FC<DocumentDetailProps> = ({ id, canPost, onBack, on
     return (
       <Page>
         <PageHeader title="Document not found" description={err || 'It may have been cancelled or removed.'}
-          actions={<Btn variant="ghost" onClick={onBack}><ArrowLeft className="h-4 w-4" /> Back</Btn>} />
+          actions={<Btn variant="ghost" onClick={onBack}>Back</Btn>} />
       </Page>
     );
   }
@@ -119,8 +119,8 @@ const DocumentDetail: React.FC<DocumentDetailProps> = ({ id, canPost, onBack, on
             <StatusChip status={doc.status === 'proposed' ? 'To review' : doc.status} tone={STATUS_TONE[doc.status] ?? 'neutral'} />
           </span>
         }
-        description={`Dated ${doc.document_date}${doc.due_date ? ` · due ${doc.due_date}` : ''} · place of supply ${doc.place_of_supply ?? '—'}`}
-        actions={<Btn variant="ghost" onClick={onBack}><ArrowLeft className="h-4 w-4" /> Back to the list</Btn>}
+        description={`Dated ${doc.document_date}${doc.due_date ? `, due ${doc.due_date}` : ''}, place of supply ${doc.place_of_supply ?? '—'}`}
+        actions={<Btn variant="ghost" onClick={onBack}>Back to the list</Btn>}
       />
 
       {err && <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
@@ -133,7 +133,7 @@ const DocumentDetail: React.FC<DocumentDetailProps> = ({ id, canPost, onBack, on
           <Btn variant="outline" onClick={() => setSendOpen(true)}><Mail className="h-4 w-4" /> Send</Btn>
         )}
         {canPost && doc.status === 'draft' && (
-          <Btn variant="success" disabled={!!busy} onClick={() => act('issue', () => documentsAPI.issue(doc.id), 'Issued — it now has its number and cannot be edited.')}>
+          <Btn variant="success" disabled={!!busy} onClick={() => act('issue', () => documentsAPI.issue(doc.id), 'Issued. It now has its number and cannot be edited.')}>
             {busy === 'issue' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Issue it
           </Btn>
         )}
@@ -149,7 +149,7 @@ const DocumentDetail: React.FC<DocumentDetailProps> = ({ id, canPost, onBack, on
               <Check className="h-4 w-4" /> Record payment
             </Btn>
             <Btn variant="outline" disabled={!!busy}
-              onClick={() => act('cn', () => documentsAPI.creditNote(doc.id, { reason: 'Raised from the accounting desk' }), 'Credit note drafted — review it, then issue it.')}>
+              onClick={() => act('cn', () => documentsAPI.creditNote(doc.id, { reason: 'Raised from the accounting desk' }), 'Credit note drafted. Review it, then issue it.')}>
               <FileCheck2 className="h-4 w-4" /> Credit this invoice
             </Btn>
           </>
@@ -162,7 +162,7 @@ const DocumentDetail: React.FC<DocumentDetailProps> = ({ id, canPost, onBack, on
         {doc.kind === 'proforma' && (
           <span className="ml-auto inline-flex items-center gap-1 text-xs text-gray-500">
             Not a tax invoice
-            <InfoTip text="A proforma is an offer. It claims no GST, posts no journal and takes no invoice number — “Invoice it” is what turns it into the real document." />
+            <InfoTip text="A proforma is an offer. It claims no GST, posts no journal and takes no invoice number. 'Invoice it' is what turns it into the real document." />
           </span>
         )}
       </div>
@@ -176,7 +176,7 @@ const DocumentDetail: React.FC<DocumentDetailProps> = ({ id, canPost, onBack, on
               {[a.line1, a.line2, [a.city, a.pincode].filter(Boolean).join(' '), a.state].filter(Boolean).map((l: string, i: number) => (
                 <div key={i} className="text-gray-600">{l}</div>
               ))}
-              {(p.phone || p.email) && <div className="mt-1 text-gray-500">{[p.phone, p.email].filter(Boolean).join(' · ')}</div>}
+              {(p.phone || p.email) && <div className="mt-1 text-gray-500">{[p.phone, p.email].filter(Boolean).join(', ')}</div>}
             </div>
             <dl className="space-y-1 text-sm">
               <div className="flex justify-between gap-4"><dt className="text-gray-500">Their GSTIN</dt><dd className="font-mono">{doc.party_gstin ?? '—'}</dd></div>
@@ -259,7 +259,7 @@ const DocumentDetail: React.FC<DocumentDetailProps> = ({ id, canPost, onBack, on
       </SectionCard>
 
       <SectionCard
-        title={<span className="inline-flex items-center gap-1.5">Sent <InfoTip text="Every message the store's messaging hub recorded for this document, with its own status and — when it did not go — its own reason." /></span>}
+        title={<span className="inline-flex items-center gap-1.5">Sent <InfoTip text="Every message the store's messaging hub recorded for this document, with its own status and, when it did not go, its own reason." /></span>}
         flush
       >
         {dispatches.length === 0 ? (

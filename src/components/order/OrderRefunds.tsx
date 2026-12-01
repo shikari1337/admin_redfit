@@ -102,7 +102,7 @@ const OrderRefunds: React.FC<Props> = ({ refunds, gatewayPaymentId }) => {
   return (
     <Card className="shadow-sm">
       <CardHeader className="border-b border-line px-4 py-2.5">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-700">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-700">
           <Undo2 className="h-3.5 w-3.5 text-slate-400" /> Refunds
         </CardTitle>
       </CardHeader>
@@ -131,10 +131,10 @@ const OrderRefunds: React.FC<Props> = ({ refunds, gatewayPaymentId }) => {
                 Refund id <code className="text-[11px]">{r.id}</code>
               </div>
               <div className="mt-1 text-muted-foreground">
-                {SOURCE[r.source] ?? r.source} · {METHOD[r.method] ?? r.method}
+                {SOURCE[r.source] ?? r.source}, {METHOD[r.method] ?? r.method}
               </div>
               {/* WHEN — raised, and (if it went out) when the money actually left. */}
-              <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+              <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums">
                 <span>Raised {stamp(r.created_at) ?? '—'}</span>
                 {r.executed_at && <span>Sent {stamp(r.executed_at)}</span>}
               </div>
@@ -182,7 +182,7 @@ const OrderRefunds: React.FC<Props> = ({ refunds, gatewayPaymentId }) => {
               )}
               {r.self_approved_at && r.self_approved_reason && (
                 <div className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900">
-                  Approved by the person who raised it — “{r.self_approved_reason}”
+                  Approved by the person who raised it: &quot;{r.self_approved_reason}&quot;
                 </div>
               )}
               {r.reason && <div className="mt-2 text-xs text-muted-foreground">{r.reason}</div>}
@@ -194,7 +194,7 @@ const OrderRefunds: React.FC<Props> = ({ refunds, gatewayPaymentId }) => {
                 className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground underline hover:text-foreground"
                 onClick={() => setOpen((o) => (o === r.id ? null : r.id))}>
                 <Link2 className="h-3 w-3" />
-                {open === r.id ? 'Hide the full record' : 'Full record — credit note, return, stock'}
+                {open === r.id ? 'Hide the full record' : 'Full record: credit note, return, stock'}
               </button>
               {open === r.id && <div className="mt-2"><RefundDossier refundId={r.id} /></div>}
             </div>

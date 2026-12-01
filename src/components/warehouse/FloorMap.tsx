@@ -329,8 +329,8 @@ const FloorMap: React.FC<FloorMapProps> = ({
         <MapPin className="mb-2 h-7 w-7 text-slate-400" />
         <p className="text-sm font-medium text-slate-700">No part of this facility has a position yet</p>
         <p className="mt-1 max-w-md text-xs text-slate-500">
-          Give a rack or an area an X and Y on the floor plan — from its editor, or the Locations
-          sheet — and it appears here. Nothing is placed for you: a map that does not match the
+          Give a rack or an area an X and Y on the floor plan (from its editor, or the Locations
+          sheet) and it appears here. Nothing is placed for you: a map that does not match the
           building is worse than no map.
         </p>
       </div>
@@ -398,12 +398,12 @@ const FloorMap: React.FC<FloorMapProps> = ({
         <div className="pointer-events-none absolute bottom-2 left-2 max-w-sm rounded-md border border-slate-200 bg-white/97 px-3 py-2 text-xs shadow-sm">
           <div className="font-mono font-semibold text-slate-900">{hovered.code}</div>
           {hovered.name && <div className="text-slate-500">{hovered.name}</div>}
-          <div className="mt-1 text-slate-600">
+          <div className="mt-1 tabular-nums text-slate-600">
             {hovered.nodeRole === 'storage'
               ? <>{hovered.occupancy.units} unit(s){hovered.occupancy.fillPct != null
-                  ? ` · ${Math.round(hovered.occupancy.fillPct * 100)}% full${hovered.occupancy.isFloor ? ' or more' : ''}`
-                  : ' · no capacity limit set'}</>
-              : <>{hovered.occupancy.subtreeUnits} unit(s) inside · {hovered.occupancy.descendantStorage} slot(s)</>}
+                  ? `, ${Math.round(hovered.occupancy.fillPct * 100)}% full${hovered.occupancy.isFloor ? ' or more' : ''}`
+                  : ', no capacity limit set'}</>
+              : <>{hovered.occupancy.subtreeUnits} unit(s) inside, {hovered.occupancy.descendantStorage} slot(s)</>}
           </div>
           {mode === 'expiry' && (
             <div className="mt-0.5 text-slate-600">
@@ -423,7 +423,7 @@ const FloorMap: React.FC<FloorMapProps> = ({
       )}
       {onMove && (
         <div className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded bg-slate-900/80 px-2 py-1 text-[10px] font-medium text-white">
-          <Move className="h-3 w-3" /> Drag to move · snaps to {snapMm / 10} cm
+          <Move className="h-3 w-3" /> Drag to move, snaps to {snapMm / 10} cm
         </div>
       )}
     </div>

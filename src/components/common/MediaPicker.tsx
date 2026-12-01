@@ -1,7 +1,7 @@
 import { token } from '@/lib/theme';
 import React, { useEffect, useState } from 'react';
 import FilerobotImageEditor, { TABS, TOOLS } from 'react-filerobot-image-editor';
-import { X, Sparkles, Link2, Upload, LayoutGrid, Pencil, Check } from 'lucide-react';
+import { X, ImagePlus, Link2, Upload, LayoutGrid, Pencil, Check } from 'lucide-react';
 import { uploadAPI } from '../../services/api';
 import MediaLibraryBrowser, { type MediaFile } from './MediaLibraryBrowser';
 import AiImageDialog from './AiImageDialog';
@@ -84,7 +84,7 @@ const MediaPicker: React.FC<MediaPickerProps> = ({
   const tabs: Array<{ id: typeof tab; label: string; icon: React.ReactNode }> = [
     { id: 'library', label: 'Media library', icon: <LayoutGrid size={14} /> },
     { id: 'upload', label: 'Upload', icon: <Upload size={14} /> },
-    { id: 'ai', label: 'Generate with AI', icon: <Sparkles size={14} /> },
+    { id: 'ai', label: 'Generate with AI', icon: <ImagePlus size={14} /> },
     { id: 'url', label: 'From URL', icon: <Link2 size={14} /> },
   ];
 
@@ -121,23 +121,22 @@ const MediaPicker: React.FC<MediaPickerProps> = ({
                   onChange={(e) => { if (e.target.files?.length) handleUpload(e.target.files); e.currentTarget.value = ''; }} />
                 <Upload size={36} className="text-gray-300 mb-3" />
                 <p className="text-sm text-gray-700 font-medium">{uploading ? 'Uploading…' : 'Drop files here or click to choose'}</p>
-                <p className="text-xs text-gray-400 mt-1">Saved to <code className="font-mono">{folder}</code> · JPG, PNG, WebP, GIF, SVG</p>
+                <p className="text-xs text-gray-400 mt-1">Saved to <code className="font-mono">{folder}</code>. JPG, PNG, WebP, GIF, SVG</p>
                 {specKey && <p className="text-xs text-brand-800 bg-brand-50 border border-brand-100 rounded px-2 py-1 mt-3">Best at {specHint(spec)}</p>}
               </label>
             </div>
           )}
           {tab === 'ai' && (
             <div className="h-full flex flex-col items-center justify-center text-center">
-              <span className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-brand-50 text-brand-700 mb-3"><Sparkles size={22} /></span>
               <p className="text-sm font-medium text-gray-900">Generate an image for this exact slot</p>
               <p className="text-xs text-gray-500 mt-1 max-w-md">
-                {specKey ? <>Made at <b>{spec.width} × {spec.height} px ({spec.aspect})</b> — {spec.description}</> : 'Made at a general 16:9 size — pass a slot for an exact fit.'}
+                {specKey ? <>Made at <b>{spec.width} × {spec.height} px ({spec.aspect})</b>: {spec.description}</> : 'Made at a general 16:9 size. Pass a slot for an exact fit.'}
                 {' '}Uses the product / category / brand details as context{referenceImages?.length ? ' and can keep your real photos faithful' : ''}.
               </p>
               {!ai.canImage && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2 mt-3 max-w-md">{ai.imageReason || ai.status?.reason || 'AI images are not configured.'}</p>}
               <button type="button" onClick={() => setAiOpen(true)}
                 className="mt-4 inline-flex items-center gap-1.5 px-4 h-9 text-sm rounded-md bg-brand-600 text-white hover:bg-brand-700">
-                <Sparkles size={15} /> Open the generator
+                <ImagePlus size={15} /> Open the generator
               </button>
             </div>
           )}

@@ -61,7 +61,7 @@ export default function FetchFromErpButton({ onDone, className }: { onDone?: () 
   const blocked = !canManage
     ? 'You need the Manage settings permission to update stock from the ERP.'
     : looked && canRead && !connection ? 'No ERP is connected for this store yet.'
-      : running ? 'An update is running — see its progress.' : null;
+      : running ? 'An update is running. See its progress.' : null;
 
   const press = () => {
     if (!connection) return;
@@ -80,15 +80,15 @@ export default function FetchFromErpButton({ onDone, className }: { onDone?: () 
         disabled={running || !!blocked}
         aria-busy={running}
         data-testid="inv-fetch-erp"
-        title={blocked ?? 'Fetch stock from the connected ERP now and set each matching SKU to the ERP’s quantity'}
+        title={blocked ?? "Fetch stock from the connected ERP now and set each matching SKU to the ERP's quantity"}
       >
         {running ? 'Updating stock…' : 'Fetch from ERP'}
       </button>
 
       {state && isWorking(state.phase) && (
-        <span className="text-xs text-blue-700" role="status" aria-live="polite" data-testid="inv-erp-progress">
+        <span className="text-xs text-blue-700 tabular-nums" role="status" aria-live="polite" data-testid="inv-erp-progress">
           {state.how === 'already_running' || state.how === 'resumed' ? 'Already running' : 'Updating stock'}
-          {step ? ` — step ${step} of 3` : ''} · {durationText(elapsedOf(state, now))} so far ·{' '}
+          {step ? `, step ${step} of 3` : ''}, {durationText(elapsedOf(state, now))} so far.{' '}
           <button type="button" className="font-medium underline" onClick={() => setOpen(true)}>Show progress</button>
         </span>
       )}
@@ -101,20 +101,20 @@ export default function FetchFromErpButton({ onDone, className }: { onDone?: () 
             : state.phase === 'failed' ? `Stock was not updated: ${state.error ?? 'the server gave no reason.'}`
               : state.phase === 'interrupted' ? 'The update stopped before finishing (the server restarted). Run it again.'
                 : state.phase === 'stopped' ? `The update was stopped${state.stoppedByYou ? ' by you' : ''}; SKUs already updated keep their new stock.`
-                : 'The outcome is not known yet — it may still be running.'}
+                : 'The outcome is not known yet. It may still be running.'}
           {' '}<button type="button" className="font-medium underline" onClick={() => setOpen(true)}>Details</button>
         </span>
       )}
       {!state && connection && last && (
         <span className="text-xs text-gray-500" data-testid="inv-erp-last">
           Last updated from the ERP {whenText(last.finished_us ?? last.started_us)}
-          {last.finished_us !== null && ` · ${last.status === 'ok' ? `${n(last.changed)} changed, ${n(last.unmatched)} without a SKU` : last.status}`}
-          {' · '}every hour ·{' '}
+          {last.finished_us !== null && `, ${last.status === 'ok' ? `${n(last.changed)} changed, ${n(last.unmatched)} without a SKU` : last.status}`}
+          {'. '}Runs every hour.{' '}
           <button type="button" className="underline" onClick={() => setOpen(true)}>History</button>
         </span>
       )}
       {!state && connection && last === null && (
-        <span className="text-xs text-gray-500">Not yet updated from the ERP · runs every hour</span>
+        <span className="text-xs text-gray-500">Not yet updated from the ERP. Runs every hour.</span>
       )}
       {looked && canRead && !connection && (
         <span className="text-xs text-gray-500">
@@ -128,8 +128,8 @@ export default function FetchFromErpButton({ onDone, className }: { onDone?: () 
             <DialogHeader>
               <DialogTitle>Stock from {label}</DialogTitle>
               <DialogDescription>
-                The ERP’s stock is downloaded, saved as the ERP copy, and each SKU whose code matches is set to the ERP’s quantity.
-                You can close this window — the update carries on, and this page picks it up again.
+                The ERP's stock is downloaded, saved as the ERP copy, and each SKU whose code matches is set to the ERP's quantity.
+                You can close this window: the update carries on, and this page picks it up again.
               </DialogDescription>
             </DialogHeader>
             {state ? (

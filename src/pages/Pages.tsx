@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { FaPlus, FaEdit, FaTrash, FaEye, FaMagic } from 'react-icons/fa';
+import { FaPlus, FaEdit, FaTrash, FaEye, FaThLarge } from 'react-icons/fa';
 import api, { pagesAPI } from '../services/api';
 import { useStoreSiteUrl, cmsPageUrl } from '../lib/storefront';
 import { useLiveTheme, themeEditorUrl } from '../components/themeEditor/useLiveTheme';
@@ -82,7 +82,7 @@ const Pages: React.FC = () => {
   const handleSeed = async (force = false) => {
     const msg = force
       ? 'Overwrite Home, About, Contact and FAQ with fresh default content? Anything you have written on those four pages is replaced. (Your policy pages are never touched.)'
-      : 'Create the standard pages this store is missing — Home, About, Contact, FAQ and the Privacy, Terms, Return & Refund and Shipping policy pages?\n\nPages you already have are left exactly as they are, and the policy pages are created unpublished so you can write them before they go live.';
+      : 'Create the standard pages this store is missing: Home, About, Contact, FAQ and the Privacy, Terms, Return & Refund and Shipping policy pages?\n\nPages you already have are left exactly as they are, and the policy pages are created unpublished so you can write them before they go live.';
     if (!confirm(msg)) return;
     try {
       const response = await api.post(force ? '/pages/seed?force=true' : '/pages/seed');
@@ -90,10 +90,10 @@ const Pages: React.FC = () => {
       const made: string[] = Array.isArray(data?.createdSlugs) ? data.createdSlugs : [];
       if (data?.created > 0 || data?.updated > 0) {
         const lines = [`${data.created || 0} page(s) created${data.updated ? `, ${data.updated} updated` : ''}`];
-        if (made.length) lines.push('', ...made, '', 'The policy pages are unpublished — open each one, write your policy, then publish it.');
+        if (made.length) lines.push('', ...made, '', 'The policy pages are unpublished. Open each one, write your policy, then publish it.');
         notify(lines.join('\n'));
       } else {
-        notify('Nothing to add — this store already has all the standard pages.');
+        notify('Nothing to add: this store already has all the standard pages.');
       }
       fetchPages();
     } catch (err: any) {
@@ -168,7 +168,7 @@ const Pages: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Pages</h1>
+          <h1 className="text-3xl font-bold">Pages</h1>
           <p className="text-muted-foreground text-sm mt-1">Manage your website pages</p>
         </div>
         {canManagePages && (
@@ -325,7 +325,7 @@ const Pages: React.FC = () => {
                               title={theme.id ? 'Visual Builder (its layout shows on the Growcord storefront, not on this theme website)' : 'Visual Builder (drag & drop)'}
                             >
                               <Link to={`/pages/${getPageId(page)}/builder`}>
-                                <FaMagic className="h-4 w-4" />
+                                <FaThLarge className="h-4 w-4" />
                               </Link>
                             </Button>
                             </>

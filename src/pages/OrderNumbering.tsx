@@ -162,7 +162,7 @@ const OrderNumbering: React.FC = () => {
         <CardContent className="space-y-5">
           {/* Preview */}
           <div className="rounded-lg border bg-muted/40 px-4 py-3">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Next order number</p>
+            <p className="text-xs text-muted-foreground font-semibold">Next order number</p>
             <p className="mt-1 font-mono text-lg font-semibold break-all">
               {c.enabled ? (preview[scope] || 'Not available yet') : 'Auto-generated (not serialized)'}
             </p>
@@ -287,7 +287,7 @@ const OrderNumbering: React.FC = () => {
         <Button variant="ghost" size="sm" onClick={() => navigate('/settings')} className="mb-3 text-muted-foreground">
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Settings
         </Button>
-        <h1 className="text-2xl font-bold tracking-tight">Order Numbering</h1>
+        <h1 className="text-2xl font-bold">Order numbering</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
           Choose how order numbers look. Retail/bulk and B2B are numbered independently.
         </p>

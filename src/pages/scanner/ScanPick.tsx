@@ -27,7 +27,7 @@ const ScanPick: React.FC = () => {
     const r = await scanPost(path, {}, `Pick action ${path.split('/').slice(-2).join('/')}`);
     if (r.ok) {
       scanFeedback(true);
-      if (r.queued) setMsg('⏳ queued — will sync when online');
+      if (r.queued) setMsg('Queued, it syncs when you are back online');
       if (detail) open(detail.id);
       load();
     } else {
@@ -46,7 +46,7 @@ const ScanPick: React.FC = () => {
           <button key={r.id} onClick={() => open(r.id)}
                   className="block w-full rounded-xl border-2 bg-white p-4 text-left shadow-sm active:border-gray-900">
             <div className="font-mono font-bold">{r.reference ?? r.id.slice(0, 8)}</div>
-            <div className="text-sm text-gray-500">{r.done_count}/{r.item_count} items done</div>
+            <div className="text-sm tabular-nums text-gray-500">{r.done_count}/{r.item_count} items done</div>
           </button>
         ))}
       </div>
@@ -69,10 +69,10 @@ const ScanPick: React.FC = () => {
               <div className="text-xs text-gray-400">#{idx + 1} on route</div>
               <div className="font-mono text-lg font-bold">{i.bin_code}</div>
               <div className="font-mono text-sm">{i.sku}</div>
-              {i.batch_number && <div className="text-xs text-gray-500">{i.batch_number} · exp {i.expiry_date ?? '—'}</div>}
+              {i.batch_number && <div className="text-xs tabular-nums text-gray-500">{i.batch_number}, exp {i.expiry_date ?? '—'}</div>}
             </div>
             <div className="text-right">
-              <div className="text-2xl font-bold">{i.qty_picked}/{i.qty}</div>
+              <div className="text-2xl font-bold tabular-nums">{i.qty_picked}/{i.qty}</div>
               {i.status === 'pending' ? (
                 <div className="mt-1 flex gap-1">
                   <button onClick={() => act(`/wms/pick-lists/items/${i.id}/pick`)}

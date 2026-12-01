@@ -243,7 +243,7 @@ export default function Marketing() {
                 return (
                   <button key={k} type="button" role="radio" aria-checked={ch === k}
                     onClick={() => { setChannel(k); setDraft(null); setEstimate(null); }}
-                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${ch === k ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm ${ch === k ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
                     <Icon className="h-4 w-4" /> {CHANNEL_META[k].label}
                     {st && !st.ready && <span className={`text-xs ${ch === k ? 'text-amber-200' : 'text-amber-700'}`}>(not ready)</span>}
                   </button>
@@ -305,7 +305,7 @@ export default function Marketing() {
               </div>
 
               <div className="rounded-md border border-gray-200 p-3">
-                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">What they see</div>
+                <div className="mb-2 text-sm font-semibold text-gray-500">What they see</div>
                 {template
                   ? <ChannelPreview channel={ch} subject={template.subject} body={template.body} storeName={currentStore?.storeName} />
                   : <p className="text-sm text-gray-500">Pick a template to see the message.</p>}

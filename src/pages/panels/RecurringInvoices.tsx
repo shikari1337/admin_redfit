@@ -9,7 +9,7 @@ import {
   ExportMenu, Pagination, DrillLink, useListControls, type CsvColumn,
 } from '../../components/erp';
 import type { Tone } from '../../components/erp';
-import { Repeat, Plus, ArrowLeft, Trash2, PlayCircle, Pause, Play, Ban } from 'lucide-react';
+import { Repeat, Plus, Trash2, PlayCircle, Pause, Play, Ban } from 'lucide-react';
 import { localeDate, localeDateTime } from '../../utils/date';
 import InfoTip from '../../components/common/InfoTip';
 
@@ -111,7 +111,7 @@ const RecurringInvoices: React.FC = () => {
       if (method === 'delete') { await api.delete(`/recurring-invoices/${detail.id}`); setView('list'); setMsg(okMsg); return; }
       const res = await api.post(`/recurring-invoices/${detail.id}/${path}`, {});
       const data = payload<any>(res);
-      setMsg(okMsg + (data?.count ? ` — ${data.count} invoice(s) created` : ''));
+      setMsg(okMsg + (data?.count ? `, ${data.count} invoice(s) created` : ''));
       await refreshDetail();
     } catch (e: any) { setErr(e?.response?.data?.message ?? e.message); }
     finally { setBusy(false); }
@@ -242,7 +242,7 @@ const RecurringInvoices: React.FC = () => {
       <Page>
         <PageHeader icon={Repeat} title={<span className="inline-flex items-center gap-1.5">New recurring invoice <InfoTip text="Bill a customer automatically on a schedule. Each due date, we create a real order with the customer's authoritative pricing and GST." /></span>}
         description="Bill a customer automatically on a schedule."
-          actions={<Btn variant="ghost" onClick={() => { resetForm(); setView('list'); }}><ArrowLeft className="h-4 w-4" /> Back</Btn>} />
+          actions={<Btn variant="ghost" onClick={() => { resetForm(); setView('list'); }}>Back</Btn>} />
         {err && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
 
         <SectionCard title="Customer & delivery" description="Enter a phone to attach a known (B2B) customer so their pricing applies. Name + phone are required.">
@@ -261,7 +261,7 @@ const RecurringInvoices: React.FC = () => {
             <Field label="State (for GST)"><TextInput className="w-44" placeholder="e.g. Karnataka" value={cust.state} onChange={(e) => setCust({ ...cust, state: e.target.value })} /></Field>
             <Field label="Pincode"><TextInput className="w-28" value={cust.pincode} onChange={(e) => setCust({ ...cust, pincode: e.target.value })} /></Field>
           </FilterBar>
-          {customerId && <div className="mt-2 text-xs text-emerald-700">Known customer attached — their B2B pricing will be applied automatically.</div>}
+          {customerId && <div className="mt-2 text-xs text-emerald-700">Known customer attached. Their B2B pricing will be applied automatically.</div>}
         </SectionCard>
 
         <SectionCard title="Products" description="Search by name, brand or SKU. Leave the price blank to use the customer's live catalogue price, or override it.">
@@ -277,7 +277,7 @@ const RecurringInvoices: React.FC = () => {
                       className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50">
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-gray-900">{r.name ?? r.product_name}</span>
-                        <span className="block truncate font-mono text-xs text-gray-400">{[r.sku, r.brand_name].filter(Boolean).join('  ·  ')}</span>
+                        <span className="block truncate font-mono text-xs text-gray-400">{[r.sku, r.brand_name].filter(Boolean).join(', ')}</span>
                       </span>
                       {price != null && <span className="shrink-0 font-semibold">{inr(Number(price))}</span>}
                     </button>
@@ -294,7 +294,7 @@ const RecurringInvoices: React.FC = () => {
                   <Th>Product</Th><Th>SKU</Th><Th num>Qty</Th><Th num>Unit price (₹)</Th><Th num>Line total</Th><Th></Th>
                 </THead>
                 <TBody>
-                  {lines.length === 0 && <EmptyRow colSpan={6}>No products yet — search above to add them.</EmptyRow>}
+                  {lines.length === 0 && <EmptyRow colSpan={6}>No products yet. Search above to add them.</EmptyRow>}
                   {lines.map((l) => (
                     <Tr key={l.variationId ?? l.productId}>
                       <Td>{l.name}</Td>
@@ -326,7 +326,7 @@ const RecurringInvoices: React.FC = () => {
 
         <SectionCard title="Schedule">
           <FilterBar>
-            <Field label="Name (optional)"><TextInput className="w-56" placeholder="Dr Rao — monthly refill" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+            <Field label="Name (optional)"><TextInput className="w-56" placeholder="Dr Rao, monthly refill" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
             <Field label="Repeats">
               <SelectInput value={frequency} onChange={(e) => setFrequency(e.target.value as any)}>
                 <option value="weekly">Weekly</option>
@@ -382,7 +382,7 @@ const RecurringInvoices: React.FC = () => {
       <Page>
         <PageHeader icon={Repeat} title={p.profile_number || 'Recurring invoice'}
           description={p.title || (p.customer_name ? `For ${p.customer_name}` : 'Recurring invoice profile')}
-          actions={<Btn variant="ghost" onClick={() => setView('list')}><ArrowLeft className="h-4 w-4" /> All recurring invoices</Btn>} />
+          actions={<Btn variant="ghost" onClick={() => setView('list')}>All recurring invoices</Btn>} />
         {err && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
         {msg && <div className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{msg}</div>}
 
@@ -431,7 +431,7 @@ const RecurringInvoices: React.FC = () => {
           {p.notes && <div className="mt-3 text-sm text-gray-600"><span className="font-medium">Notes: </span>{p.notes}</div>}
         </SectionCard>
 
-        <SectionCard title="Generated invoices" description="Orders created by this profile. One row per billing period — a period is never billed twice."
+        <SectionCard title="Generated invoices" description="Orders created by this profile. One row per billing period; a period is never billed twice."
           action={<ExportMenu filename={`recurring-${p.profile_number || 'invoices'}`} columns={runCsvCols} rows={p.runs ?? []} canExport={canRead} />}>
           <TableShell>
             <table className="w-full text-sm">
@@ -466,7 +466,7 @@ const RecurringInvoices: React.FC = () => {
   return (
     <Page>
       <PageHeader icon={Repeat} title="Recurring Invoices"
-        description="Bill customers automatically on a schedule — weekly, monthly, quarterly or yearly. Each due date creates a real order with authoritative pricing and GST."
+        description="Bill customers automatically on a schedule: weekly, monthly, quarterly or yearly. Each due date creates a real order with authoritative pricing and GST."
         actions={
           <div className="flex items-end gap-2">
             <ExportMenu filename="recurring-invoices" columns={profileCsvCols} rows={filteredProfiles} canExport={canRead} />

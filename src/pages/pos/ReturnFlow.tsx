@@ -129,7 +129,7 @@ const ReturnFlow: React.FC<{ outletId: string | null; onExit: () => void }> = ({
                   <div className="flex items-center gap-1">
                     <button type="button" disabled={max <= 0} onClick={() => put(q - 1)} aria-label="One less"
                             className="h-11 w-11 rounded-lg border-2 text-xl font-bold disabled:opacity-40">-</button>
-                    <span className="w-8 text-center text-lg font-bold">{q}</span>
+                    <span className="w-8 text-center text-lg font-bold tabular-nums">{q}</span>
                     <button type="button" disabled={max <= 0} onClick={() => put(q + 1)} aria-label="One more"
                             className="h-11 w-11 rounded-lg border-2 text-xl font-bold disabled:opacity-40">+</button>
                   </div>

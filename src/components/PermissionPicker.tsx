@@ -93,7 +93,7 @@ export const PermissionPicker: React.FC<Props> = ({ value, onChange, role }) => 
     return (
       <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         The <strong>Administrator</strong> role already holds every permission. Extra grants have
-        no effect — pick a narrower role to limit what this account can do.
+        no effect. Pick a narrower role to limit what this account can do.
       </div>
     );
   }

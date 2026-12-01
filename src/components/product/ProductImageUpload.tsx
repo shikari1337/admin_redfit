@@ -68,7 +68,7 @@ const SortableThumb: React.FC<SortableThumbProps> = ({ img, index, label, isPrim
         <img src={img} alt={`${label} ${index + 1}`} className="w-full h-full object-cover" />
       </div>
       {showPrimaryBadge && (
-        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/60 text-white text-xs font-medium">
+        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/60 text-white text-xs font-medium">
           Primary
         </span>
       )}
@@ -83,7 +83,7 @@ const SortableThumb: React.FC<SortableThumbProps> = ({ img, index, label, isPrim
         type="button"
         {...attributes}
         {...listeners}
-        title="Drag to reorder — drop first to make it the primary image"
+        title="Drag to reorder; drop first to make it the primary image"
         className="absolute bottom-1 left-1 bg-black/50 hover:bg-black/70 text-white rounded p-1 opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing touch-none"
       >
         <GripVertical size={14} />
@@ -199,7 +199,7 @@ const ProductImageUpload: React.FC<ProductImageUploadProps> = ({
                   <p className="text-sm text-gray-600">
                     Click to upload {multiple ? 'images' : 'image'} or drag and drop
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">JPG, PNG, WebP or GIF — optimised to WebP on upload</p>
+                  <p className="text-xs text-gray-500 mt-1">JPG, PNG, WebP or GIF, optimised to WebP on upload</p>
                 </>
               )}
             </label>
@@ -207,9 +207,8 @@ const ProductImageUpload: React.FC<ProductImageUploadProps> = ({
               <button type="button" onClick={() => setPickerOpen(true)} className="text-xs text-gray-700 hover:text-gray-900 font-medium underline-offset-2 hover:underline">
                 Choose from media library
               </button>
-              <span className="text-gray-300">·</span>
               <button type="button" onClick={() => setAiOpen(true)} className="text-xs text-brand-700 hover:text-brand-800 font-medium underline-offset-2 hover:underline">
-                ✨ Generate with AI
+                Generate with AI
               </button>
             </div>
             {spec && <p className="text-[11px] text-gray-500 mt-1.5">Best at {specHint(slot)}</p>}

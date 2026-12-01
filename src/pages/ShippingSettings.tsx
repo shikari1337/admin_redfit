@@ -554,7 +554,7 @@ const ShippingSettings: React.FC = () => {
         </Button>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Shipping Settings</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Shipping settings</h1>
             <p className="text-sm text-muted-foreground mt-2">What shoppers pay for delivery, where you deliver, and the couriers that carry it.</p>
           </div>
           <Button

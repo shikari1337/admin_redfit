@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/select';
 import {
   Building2, Phone, MapPin, Globe, Share2, Clock,
-  Loader2, Check, AlertCircle, Sparkles, ExternalLink, RefreshCw, X,
+  Loader2, Check, AlertCircle, ListChecks, ExternalLink, RefreshCw, X,
 } from 'lucide-react';
 import {
   StoreConfig, EMPTY_STORE_CONFIG, loadStoreConfig, storeConfigSavePayload,
@@ -152,7 +152,7 @@ const StoreConfiguration: React.FC = () => {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Store Configuration</h1>
+            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">Store configuration</h1>
             {cfg.setupCompleted
               ? <Badge className="border-green-200 bg-green-500/15 text-green-700">Configured</Badge>
               : <Badge className="border-amber-200 bg-amber-500/15 text-amber-700">Incomplete</Badge>}
@@ -163,7 +163,7 @@ const StoreConfiguration: React.FC = () => {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => navigate('/setup')} className="gap-2">
-            <Sparkles className="h-4 w-4" /> Setup Wizard
+            <ListChecks className="h-4 w-4" /> Setup wizard
           </Button>
           <Button onClick={handleSave} disabled={saving} className="min-w-[130px] gap-2">
             {saving ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <><Check className="h-4 w-4" /> Save changes</>}
@@ -178,7 +178,7 @@ const StoreConfiguration: React.FC = () => {
           <span>Still missing:</span>
           {missing.map((m) => (
             <button key={m.label} type="button" onClick={() => setTab(m.tab)}
-              className="rounded-full border border-amber-300 bg-white px-2.5 py-0.5 text-xs font-medium hover:bg-amber-100">
+              className="rounded-md border border-amber-300 bg-white px-2.5 py-0.5 text-xs font-medium hover:bg-amber-100">
               {m.label}
             </button>
           ))}
@@ -535,7 +535,7 @@ const PickList: React.FC<{
       {hint && <p className="mb-2 text-xs text-muted-foreground">{hint}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {selected.map((v) => (
-          <span key={v} className="inline-flex items-center gap-1 rounded-full border border-primary bg-primary/5 px-2.5 py-1 text-xs font-medium text-foreground">
+          <span key={v} className="inline-flex items-center gap-1 rounded-md border border-primary bg-primary/5 px-2.5 py-1 text-xs font-medium text-foreground">
             {labelOf(v)}
             {selected.length > 1 && (
               <button type="button" onClick={() => onChange(selected.filter((x) => x !== v))} className="text-muted-foreground hover:text-destructive" aria-label={`Remove ${labelOf(v)}`}>

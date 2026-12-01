@@ -719,7 +719,7 @@ const Attributes: React.FC = () => {
       </div>
 
       {error && (
-        <div className="mb-4 p-4 bg-red-50 border-l-4 border-red-400 text-red-700 rounded-lg">
+        <div className="mb-4 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">
           <div className="flex items-center">
             <span className="font-semibold mr-2">Error:</span>
             <span>{error}</span>
@@ -804,8 +804,8 @@ const Attributes: React.FC = () => {
                   } ${dragAttrId === normalizedAttrId ? 'opacity-50' : ''}`}>
                     <div className={`p-4 ${
                       isSelected 
-                        ? 'bg-gradient-to-r from-blue-50 to-blue-100' 
-                        : 'bg-gradient-to-r from-gray-50 to-white'
+                        ? 'bg-blue-50'
+                        : 'bg-gray-50'
                     }`}>
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -1142,7 +1142,7 @@ const Attributes: React.FC = () => {
               </div>
               <p className="text-xs text-gray-500 mt-1.5 ml-6">
                 Category &amp; search listings show one product card per value of this attribute
-                (e.g. Brand, Form → an "Adel MT" card). Attributes NOT flagged (potency, size…)
+                (e.g. Brand and Form give an "Adel MT" card). Attributes NOT flagged (potency, size…)
                 become dropdown selectors on each card instead.
               </p>
             </div>
@@ -1246,7 +1246,7 @@ const Attributes: React.FC = () => {
                 )}
                 {/* Value image — swatch / size-chart picture, with the shared picker */}
                 <ImageInputWithActions
-                  label={attributes.find(a => normalizeId(a._id) === normalizeId(selectedAttributeId))?.type === 'image' ? 'Image (required)' : 'Image (optional — e.g. swatch or size chart)'}
+                  label={attributes.find(a => normalizeId(a._id) === normalizeId(selectedAttributeId))?.type === 'image' ? 'Image (required)' : 'Image (optional, e.g. swatch or size chart)'}
                   spec="attribute.value_image" folder="attributes" entity="generic"
                   local={{ value: valueFormState.name }}
                   value={valueFormState.imageUrl}

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Search, Image as ImageIcon, X, Loader, Check, Trash2, Wand2 } from 'lucide-react';
+import { Search, Image as ImageIcon, X, Loader, Check, Trash2, Minimize2 } from 'lucide-react';
 import { uploadAPI } from '../../services/api';
 import { Pagination } from '../erp';
 
@@ -102,11 +102,11 @@ const MediaGallery = ({ onSelect, onClose }: MediaGalleryProps) => {
         <div className="p-4 border-b flex justify-between items-center bg-gray-50">
           <div className="flex items-center gap-2">
             <ImageIcon className="text-blue-600" />
-            <h3 className="font-bold text-lg text-gray-800">Media Library</h3>
-            <span className="text-xs bg-gray-200 px-2 py-1 rounded-full text-gray-600">
+            <h3 className="font-bold text-lg text-gray-800">Media library</h3>
+            <span className="text-xs tabular-nums bg-gray-200 px-2 py-1 rounded-md text-gray-600">
               {files.length} items
             </span>
-            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full">
+            <span className="text-xs tabular-nums bg-blue-100 text-blue-700 px-2 py-1 rounded-md">
               {formatFileSize(totalSize)}
             </span>
           </div>
@@ -143,7 +143,7 @@ const MediaGallery = ({ onSelect, onClose }: MediaGalleryProps) => {
             {optimizing ? (
               <Loader className="w-4 h-4 animate-spin" />
             ) : (
-              <Wand2 className="w-4 h-4" />
+              <Minimize2 className="w-4 h-4" />
             )}
             {optimizing ? 'Optimizing...' : `Optimize (${largeFiles})`}
           </button>

@@ -537,7 +537,7 @@ const ShipFromFile: React.FC = () => {
             {couriers.map((c) => {
               const on = !excluded.has(c.key);
               return (
-                <label key={c.key} className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-sm ${on ? 'border-brand-200 bg-brand-50 text-ink' : 'border-line bg-surface-2 text-ink-mute line-through'}`}>
+                <label key={c.key} className={`inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1 text-sm ${on ? 'border-brand-200 bg-brand-50 text-ink' : 'border-line bg-surface-2 text-ink-mute line-through'}`}>
                   <input type="checkbox" checked={on} onChange={(e) => toggleCourier(c.key, e.target.checked)} />
                   <span className="font-medium">{c.name}</span>
                   <span className="text-xs text-ink-mute">{SOURCE_LABEL[c.source]}, {c.count}</span>

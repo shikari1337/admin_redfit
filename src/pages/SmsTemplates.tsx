@@ -202,7 +202,7 @@ const SmsTemplates: React.FC = () => {
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
         {loading ? <table className="w-full"><TableSkeleton rows={8} cols={5} /></table> : (
           <table className="w-full text-sm" data-testid="templates-table">
-            <thead className="border-b border-line bg-surface-2 text-left text-xs font-semibold uppercase tracking-wide text-ink-soft">
+            <thead className="border-b border-line bg-surface-2 text-left text-xs font-semibold text-ink-soft">
               <tr>
                 <th className="px-3 py-2">Message</th>
                 {columns.map((c) => (
@@ -211,7 +211,7 @@ const SmsTemplates: React.FC = () => {
                       {CHANNEL_LABEL[c]}
                       {c === 'whatsapp' && (
                         <button type="button" onClick={() => setWaOpen(true)} data-testid="wa-status-button"
-                          className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-1.5 py-0.5 text-[10px] font-medium normal-case text-ink-soft hover:border-brand hover:text-ink">
+                          className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-0.5 text-[10px] font-medium normal-case text-ink-soft hover:border-brand hover:text-ink">
                           <CircleCheck className="h-3 w-3" />
                           {waApprovedCount === null ? (live.busy ? 'Checking…' : 'Status') : `${waApprovedCount}/${waTotal} approved`}
                         </button>

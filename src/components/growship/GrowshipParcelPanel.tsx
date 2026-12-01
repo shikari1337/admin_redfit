@@ -220,7 +220,7 @@ const GrowshipParcelPanel: React.FC<{ shipment: any; awb: string | null }> = ({ 
         ) : (
           <ol className="space-y-2">
             {events.map((e, i) => (
-              <li key={e.id ?? i} className="border-l-2 border-blue-200 pl-2 text-xs">
+              <li key={e.id ?? i} className="border-l-2 border-slate-200 pl-2 text-xs">
                 <span className="font-medium">{e.label || gsStatusText(e.status)}</span>
                 {e.location && <span className="text-muted-foreground">, {e.location}</span>}
                 {e.description && <span className="block">{e.description}</span>}

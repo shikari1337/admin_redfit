@@ -217,7 +217,7 @@ const CatalogBody: React.FC<{ ctx: MetaCtx; channelId: string; summaryFailure: F
           <div className="flex flex-wrap gap-1" role="group" aria-label="Status">
             {FILTERS.map((f) => (
               <button key={f.key} type="button" onClick={() => { setStatus(f.key); setPage(1); }}
-                className={`rounded-full border px-2.5 py-1 text-xs font-medium ${status === f.key ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:text-gray-900'}`}>
+                className={`rounded-md border px-2.5 py-1 text-xs font-medium ${status === f.key ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:text-gray-900'}`}>
                 {f.label}
               </button>
             ))}
@@ -407,7 +407,7 @@ const SettingsSection: React.FC<{ ctx: MetaCtx; summary: CatalogSummary | null }
                 return (
                   <button key={cat.id} type="button" disabled={disabled} aria-pressed={on}
                     onClick={() => setForm({ ...form, excluded_category_ids: on ? form.excluded_category_ids.filter((x) => x !== cat.id) : [...form.excluded_category_ids, cat.id] })}
-                    className={`rounded-full border px-2.5 py-1 text-xs ${on ? 'border-red-300 bg-red-50 text-red-800 line-through' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>
+                    className={`rounded-md border px-2.5 py-1 text-xs ${on ? 'border-red-300 bg-red-50 text-red-800 line-through' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>
                     {cat.name}
                   </button>
                 );

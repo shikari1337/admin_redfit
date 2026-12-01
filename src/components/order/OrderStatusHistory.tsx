@@ -48,9 +48,9 @@ const OrderStatusHistory: React.FC<OrderStatusHistoryProps> = ({ statusHistory }
   return (
     <div className="p-4">
       <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-700">Timeline</h2>
+        <h2 className="text-sm font-semibold text-slate-700">Timeline</h2>
         {entries.length > 0 && (
-          <span className="text-xs font-bold text-slate-400">{entries.length} change{entries.length === 1 ? '' : 's'}</span>
+          <span className="text-xs font-bold tabular-nums text-slate-400">{entries.length} change{entries.length === 1 ? '' : 's'}</span>
         )}
       </div>
 
@@ -67,7 +67,7 @@ const OrderStatusHistory: React.FC<OrderStatusHistoryProps> = ({ statusHistory }
             const returnEvent = typeof entry.event === 'string' && entry.event ? entry.event : null;
             return (
               <li key={index} className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 py-1.5">
-                <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
                   getStatusColorClass('order', returnEvent ? 'returned' : entry.status)}`}>
                   {returnEvent ? returnEventLabel(returnEvent) : getStatusLabel('order', entry.status)}
                 </span>
@@ -79,7 +79,7 @@ const OrderStatusHistory: React.FC<OrderStatusHistoryProps> = ({ statusHistory }
                   <span className="text-xs font-semibold text-slate-500">by {changedBy}</span>
                 )}
                 {entry.location && (
-                  <span className="text-xs font-medium text-slate-400">· {entry.location}</span>
+                  <span className="text-xs font-medium text-slate-400">at {entry.location}</span>
                 )}
                 {entry.notes && (
                   <span className="w-full text-xs font-medium text-slate-500">{entry.notes}</span>

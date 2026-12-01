@@ -76,8 +76,8 @@ const AuditTrail: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="Audit Trail"
-        description="Tamper-evident hash chain (Companies Act Rule 3(1)). Every entry links to the previous one — editing or deleting history breaks the chain and shows up here. Latest 50 entries."
+        title="Audit trail"
+        description="Tamper-evident hash chain (Companies Act Rule 3(1)). Every entry links to the previous one, so editing or deleting history breaks the chain and shows up here. Latest 50 entries."
         actions={
           <div className="flex items-center gap-2">
             <ExportMenu filename="audit-trail" columns={cols} rows={filtered} canExport={hasPerm('audit.read')} disabled={loading} />
@@ -100,8 +100,8 @@ const AuditTrail: React.FC = () => {
         <div className={`flex items-center gap-2 rounded-xl border p-4 font-semibold ${verification.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-red-300 bg-red-50 text-red-800'}`}>
           {verification.ok ? <ShieldCheck className="h-5 w-5" /> : <ShieldAlert className="h-5 w-5" />}
           {verification.ok
-            ? `Chain intact — ${verification.checked} entries verified.`
-            : `CHAIN BROKEN at entry #${verification.brokenAtSeq} — this is a reportable incident (invariant I14).`}
+            ? `Chain intact: ${verification.checked} entries verified.`
+            : `Chain broken at entry #${verification.brokenAtSeq}: this is a reportable incident.`}
         </div>
       )}
 
@@ -138,7 +138,7 @@ const AuditTrail: React.FC = () => {
                     <Td className="font-mono">{e.seq}</Td>
                     <Td className="capitalize">{e.actor_type}</Td>
                     <Td>{e.action}</Td>
-                    <Td>{e.entity_type}{e.entity_id ? ` · ${String(e.entity_id).slice(0, 12)}` : ''}</Td>
+                    <Td>{e.entity_type}{e.entity_id ? `, ${String(e.entity_id).slice(0, 12)}` : ''}</Td>
                     <Td muted>{formatDate(e.occurred_at, 'dd MMM yyyy HH:mm:ss')}</Td>
                   </Tr>
                 ))}

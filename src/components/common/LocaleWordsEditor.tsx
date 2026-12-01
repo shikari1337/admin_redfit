@@ -94,7 +94,7 @@ export const LocaleWordsEditor: React.FC<{
       <div className="flex flex-wrap items-center gap-2">
         {offer.map((t) => (
           <button key={t} type="button" disabled={disabled} onClick={() => add(t)}
-            className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+            className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50">
             <Plus className="h-3 w-3" aria-hidden />{localeName(t)}
           </button>
         ))}

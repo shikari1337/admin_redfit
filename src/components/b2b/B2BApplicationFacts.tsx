@@ -21,7 +21,7 @@ const B2BApplicationFacts: React.FC<{ applicationId: string; customerId: string 
 
   return (
     <section className="space-y-3">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">From the app</h3>
+      <h3 className="text-xs font-semibold text-gray-500">From the app</h3>
       {facts.loading && !f ? <Loading label="Reading the application's checks" /> : facts.error ? (
         <ErrorNote error={facts.error} what="The app's application checks" />
       ) : f ? (

@@ -47,7 +47,7 @@ function seededDisclaimer(def: any): string | undefined {
 
 const GROUPS: { title: string; items: { key: Key; label: string; desc: string }[] }[] = [
   {
-    title: 'Sale & Pricing',
+    title: 'Sale & pricing',
     items: [
       { key: 'saleTimer', label: 'Sale countdown timer', desc: 'Show a live "Sale ends in…" timer when a product has a sale end date.' },
       { key: 'savingsBadge', label: 'Savings badge', desc: 'Show the "You save ₹X" amount next to the price.' },
@@ -56,12 +56,12 @@ const GROUPS: { title: string; items: { key: Key; label: string; desc: string }[
     ],
   },
   {
-    title: 'Product Information',
+    title: 'Product information',
     items: [
       { key: 'brand', label: 'Brand', desc: 'Show the brand name / logo on the product page.' },
       { key: 'stockStatus', label: 'Stock status', desc: 'Show In stock / Only N left / Out of stock.' },
       { key: 'specifications', label: 'Specifications', desc: 'Show the product specifications table.' },
-      { key: 'disclaimer', label: 'Disclaimer line', desc: 'Show the text below as one quiet line under the product details, on every product page.' },
+      { key: 'disclaimer', label: 'Disclaimer line', desc: 'Show the text below as one muted line under the product details, on every product page.' },
       { key: 'aplusContent', label: 'A+ content', desc: 'Show rich A+ content sections.' },
       { key: 'tags', label: 'Tags', desc: 'Show product tags.' },
       { key: 'deliveryEstimate', label: 'Delivery estimate', desc: 'Show the estimated delivery time.' },
@@ -69,7 +69,7 @@ const GROUPS: { title: string; items: { key: Key; label: string; desc: string }[
     ],
   },
   {
-    title: 'Social & Discovery',
+    title: 'Social & discovery',
     items: [
       { key: 'reviews', label: 'Customer reviews', desc: 'Show the reviews section and rating breakdown.' },
       { key: 'socialShare', label: 'Social share', desc: 'Show the share-to-social buttons.' },
@@ -147,7 +147,7 @@ const AppearanceProducts: React.FC = () => {
       <div className="space-y-6">
         {GROUPS.map((group) => (
           <div key={group.title} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-gray-500 mb-4">{group.title}</h2>
+            <h2 className="text-sm font-bold text-gray-600 mb-4">{group.title}</h2>
             <div className="divide-y divide-gray-100">
               {group.items.map((item) => (
                 <div key={item.key} className="py-3.5">

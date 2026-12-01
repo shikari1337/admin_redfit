@@ -167,7 +167,7 @@ const BankRules: React.FC = () => {
       const d = payload<any>(res);
       setNotice(
         d.categorised === 0
-          ? `Nothing new to file — ${d.stillUncategorised} line${d.stillUncategorised === 1 ? '' : 's'} still need a category, and no rule matches them yet.`
+          ? `Nothing new to file: ${d.stillUncategorised} line${d.stillUncategorised === 1 ? '' : 's'} still need a category, and no rule matches them yet.`
           : `Filed ${d.categorised} line${d.categorised === 1 ? '' : 's'}. ${d.stillUncategorised} still need a category.`
           + (d.skippedConfirmed ? ` ${d.skippedConfirmed} already-confirmed line${d.skippedConfirmed === 1 ? ' was' : 's were'} left alone.` : ''),
       );
@@ -194,7 +194,7 @@ const BankRules: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title={<span className="inline-flex items-center gap-1.5">Bank Rules <InfoTip text="Every month the same lines appear — rent, bank charges, Razorpay payouts. Teach it once, and new statements categorise themselves." /></span>}
+        title={<span className="inline-flex items-center gap-1.5">Bank rules <InfoTip text="Every month the same lines appear: rent, bank charges, Razorpay payouts. Teach it once, and new statements categorise themselves." /></span>}
         description="Teach recurring statement lines once; new statements categorise themselves."
         actions={canPost && (
           <>
@@ -208,7 +208,7 @@ const BankRules: React.FC = () => {
 
       <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-xs text-gray-600">
         A rule puts a <span className="font-medium">label</span> on a bank line so you can see at a glance what it was.
-        It never posts to your accounts — expenses, bills and journals are still recorded by you.
+        It never posts to your accounts: expenses, bills and journals are still recorded by you.
       </div>
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
@@ -231,7 +231,7 @@ const BankRules: React.FC = () => {
 
           <SectionCard
             title="Your rules"
-            description="Checked from the top down — the first rule that fits a line wins. A lower priority number is checked earlier."
+            description="Checked from the top down: the first rule that fits a line wins. A lower priority number is checked earlier."
             flush
             action={<ExportMenu filename="bank-rules" columns={RULE_COLS} rows={rules} disabled={rules.length === 0} />}
           >
@@ -245,7 +245,7 @@ const BankRules: React.FC = () => {
                 <TBody>
                   {rules.length === 0 && (
                     <EmptyRow colSpan={canPost ? 7 : 6}>
-                      No rules yet. Add one — for example: money in containing "RAZORPAY" is a gateway payout.
+                      No rules yet. Add one, for example: money in containing "RAZORPAY" is a gateway payout.
                     </EmptyRow>
                   )}
                   {rules.map((r) => (
@@ -329,7 +329,7 @@ const RuleEditor: React.FC<{
 
   return (
     <SectionCard
-      title={rule ? `Edit rule — ${rule.name}` : 'New rule'}
+      title={rule ? `Edit rule: ${rule.name}` : 'New rule'}
       description="Describe the lines to look for, then say what they should be called. The preview below shows exactly what it would match, before you save."
       action={<Btn variant="ghost" onClick={onCancel}>Cancel</Btn>}
     >
@@ -343,14 +343,14 @@ const RuleEditor: React.FC<{
           </Field>
           <Field label="Active">
             <SelectInput value={d.active ? 'yes' : 'no'} onChange={(e) => set('active', e.target.value === 'yes')}>
-              <option value="yes">Yes — use this rule</option>
-              <option value="no">No — switched off</option>
+              <option value="yes">Yes, use this rule</option>
+              <option value="no">No, switched off</option>
             </SelectInput>
           </Field>
         </FilterBar>
 
         <div>
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">When a bank line…</div>
+          <div className="mb-2 text-sm font-medium text-gray-500">When a bank line…</div>
           <FilterBar>
             <Field label="Contains this text" className="min-w-[16rem] flex-1">
               <TextInput value={d.contains} placeholder="RAZORPAY" onChange={(e) => set('contains', e.target.value)} />
@@ -376,24 +376,24 @@ const RuleEditor: React.FC<{
                 <TextInput value={d.regex} placeholder="^NEFT-\d+" className="max-w-lg font-mono" onChange={(e) => set('regex', e.target.value)} />
               </Field>
               <p className="mt-1 text-xs text-gray-400">
-                We look at the narration and the reference number. Patterns that could run forever are refused when you save — "contains" is always safe.
+                We look at the narration and the reference number. Patterns that could run forever are refused when you save; "contains" is always safe.
               </p>
             </div>
           </details>
         </div>
 
         <div>
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">…call it</div>
+          <div className="mb-2 text-sm font-medium text-gray-500">…call it</div>
           <FilterBar>
             <Field label="Kind">
               <SelectInput value={d.markAs} onChange={(e) => set('markAs', e.target.value as Draft['markAs'])}>
-                <option value="">— not set —</option>
+                <option value="">Not set</option>
                 {options.markAs.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </SelectInput>
             </Field>
             <Field label="Category">
               <SelectInput value={d.category} onChange={(e) => set('category', e.target.value)}>
-                <option value="">— not set —</option>
+                <option value="">Not set</option>
                 {options.categories.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </SelectInput>
             </Field>
@@ -405,7 +405,7 @@ const RuleEditor: React.FC<{
             </Field>
           </FilterBar>
           <p className="mt-1 text-xs text-gray-400">
-            An account code is a suggestion for your accountant — nothing is posted to that account.
+            An account code is a suggestion for your accountant; nothing is posted to that account.
           </p>
         </div>
 
@@ -444,7 +444,7 @@ const RuleEditor: React.FC<{
               )}
               {preview.wouldMatch === 0 && preview.totalScanned > 0 && (
                 <p className="mt-2 text-xs text-amber-700">
-                  Nothing matches right now. That is fine for a rule meant for next month's statement — just check the spelling of the text you typed.
+                  Nothing matches right now. That is fine for a rule meant for next month's statement. Just check the spelling of the text you typed.
                 </p>
               )}
             </>
@@ -539,7 +539,7 @@ const LinesTab: React.FC<{
         <StatCard label="Needs a category" value={stats.uncategorised}
           tone={stats.uncategorised === 0 ? 'good' : 'default'}
           sub="No rule matched these yet" />
-        <StatCard label="Suggested" value={stats.suggested} sub="A rule guessed — waiting for your nod" />
+        <StatCard label="Suggested" value={stats.suggested} sub="A rule guessed, waiting for your nod" />
         <StatCard label="Confirmed" value={stats.confirmed} tone="good" sub="You agreed; rules leave these alone" />
       </StatGrid>
 
@@ -555,7 +555,7 @@ const LinesTab: React.FC<{
 
       <SectionCard
         title={STATE_TABS.find((t) => t.key === state)?.label}
-        description="A suggested category is a guess from one of your rules. Confirming it makes it yours — no rule will change it afterwards."
+        description="A suggested category is a guess from one of your rules. Confirming it makes it yours: no rule will change it afterwards."
         flush
         action={<ExportMenu filename={`bank-lines-${state}`} columns={lineCols} rows={filtered} disabled={filtered.length === 0} />}
       >
@@ -573,7 +573,7 @@ const LinesTab: React.FC<{
                   {lc.debouncedSearch.trim()
                     ? 'No lines match your search.'
                     : state === 'uncategorised'
-                      ? 'Nothing waiting — every imported line has a category.'
+                      ? 'Nothing waiting: every imported line has a category.'
                       : 'No lines here yet.'}
                 </EmptyRow>
               )}
@@ -586,7 +586,7 @@ const LinesTab: React.FC<{
                     <Td className="max-w-sm">
                       <div className="truncate" title={l.description ?? ''}>{l.description || '(no description)'}</div>
                       <div className="text-xs text-gray-400">
-                        {l.file_name ?? 'statement'}{l.ref_no ? ` · ${l.ref_no}` : ''}
+                        {l.file_name ?? 'statement'}{l.ref_no ? `, ${l.ref_no}` : ''}
                       </div>
                     </Td>
                     <Td num className="text-emerald-700">{Number(l.credit_minor) ? rup(l.credit_minor) : '—'}</Td>
@@ -596,7 +596,7 @@ const LinesTab: React.FC<{
                         <div className="flex flex-wrap items-center gap-1">
                           {l.auto_mark_as && <Chip tone="blue">{humanish(l.auto_mark_as)}</Chip>}
                           {l.auto_category && <span className="text-gray-800">{categoryLabel(l.auto_category, options)}</span>}
-                          {l.auto_label && <span className="text-xs text-gray-500">“{l.auto_label}”</span>}
+                          {l.auto_label && <span className="text-xs text-gray-500">"{l.auto_label}"</span>}
                           {l.auto_account_code && <span className="text-xs text-gray-400">{l.auto_account_code}</span>}
                         </div>
                       ) : canPost ? (
@@ -617,7 +617,7 @@ const LinesTab: React.FC<{
                           ? <StatusChip status="suggested" tone="amber" label="Suggested" />
                           : <StatusChip status="none" tone="neutral" label="Not categorised" />}
                       {!l.category_confirmed && l.rule_name && (
-                        <div className="mt-0.5 text-xs text-gray-400">by “{l.rule_name}”</div>
+                        <div className="mt-0.5 text-xs text-gray-400">by "{l.rule_name}"</div>
                       )}
                     </Td>
                     {canPost && (
@@ -677,7 +677,7 @@ const CategoryTotals: React.FC<{ onError: (m: string) => void }> = ({ onError })
   return (
     <SectionCard
       title="Category totals"
-      description="Roll-up of categorised bank lines — money in and out per category, for a chosen period."
+      description="Roll-up of categorised bank lines: money in and out per category, for a chosen period."
       action={
         open ? <ExportMenu filename="bank-category-totals" columns={TOTALS_COLS} rows={rows} disabled={rows.length === 0} />
           : <Btn variant="outline" onClick={() => { setOpen(true); if (!loaded) load(); }}>Show category totals</Btn>

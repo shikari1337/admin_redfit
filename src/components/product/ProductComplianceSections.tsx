@@ -141,8 +141,8 @@ const ProductComplianceSections: React.FC<Props> = ({ config, value, onChange, m
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium text-gray-800">{section.title}</span>
                 {section.mandatory
-                  ? <span className="text-[10px] uppercase tracking-wide bg-red-50 text-red-600 px-1.5 py-0.5 rounded">Required</span>
-                  : <span className="text-[10px] uppercase tracking-wide bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded">Optional</span>}
+                  ? <span className="text-[11px] bg-red-50 text-red-600 px-1.5 py-0.5 rounded">Required</span>
+                  : <span className="text-[11px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded">Optional</span>}
               </div>
               {!section.mandatory && (
                 <label className="flex items-center gap-1 text-xs text-gray-500">
@@ -158,7 +158,7 @@ const ProductComplianceSections: React.FC<Props> = ({ config, value, onChange, m
                   <div key={field.key} className={field.type === 'textarea' ? 'sm:col-span-2' : ''}>
                     <label className="block text-xs font-medium text-gray-600 mb-1">
                       {field.label}{field.required && <span className="text-red-500 ml-0.5">*</span>}
-                      {field.help && <span className="ml-1 text-gray-400 font-normal">— {field.help}</span>}
+                      {field.help && <span className="ml-1 text-gray-400 font-normal">({field.help})</span>}
                     </label>
                     {renderField(section, field)}
                   </div>

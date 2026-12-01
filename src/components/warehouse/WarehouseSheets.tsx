@@ -164,7 +164,7 @@ const WarehouseSheets: React.FC<{ canWrite: boolean; warehouseCode?: string | nu
         {sheets.map((s) => (
           <React.Fragment key={s.key}>
             {s.key === ADVANCED_FROM && sheets.some((x) => x.key !== ADVANCED_FROM) && (
-              <div className="border-y border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <div className="border-y border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-500">
                 The same thing, one level at a time
               </div>
             )}
@@ -203,7 +203,7 @@ const WarehouseSheets: React.FC<{ canWrite: boolean; warehouseCode?: string | nu
               {sheet.row_is && <p className="mt-1 max-w-3xl text-sm text-slate-700">{sheet.row_is}</p>}
               <p className="mt-1 text-xs text-slate-500">
                 Downloads are always .xlsx. Uploads take .xlsx or .csv. A blank cell means
-                “leave unchanged”, so a file you did not edit changes nothing.
+                "leave unchanged", so a file you did not edit changes nothing.
                 {warehouseCode && <> This file is for <b>{warehouseCode}</b>, and carries the levels that
                 building actually has.</>}
               </p>
@@ -238,7 +238,7 @@ const WarehouseSheets: React.FC<{ canWrite: boolean; warehouseCode?: string | nu
               <p className="text-xs text-slate-600">
                 Only the columns marked <span className="rounded bg-emerald-50 px-1 text-emerald-700">Editable</span> and{' '}
                 <span className="rounded bg-amber-50 px-1 text-amber-700">What to do</span> are read back. Everything
-                else is there so the row makes sense on screen. The workbook’s second tab explains
+                else is there so the row makes sense on screen. The workbook's second tab explains
                 every column again, so the file works away from this page.
               </p>
             </Step>
@@ -258,7 +258,7 @@ const WarehouseSheets: React.FC<{ canWrite: boolean; warehouseCode?: string | nu
               ) : (
                 <p className="rounded border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
                   This sheet cannot be sent back yet, on purpose. Stock can record whose it is, but the
-                  available-to-sell figure does not separate owners — loading a client’s stock today
+                  available-to-sell figure does not separate owners: loading a client's stock today
                   would add it to your own sellable pool. The columns are fixed so the format can be
                   reviewed; the import arrives with third-party storage.
                 </p>

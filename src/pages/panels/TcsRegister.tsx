@@ -34,8 +34,8 @@ interface NatureOpt { key: string; label: string; section: string; }
 const UnverifiedBanner: React.FC = () => (
   <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
     <strong>Provisional rates.</strong> The TCS rates shown come from the statutory registry but are
-    <em> not yet verified</em> against the official CBDT tables. Confirm with your CA before you rely on them.
-    Nothing here is ready to file — depositing the tax and filing Form 27EQ need your TAN-linked portal login.
+    not yet verified against the official CBDT tables. Confirm with your CA before you rely on them.
+    Nothing here is ready to file: depositing the tax and filing Form 27EQ need your TAN-linked portal login.
   </div>
 );
 
@@ -48,8 +48,8 @@ const TcsRegisterPage: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="TCS — Tax Collected at Source (s.206C)"
-        description="Collect tax from the buyer on certain sales (scrap and other notified goods, motor vehicles over ₹10 lakh) and keep the register your CA files Form 27EQ from. The deposit challan (ITNS-281) is generated on the TDS panel — challan 281 covers both."
+        title="TCS: Tax Collected at Source (s.206C)"
+        description="Collect tax from the buyer on certain sales (scrap and other notified goods, motor vehicles over ₹10 lakh) and keep the register your CA files Form 27EQ from. The deposit challan (ITNS-281) is generated on the TDS panel; challan 281 covers both."
       />
       <TabBar
         tabs={[{ key: 'register', label: 'Collection register (27EQ)' }, { key: 'calc', label: 'TCS calculator' }]}
@@ -106,8 +106,8 @@ const RegisterTab: React.FC<{ canPost: boolean; onError: (m: string) => void }> 
         <Field label="Quarter">
           <SelectInput value={quarter} onChange={(e) => setQuarter(e.target.value)} className="w-44">
             <option value="">Whole year</option>
-            <option value="Q1">Q1 (Apr–Jun)</option><option value="Q2">Q2 (Jul–Sep)</option>
-            <option value="Q3">Q3 (Oct–Dec)</option><option value="Q4">Q4 (Jan–Mar)</option>
+            <option value="Q1">Q1 (Apr to Jun)</option><option value="Q2">Q2 (Jul to Sep)</option>
+            <option value="Q3">Q3 (Oct to Dec)</option><option value="Q4">Q4 (Jan to Mar)</option>
           </SelectInput>
         </Field>
         <Btn variant="outline" onClick={load}>Apply</Btn>
@@ -133,7 +133,7 @@ const RegisterTab: React.FC<{ canPost: boolean; onError: (m: string) => void }> 
           <StatCard label="Total TCS collected" value={inrMinor(s.total_tcs_minor)} sub="owed to the government" tone="good" />
           <StatCard
             label="Missing PAN" value={s.collectees_without_pan ?? 0}
-            sub={(s.collectees_without_pan ?? 0) > 0 ? 'higher rate applied — fix before filing' : 'all buyers have a PAN'}
+            sub={(s.collectees_without_pan ?? 0) > 0 ? 'higher rate applied, fix before filing' : 'all buyers have a PAN'}
             tone={(s.collectees_without_pan ?? 0) > 0 ? 'bad' : 'good'}
           />
         </StatGrid>
@@ -144,8 +144,8 @@ const RegisterTab: React.FC<{ canPost: boolean; onError: (m: string) => void }> 
           <p className="mb-2 font-medium text-gray-800">By section</p>
           <div className="flex flex-wrap gap-2">
             {bySection.map(([sec, v]) => (
-              <span key={sec} className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs text-gray-700">
-                {sec} · {v.count} · {inrMinor(v.tcs_minor)} TCS
+              <span key={sec} className="rounded-md border border-gray-200 bg-gray-50 px-3 py-1 text-xs tabular-nums text-gray-700">
+                {sec}, {v.count}, {inrMinor(v.tcs_minor)} TCS
               </span>
             ))}
           </div>
@@ -232,7 +232,7 @@ const CalcTab: React.FC<{ onError: (m: string) => void }> = ({ onError }) => {
               <p className="mt-1 text-xs">Collect <strong>{inrMinor(result.tcsMinor)}</strong> from the buyer on top of the sale price (rate {result.ratePct}%). This goes to the government.</p>
             )}
             {result.noPanApplied && <p className="mt-1 text-xs text-amber-700">Higher no-PAN rate applied (buyer has no PAN).</p>}
-            {result.verificationState === 'UNVERIFIED' && <p className="mt-1 text-xs text-amber-700">Provisional rate — confirm with your CA.</p>}
+            {result.verificationState === 'UNVERIFIED' && <p className="mt-1 text-xs text-amber-700">Provisional rate. Confirm with your CA.</p>}
           </div>
         )}
       </div>

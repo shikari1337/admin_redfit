@@ -131,7 +131,7 @@ export default function ThemeSettingField({ setting, value, onChange, lookups }:
     ...lookups.pages.map((p) => ({ value: `/pages/${p.value}`, label: `Page: ${p.label}` })),
   ], [lookups.collections, lookups.pages]);
 
-  if (t === 'header') return <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400 pt-2 mb-0 border-t border-gray-100">{setting.content}</p>;
+  if (t === 'header') return <p className="text-[11px] font-bold uppercase text-gray-400 pt-2 mb-0 border-t border-gray-100">{setting.content}</p>;
   if (t === 'paragraph') return <p className="text-[12px] text-gray-500 m-0">{setting.content}</p>;
 
   const labelEl = <label className="block text-[12.5px] font-semibold text-gray-700 mb-1">{label}</label>;

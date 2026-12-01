@@ -67,10 +67,10 @@ const OrderPaymentLedger: React.FC<{ orderId: string; isCod?: boolean; orderStat
           </div>
           <Line k="Customer paid">{money(t.amount_minor, t.currency)}</Line>
           <Line k={<span className="inline-flex items-center gap-1">Fee (incl. GST) {tip('What the payment gateway kept for this payment, GST on the fee included.')}</span>}>
-            {t.fee_minor === null ? <span className="text-xs text-gray-500">not known yet</span> : <>− {money(t.fee_minor, t.currency)} <span className="text-xs text-gray-500">({feePct(t.fee_minor, t.amount_minor)})</span></>}
+            {t.fee_minor === null ? <span className="text-xs text-gray-500">not known yet</span> : <>-{money(t.fee_minor, t.currency)} <span className="text-xs text-gray-500">({feePct(t.fee_minor, t.amount_minor)})</span></>}
           </Line>
-          <Line k={<span className="inline-flex items-center gap-1">GST on fee {tip('The GST part of the gateway’s fee (already inside the fee).')}</span>}>{t.fee_minor === null ? '—' : money(t.tax_minor, t.currency)}</Line>
-          <Line k={<span className="inline-flex items-center gap-1 font-medium text-gray-800">Net {tip('Net = amount − fee: what the gateway pays into your bank.')}</span>}><strong>{t.net_minor === null ? '—' : money(t.net_minor, t.currency)}</strong></Line>
+          <Line k={<span className="inline-flex items-center gap-1">GST on fee {tip('The GST part of the gateway\'s fee (already inside the fee).')}</span>}>{t.fee_minor === null ? '—' : money(t.tax_minor, t.currency)}</Line>
+          <Line k={<span className="inline-flex items-center gap-1 font-medium text-gray-800">Net {tip('Net = amount - fee: what the gateway pays into your bank.')}</span>}><strong>{t.net_minor === null ? '—' : money(t.net_minor, t.currency)}</strong></Line>
           {(t.refunded_minor ?? 0) > 0 && <Line k="Refunded">{money(t.refunded_minor, t.currency)}</Line>}
           <Line k="Settlement">
             {t.settlement_id ? (
@@ -107,9 +107,9 @@ const OrderPaymentLedger: React.FC<{ orderId: string; isCod?: boolean; orderStat
             <>
               <Line k="COD due">{money(codLine.expected_minor, codLine.currency)}</Line>
               <Line k="Collected by courier">{money(codLine.collected_minor, codLine.currency)}</Line>
-              {codLine.courier_cod_charge_minor !== null && <Line k="Courier COD charge">− {money(codLine.courier_cod_charge_minor, codLine.currency)}</Line>}
-              {codLine.freight_deducted_minor !== null && <Line k="Freight deducted">− {money(codLine.freight_deducted_minor, codLine.currency)}</Line>}
-              {codLine.other_deductions_minor !== null && <Line k="Other deductions">− {money(codLine.other_deductions_minor, codLine.currency)}</Line>}
+              {codLine.courier_cod_charge_minor !== null && <Line k="Courier COD charge">-{money(codLine.courier_cod_charge_minor, codLine.currency)}</Line>}
+              {codLine.freight_deducted_minor !== null && <Line k="Freight deducted">-{money(codLine.freight_deducted_minor, codLine.currency)}</Line>}
+              {codLine.other_deductions_minor !== null && <Line k="Other deductions">-{money(codLine.other_deductions_minor, codLine.currency)}</Line>}
               {codLine.net_remitted_minor !== null && <Line k="Net remitted">{money(codLine.net_remitted_minor, codLine.currency)}</Line>}
               {codLine.ship_charge_minor !== null && <Line k={<span className="inline-flex items-center gap-1">Shipping charge {tip('What the order\'s parcels cost to ship (their courier quotes, or what was entered for your own carrier).')}</span>}>{money(codLine.ship_charge_minor, codLine.currency)}</Line>}
               <p className="mt-1 text-xs text-gray-600">{codReason(codLine)}</p>
@@ -117,7 +117,7 @@ const OrderPaymentLedger: React.FC<{ orderId: string; isCod?: boolean; orderStat
           ) : <p className="text-xs text-gray-500">This order is not on a courier payout yet.</p>}
           {rem && (
             <Line k="Payout">
-              {rem.courier ?? 'Courier'}{rem.remitted_at ? ` · ${formatDay(rem.remitted_at)}` : ''}
+              {rem.courier ?? 'Courier'}{rem.remitted_at ? `, ${formatDay(rem.remitted_at)}` : ''}
               {rem.utr && <span className="block font-mono text-xs text-gray-500">UTR {rem.utr}</span>}
               {rem.status && <span className="block text-xs text-gray-500">{rem.status === 'reconciled' ? 'Reconciled' : rem.status === 'open' ? 'Open, not reconciled yet' : rem.status === 'cancelled' ? 'Cancelled' : rem.status}</span>}
             </Line>

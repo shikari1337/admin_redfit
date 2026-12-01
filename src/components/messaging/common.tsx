@@ -148,11 +148,9 @@ export const MessagingHeader: React.FC<{
 }> = ({ icon: Icon, title, purpose, actions }) => (
   <div className="flex flex-wrap items-start justify-between gap-3">
     <div className="flex min-w-0 items-start gap-3">
-      <span className="mt-0.5 hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-ink-soft sm:flex">
-        <Icon className="h-5 w-5" />
-      </span>
+      <Icon className="mt-1.5 hidden h-5 w-5 shrink-0 text-gray-400 sm:block" />
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
+        <h1 className="text-2xl font-bold text-ink">{title}</h1>
         <p className="mt-0.5 max-w-3xl text-sm text-ink-soft">{purpose}</p>
       </div>
     </div>
@@ -189,7 +187,7 @@ export function MessagingTabs<T extends string>({ tabs, active, onChange, label 
 export const AccountBanner: React.FC<{ own: boolean; children?: React.ReactNode }> = ({ own, children }) => (
   <div role="status" data-testid="account-banner"
     className={cn('rounded-lg border px-4 py-3 text-sm', own ? 'border-good bg-good-bg text-good-ink' : 'border-info bg-info-bg text-info-ink')}>
-    <p className="font-semibold">{own ? 'Sending with your own account' : 'Sending with Growcord’s account'}</p>
+    <p className="font-semibold">{own ? 'Sending with your own account' : "Sending with Growcord's account"}</p>
     {children && <div className="mt-1 text-xs opacity-90">{children}</div>}
   </div>
 );

@@ -49,7 +49,7 @@ export const HtmlContentEditor: React.FC<{ data: any; onChange: (d: any) => void
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <span className={`${labelCls} inline-flex items-center gap-1`}>{label}<InfoTip text="Overrides the product’s own text for this section on the storefront. Leave empty to keep the product default." /></span>
+        <span className={`${labelCls} inline-flex items-center gap-1`}>{label}<InfoTip text="Overrides the product's own text for this section on the storefront. Leave empty to keep the product default." /></span>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setRawMode((m) => !m)} className="text-xs text-gray-500 hover:text-gray-800">{rawMode ? 'Visual editor' : 'Edit HTML'}</button>
           <AiTextButton entity="product" entityId={ctx.productId} draft={ctx.draft} field={field} label={label} format="html" value={data?.content} onResult={(v) => onChange({ ...data, content: String(v) })} />
@@ -58,7 +58,7 @@ export const HtmlContentEditor: React.FC<{ data: any; onChange: (d: any) => void
       {rawMode ? (
         <textarea value={data?.content || ''} onChange={(e) => onChange({ ...data, content: e.target.value })} className={`${inputCls} font-mono resize-y`} rows={12} placeholder="<p>Your content…</p>" />
       ) : (
-        <RichTextEditor value={data?.content || ''} onChange={(html) => onChange({ ...data, content: html })} placeholder="Section content — headings, lists, links…" minHeight={200} />
+        <RichTextEditor value={data?.content || ''} onChange={(html) => onChange({ ...data, content: html })} placeholder="Section content: headings, lists, links…" minHeight={200} />
       )}
       <p className="text-[11px] text-gray-400">Scripts and inline event handlers are stripped on save.</p>
     </div>
@@ -103,8 +103,8 @@ export const FormContentEditor: React.FC<{ data: any; onChange: (d: any) => void
   const remove = (k: string) => { const n = { ...forms }; delete n[k]; onChange({ ...data, forms: n }); };
   return (
     <div className="space-y-3">
-      <p className="text-xs text-gray-500">For products whose variants span several forms (Dilution, Mother Tincture…): the page shows the block matching the chosen variant’s form.</p>
-      {keys.length === 0 && <p className="text-xs text-gray-400 italic">No forms yet — add one below.</p>}
+      <p className="text-xs text-gray-500">For products whose variants span several forms (Dilution, Mother Tincture…): the page shows the block matching the chosen variant's form.</p>
+      {keys.length === 0 && <p className="text-xs text-gray-400">No forms yet. Add one below.</p>}
       {keys.map((k) => (
         <div key={k} className="border border-gray-200 rounded-md p-3 space-y-2 bg-gray-50">
           <div className="flex items-center justify-between"><h4 className="text-sm font-medium text-gray-900">{k}</h4><button type="button" onClick={() => remove(k)} className="text-gray-400 hover:text-red-600 text-sm">✕</button></div>
@@ -301,10 +301,10 @@ export const SectionEditor: React.FC<{ kind: SectionEditorKind; sectionId: strin
     case 'instagram': return <InstagramFeedEditor data={d} onChange={onChange} ctx={ctx} />;
     case 'faqLegacy': return <FaqLegacyEditor data={d} onChange={onChange} ctx={ctx} />;
     case 'testimonials': return <HeadingOnlyEditor data={d} onChange={onChange} ctx={ctx} sectionName="Testimonials" note="Testimonials come from customer reviews; only the heading and subtitle are set here." withRatingToggle />;
-    case 'washCare': return <HeadingOnlyEditor data={d} onChange={onChange} ctx={ctx} sectionName="Care instructions" note="The instructions themselves are edited under Product data ▸ Care instructions." withSubtitle={false} />;
+    case 'washCare': return <HeadingOnlyEditor data={d} onChange={onChange} ctx={ctx} sectionName="Care instructions" note="The instructions themselves are edited under Product data > Care instructions." withSubtitle={false} />;
     case 'gallery': return <HeadingOnlyEditor data={d} onChange={onChange} ctx={ctx} sectionName="Customer gallery" note="Customer photos are managed on the Media tab." />;
     case 'videos': return <HeadingOnlyEditor data={d} onChange={onChange} ctx={ctx} sectionName="Videos" note="Videos are managed on the Media tab." />;
-    case 'toggle': return <p className="text-xs text-gray-500">This section has no text of its own here — switch it on or off for this product and set how it displays.</p>;
+    case 'toggle': return <p className="text-xs text-gray-500">This section has no text of its own here. Switch it on or off for this product and set how it displays.</p>;
     default: return <CustomSectionDataEditor data={d} onChange={onChange} />;
   }
 };

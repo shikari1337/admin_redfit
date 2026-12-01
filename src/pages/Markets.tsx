@@ -243,12 +243,12 @@ function validateConfig(cfg: MarketsConfig): string[] {
     if (!/^[a-z0-9_-]+$/.test(m.code)) errors.push(`${label}: code must be lowercase letters, numbers, "-" or "_" only.`);
     if (seen.has(m.code)) errors.push(`${label}: the code "${m.code}" is used by more than one market.`);
     seen.add(m.code);
-    for (const c of m.countries) if (!countryRe.test(c)) errors.push(`${label}: "${c}" is not a valid country — use a 2-letter code (e.g. IN) or * for everywhere.`);
+    for (const c of m.countries) if (!countryRe.test(c)) errors.push(`${label}: "${c}" is not a valid country. Use a 2-letter code (e.g. IN) or * for everywhere.`);
     if (!currencyRe.test(m.pricing.defaultCurrency)) errors.push(`${label}: default currency "${m.pricing.defaultCurrency}" must be a 3-letter code (e.g. USD).`);
     for (const cur of Object.keys(m.pricing.manualRates)) if (!currencyRe.test(cur)) errors.push(`${label}: manual rate currency "${cur}" must be a 3-letter code.`);
-    if (m.enabled && m.paymentGateways.length === 0) errors.push(`${label} is switched on but has no payment gateway — it could not take payment. Add at least one.`);
+    if (m.enabled && m.paymentGateways.length === 0) errors.push(`${label} is switched on but has no payment gateway, so it could not take payment. Add at least one.`);
     m.paymentGateways.forEach((g, i) => {
-      const gLabel = `${label} › gateway ${g.gateway || `#${i + 1}`}`;
+      const gLabel = `${label} > gateway ${g.gateway || `#${i + 1}`}`;
       for (const c of g.countries) if (!countryRe.test(c)) errors.push(`${gLabel}: "${c}" is not a valid country.`);
       for (const cur of g.currencies) if (!currencyRe.test(cur)) errors.push(`${gLabel}: currency "${cur}" must be a 3-letter code.`);
     });
@@ -324,7 +324,7 @@ const GatewaysEditor: React.FC<{ gateways: MarketGateway[]; disabled: boolean; o
 
   return (
     <div className="space-y-3">
-      {sorted.length === 0 && <p className="text-sm text-muted-foreground">No payment gateways yet — a market with none cannot take payment.</p>}
+      {sorted.length === 0 && <p className="text-sm text-muted-foreground">No payment gateways yet. A market with none cannot take payment.</p>}
       {sorted.map((g, i) => (
         <div key={i} className="rounded-lg border p-3 space-y-2">
           <div className="flex items-center gap-2">
@@ -437,7 +437,7 @@ function OrderedChannelPicker<T extends string>({ value, onChange, allowed, disa
         {allowed.map((ch) => (
           <button
             key={ch} type="button" disabled={disabled} onClick={() => toggle(ch)}
-            className={`rounded-full border px-3 py-1 text-xs capitalize ${value.includes(ch) ? 'border-primary bg-primary/10 text-primary' : 'border-gray-300 text-muted-foreground'} disabled:cursor-not-allowed disabled:opacity-60`}
+            className={`rounded-md border px-3 py-1 text-xs capitalize ${value.includes(ch) ? 'border-primary bg-primary/10 text-primary' : 'border-gray-300 text-muted-foreground'} disabled:cursor-not-allowed disabled:opacity-60`}
           >
             {ch}
           </button>
@@ -455,14 +455,14 @@ function OrderedChannelPicker<T extends string>({ value, onChange, allowed, disa
           ))}
         </ol>
       )}
-      {value.length === 0 && <p className="text-xs text-amber-700">No channel selected — this falls back to the built-in default chain rather than notifying nobody.</p>}
+      {value.length === 0 && <p className="text-xs text-amber-700">No channel selected, so this falls back to the built-in default chain rather than notifying nobody.</p>}
     </div>
   );
 }
 
 const MARKETING_CONSENT_OPTIONS: Array<{ value: MarketingConsentMode; label: string }> = [
-  { value: 'implied', label: 'Implied (e.g. India/DPDP) — a buyer may be messaged until they opt out' },
-  { value: 'express', label: 'Express (e.g. CASL/GDPR) — nothing marketing sends until they opt in' },
+  { value: 'implied', label: 'Implied (e.g. India/DPDP): a buyer may be messaged until they opt out' },
+  { value: 'express', label: 'Express (e.g. CASL/GDPR): nothing marketing sends until they opt in' },
 ];
 
 const TAX_TREATMENT_OPTIONS: Array<{ value: TaxTreatment; label: string }> = [
@@ -501,9 +501,9 @@ const MarketEditorPanel: React.FC<{
           </CardTitle>
           <CardDescription>
             India is the store&apos;s home market, so only its display label and locale are edited here. GST lives on{' '}
-            <Link to="/settings/gst" className="text-primary underline">Settings ▸ GST Display</Link>, payment gateways on{' '}
-            <Link to="/settings/payment-gateways" className="text-primary underline">Settings ▸ Payment Gateways</Link>, and
-            delivery on <Link to="/settings/shipping" className="text-primary underline">Settings ▸ Shipping &amp; Fees</Link>.
+            <Link to="/settings/gst" className="text-primary underline">Settings &gt; GST Display</Link>, payment gateways on{' '}
+            <Link to="/settings/payment-gateways" className="text-primary underline">Settings &gt; Payment Gateways</Link>, and
+            delivery on <Link to="/settings/shipping" className="text-primary underline">Settings &gt; Shipping &amp; Fees</Link>.
           </CardDescription>
         </CardHeader>
         <CardContent className="max-w-md space-y-4">
@@ -562,7 +562,7 @@ const MarketEditorPanel: React.FC<{
                   onChange={(e) => onField({ storefrontHost: e.target.value.replace(/^https?:\/\//, '').replace(/\/+$/, '') })}
                   placeholder="shop.example.com"
                 />
-                <p className="text-xs text-muted-foreground">No https:// or trailing slash — this market&apos;s canonical public address.</p>
+                <p className="text-xs text-muted-foreground">No https:// or trailing slash. This is the market&apos;s canonical public address.</p>
               </div>
               <div className="space-y-1.5">
                 <Label>Tax treatment</Label>
@@ -640,7 +640,7 @@ const MarketEditorPanel: React.FC<{
             <div className="space-y-1.5">
               <Label>Excluded potencies</Label>
               <ChipsInput value={market.assortment.excludePotencies} onChange={(v) => onAssortment({ excludePotencies: v })} uppercase disabled={disabled} placeholder="Q" />
-              <p className="text-xs text-muted-foreground">e.g. Q (mother tinctures / ethanol) — often excluded from air or international shipments.</p>
+              <p className="text-xs text-muted-foreground">e.g. Q (mother tinctures / ethanol), often excluded from air or international shipments.</p>
             </div>
             <div className="space-y-1.5">
               <Label>Excluded categories (slugs)</Label>
@@ -701,7 +701,7 @@ const MarketEditorPanel: React.FC<{
             <div className="max-w-md space-y-1.5">
               <Label>International SMS provider</Label>
               <Input
-                value={market.notifications.smsProvider ?? ''} disabled={disabled} placeholder="Not set — this market sends no SMS"
+                value={market.notifications.smsProvider ?? ''} disabled={disabled} placeholder="Not set, so this market sends no SMS"
                 onChange={(e) => onNotifications({ smsProvider: e.target.value.trim() ? e.target.value : null })}
               />
               <p className="text-xs text-muted-foreground">India&apos;s DLT route cannot deliver to a foreign number. Leave blank until an international SMS account exists.</p>
@@ -715,8 +715,8 @@ const MarketEditorPanel: React.FC<{
                 <Select value={market.shipping.defaultIncoterm} disabled={disabled} onValueChange={(v) => onShipping({ defaultIncoterm: v as Incoterm })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="DAP">DAP — buyer pays duty on arrival</SelectItem>
-                    <SelectItem value="DDP">DDP — duty paid by the store</SelectItem>
+                    <SelectItem value="DAP">DAP: buyer pays duty on arrival</SelectItem>
+                    <SelectItem value="DDP">DDP: duty paid by the store</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -749,9 +749,9 @@ const MarketEditorPanel: React.FC<{
             </div>
             <p className="border-t pt-3 text-xs text-muted-foreground">
               Shipping zones and carrier rates are configured once for the whole store on{' '}
-              <Link to="/settings/shipping" className="text-primary underline">Settings ▸ Shipping &amp; Fees</Link>. To state
+              <Link to="/settings/shipping" className="text-primary underline">Settings &gt; Shipping &amp; Fees</Link>. To state
               an explicit per-SKU price for this market instead of converting the INR price, use{' '}
-              <Link to="/inventory" className="text-primary underline">Inventory ▸ Market prices</Link>.
+              <Link to="/inventory" className="text-primary underline">Inventory &gt; Market prices</Link>.
             </p>
           </TabsContent>
         </Tabs>
@@ -865,7 +865,7 @@ const Markets: React.FC = () => {
   if (loadError) {
     return (
       <div className="mx-auto max-w-xl space-y-3 py-10">
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
           <Globe2 className="h-6 w-6 text-muted-foreground" /> Markets
         </h1>
         <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
@@ -885,7 +885,7 @@ const Markets: React.FC = () => {
         </Button>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground sm:text-3xl">
               <Globe2 className="h-7 w-7 text-muted-foreground" /> Markets
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">

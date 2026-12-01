@@ -94,7 +94,7 @@ const MetaWebhooksCard: React.FC<{ canManage: boolean; refreshKey?: unknown }> =
         <div>
           <h3 className="text-sm font-semibold">Webhooks &amp; notifications</h3>
           <p className="mt-0.5 text-xs text-gray-600">
-            Meta tells Growcord the moment something happens on the assets you picked — lead forms go
+            Meta tells Growcord the moment something happens on the assets you picked: lead forms go
             straight into the CRM; comments, reviews, ad issues and catalog results are listed here.
           </p>
         </div>
@@ -117,10 +117,10 @@ const MetaWebhooksCard: React.FC<{ canManage: boolean; refreshKey?: unknown }> =
       ) : (
         <>
           <div className="mt-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">Assets receiving updates</h4>
+            <h4 className="text-sm font-medium text-gray-500">Assets receiving updates</h4>
             {!active.length ? (
               <p className="mt-1 text-sm text-gray-500">
-                None yet — choose a Page, Instagram account, ad account or catalog on a service above.
+                None yet. Choose a Page, Instagram account, ad account or catalog on a service above.
               </p>
             ) : (
               <ul className="mt-1 divide-y rounded border">
@@ -151,7 +151,7 @@ const MetaWebhooksCard: React.FC<{ canManage: boolean; refreshKey?: unknown }> =
           </div>
 
           <div className="mt-4">
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">Recent notifications</h4>
+            <h4 className="text-sm font-medium text-gray-500">Recent notifications</h4>
             {!events.length ? (
               <p className="mt-1 text-sm text-gray-500">Nothing received yet.</p>
             ) : (

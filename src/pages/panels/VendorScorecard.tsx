@@ -130,7 +130,7 @@ const VendorScorecard: React.FC = () => {
     <Page>
       <PageHeader
         title="Vendor Scorecard"
-        description="Supplier performance at a glance — a plain A–D grade per vendor from on-time delivery, fill rate, quality rejects and price accuracy. Green = reorder freely; red = a problem to watch. Leave dates blank for all time."
+        description="Supplier performance at a glance: a plain A to D grade per vendor from on-time delivery, fill rate, quality rejects and price accuracy. Green = reorder freely; red = a problem to watch. Leave dates blank for all time."
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <Field label="From"><TextInput type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
@@ -208,7 +208,7 @@ const VendorScorecard: React.FC = () => {
                 <Td className="text-right tabular-nums text-gray-400">{i + 1}</Td>
                 <Td>
                   <div className="font-medium text-gray-900">{v.vendor_name ?? 'Vendor'}
-                    {v.is_msme && <span className="ml-1 rounded bg-amber-50 px-1 py-0.5 text-[10px] font-semibold uppercase text-amber-700" title="Micro/Small vendor — Section 43B(h)">MSME</span>}
+                    {v.is_msme && <span className="ml-1 rounded bg-amber-50 px-1 py-0.5 text-[10px] font-semibold text-amber-700" title="Micro/Small vendor, Section 43B(h)">MSME</span>}
                   </div>
                   {v.gst_number && <div className="font-mono text-xs text-gray-400">{v.gst_number}</div>}
                 </Td>
@@ -223,7 +223,7 @@ const VendorScorecard: React.FC = () => {
               </Tr>
               <Tr className="!border-0">
                 <Td colSpan={10} className="!py-0">
-                  <div className={`text-xs italic ${v.grade === 'D' ? 'text-red-700' : v.grade === 'A' ? 'text-emerald-700' : 'text-gray-500'}`}>
+                  <div className={`text-xs ${v.grade === 'D' ? 'text-red-700' : v.grade === 'A' ? 'text-emerald-700' : 'text-gray-500'}`}>
                     {v.verdict}
                   </div>
                 </Td>
@@ -243,8 +243,8 @@ const VendorScorecard: React.FC = () => {
 
       {weights && (
         <p className="text-xs text-gray-400">
-          Scoring weights — On-time {weights.w_on_time} · Fill {weights.w_fill} · Quality {weights.w_quality} ·
-          Price {weights.w_price} (price match within {weights.price_tolerance_pct}%). Grades: A ≥ {weights.grade_a},
+          Scoring weights: on-time {weights.w_on_time}, fill {weights.w_fill}, quality {weights.w_quality},
+          price {weights.w_price} (price match within {weights.price_tolerance_pct}%). Grades: A ≥ {weights.grade_a},
           B ≥ {weights.grade_b}, C ≥ {weights.grade_c}, else D.
         </p>
       )}
@@ -289,7 +289,7 @@ const VendorDetail: React.FC<{ vendorId: string; from: string; to: string }> = (
         {grns.length === 0 ? <div className="p-2 text-xs text-gray-400">No receipts in this period.</div> : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="text-left text-[10px] uppercase text-gray-400">
+              <thead className="text-left text-[11px] text-gray-400">
                 <tr><th className="p-1">GRN</th><th className="p-1">Received</th><th className="p-1">On-time</th><th className="p-1 text-right">Lead</th><th className="p-1 text-right">Qty</th><th className="p-1 text-right">Rej</th></tr>
               </thead>
               <tbody>
@@ -313,7 +313,7 @@ const VendorDetail: React.FC<{ vendorId: string; from: string; to: string }> = (
         {pos.length === 0 ? <div className="p-2 text-xs text-gray-400">No orders in this period.</div> : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="text-left text-[10px] uppercase text-gray-400">
+              <thead className="text-left text-[11px] text-gray-400">
                 <tr><th className="p-1">PO</th><th className="p-1">Status</th><th className="p-1">Ordered</th><th className="p-1 text-right">Ord</th><th className="p-1 text-right">Recv</th></tr>
               </thead>
               <tbody>
@@ -336,7 +336,7 @@ const VendorDetail: React.FC<{ vendorId: string; from: string; to: string }> = (
         {bills.length === 0 ? <div className="p-2 text-xs text-gray-400">No bills in this period.</div> : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="text-left text-[10px] uppercase text-gray-400">
+              <thead className="text-left text-[11px] text-gray-400">
                 <tr><th className="p-1">Bill</th><th className="p-1">Date</th><th className="p-1">Match</th><th className="p-1 text-right">Total</th><th className="p-1 text-right">Var</th></tr>
               </thead>
               <tbody>

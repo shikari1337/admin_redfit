@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   X, Send, Check, Ban, Trash2, ShieldCheck, ThumbsUp, ExternalLink,
-  AlertTriangle, Loader2, Clock, User, Sparkles,
+  AlertTriangle, Loader2, Clock, User, Lightbulb,
 } from 'lucide-react';
 import { productQuestionsAPI, type AdminQuestion } from '@/services/api';
 import { reviewsV2, reviewsError } from '@/lib/v2/areas/reviews';
@@ -132,7 +132,7 @@ export const QuestionDetailDrawer: React.FC<{
               <User className="h-3.5 w-3.5 text-gray-400" />
               {q.asker_name}
               {q.verified_buyer && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700">
                   <ShieldCheck className="h-3 w-3" /> Bought this
                 </span>
               )}
@@ -156,7 +156,7 @@ export const QuestionDetailDrawer: React.FC<{
 
           {/* The question */}
           <div>
-            <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-400">Question</p>
+            <p className="mb-1 text-xs font-medium text-gray-400">Question</p>
             <p className="whitespace-pre-wrap rounded-lg bg-white text-[15px] leading-relaxed text-gray-800">
               {q.question}
             </p>
@@ -165,8 +165,8 @@ export const QuestionDetailDrawer: React.FC<{
           {/* Answer composer */}
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-400">
-                Your answer {q.answer && <span className="normal-case text-gray-400">(by {q.answered_by || 'Store'}, {fmt(q.answered_at)})</span>}
+              <p className="text-xs font-medium text-gray-400">
+                Your answer {q.answer && <span className="text-gray-400">(by {q.answered_by || 'Store'}, {fmt(q.answered_at)})</span>}
               </p>
               <span className={cn('text-[11px] tabular-nums', draft.length > 4000 ? 'text-red-600' : 'text-gray-400')}>
                 {draft.length}/4000
@@ -182,7 +182,7 @@ export const QuestionDetailDrawer: React.FC<{
             />
             {suggested && (
               <p className="mt-1 flex items-start gap-1.5 text-[11px] text-indigo-700">
-                <Sparkles className="mt-0.5 h-3 w-3 shrink-0" />
+                <Lightbulb className="mt-0.5 h-3 w-3 shrink-0" />
                 Suggested from the product's own content. Check every fact (dose, stock, price) before you send it.
               </p>
             )}
@@ -210,7 +210,7 @@ export const QuestionDetailDrawer: React.FC<{
                     onClick={suggest}
                     title="A draft answer from the product's own content, for you to check and send"
                   >
-                    {busy === 'suggest' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                    {busy === 'suggest' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lightbulb className="h-4 w-4" />}
                     Suggest an answer
                   </Btn>
                 )}

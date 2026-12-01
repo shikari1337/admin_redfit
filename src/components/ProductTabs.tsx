@@ -133,10 +133,10 @@ export const ProductTabs: React.FC = () => {
         E-commerce
       </Link>
       {inline.map((t) => (
-        <a key={t.code} href={productUrl(t.code)} className={`${TAB} ${TAB_OFF}`} title={`Growcord ${t.name} — ${t.tagline}`}>
+        <a key={t.code} href={productUrl(t.code)} className={`${TAB} ${TAB_OFF}`} title={`Growcord ${t.name}: ${t.tagline}`}>
           <Dot code={t.code} />
           {t.name}
-          {t.status === 'beta' && <span className="ml-1 align-super text-[9px] uppercase tracking-wider text-ink-mute">beta</span>}
+          {t.status === 'beta' && <span className="ml-1 align-super text-[9px] text-ink-mute">Beta</span>}
         </a>
       ))}
       {more.length > 0 && (
@@ -152,7 +152,7 @@ export const ProductTabs: React.FC = () => {
                 <a href={productUrl(t.code)} className="flex cursor-pointer items-start gap-2">
                   <span className="mt-1.5"><Dot code={t.code} /></span>
                   <span className="flex flex-col">
-                    <span className="font-medium">{t.name}{t.status === 'beta' ? ' · beta' : ''}</span>
+                    <span className="font-medium">{t.name}{t.status === 'beta' ? ', beta' : ''}</span>
                     <span className="text-xs text-ink-soft">{t.tagline}</span>
                   </span>
                 </a>

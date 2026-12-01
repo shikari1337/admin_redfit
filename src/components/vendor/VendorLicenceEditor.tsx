@@ -72,7 +72,7 @@ const VendorLicenceEditor: React.FC<Props> = ({ rows, types, available, onChange
             <InfoTip text="Every drug licence, FSSAI registration and certificate this supplier holds. All of them print on the purchase order, and one running out inside 60 days is flagged on the supplier list." />
           </h3>
           <p className="mt-0.5 text-xs text-ink-soft">
-            Add one row per document — a supplier shipping from three states has three drug licences.
+            Add one row per document: a supplier shipping from three states has three drug licences.
           </p>
         </div>
         <Button type="button" size="sm" variant="outline" onClick={add} disabled={!available}>

@@ -128,12 +128,12 @@ const OrderBillingCard: React.FC<Props> = ({
   return (
     <Card className="shadow-sm">
       <CardHeader className="border-b border-line px-4 py-2.5">
-        <CardTitle className="flex items-center justify-between gap-2 text-sm font-semibold uppercase tracking-wide text-slate-700">
+        <CardTitle className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-700">
           <span className="flex items-center gap-2">
             <FaFileInvoice className="h-3.5 w-3.5 text-slate-400" /> Billing details
           </span>
           {invoiceNumberSource === 'manual' && (
-            <Badge variant="outline" className="text-[10px] font-semibold uppercase text-slate-500">Own number</Badge>
+            <Badge variant="outline" className="text-[11px] font-semibold text-slate-500">Own number</Badge>
           )}
         </CardTitle>
       </CardHeader>
@@ -146,15 +146,15 @@ const OrderBillingCard: React.FC<Props> = ({
             {gstin && (
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <span className="font-medium text-slate-500">Seller GSTIN</span>
-                <span className="font-mono font-medium text-slate-900">{gstin}</span>
-                {taxType && <span className="font-medium text-slate-900">· {taxType}</span>}
+                <span className="font-mono font-medium text-slate-900">{gstin}{taxType ? ',' : ''}</span>
+                {taxType && <span className="font-medium text-slate-900">{taxType}</span>}
               </div>
             )}
             {customerGstin && (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-medium text-slate-500">Buyer GSTIN</span>
                 <span className="font-mono font-medium text-slate-900">{customerGstin}</span>
-                <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-[9px] font-medium uppercase tracking-wide text-emerald-700">
+                <Badge variant="outline" className="border-emerald-300 bg-emerald-50 text-[10px] font-medium text-emerald-700">
                   GST input
                 </Badge>
               </div>
@@ -181,11 +181,11 @@ const OrderBillingCard: React.FC<Props> = ({
               {invoiceNumberSource === 'manual'
                 ? 'Entered by your team.'
                 : invoiceNumber
-                  ? 'Issued by this system — type over it to use your own.'
+                  ? 'Issued by this system. Type over it to use your own.'
                   /* Corrected copy: a number is no longer produced by looking at
                      the invoice. Until somebody presses Issue (or sends it) the
                      PDF is a proforma and no number is consumed. */
-                  : 'Not issued yet — use Invoice ▸ Issue tax invoice, or type your own here.'}
+                  : 'Not issued yet. Use Invoice > Issue tax invoice, or type your own here.'}
             </p>
           </div>
           <div>
@@ -209,7 +209,7 @@ const OrderBillingCard: React.FC<Props> = ({
             invoice would look like it disagreed with the order for no reason. */}
         {(creditNotes?.length ?? 0) > 0 && (
           <div className="rounded-md border border-indigo-200 bg-indigo-50/60 p-2.5">
-            <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-800">
+            <p className="mb-1 text-[11px] font-semibold text-indigo-800">
               Credit notes against this order
             </p>
             <div className="space-y-1">
@@ -219,7 +219,7 @@ const OrderBillingCard: React.FC<Props> = ({
                   <span className="flex items-baseline gap-2">
                     <span className="capitalize text-indigo-700">{String(cn.status)}</span>
                     <span className="font-semibold tabular-nums text-indigo-900">
-                      − ₹{(Number(cn.total ?? (Number(cn.total_minor) || 0) / 100)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      -₹{(Number(cn.total ?? (Number(cn.total_minor) || 0) / 100)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </span>
                 </div>
@@ -236,7 +236,7 @@ const OrderBillingCard: React.FC<Props> = ({
         <div className="border-t pt-3">
           <p className="text-[13px] font-medium text-slate-900">Invoice document</p>
           <p className="mt-0.5 text-xs font-medium text-slate-500">
-            Upload your own PDF and it replaces the generated invoice everywhere — this page,
+            Upload your own PDF and it replaces the generated invoice everywhere: this page,
             the customer&apos;s email, and their order page.
           </p>
 
@@ -261,7 +261,7 @@ const OrderBillingCard: React.FC<Props> = ({
             </div>
           ) : (
             <p className="mt-2 text-xs font-medium text-slate-500">
-              No upload — the system-generated invoice is being used.
+              No upload. The system-generated invoice is being used.
             </p>
           )}
 

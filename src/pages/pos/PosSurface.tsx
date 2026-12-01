@@ -506,7 +506,7 @@ const PosSurface: React.FC = () => {
                         {[r.sku, r.batch_number ? `batch ${r.batch_number}` : null, r.batch_expiry ? `exp ${formatDay(r.batch_expiry)}` : null].filter(Boolean).join(' | ')}
                       </div>
                     </div>
-                    <div className="shrink-0 text-right">
+                    <div className="shrink-0 text-right tabular-nums">
                       <div className="font-bold">{fmtRupees(r.price)}</div>
                       {r.mrp != null && minorOf(r.mrp) > minorOf(r.price) && <div className="text-[11px] text-gray-400 line-through">{fmtRupees(r.mrp)}</div>}
                       <div className={`text-[11px] ${none ? 'text-red-600' : 'text-gray-400'}`}>{none ? 'none in stock' : `${r.available} in stock`}</div>
@@ -553,7 +553,7 @@ const PosSurface: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-1">
                     <button type="button" onClick={() => setQty(l.variationId, l.qty - 1)} aria-label="One less" className="h-10 w-10 rounded-lg border-2 text-lg font-bold">-</button>
-                    <span className="w-8 text-center text-lg font-bold">{l.qty}</span>
+                    <span className="w-8 text-center text-lg font-bold tabular-nums">{l.qty}</span>
                     <button type="button" onClick={() => setQty(l.variationId, l.qty + 1)} aria-label="One more" className="h-10 w-10 rounded-lg border-2 text-lg font-bold">+</button>
                   </div>
                   <div className="w-20 text-right font-bold">{p ? fmtRupees(p.line_total) : '...'}</div>

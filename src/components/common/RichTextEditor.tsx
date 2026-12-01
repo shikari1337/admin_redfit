@@ -28,7 +28,7 @@ const TOOLBAR: Cmd[] = [
   { label: '¶', title: 'Paragraph', run: e => e('formatBlock', 'P') },
   { label: '• List', title: 'Bullet list', run: e => e('insertUnorderedList') },
   { label: '1. List', title: 'Numbered list', run: e => e('insertOrderedList') },
-  { label: '“ ”', title: 'Quote', run: e => e('formatBlock', 'BLOCKQUOTE') },
+  { label: '" "', title: 'Quote', run: e => e('formatBlock', 'BLOCKQUOTE') },
   { label: '🖉', title: 'Link', run: e => { const url = window.prompt('Link URL'); if (url) e('createLink', url); } },
   { label: '⨯', title: 'Clear formatting', run: e => { e('removeFormat'); e('unlink'); } },
 ];

@@ -10,7 +10,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Bot, Loader2, MoreHorizontal, Pencil, Plus, RefreshCw, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bot, Loader2, MoreHorizontal, Pencil, Plus, RefreshCw, Target, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
@@ -57,7 +57,7 @@ const AdsManagerPage: React.FC = () => {
             <Button size="sm" variant="outline" onClick={() => setAssistant(true)}><Bot /> Ask the assistant</Button>
             {ctx.can.ads && (
               <>
-                <Button size="sm" variant="outline" onClick={() => setWizard(true)}><Sparkles /> Remarketing quick start</Button>
+                <Button size="sm" variant="outline" onClick={() => setWizard(true)}><Target /> Remarketing quick start</Button>
                 <Button size="sm" asChild><Link to={metaHref(ADS_ROUTES.create)}><Plus /> Create ad</Link></Button>
               </>
             )}
@@ -148,7 +148,7 @@ const Manager: React.FC<{ ctx: MetaCtx; assistant: boolean; onAssistantClose: ()
       {parent && level !== 'campaign' && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-gray-600">Showing the {LEVEL_WORD[level][1]} of</span>
-          <span className="inline-flex max-w-full items-center gap-1 rounded-full border bg-white px-2.5 py-0.5 font-medium text-gray-900">
+          <span className="inline-flex max-w-full items-center gap-1 rounded-md border bg-white px-2.5 py-0.5 font-medium text-gray-900">
             <span className="truncate">{parentName || parent}</span>
             <button type="button" aria-label="Show all" onClick={() => setQuery({ parent: null, parent_name: null })} className="rounded-full p-0.5 text-gray-500 hover:bg-gray-100"><X className="h-3.5 w-3.5" /></button>
           </span>

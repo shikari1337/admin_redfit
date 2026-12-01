@@ -27,7 +27,7 @@ const ProductDisplayOptions: React.FC<ProductDisplayOptionsProps> = ({
   onIsFeaturedChange, onIsDigitalChange, onRequiresPrescriptionChange,
 }) => {
   return (
-    <FieldGroup title="Display options" description="Switch things on or off — changes apply after you save.">
+    <FieldGroup title="Display options" description="Switch things on or off. Changes apply after you save.">
       <div className="divide-y divide-gray-100">
 
         <SwitchRow id="isActive" label="Show in store"
@@ -39,7 +39,7 @@ const ProductDisplayOptions: React.FC<ProductDisplayOptionsProps> = ({
           checked={isFeatured} onCheckedChange={v => onIsFeaturedChange && onIsFeaturedChange(v)} />
 
         <SwitchRow id="isDigital" label="Digital product"
-          help="Nothing to ship — delivered by download or email."
+          help="Nothing to ship: delivered by download or email."
           checked={isDigital} onCheckedChange={v => onIsDigitalChange && onIsDigitalChange(v)} />
 
         {showRequiresPrescription && (

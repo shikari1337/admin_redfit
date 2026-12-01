@@ -92,8 +92,8 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
             </div>
             {sku && (
               <div style={{ fontSize: 12, color: 'var(--n-500)', marginTop: 2 }}>
-                SKU {sku.sku ?? '—'}{sku.category ? ` · ${sku.category}` : ''}
-                {sku.hsn_code ? ` · HSN ${sku.hsn_code}` : ''}
+                SKU {sku.sku ?? '—'}{sku.category ? `, ${sku.category}` : ''}
+                {sku.hsn_code ? `, HSN ${sku.hsn_code}` : ''}
               </div>
             )}
             {sku && (
@@ -109,7 +109,7 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
                   <a href={productHref} target="_blank" rel="noopener noreferrer" data-testid="drawer-site-link" style={{
                     border: '1px solid var(--n-200)', background: 'var(--surface)', color: 'var(--n-700)', borderRadius: 6,
                     padding: '4px 10px', fontSize: 12, textDecoration: 'none',
-                  }}>{sku.product_url ? 'Open on website ↗' : 'Open website ↗'}</a>
+                  }}>{sku.product_url ? 'Open on website' : 'Open website'}</a>
                 )}
               </div>
             )}
@@ -128,8 +128,8 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
 
         {withheld.length > 0 && (
           <div style={{ margin: 16, padding: '10px 12px', borderRadius: 8, background: 'var(--w-50)', color: 'var(--w-800)', fontSize: 12.5 }}>
-            <strong>Some of this could not be read:</strong> {withheld.join(' · ')}. What is shown
-            below is therefore incomplete — it is not a statement that there is nothing.
+            <strong>Some of this could not be read:</strong> {withheld.join(', ')}. What is shown
+            below is therefore incomplete. It is not a statement that there is nothing.
           </div>
         )}
 
@@ -148,15 +148,15 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 1, background: 'var(--n-100)' }}>
                 {[
                   { k: 'On hand', v: num(rec?.trusted), sub: rec?.source === 'ledger' ? 'stock ledger' : 'older column', strong: true },
-                  { k: 'Stock ledger', v: rec?.ledger_on_hand == null ? 'no record' : num(rec.ledger_on_hand), sub: 'the platform’s truth' },
-                  { k: 'Older column', v: num(rec?.legacy_stock), sub: 'product_variations' },
+                  { k: 'Stock ledger', v: rec?.ledger_on_hand == null ? 'no record' : num(rec.ledger_on_hand), sub: "the platform's truth" },
+                  { k: 'Older column', v: num(rec?.legacy_stock), sub: 'the variant record' },
                   ...(lotsOn ? [
                     { k: 'In batches', v: num(rec?.batched_qty), sub: `${sku.lot_count} lot(s)` },
                     { k: 'Not in a batch', v: num(rec?.unbatched_qty), sub: 'no expiry or printed price' },
                   ] : []),
                 ].map((c) => (
                   <div key={c.k} style={{ background: 'var(--surface)', padding: '10px 14px' }}>
-                    <div style={{ fontSize: 11, color: 'var(--n-500)', textTransform: 'uppercase', letterSpacing: 0.3 }}>{c.k}</div>
+                    <div style={{ fontSize: 12, color: 'var(--n-500)' }}>{c.k}</div>
                     <div style={{ fontSize: c.strong ? 20 : 17, fontWeight: c.strong ? 700 : 600, color: 'var(--n-900)', fontVariantNumeric: 'tabular-nums' }}>{c.v}</div>
                     <div style={{ fontSize: 11, color: 'var(--n-400)' }}>{c.sub}</div>
                   </div>
@@ -175,15 +175,15 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 1, background: 'var(--n-100)' }}>
                 {[['MRP', sku.mrp], ['Selling', sku.selling_price], ['Sale', sku.sale_price], ['B2B', sku.b2b_price]].map(([k, v]) => (
                   <div key={String(k)} style={{ background: 'var(--surface)', padding: '10px 14px' }}>
-                    <div style={{ fontSize: 11, color: 'var(--n-500)', textTransform: 'uppercase' }}>{k}</div>
+                    <div style={{ fontSize: 12, color: 'var(--n-500)' }}>{k}</div>
                     <div style={{ fontSize: 15, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{money(v as number)}</div>
                   </div>
                 ))}
               </div>
               {lotsOn && sku.mrp_count > 1 && (
                 <div style={{ padding: '8px 14px', fontSize: 12, color: 'var(--n-600)', borderTop: '1px solid var(--n-100)' }}>
-                  Its lots carry <strong>{sku.mrp_count} different printed MRPs</strong> — the catalogue
-                  figures above are what the storefront shows; each lot’s own price is below.
+                  Its lots carry <strong>{sku.mrp_count} different printed MRPs</strong>. The catalogue
+                  figures above are what the storefront shows; each lot's own price is below.
                 </div>
               )}
             </section>
@@ -263,14 +263,14 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
                   {!chain
                     ? 'Stock ledger'
                     : !chain.present
-                      ? 'Stock ledger — not chained yet'
+                      ? 'Stock ledger: not chained yet'
                       : chain.ok
-                        ? `⛓ Stock ledger — ${num(chain.entries)} movement(s), chain intact`
-                        : `⚠ Stock ledger — chain broken (${chain.breaks.length})`}
+                        ? `⛓ Stock ledger: ${num(chain.entries)} movement(s), chain intact`
+                        : `⚠ Stock ledger: chain broken (${chain.breaks.length})`}
                 </span>
                 {chain?.present && chain.head && (
                   <span style={{ fontSize: 11, fontWeight: 400, fontFamily: 'ui-monospace, monospace' }} title={chain.head.hash ?? ''}>
-                    head #{chain.head.seq} · {shortHash(chain.head.hash)}
+                    head #{chain.head.seq}, {shortHash(chain.head.hash)}
                   </span>
                 )}
               </div>
@@ -285,10 +285,10 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
                       Adding up every movement from the first ({chain.genesis_at ? formatDay(chain.genesis_at) : '—'}) gives{' '}
                       <strong>{num(chain.ledger_pooled_sum)}</strong>
                       {chain.balance_on_hand == null
-                        ? ' — there is no balance row to compare it with.'
+                        ? '. There is no balance row to compare it with.'
                         : chain.balance_matches
-                          ? <> — exactly the <strong>{num(chain.balance_on_hand)}</strong> on hand. The total is what the chain says.</>
-                          : <span style={{ color: 'var(--d-700)' }}> — but the balance says {num(chain.balance_on_hand)}. The two should never differ.</span>}
+                          ? <>, exactly the <strong>{num(chain.balance_on_hand)}</strong> on hand. The total is what the chain says.</>
+                          : <span style={{ color: 'var(--d-700)' }}>, but the balance says {num(chain.balance_on_hand)}. The two should never differ.</span>}
                     </div>
                     {chain.breaks.map((b: any, i: number) => (
                       <div key={i} style={{ color: 'var(--d-700)' }}>⚠ {b.detail}</div>
@@ -306,7 +306,7 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
                             <th style={{ padding: '6px 10px' }}>What</th>
                             <th style={{ padding: '6px 10px', textAlign: 'right' }}>Change</th>
                             <th style={{ padding: '6px 10px', textAlign: 'right' }}>After</th>
-                            <th style={{ padding: '6px 10px' }}>Lot · bin</th>
+                            <th style={{ padding: '6px 10px' }}>Lot and bin</th>
                             <th style={{ padding: '6px 10px' }}>From</th>
                             <th style={{ padding: '6px 10px' }}>By</th>
                             <th style={{ padding: '6px 10px' }}>Link</th>
@@ -333,7 +333,7 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
                                 </td>
                                 <td style={{ padding: '6px 10px', fontFamily: 'ui-monospace, monospace', fontSize: 11 }}>
                                   {e.batch_number ?? <span style={{ color: 'var(--n-300)' }}>—</span>}
-                                  {e.location_code && <span style={{ color: 'var(--n-500)' }}> · {e.location_code}</span>}
+                                  {e.location_code && <span style={{ color: 'var(--n-500)' }}>, {e.location_code}</span>}
                                 </td>
                                 <td style={{ padding: '6px 10px', color: 'var(--n-600)' }}>
                                   {refDocLabel(e.ref_doc_type)}
@@ -354,7 +354,7 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
                   )}
                   {chain.entries > chain.tail.length && (
                     <div style={{ padding: '7px 14px', fontSize: 11.5, color: 'var(--n-400)', borderTop: '1px solid var(--n-100)' }}>
-                      Showing the latest {chain.tail.length} of {num(chain.entries)} movements — all {num(chain.entries)} were verified.
+                      Showing the latest {chain.tail.length} of {num(chain.entries)} movements. All {num(chain.entries)} were verified.
                     </div>
                   )}
                 </>
@@ -368,7 +368,7 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
                 the number the ledger was introduced to replace. */}
             <details style={{ border: '1px solid var(--n-200)', borderRadius: 10, overflow: 'hidden' }} data-testid="drawer-older-log">
               <summary style={{ padding: '9px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', color: 'var(--n-600)' }}>
-                Older movement log <span style={{ fontWeight: 400, color: 'var(--n-400)' }}>— “After” is the older column's figure, not the ledger's</span>
+                Older movement log <span style={{ fontWeight: 400, color: 'var(--n-400)' }}>(&quot;After&quot; is the older column's figure, not the ledger's)</span>
               </summary>
               {movements.length === 0 ? (
                 <div style={{ padding: '12px 14px', fontSize: 12.5, color: 'var(--n-500)' }}>No movements recorded.</div>
@@ -412,7 +412,7 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
               <strong style={{ color: 'var(--n-900)' }}>Pack size</strong>{' '}
               {sku.dims_confirmed
                 ? `${sku.length} × ${sku.breadth} × ${sku.height} cm, ${sku.weight} kg`
-                : 'not measured yet — the warehouse treats this SKU’s size as unknown rather than trusting the placeholder every SKU ships with, so bin capacity cannot be checked for it.'}
+                : "not measured yet. The warehouse treats this SKU's size as unknown rather than trusting the placeholder every SKU ships with, so bin capacity cannot be checked for it."}
             </section>
           </div>
         )}

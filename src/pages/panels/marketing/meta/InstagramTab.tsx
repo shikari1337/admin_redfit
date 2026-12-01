@@ -263,7 +263,7 @@ const TagEditor: React.FC<{ post: IgPost; shopping: IgShopping | null; canEdit: 
               ))}
               {pending && (
                 <span style={{ left: `${pending.x * 100}%`, top: `${pending.y * 100}%` }}
-                  className="absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full border-2 border-white bg-primary shadow" />
+                  className="absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-primary shadow" />
               )}
             </div>
             <p className="mt-1 text-xs text-gray-500">{canEdit ? (pending ? 'Now pick the product on the right.' : 'Click where a product is. Drag a number to move it.') : 'You can look, but not change tags.'}</p>

@@ -509,7 +509,7 @@ const Brands: React.FC = () => {
       }
       await fetchBrands();
       if (failed) {
-        toast({ title: 'Preference order partially saved', description: `${failed} of ${updates.length} updates failed — check and save again.`, variant: 'destructive' as any });
+        toast({ title: 'Preference order partially saved', description: `${failed} of ${updates.length} updates failed. Check and save again.`, variant: 'destructive' as any });
       } else {
         toast({ title: 'Preference order saved', description: `${updates.length} brand${updates.length === 1 ? '' : 's'} updated.` });
       }
@@ -627,7 +627,7 @@ const Brands: React.FC = () => {
                       key={a.label}
                       type="button"
                       onClick={a.apply}
-                      className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs text-amber-800 hover:bg-amber-100"
+                      className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs text-amber-800 tabular-nums hover:bg-amber-100"
                     >
                       {a.n} {a.label}
                     </button>
@@ -761,14 +761,14 @@ const Brands: React.FC = () => {
               <CardHeader className="pb-4 border-b">
                 <CardTitle>Ranked brands</CardTitle>
                 <CardDescription>
-                  Drag to reorder — #1's products lead category pages. Position is the rank,
+                  Drag to reorder: #1's products lead category pages. Position is the rank,
                   so no two brands can share a number.
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-3">
                 {rankedBrands.length === 0 ? (
                   <div className="p-10 text-center text-muted-foreground text-sm">
-                    No ranked brands yet — add them from the right.
+                    No ranked brands yet. Add them from the right.
                   </div>
                 ) : (
                   <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
@@ -789,9 +789,9 @@ const Brands: React.FC = () => {
                   </DndContext>
                 )}
                 <div className="flex items-center justify-between gap-3 pt-3 mt-2 border-t">
-                  <p className="text-xs text-muted-foreground m-0">
+                  <p className="text-xs text-muted-foreground m-0 tabular-nums">
                     {orderDirty ? 'Unsaved changes' : 'Order saved'}
-                    {' · '}{rankedBrands.length} ranked, {brands.length - rankedBrands.length} unranked (unranked always sort last)
+                    {', '}{rankedBrands.length} ranked, {brands.length - rankedBrands.length} unranked (unranked always sort last)
                   </p>
                   <div className="flex gap-2">
                     <Button type="button" variant="outline" size="sm" onClick={discardOrder} disabled={!orderDirty || savingOrder}>
@@ -865,7 +865,7 @@ const Brands: React.FC = () => {
         <SheetContent className="w-full sm:max-w-xl overflow-y-auto p-0">
           <form onSubmit={handleSubmit} className="flex flex-col h-full">
             <SheetHeader className="px-6 pt-6 pb-4 border-b text-left">
-              <SheetTitle>{selectedId ? `Edit — ${formState.name || 'brand'}` : 'Create Brand'}</SheetTitle>
+              <SheetTitle>{selectedId ? `Edit ${formState.name || 'brand'}` : 'Create Brand'}</SheetTitle>
               {/* `asChild` so this renders a <div>, not Radix's default <p>:
                   the Badge below is a <div>, and a block element inside a <p>
                   is invalid HTML that React reports as a hydration error on
@@ -876,7 +876,7 @@ const Brands: React.FC = () => {
                     selectedRank !== null
                       ? <><Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700">#{selectedRank} preferred</Badge>
                           <span>rank is managed on the Preference order tab</span></>
-                      : <span>Not ranked — rank it on the Preference order tab</span>
+                      : <span>Not ranked. Rank it on the Preference order tab</span>
                   ) : <span>Fill the basics; images and SEO can come later.</span>}
                 </div>
               </SheetDescription>
@@ -1024,13 +1024,13 @@ const Brands: React.FC = () => {
 
                   <div className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
 
-                    A brand is intellectual property. Recording who owns it — and who is licensed
+                    A brand is intellectual property. Recording who owns it (and who is licensed
 
-                    to use it — is what lets the same company later appear as a supplier, a seller
+                    to use it) is what lets the same company later appear as a supplier, a seller
 
                     or a client without being typed in twice. Leave a field blank if you do not know:
 
-                    “not recorded” is a real answer and is stored as one.
+                    "not recorded" is a real answer and is stored as one.
 
                   </div>
 

@@ -278,8 +278,8 @@ export function inboxReplyErrText(e: any, channel: string = 'whatsapp'): string 
   if (channel !== 'whatsapp' && (code === 'comms.wrong_state' || e?.response?.status === 409)) {
     return errText(e, 'The 24 hour reply window is closed: the customer has not written in the last 24 hours. Nothing was sent; you can reply once they write again.');
   }
-  if (code === 'comms.wrong_state' || e?.response?.status === 409) return 'The 24-hour window is closed — send an approved template';
-  if (code === 'comms.not_configured') return 'This store’s WhatsApp line is not on Growcord’s WhatsApp Platform yet, so replies cannot be sent from here.';
+  if (code === 'comms.wrong_state' || e?.response?.status === 409) return 'The 24-hour window is closed. Send an approved template';
+  if (code === 'comms.not_configured') return 'This store\'s WhatsApp line is not on Growcord\'s WhatsApp Platform yet, so replies cannot be sent from here.';
   if (code === 'comms.gateway_refused') return `The WhatsApp Platform refused the reply: ${errText(e, 'no reason given')}`;
   return errText(e, 'The reply was refused.');
 }

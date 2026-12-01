@@ -127,7 +127,7 @@ const RetentionJourneys: React.FC = () => {
 
           {shown.length > 0 && (
             <div className="overflow-hidden rounded-lg border border-line bg-surface" data-testid="retention-journeys">
-              <div aria-hidden className={cn('hidden gap-3 border-b border-line bg-surface-2 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-soft md:grid', COLS)}>
+              <div aria-hidden className={cn('hidden gap-3 border-b border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-ink-soft md:grid', COLS)}>
                 <span>Journey</span><span>Starts when</span><span>Steps</span>
                 <span className="text-right">Sent</span><span className="text-right">Converted</span><span className="text-right">On</span>
               </div>
@@ -217,7 +217,7 @@ function verdict(r: JourneyReport): { text: string; tone: 'good' | 'warn' | 'neu
 
 const ArmFacts: React.FC<{ label: string; arm: JourneyArm; verb: string }> = ({ label, arm, verb }) => (
   <div className="min-w-0 rounded-md border border-line bg-surface px-3 py-2">
-    <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{label}</p>
+    <p className="text-xs font-semibold text-ink-soft">{label}</p>
     <p className="mt-0.5 text-sm text-ink">
       <span className="font-semibold tabular-nums">{arm.members.toLocaleString('en-IN')}</span> people,{' '}
       <span className="font-semibold tabular-nums">{arm.converted.toLocaleString('en-IN')}</span> {verb} ({rate(arm.rate_bp)})

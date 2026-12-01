@@ -292,7 +292,7 @@ const Reviews: React.FC = () => {
                 {t.label}
                 {n != null && n > 0 && (
                   <span className={cn(
-                    'rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                    'rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
                     t.key === 'pending' ? 'bg-amber-100 text-amber-700'
                       : t.key === 'reported' ? 'bg-red-100 text-red-700'
                       : 'bg-gray-100 text-gray-600',

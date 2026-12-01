@@ -113,7 +113,7 @@ export const CloseDrawer: React.FC<{
           {boot.is_manager && expected != null && <span className="text-gray-700">Should hold {fmtRupees(expected)}</span>}
         </div>
         {ladder.length > 0 ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-3">
             {ladder.map((face) => (
               <label key={face} className="flex items-center justify-between gap-2 rounded-md border bg-white px-2 py-1">
                 <span className="font-semibold">{fmtRupees(face)}</span>

@@ -185,7 +185,7 @@ const TrustBadges: React.FC = () => {
         </Button>
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Trust Badges</h1>
+            <h1 className="text-3xl font-bold text-foreground">Trust badges</h1>
             <p className="text-sm text-muted-foreground mt-1">Small trust icons shown on the storefront (e.g. Free Shipping, Secure Payment).</p>
           </div>
           <Button onClick={openCreate}><Plus className="mr-2 h-4 w-4" /> Add Badge</Button>

@@ -20,7 +20,7 @@ import { useStoreSiteUrl } from '../lib/storefront';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Key, RefreshCw, CheckCircle, AlertCircle, ArrowRight, Search, Loader2, ExternalLink } from 'lucide-react';
+import { Key, RefreshCw, CheckCircle, AlertCircle, Search, Loader2, ExternalLink } from 'lucide-react';
 import { getTenantApiKey, setTenantApiKey, settingsRegistryAPI } from '@/services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { MENU, OFF_MENU, groupForPath, productUrl, routeBase, withChildren, type MenuItem } from '@/lib/menu';
@@ -133,7 +133,6 @@ const Settings: React.FC = () => {
         className="flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-soft hover:bg-surface-2"
       >
         <span className="flex-1">Looking for one setting? The Settings Center finds any of them by name or number.</span>
-        <ArrowRight className="size-4 shrink-0 text-ink-mute" />
       </Link>
 
       {loadError && (
@@ -154,7 +153,7 @@ const Settings: React.FC = () => {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {groups.map((g) => (
             <section key={g.label} className="rounded-xl border border-line bg-surface">
-              <h2 className="border-b border-line px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-mute">
+              <h2 className="border-b border-line px-4 py-2.5 text-sm font-semibold text-ink-soft">
                 {g.label} <span className="font-normal">({g.list.length})</span>
               </h2>
               <ul className="divide-y divide-line">
@@ -166,7 +165,7 @@ const Settings: React.FC = () => {
                         {e.hint && <span className="block text-xs text-ink-soft">{e.hint}</span>}
                       </span>
                       {e.code && <span className="shrink-0 font-mono text-[11px] text-ink-mute">{e.code}</span>}
-                      {e.href ? <ExternalLink className="size-3.5 shrink-0 text-ink-mute" /> : <ArrowRight className="size-3.5 shrink-0 text-ink-mute" />}
+                      {e.href && <ExternalLink className="size-3.5 shrink-0 text-ink-mute" />}
                     </>
                   );
                   const cls = 'flex items-center gap-3 px-4 py-2.5 hover:bg-surface-2';

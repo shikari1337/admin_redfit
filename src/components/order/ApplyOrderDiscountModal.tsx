@@ -93,18 +93,18 @@ const ApplyOrderDiscountModal: React.FC<Props> = ({
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      title={`Apply a discount${orderNumber ? ` — #${orderNumber}` : ''}`}
+      title={`Apply a discount${orderNumber ? ` to #${orderNumber}` : ''}`}
     >
       <div className="space-y-3">
         {result ? (
           <>
             <div className="grid grid-cols-2 gap-2 rounded-lg border-2 border-emerald-100 bg-emerald-50 p-3 text-center">
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Discount applied</p>
+                <p className="text-[11px] font-semibold text-slate-500">Discount applied</p>
                 <p className="text-base font-semibold tabular-nums text-slate-900">{fmtRupees(result.discount)}</p>
               </div>
               <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">New total</p>
+                <p className="text-[11px] font-semibold text-slate-500">New total</p>
                 <p className="text-base font-semibold tabular-nums text-emerald-700">{fmtRupees(result.total)}</p>
               </div>
             </div>
@@ -116,12 +116,12 @@ const ApplyOrderDiscountModal: React.FC<Props> = ({
         ) : (
           <>
             <div className="rounded-lg border-2 border-slate-100 p-3 text-center">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Current total</p>
+              <p className="text-[11px] font-semibold text-slate-500">Current total</p>
               <p className="text-base font-semibold tabular-nums text-slate-900">{fmtRupees(currentTotal)}</p>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">How</label>
+              <label className="mb-1 block text-xs font-semibold text-slate-500">How</label>
               <div className="space-y-1">
                 {MODES.map((m) => (
                   <label
@@ -145,18 +145,18 @@ const ApplyOrderDiscountModal: React.FC<Props> = ({
 
             {mode === 'coupon' ? (
               <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">Coupon code</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-500">Coupon code</label>
                 <input
                   type="text"
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
                   placeholder="e.g. SAVE10"
-                  className="w-full rounded border-2 border-slate-200 px-2 py-1.5 text-sm font-semibold uppercase tracking-wide"
+                  className="w-full rounded border-2 border-slate-200 px-2 py-1.5 text-sm font-semibold uppercase"
                 />
               </div>
             ) : (
               <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <label className="mb-1 block text-xs font-semibold text-slate-500">
                   {mode === 'percent' ? 'Percent off' : 'Amount off (₹)'}
                 </label>
                 <input
@@ -173,8 +173,8 @@ const ApplyOrderDiscountModal: React.FC<Props> = ({
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Reason <span className="font-normal normal-case text-slate-400">(optional — saved on the order)</span>
+              <label className="mb-1 block text-xs font-semibold text-slate-500">
+                Reason <span className="font-normal normal-case text-slate-400">(optional, saved on the order)</span>
               </label>
               <input
                 type="text"
@@ -186,7 +186,7 @@ const ApplyOrderDiscountModal: React.FC<Props> = ({
             </div>
 
             <p className="text-xs font-medium text-slate-500">
-              Totals and GST are recomputed by the server — the new total shows here once applied.
+              Totals and GST are recomputed by the server. The new total shows here once applied.
             </p>
 
             {error && (

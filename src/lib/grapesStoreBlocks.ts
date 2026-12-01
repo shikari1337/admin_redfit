@@ -63,7 +63,7 @@ const esc = (s: any) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&l
 function shell(label: string, title: string | undefined, hint: string, body: string): string {
   return `<div style="${SHELL_STYLE}">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <span style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#0369a1;background:#e0f2fe;padding:3px 8px;border-radius:99px">${esc(label)} · live</span>
+      <span style="font-size:11px;font-weight:700;color:#0369a1;background:#e0f2fe;padding:3px 8px;border-radius:6px">${esc(label)}, live</span>
       <span style="font-size:11px;color:#94a3b8">${esc(hint)}</span>
     </div>
     ${title ? `<div style="font-size:19px;font-weight:700;color:#111827;margin-bottom:10px">${esc(title)}</div>` : ''}
@@ -79,7 +79,7 @@ function renderProductPreview(el: HTMLElement, attrs: Record<string, any>) {
     : attrs['data-attr'] ? `attribute: ${attrs['data-attr']}`
     : attrs['data-tag'] ? `tag: ${attrs['data-tag']}`
     : attrs['data-slugs'] ? 'hand-picked' : 'latest';
-  el.innerHTML = shell('Products', attrs['data-title'], `${scope} · ${params.limit} max`,
+  el.innerHTML = shell('Products', attrs['data-title'], `${scope}, ${params.limit} max`,
     `<div style="color:#94a3b8;font-size:13px">Loading products…</div>`);
   const token = String(Date.now() + Math.random());
   (el as any)._pvToken = token;
@@ -93,10 +93,10 @@ function renderProductPreview(el: HTMLElement, attrs: Record<string, any>) {
         <div style="font-size:11.5px;font-weight:600;color:#374151;line-height:1.3;height:30px;overflow:hidden">${esc(p.name)}</div>
         <div style="font-size:12px;font-weight:700;color:#0f766e;margin-top:4px">${fmtPrice(p)}</div>
       </div>`).join('');
-    el.innerHTML = shell('Products', attrs['data-title'], `${scope} · showing ${Math.min(list.length, params.limit)}`,
+    el.innerHTML = shell('Products', attrs['data-title'], `${scope}, showing ${Math.min(list.length, params.limit)}`,
       list.length
         ? `<div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:10px">${cards}</div>`
-        : `<div style="color:#f59e0b;font-size:13px">No products match — adjust Category / Brand / Attribute in Settings (⚙ traits panel)</div>`);
+        : `<div style="color:#f59e0b;font-size:13px">No products match. Adjust Category / Brand / Attribute in Settings (⚙ traits panel)</div>`);
   });
 }
 
@@ -134,11 +134,11 @@ function renderContactPreview(el: HTMLElement, attrs: Record<string, any>) {
 const SORT_OPTIONS = [
   { id: 'newest', label: 'Newest first' },
   { id: 'oldest', label: 'Oldest first' },
-  { id: 'price-asc', label: 'Price: low → high' },
-  { id: 'price-desc', label: 'Price: high → low' },
+  { id: 'price-asc', label: 'Price: low to high' },
+  { id: 'price-desc', label: 'Price: high to low' },
 ];
 const COL_OPTIONS = [2, 3, 4, 5, 6].map((n) => ({ id: String(n), label: `${n} columns` }));
-const optNone = { id: '', label: '— none —' };
+const optNone = { id: '', label: 'None' };
 
 /** View that re-renders its live preview whenever a trait/attribute changes. */
 const liveView = (paint: (el: HTMLElement, attrs: Record<string, any>) => void) => ({
@@ -270,7 +270,7 @@ export default function storeBlocks(editor: Editor, opts: StoreBlocksOpts = {}) 
     [
       { type: 'select', name: 'data-source', label: 'Slides from', options: [
         { id: 'items', label: 'The slides saved here' },
-        { id: 'banners', label: 'Appearance ▸ Banners' },
+        { id: 'banners', label: 'Appearance > Banners' },
       ] },
       { type: 'text', name: 'data-location', label: 'Banner location (when using Banners)' },
     ],
@@ -279,10 +279,10 @@ export default function storeBlocks(editor: Editor, opts: StoreBlocksOpts = {}) 
       const usingBanners = a['data-source'] === 'banners';
       const first = items[0];
       el.innerHTML = shell('Hero carousel', undefined,
-        usingBanners ? `from Banners · ${esc(a['data-location'] || 'no location set')}` : `${items.length} slide${items.length === 1 ? '' : 's'}`,
+        usingBanners ? `from Banners, ${esc(a['data-location'] || 'no location set')}` : `${items.length} slide${items.length === 1 ? '' : 's'}`,
         first?.imageUrl
           ? `<img src="${esc(first.imageUrl)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px"/>
-             <div style="font-size:11.5px;color:#94a3b8;margin-top:6px">Slide 1 of ${items.length} — slides are managed in Appearance ▸ Banners</div>`
+             <div style="font-size:11.5px;color:#94a3b8;margin-top:6px">Slide 1 of ${items.length}. Slides are managed in Appearance &gt; Banners</div>`
           : `<div style="color:#94a3b8;font-size:13px">Slides load from Banners on the storefront.</div>`);
     });
 
@@ -296,7 +296,7 @@ export default function storeBlocks(editor: Editor, opts: StoreBlocksOpts = {}) 
     (el, a) => {
       const cfg = readJson(a['data-config']) || {};
       const limit = Math.max(1, Math.min(12, Number(cfg.limit) || 8));
-      el.innerHTML = shell('Product row', a['data-title'], `collection: ${cfg.collection || 'latest'} · ${limit} max`,
+      el.innerHTML = shell('Product row', a['data-title'], `collection: ${cfg.collection || 'latest'}, ${limit} max`,
         `<div style="color:#94a3b8;font-size:13px">Loading products…</div>`);
       const token = String(Date.now() + Math.random());
       (el as any)._pvToken = token;
@@ -310,7 +310,7 @@ export default function storeBlocks(editor: Editor, opts: StoreBlocksOpts = {}) 
             <div style="font-size:11px;font-weight:600;color:#374151;line-height:1.25;height:28px;overflow:hidden">${esc(p.name)}</div>
             <div style="font-size:11.5px;font-weight:700;color:#0f766e;margin-top:3px">${fmtPrice(p)}</div>
           </div>`).join('');
-        el.innerHTML = shell('Product row', a['data-title'], `collection: ${cfg.collection || 'latest'} · showing ${Math.min(list.length, limit)}`,
+        el.innerHTML = shell('Product row', a['data-title'], `collection: ${cfg.collection || 'latest'}, showing ${Math.min(list.length, limit)}`,
           `<div style="display:grid;grid-template-columns:repeat(${Math.min(6, limit)},1fr);gap:10px">${cards}</div>`);
       });
     });
@@ -360,7 +360,7 @@ export default function storeBlocks(editor: Editor, opts: StoreBlocksOpts = {}) 
         const kids = list.filter((c: any) => pid && String(c.parent ?? c.parent_id ?? c.parentId) === String(pid)).slice(0, limit);
         const use = kids.length ? kids : list.slice(0, limit);
         el.innerHTML = shell('Health concerns', a['data-title'],
-          kids.length ? `showing ${use.length} under ${parent}` : `⚠ no children under "${parent}" — showing sample`,
+          kids.length ? `showing ${use.length} under ${parent}` : `⚠ no children under "${parent}", showing sample`,
           `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${use.map((c: any) =>
             `<div style="background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:8px;text-align:center;font-size:11.5px;color:#374151">${esc(c.name)}</div>`).join('')}</div>`);
       });
@@ -425,8 +425,8 @@ export default function storeBlocks(editor: Editor, opts: StoreBlocksOpts = {}) 
 
   // ── Block palette ──────────────────────────────────────────────────────────
   const bm = editor.BlockManager;
-  const CAT_PRODUCTS = 'Store · Products';
-  const CAT_CONTENT = 'Store · Content';
+  const CAT_PRODUCTS = 'Store products';
+  const CAT_CONTENT = 'Store content';
 
   const productBlock = (id: string, label: string, attrs: Record<string, string>, icon: string) =>
     bm.add(id, {
@@ -437,21 +437,21 @@ export default function storeBlocks(editor: Editor, opts: StoreBlocksOpts = {}) 
     });
 
   const gridIcon = svg('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>');
-  productBlock('store-products-latest', 'Products — Latest', {}, gridIcon);
-  productBlock('store-products-category', 'Products by Category', { 'data-title': 'Shop by category' }, svg('<path d="M4 7h16M4 12h16M4 17h10"/>'));
-  productBlock('store-products-brand', 'Products by Brand', { 'data-title': 'Shop the brand' }, svg('<path d="M12 2l2.9 6.26L21 9.27l-5 4.87L17.18 21 12 17.77 6.82 21 8 14.14l-5-4.87 6.1-1.01z"/>'));
-  productBlock('store-products-attribute', 'Products by Attribute', { 'data-title': 'Shop by potency' }, svg('<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'));
-  productBlock('store-products-tag', 'Best Sellers (tag)', { 'data-tag': 'bestseller', 'data-title': 'Best sellers' }, svg('<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/>'));
-  productBlock('store-products-picked', 'Hand-picked Products', { 'data-slugs': '', 'data-title': 'Featured picks' }, svg('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'));
+  productBlock('store-products-latest', 'Products, latest', {}, gridIcon);
+  productBlock('store-products-category', 'Products by category', { 'data-title': 'Shop by category' }, svg('<path d="M4 7h16M4 12h16M4 17h10"/>'));
+  productBlock('store-products-brand', 'Products by brand', { 'data-title': 'Shop the brand' }, svg('<path d="M12 2l2.9 6.26L21 9.27l-5 4.87L17.18 21 12 17.77 6.82 21 8 14.14l-5-4.87 6.1-1.01z"/>'));
+  productBlock('store-products-attribute', 'Products by attribute', { 'data-title': 'Shop by potency' }, svg('<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'));
+  productBlock('store-products-tag', 'Best sellers (tag)', { 'data-tag': 'bestseller', 'data-title': 'Best sellers' }, svg('<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/>'));
+  productBlock('store-products-picked', 'Hand-picked products', { 'data-slugs': '', 'data-title': 'Featured picks' }, svg('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'));
 
   bm.add('store-category-cards', {
-    label: 'Category Cards',
+    label: 'Category cards',
     category: CAT_PRODUCTS,
     media: svg('<rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="11" width="8" height="9" rx="1"/><rect x="14" y="11" width="7" height="9" rx="1"/>'),
     content: '<div data-store-block="category-grid" data-title="Shop by category" data-limit="8" data-cols="4"></div>',
   });
   bm.add('store-contact-form', {
-    label: 'Contact Form',
+    label: 'Contact form',
     category: CAT_PRODUCTS,
     media: svg('<path d="M4 4h16v12H7l-3 3z"/><path d="M8 9h8M8 12h5"/>'),
     content: '<div data-store-block="contact-form" data-title="Contact us"></div>',
@@ -460,26 +460,26 @@ export default function storeBlocks(editor: Editor, opts: StoreBlocksOpts = {}) 
   const contentBlock = (id: string, label: string, icon: string, content: string) =>
     bm.add(id, { label, category: CAT_CONTENT, media: icon, content });
 
-  contentBlock('store-hero', 'Hero Banner', svg('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 15l3-3 2 2 5-5"/>'),
+  contentBlock('store-hero', 'Hero banner', svg('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 15l3-3 2 2 5-5"/>'),
     `<section class="cb-hero"><div class="cb-hero-inner"><h1 class="cb-hero-title">Big headline</h1><p class="cb-hero-subtitle">Say something inviting about your store or offer</p><a class="cb-btn" href="#">Shop now</a></div></section>`);
-  contentBlock('store-icon-box', 'Icon Box', svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 16 0v1"/>'),
+  contentBlock('store-icon-box', 'Icon box', svg('<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 16 0v1"/>'),
     `<div class="cb-card cb-icon-box"><div class="cb-icon-circle">★</div><h3 class="cb-h3">Why choose us</h3><div class="cb-muted">Describe a benefit, service or guarantee here.</div></div>`);
-  contentBlock('store-image-box', 'Image Box', svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>'),
+  contentBlock('store-image-box', 'Image box', svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>'),
     `<div class="cb-card"><img class="cb-card-img" src="https://via.placeholder.com/640x360.png?text=Image" alt=""/><h3 class="cb-h3">Image box</h3><div class="cb-muted">A picture with supporting copy — swap the image from the asset manager.</div></div>`);
-  contentBlock('store-panel', 'Panel / Card', svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/>'),
+  contentBlock('store-panel', 'Panel / card', svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/>'),
     `<section class="cb-section"><div class="cb-card"><h3 class="cb-h3">Panel heading</h3><div class="cb-prose">Any content can live inside this padded panel — drop more elements in.</div></div></section>`);
-  contentBlock('store-cta', 'CTA Banner', svg('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M8 12h8M13 9l3 3-3 3"/>'),
+  contentBlock('store-cta', 'CTA banner', svg('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M8 12h8M13 9l3 3-3 3"/>'),
     `<section class="cb-cta"><div class="cb-cta-inner"><h2 class="cb-cta-title">Ready to feel better?</h2><p class="cb-cta-sub">Free shipping on orders above ₹500</p><a class="cb-btn cb-btn-light" href="#">Start shopping</a></div></section>`);
-  contentBlock('store-stats', 'Stats / Data Cards', svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+  contentBlock('store-stats', 'Stats / data cards', svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
     `<section class="cb-section"><div class="cb-grid-4">
       <div class="cb-card cb-stat"><div class="cb-stat-value">44k+</div><div class="cb-muted">Products</div></div>
       <div class="cb-card cb-stat"><div class="cb-stat-value">60+</div><div class="cb-muted">Brands</div></div>
       <div class="cb-card cb-stat"><div class="cb-stat-value">15k+</div><div class="cb-muted">Happy customers</div></div>
       <div class="cb-card cb-stat"><div class="cb-stat-value">4.8★</div><div class="cb-muted">Average rating</div></div>
     </div></section>`);
-  contentBlock('store-testimonial', 'Testimonial Card', svg('<path d="M3 21c3-1 4-3 4-5H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v7c0 4-3 6-9 7z"/>'),
+  contentBlock('store-testimonial', 'Testimonial card', svg('<path d="M3 21c3-1 4-3 4-5H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v7c0 4-3 6-9 7z"/>'),
     `<figure class="cb-card cb-testimonial"><div class="cb-stars">★★★★★</div><blockquote class="cb-quote">The remedies arrived quickly and worked wonderfully.</blockquote><figcaption class="cb-tst-who"><span><b>Customer name</b><i>Verified buyer</i></span></figcaption></figure>`);
-  contentBlock('store-section', 'Content Section', svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>'),
+  contentBlock('store-section', 'Content section', svg('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/>'),
     `<section class="cb-section"><h2 class="cb-h2">Section heading</h2><div class="cb-prose"><p>Write anything here, or drop columns, images and product grids inside.</p></div></section>`);
 
   // The .cb-* styles export with the page so static blocks look identical live.

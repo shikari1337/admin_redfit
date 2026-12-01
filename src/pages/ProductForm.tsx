@@ -9,7 +9,7 @@ import ProductComplianceSections, { ProductConfig, SpecSectionValue } from '../c
 import api from '../services/api';
 import {
   FaArrowLeft, FaCopy, FaDownload, FaInfoCircle, FaRupeeSign, FaImages, FaAlignLeft,
-  FaLayerGroup, FaLink, FaHandshake, FaBriefcaseMedical, FaSearch, FaCog, FaMagic, FaFileInvoice, FaBoxes,
+  FaLayerGroup, FaLink, FaHandshake, FaBriefcaseMedical, FaSearch, FaCog, FaPenNib, FaFileInvoice, FaBoxes,
 } from 'react-icons/fa';
 import {
   ProductBasicInfo,
@@ -824,10 +824,10 @@ const ProductForm: React.FC = () => {
       const created: any = await productsAPI.duplicateAsVariant(pid, {});
       const p = created?.id || created?.slug ? created : (created?.data ?? created);
       if (p?.slug || p?.id) {
-        alert('Duplicate created as an inactive draft — you are now editing the copy.');
+        alert('Duplicate created as an inactive draft. You are now editing the copy.');
         navigate(`/products/${p.slug || p.id}/edit`);
       } else {
-        alert('Duplicate failed — the server returned no product.');
+        alert('Duplicate failed: the server returned no product.');
       }
     } catch (error: any) {
       alert(error?.response?.data?.message || 'Failed to duplicate product');
@@ -864,14 +864,14 @@ const ProductForm: React.FC = () => {
       const rows = formData.variations || [];
       const active = rows.filter(v => v.isActive !== false);
       if (!rows.length) {
-        e.variations = 'This is a variable product — generate at least one variant on the Variations tab before saving.';
+        e.variations = 'This is a variable product. Generate at least one variant on the Variations tab before saving.';
       } else if (!active.length) {
         e.variations = 'Every variant is inactive. Activate at least one, or switch the product type to Simple.';
       } else {
         const noPrice = active.filter(v => !(Number(v.price) > 0)).length;
         const badMrp = active.filter(v => Number(v.price) > 0 && v.originalPrice != null
           && Number(v.originalPrice) > 0 && Number(v.originalPrice) < Number(v.price)).length;
-        if (noPrice) e.variations = `${noPrice} active variant${noPrice === 1 ? ' has' : 's have'} no price — fill it in or deactivate ${noPrice === 1 ? 'it' : 'them'}.`;
+        if (noPrice) e.variations = `${noPrice} active variant${noPrice === 1 ? ' has' : 's have'} no price. Fill it in or deactivate ${noPrice === 1 ? 'it' : 'them'}.`;
         else if (badMrp) e.variations = `${badMrp} variant${badMrp === 1 ? ' has' : 's have'} MRP below the selling price.`;
       }
       // PRODUCT-ID: a changed barcode or part number must pass the same check the editor shows.
@@ -1415,22 +1415,22 @@ const ProductForm: React.FC = () => {
                   <FaArrowLeft />
                 </button>
                 <h1 className="text-lg font-bold text-gray-900 truncate">
-                  {formData.name || (isEdit ? 'Edit Product' : 'New Product')}
+                  {formData.name || (isEdit ? 'Edit product' : 'New product')}
                 </h1>
-                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold ${formData.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}`}>
+                <span className={`shrink-0 px-2 py-0.5 rounded-md text-[11px] font-semibold ${formData.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}`}>
                   {formData.isActive ? 'Active' : 'Draft'}
                 </span>
                 {isEdit && slug && (
-                  <span className="hidden xl:block px-2 py-0.5 bg-gray-100 text-gray-500 text-xs rounded-full font-mono truncate max-w-48">{slug}</span>
+                  <span className="hidden xl:block px-2 py-0.5 bg-gray-100 text-gray-500 text-xs rounded-md font-mono truncate max-w-48">{slug}</span>
                 )}
                 {/* CAT-08 (META-15B): how this product stands on the Meta catalog. */}
                 {isEdit && <MetaStatusChip productId={resolvedProductId || id} className="hidden sm:block" />}
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {canAccess('aplus_content') && (
-                  <button type="button" onClick={() => setAiWizardOpen(true)} title="Draft the whole product page with AI — you review before anything is applied"
+                  <button type="button" onClick={() => setAiWizardOpen(true)} title="Draft the whole product page with AI. You review before anything is applied"
                     className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 border border-brand-200 bg-brand-50 text-brand-700 rounded text-sm hover:bg-brand-100 whitespace-nowrap">
-                    <FaMagic className="text-xs" /> AI page
+                    <FaPenNib className="text-xs" /> AI page
                   </button>
                 )}
                 {isEdit && (
@@ -1644,11 +1644,11 @@ const ProductForm: React.FC = () => {
                       </Field>
                     ) : (
                       <div className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-md px-3 py-2">
-                        Brand is set <span className="font-medium text-gray-700">per variation</span> for variable products — choose it in the Variations editor.
+                        Brand is set <span className="font-medium text-gray-700">per variation</span> for variable products. Choose it in the Variations editor.
                       </div>
                     )}
                     <Field label="Manufacturer" htmlFor="pfManufacturer"
-                      help={!availableManufacturers.length ? 'Add manufacturers in Settings → Manufacturers.' : undefined}>
+                      help={!availableManufacturers.length ? 'Add manufacturers in Settings > Manufacturers.' : undefined}>
                       <select id="pfManufacturer" value={formData.manufacturerId} onChange={e => setFormData(p => ({ ...p, manufacturerId: e.target.value }))}
                         className={fieldInputCls}>
                         <option value="">None</option>
@@ -1661,7 +1661,7 @@ const ProductForm: React.FC = () => {
                 {/* Return Policy */}
                 <FieldGroup title="Return policy" description="Which return rules apply to this product.">
                   <Field label="Policy" htmlFor="pfReturnPolicy"
-                    help={!availableReturnPolicies.length ? 'Add policies in Settings → Return Policies.' : 'Leave on Default to use your store-wide policy.'}>
+                    help={!availableReturnPolicies.length ? 'Add policies in Settings > Return Policies.' : 'Leave on Default to use your store-wide policy.'}>
                     <select id="pfReturnPolicy" value={formData.returnPolicyId} onChange={e => setFormData(p => ({ ...p, returnPolicyId: e.target.value }))}
                       className={fieldInputCls}>
                       <option value="">Default (store policy)</option>
@@ -1675,7 +1675,7 @@ const ProductForm: React.FC = () => {
                 {canAccess('faqs') && (
                 <FieldGroup title="FAQ group" description="A reusable set of questions & answers shown on the product page.">
                   <Field label="Group" htmlFor="pfFaqGroup"
-                    help={!availableFaqGroups.length ? 'Create groups in Content → FAQs.' : undefined}>
+                    help={!availableFaqGroups.length ? 'Create groups in Content > FAQs.' : undefined}>
                     <select id="pfFaqGroup" value={formData.faqGroupId} onChange={e => setFormData(p => ({ ...p, faqGroupId: e.target.value }))}
                       className={fieldInputCls}>
                       <option value="">None</option>
@@ -1795,7 +1795,7 @@ const ProductForm: React.FC = () => {
                 />
               )}
               {(canAccess('product_specifications') || canAccess('wash_care')) && (
-                <p className="text-[11px] uppercase tracking-wider text-gray-400 pt-2">Product data used by the page</p>
+                <p className="text-sm text-gray-500 pt-2">Product data used by the page</p>
               )}
               {canAccess('product_specifications') && (<>
               {/* Compliance & Specifications (config-driven by store vertical) */}
@@ -1892,7 +1892,7 @@ const ProductForm: React.FC = () => {
               {formData.productType === 'variation' && canAccess('pharmacy_fields') && (
                 <p className="text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-md px-3 py-2">
                   <span className="font-medium text-gray-700">Axes by form:</span>{' '}
-                  Dilution (CH) — potency + volume · Mother tincture — volume · Biochemic / LATT — potency.
+                  Dilution (CH): potency and volume; Mother tincture: volume; Biochemic or LATT: potency.
                 </p>
               )}
               {formData.productType === 'variation' ? (
@@ -1970,7 +1970,7 @@ const ProductForm: React.FC = () => {
 
               <div className="bg-gray-50 rounded-lg border border-gray-200 p-4">
                 <p className="text-sm text-gray-500">
-                  <span className="font-medium text-gray-700">Bundles</span> are managed under <span className="font-medium">Products → Bundles</span>.
+                  <span className="font-medium text-gray-700">Bundles</span> are managed under <span className="font-medium">Products &gt; Bundles</span>.
                   Bundles linked to this product continue to work automatically.
                 </p>
               </div>
@@ -2043,7 +2043,7 @@ const ProductForm: React.FC = () => {
                     className="shrink-0 data-[state=checked]:bg-green-500"
                   />
                 </div>
-                <p className="text-xs text-gray-500 mb-4">{formData.isActive ? 'Active — customers can see and buy this product.' : 'Draft — hidden from customers until you switch it on.'}</p>
+                <p className="text-xs text-gray-500 mb-4">{formData.isActive ? 'Active: customers can see and buy this product.' : 'Draft: hidden from customers until you switch it on.'}</p>
                 <button type="submit" disabled={saving}
                   className="w-full py-2 bg-brand-600 text-white rounded-md font-medium text-sm hover:bg-brand-700 disabled:opacity-50">
                   {saving ? 'Saving…' : isEdit ? 'Update Product' : 'Create Product'}

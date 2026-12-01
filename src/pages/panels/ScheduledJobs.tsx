@@ -102,7 +102,7 @@ const ScheduledJobs: React.FC = () => {
     <Page>
       <PageHeader
         title="Scheduled jobs"
-        description="Work the system does on its own — the monthly depreciation figure, and the daily sweeps for stock that needs reordering or is about to expire. Nothing here posts to your books or buys stock by itself."
+        description="Work the system does on its own: the monthly depreciation figure, and the daily sweeps for stock that needs reordering or is about to expire. Nothing here posts to your books or buys stock by itself."
         actions={<Btn variant="outline" onClick={load}>Refresh</Btn>}
       />
 
@@ -157,7 +157,7 @@ const ScheduledJobs: React.FC = () => {
                 )}
                 {last && last.status === 'draft' && Number(last.amount_minor) > 0 && (
                   <p className="text-xs text-amber-700">
-                    {inrMinor(last.amount_minor)} is waiting to be posted — open Fixed Assets and run
+                    {inrMinor(last.amount_minor)} is waiting to be posted. Open Fixed Assets and run
                     depreciation for {last.run_key}.
                   </p>
                 )}
@@ -189,7 +189,7 @@ const ScheduledJobs: React.FC = () => {
 
       {openJob && (
         <SectionCard
-          title={`History — ${(jobs ?? []).find((j) => j.key === openJob)?.label ?? openJob}`}
+          title={`History: ${(jobs ?? []).find((j) => j.key === openJob)?.label ?? openJob}`}
           action={<ExportMenu filename={`scheduled-job-${openJob}-runs`} columns={runCols} rows={runs.filter((r) => r.job_key === openJob)} />}
         >
           <TableShell maxHeight="50vh">
@@ -219,12 +219,12 @@ const ScheduledJobs: React.FC = () => {
         </SectionCard>
       )}
 
-      <p className="text-xs text-gray-400">
-        Depreciation is only posted to your books automatically if BOTH “post to the general ledger
-        automatically” (Accounting → Settings) and auto-post depreciation are switched on. Otherwise it
+      <p className="max-w-prose text-xs text-gray-400">
+        Depreciation is only posted to your books automatically if BOTH "post to the general ledger
+        automatically" (Accounting &gt; Settings) and auto-post depreciation are switched on. Otherwise it
         is worked out, saved as a draft, and you are told it is ready. The reorder scan never buys
-        anything — if you want a draft purchase order raised automatically, write a “stock below …”
-        rule under Orders → Automation rules.
+        anything. If you want a draft purchase order raised automatically, write a "stock below …"
+        rule under Orders &gt; Automation rules.
       </p>
     </Page>
   );

@@ -201,7 +201,7 @@ export const IconPickerModal = ({ onSelect, onClose, currentIcon = '' }: IconPic
               className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
                 category === 'all' ? 'bg-brand text-brand-ink' : 'bg-surface-2 text-ink-soft hover:bg-surface-raised'
               }`}
-              title="Loads every family — slower"
+              title="Loads every family (slower)"
             >
               All families
             </button>

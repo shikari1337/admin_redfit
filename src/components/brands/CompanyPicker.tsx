@@ -45,7 +45,7 @@ export function CompanySummary({ company }: { company: CompanyLite }) {
         {[company.legal_name && company.legal_name !== company.display_name ? company.legal_name : null,
           company.entity_type ? ENTITY_TYPE_LABEL[company.entity_type] ?? company.entity_type : null,
           company.cin]
-          .filter(Boolean).join(' · ') || 'No registration details recorded'}
+          .filter(Boolean).join(', ') || 'No registration details recorded'}
       </div>
     </div>
   );
@@ -192,7 +192,7 @@ export default function CompanyPicker({ label, hint, value, valueName, onChange,
                   <button type="button" onClick={createFromQuery} disabled={creating}
                     className="flex w-full items-center gap-2 border-t bg-muted/30 px-3 py-2 text-left text-sm hover:bg-muted/60">
                     {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                    Add “{query.trim()}” as a company
+                    Add "{query.trim()}" as a company
                   </button>
                 )}
               </>

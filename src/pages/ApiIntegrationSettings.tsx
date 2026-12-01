@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Cable, Save, Mail, Facebook, CreditCard, MessageCircle, Bot, Loader2, BarChart3, Copy, Check, CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Cable, Save, Mail, Facebook, CreditCard, MessageCircle, Bot, Loader2, BarChart3, Copy, Check, CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 
 import api, { getApiBase } from '../services/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -286,7 +286,7 @@ const ApiIntegrationSettings: React.FC = () => {
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Settings
         </Button>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">API Integrations</h1>
+        <h1 className="text-2xl font-bold text-foreground sm:text-3xl">API Integrations</h1>
         <p className="text-sm text-muted-foreground mt-2">Keys for payments, the Meta pixel, Google Analytics and AI. Email and WhatsApp have their own pages, linked below.</p>
       </div>
 
@@ -301,7 +301,6 @@ const ApiIntegrationSettings: React.FC = () => {
           <span className="font-medium text-gray-900">Distributor ERP</span>
           <span className="block text-xs text-gray-500">Connect your distributor's ERP, map its fields and see the hourly stock update: Inventory, ERP Sync.</span>
         </span>
-        <ArrowRight className="h-4 w-4 shrink-0 text-gray-400" aria-hidden />
       </Link>
 
       <form onSubmit={handleSubmit} className="space-y-6 pb-12">
@@ -314,7 +313,6 @@ const ApiIntegrationSettings: React.FC = () => {
               <span className="font-medium text-gray-900">Email sender and SMTP</span>
               <span className="block text-xs text-gray-500">Your own mail server (Test and Live), the from address, and a test send: Messaging, Email, Sender.</span>
             </span>
-            <ArrowRight className="h-4 w-4 shrink-0 text-gray-400" aria-hidden />
           </Link>
           <Link to="/messaging/whatsapp?tab=connection" className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 shadow-sm hover:bg-gray-50">
             <MessageCircle className="h-5 w-5 shrink-0 text-green-600" aria-hidden />
@@ -322,7 +320,6 @@ const ApiIntegrationSettings: React.FC = () => {
               <span className="font-medium text-gray-900">WhatsApp connection</span>
               <span className="block text-xs text-gray-500">Gateway number and key, channel order and which templates Meta approved: Messaging, WhatsApp, Connection.</span>
             </span>
-            <ArrowRight className="h-4 w-4 shrink-0 text-gray-400" aria-hidden />
           </Link>
         </div>
 
@@ -506,8 +503,8 @@ const ApiIntegrationSettings: React.FC = () => {
               </div>
             </div>
             <div className="flex items-center gap-6">
-              <span className={`text-xs font-semibold px-2 py-1 rounded-full ${environment === 'live' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>
-                Store is in {environment === 'live' ? 'LIVE' : 'TEST'} mode
+              <span className={`text-xs font-semibold px-2 py-1 rounded-md ${environment === 'live' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>
+                Store is in {environment === 'live' ? 'live' : 'test'} mode
               </span>
               <label className="flex items-center gap-2 cursor-pointer">
                 <Checkbox
@@ -559,9 +556,9 @@ const ApiIntegrationSettings: React.FC = () => {
               {(['live', 'test'] as const).map((mode) => (
                 <div key={mode} className="rounded-lg border p-4 space-y-4 bg-muted/30 mb-4 last:mb-0">
                   <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold uppercase tracking-wide">{mode} keys</p>
+                    <p className="text-sm font-semibold uppercase">{mode} keys</p>
                     {mode === environment && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary">ACTIVE MODE</span>
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary/10 text-primary">Active mode</span>
                     )}
                     {formData.razorpay[mode].keyIdSet && formData.razorpay[mode].keySecretSet ? (
                       <span className="flex items-center gap-1 text-[11px] text-green-700"><CheckCircle2 className="h-3.5 w-3.5" /> Key configured</span>

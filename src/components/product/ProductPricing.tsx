@@ -127,7 +127,7 @@ const ProductPricing: React.FC<ProductPricingProps> = ({
               className={`h-9 text-sm tabular-nums ${errors.price ? 'border-red-400' : ''}`} placeholder="0.00" />
           </Field>
           <Field label="Sale (₹)" htmlFor="pfSalePrice" error={errors.salePrice}
-            help="A temporary lower price. Turn on “Run a sale” below to set its dates."
+            help='A temporary lower price. Turn on "Run a sale" below to set its dates.'
             note={showSale ? pctOff(parseFloat(salePrice), mrpNum) : null}>
             <Input id="pfSalePrice" type="number" step="0.01" value={salePrice} disabled={!showSale}
               onChange={e => onSalePriceChange && onSalePriceChange(e.target.value)}
@@ -222,8 +222,8 @@ const ProductPricing: React.FC<ProductPricingProps> = ({
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-blue-900">
                     {variationPriceSummary && variationPriceSummary.count > 0
-                      ? `This product has ${variationPriceSummary.count} variant${variationPriceSummary.count === 1 ? '' : 's'} — each variant sets its own price.`
-                      : 'This is a variable product — each variant sets its own price.'}
+                      ? `This product has ${variationPriceSummary.count} variant${variationPriceSummary.count === 1 ? '' : 's'}. Each variant sets its own price.`
+                      : 'This is a variable product. Each variant sets its own price.'}
                   </p>
                   {variationPriceSummary && variationPriceSummary.max > 0 && (
                     <p className="text-xs text-blue-700 mt-1">
@@ -231,7 +231,7 @@ const ProductPricing: React.FC<ProductPricingProps> = ({
                       <span className="font-semibold">
                         {variationPriceSummary.min === variationPriceSummary.max
                           ? `₹${variationPriceSummary.min}`
-                          : `₹${variationPriceSummary.min} – ₹${variationPriceSummary.max}`}
+                          : `₹${variationPriceSummary.min} to ₹${variationPriceSummary.max}`}
                       </span>
                     </p>
                   )}
@@ -270,7 +270,7 @@ const ProductPricing: React.FC<ProductPricingProps> = ({
             className={`h-9 text-sm font-mono md:w-80 ${errors.sku ? 'border-red-400' : ''}`}
             placeholder="AUTO-GENERATED" />
           {sku?.startsWith('P-') && (
-            <p className="text-xs text-amber-600 mt-1">Placeholder code — type your real SKU.</p>
+            <p className="text-xs text-amber-600 mt-1">Placeholder code: type your real SKU.</p>
           )}
         </Field>
       </FieldGroup>
@@ -281,7 +281,7 @@ const ProductPricing: React.FC<ProductPricingProps> = ({
       <FieldGroup title="GST" description="The code and rule that decide the tax on every invoice.">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field label="HSN code" htmlFor="hsnCode" error={errors.hsnCode}
-            help={isVariableProduct ? '4–8 digits. A variation with its own HSN overrides this.' : '4–8 digit GST classification code.'}>
+            help={isVariableProduct ? '4 to 8 digits. A variation with its own HSN overrides this.' : '4 to 8 digit GST classification code.'}>
             <Input id="hsnCode" type="text" value={hsnCode}
               onChange={e => onHsnCodeChange && onHsnCodeChange(e.target.value)}
               className={`h-9 text-sm font-mono ${errors.hsnCode ? 'border-red-400' : ''}`} placeholder="e.g. 3004" />
@@ -294,7 +294,7 @@ const ProductPricing: React.FC<ProductPricingProps> = ({
                 <SelectItem value="none">Store default</SelectItem>
                 {taxRules.map(rule => {
                   const key = rule._id || rule.id || rule.name;
-                  return <SelectItem key={key} value={key}>{rule.name}{rule.rate !== undefined ? ` — ${rule.rate}%` : ''}</SelectItem>;
+                  return <SelectItem key={key} value={key}>{rule.name}{rule.rate !== undefined ? ` (${rule.rate}%)` : ''}</SelectItem>;
                 })}
               </SelectContent>
             </Select>
@@ -307,7 +307,7 @@ const ProductPricing: React.FC<ProductPricingProps> = ({
       {has('stock') && showStock && (
         <FieldGroup title="Stock" description="How many units you have ready to sell.">
           <Field label="Stock quantity" htmlFor="stock"
-            help={stockLock.locked ? `🔒 ${stockLock.message}` : 'A change here is recorded in the stock ledger as an adjustment. For batch-tracked stock use Inventory ▸ Batches.'}>
+            help={stockLock.locked ? `🔒 ${stockLock.message}` : 'A change here is recorded in the stock ledger as an adjustment. For batch-tracked stock use Inventory > Batches.'}>
             <Input id="stock" type="number" min="0" step="1" value={stock ?? ''}
               disabled={stockLock.locked} title={stockLock.why}
               onChange={e => { const v = e.target.value; onStockChange(v === '' ? undefined : Math.max(0, parseInt(v) || 0)); }}
@@ -318,7 +318,7 @@ const ProductPricing: React.FC<ProductPricingProps> = ({
 
       {/* ── Dimensions ─────────────────────────────────────────────────────── */}
       {has('size') && (
-      <FieldGroup title="Shipping size & weight" description="Packed size and weight — used to calculate shipping charges.">
+      <FieldGroup title="Shipping size & weight" description="Packed size and weight, used to calculate shipping charges.">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           {[
             { id: 'weight', label: 'Weight (kg)', val: weight, onChange: onWeightChange, err: errors.weight },

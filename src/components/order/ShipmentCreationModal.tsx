@@ -225,7 +225,7 @@ const CourierRateList: React.FC<{
           onFetch();
         }}
         disabled={!canFetch}
-        className="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 font-semibold text-sm shadow-lg hover:shadow-xl transition-all transform hover:scale-[1.02]"
+        className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 font-semibold text-sm shadow-sm transition-colors"
       >
         <FaSync size={14} />
         {fetchLabel}
@@ -1042,11 +1042,11 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
           });
         }}
         disabled={isSubmitDisabled}
-        className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all font-semibold text-sm shadow-lg hover:shadow-xl transform hover:scale-[1.02]"
+        className="flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-semibold text-sm shadow-sm"
         title={validationError || undefined}
       >
         <FaTruck size={14} />
-        {loading ? 'Creating...' : 'Create Shipment'}
+        {loading ? 'Creating...' : 'Create shipment'}
       </button>
     </>
   );
@@ -1113,7 +1113,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="Create Shipment" footer={footer} maxWidth="6xl">
+    <Modal isOpen={isOpen} onClose={handleClose} title="Create shipment" footer={footer} maxWidth="6xl">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Sidebar - Warehouse Selection */}
         <div className="lg:col-span-4">
@@ -1121,10 +1121,10 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
               <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                 <FaBox className="text-blue-600" size={18} />
-                Warehouse Selection
+                Warehouse selection
               </h3>
               <label className="block text-sm font-medium text-gray-700 mb-3">
-                Select Warehouse *
+                Select warehouse *
               </label>
               <select
                 value={selectedWarehouseId}
@@ -1134,7 +1134,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                 }}
                 className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm font-medium bg-white hover:border-gray-400 transition-colors"
               >
-              <option value="">-- Select Warehouse --</option>
+              <option value="">Select a warehouse</option>
               {Array.isArray(warehouses) && warehouses
                 .filter(w => w.isActive !== false)
                 .map((warehouse) => {
@@ -1154,7 +1154,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
             </select>
             
               {selectedWarehouse && (
-                <div className="mt-5 p-4 bg-gradient-to-br from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
+                <div className="mt-5 p-4 bg-blue-50 rounded-lg border border-blue-200">
                   <h4 className="font-semibold text-base text-gray-900 mb-3 flex items-center gap-2">
                     {selectedWarehouse.name}
                     <span className="text-xs font-normal text-gray-500">({selectedWarehouse.code})</span>
@@ -1167,27 +1167,27 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                       </div>
                     )}
                     <div className="mt-3 pt-3 border-t border-blue-200">
-                      <p className="font-semibold mb-2 text-sm">Enabled Providers:</p>
+                      <p className="font-semibold mb-2 text-sm">Enabled providers:</p>
                       <div className="flex flex-wrap gap-2">
                         {hasGrowcordShip && (
-                          <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                          <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-md text-xs font-medium">
                             ✓ Growcord Ship
                           </span>
                         )}
                         {selectedWarehouse.shippingProviders?.shiprocket?.enabled && (
-                          <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                          <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-md text-xs font-medium">
                             ✓ Shiprocket
                           </span>
                         )}
                         {selectedWarehouse.shippingProviders?.delhivery?.enabled && (
-                          <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
+                          <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-md text-xs font-medium">
                             ✓ DELHIVERY
                           </span>
                         )}
                         {!hasGrowcordShip &&
                          !selectedWarehouse.shippingProviders?.shiprocket?.enabled &&
                          !selectedWarehouse.shippingProviders?.delhivery?.enabled && (
-                          <span className="inline-flex items-center gap-1 px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full text-xs font-medium">
+                          <span className="inline-flex items-center gap-1 px-3 py-1 bg-yellow-100 text-yellow-700 rounded-md text-xs font-medium">
                             ⚠️ No providers enabled
                           </span>
                         )}
@@ -1258,7 +1258,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                             {[
                               (item.catalog_sku || item.catalogSku || item.sku)
                                 ? `SKU: ${item.catalog_sku || item.catalogSku || item.sku}` : null,
-                              item.size || (item.attributes && Object.values(item.attributes).filter(Boolean).join(' · ')) || null,
+                              item.size || (item.attributes && Object.values(item.attributes).filter(Boolean).join(', ')) || null,
                               remainingByKey && max < ordered
                                 ? `Remaining: ${max} of ${ordered}`
                                 : `Ordered: ${ordered}`,
@@ -1268,7 +1268,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                         </div>
                         {shippedOut && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-green-100 text-green-700 shrink-0">
-                            FULLY SHIPPED
+                            Fully shipped
                           </span>
                         )}
                         {/* PART-QUANTITY: how many units of this line ship in THIS parcel */}
@@ -1282,7 +1282,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                               onClick={() => setLineQty(index, qtyFor(index) - 1)}
                               disabled={qtyFor(index) <= 1}
                               className="w-7 h-7 rounded-md border border-gray-300 text-gray-700 font-bold disabled:opacity-40 hover:bg-gray-100"
-                            >−</button>
+                            >-</button>
                             <span className={`text-sm font-semibold w-14 text-center ${qtyFor(index) < max ? 'text-blue-700' : 'text-gray-900'}`}>
                               {qtyFor(index)} / {max}
                             </span>
@@ -1302,7 +1302,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                     Selected: {selectedItemIndices.length} of {orderItems.length} items
                     {(isPartQuantity || (selectedItemIndices.length > 0 && selectedItemIndices.length < orderItems.length)) && (
                       <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded bg-blue-100 text-blue-700 font-semibold">
-                        PART SHIPMENT — remaining units stay open for another parcel
+                        Part shipment: remaining units stay open for another parcel
                       </span>
                     )}
                   </p>
@@ -1313,7 +1313,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
               <div className="border-2 border-gray-200 rounded-xl p-5 bg-white shadow-sm hover:shadow-md transition-shadow">
                 <label className="block text-base font-semibold text-gray-900 mb-4 flex items-center gap-2">
                   <FaBox className="text-blue-600" size={16} />
-                  Package Details *
+                  Package details *
                 </label>
                 
                 {packageBoxes.length > 0 && (
@@ -1340,7 +1340,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                       }}
                       className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm font-medium bg-white hover:border-gray-400 transition-colors"
                     >
-                      <option value="">-- Custom Dimensions --</option>
+                      <option value="">Custom dimensions</option>
                       {packageBoxes.map(box => {
                         const d = boxDims(box);
                         return (
@@ -1368,7 +1368,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                       className="w-full px-4 py-3 text-sm border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white hover:border-gray-400 transition-colors"
                     />
                     <p className="text-[11px] text-gray-500 mt-1">
-                      Auto-calculated from the selected items' product weights + the box's dead weight — adjust if the actual parcel differs.
+                      Auto-calculated from the selected items' product weights + the box's dead weight. Adjust if the actual parcel differs.
                     </p>
                   </div>
                   <div>
@@ -1496,7 +1496,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                       parseFloat(length) <= 0 || parseFloat(breadth) <= 0 || parseFloat(height) <= 0 ||
                       loadingRates || loadingDelhiveryRate || loadingGsRates
                     }
-                    className="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 font-semibold text-sm shadow-lg hover:shadow-xl transition-all transform hover:scale-[1.02]"
+                    className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 font-semibold text-sm shadow-sm transition-colors"
                     title={
                       !weight || parseFloat(weight) <= 0 || 
                       !length || !breadth || !height || 
@@ -1508,12 +1508,12 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                     {(loadingRates || loadingDelhiveryRate || loadingGsRates) ? (
                       <>
                         <FaSpinner className="animate-spin" size={16} />
-                        <span>Fetching Rates...</span>
+                        <span>Fetching rates...</span>
                       </>
                     ) : (
                       <>
                         <FaSync size={16} />
-                        <span>Get Courier Rates & Partners</span>
+                        <span>Get courier rates and partners</span>
                       </>
                     )}
                   </button>
@@ -1552,7 +1552,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                   <div className="flex items-center gap-2 mb-1">
                     <FaGlobe className="text-amber-700" size={16} />
                     <h4 className="text-base font-semibold text-gray-900">
-                      Customs declaration — export to {destCountry}
+                      Customs declaration: export to {destCountry}
                     </h4>
                   </div>
                   <p className="text-xs text-gray-600 mb-4">
@@ -1568,8 +1568,8 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                         onChange={(e) => { setCsbType(e.target.value as 'IV' | 'V'); setCustomsSaved(false); }}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
                       >
-                        <option value="V">CSB-V — commercial</option>
-                        <option value="IV">CSB-IV — gift / sample</option>
+                        <option value="V">CSB-V: commercial</option>
+                        <option value="IV">CSB-IV: gift or sample</option>
                       </select>
                     </div>
                     <div>
@@ -1579,8 +1579,8 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                         onChange={(e) => { setIncoterm(e.target.value as 'DAP' | 'DDP'); setCustomsSaved(false); }}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
                       >
-                        <option value="DAP">DAP — buyer pays duty</option>
-                        <option value="DDP">DDP — we pay duty</option>
+                        <option value="DAP">DAP: buyer pays duty</option>
+                        <option value="DDP">DDP: we pay duty</option>
                       </select>
                     </div>
                     <div>
@@ -1651,7 +1651,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                     <div className="flex items-start gap-2 mb-4 p-3 rounded-lg bg-red-50 border border-red-200">
                       <FaExclamationTriangle className="text-red-600 mt-0.5" size={14} />
                       <p className="text-xs text-red-800">
-                        This parcel contains a <strong>mother tincture</strong> — an ethanol solution
+                        This parcel contains a <strong>mother tincture</strong>, an ethanol solution
                         (UN1170, Class 3 flammable liquid). It may travel only by <strong>surface</strong>
                         {' '}under the limited-quantity exemption; an air lane will be refused at booking.
                       </p>
@@ -1659,11 +1659,11 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                   )}
 
                   <div className="text-[11px] text-gray-600 mb-4">
-                    <div>IEC: <strong>{exportIdentity.iec || '— not set'}</strong></div>
-                    <div>AD code: <strong>{exportIdentity.adCode || '— not set'}</strong></div>
-                    <div>LUT: <strong>{exportIdentity.lutNumber || '— not set'}</strong></div>
+                    <div>IEC: <strong>{exportIdentity.iec || 'Not set'}</strong></div>
+                    <div>AD code: <strong>{exportIdentity.adCode || 'Not set'}</strong></div>
+                    <div>LUT: <strong>{exportIdentity.lutNumber || 'Not set'}</strong></div>
                     <div className="mt-1 text-gray-500">
-                      From Settings ▸ GST engine &amp; exports (4.5). CSB-V needs both IEC and AD code.
+                      From Settings &gt; GST engine &amp; exports. CSB-V needs both IEC and AD code.
                     </div>
                   </div>
 
@@ -1682,7 +1682,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
 
               <label className="block text-base font-semibold text-gray-900 mb-4 flex items-center gap-2">
                 <FaTruck className="text-blue-600" size={16} />
-                Select Shipping Method *
+                Select shipping method *
               </label>
 
               {/* Growcord Ship: the one aggregator, so it leads the list when the store has it on. */}
@@ -1782,7 +1782,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                     className="h-4 w-4 text-blue-600"
                   />
                   <div className="flex-1">
-                    <h4 className="font-semibold text-gray-900">Manual Shipping</h4>
+                    <h4 className="font-semibold text-gray-900">Manual shipping</h4>
                     <p className="text-sm text-gray-500">Enter AWB/Tracking ID manually</p>
                   </div>
                 </div>
@@ -1803,7 +1803,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-gray-700 mb-1">
-                        Carrier Name *
+                        Carrier name *
                       </label>
                       <input
                         type="text"
@@ -1886,10 +1886,10 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                             fetchDelhiveryRates();
                           }}
                           disabled={!weight || parseFloat(weight) <= 0}
-                          className="w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 font-semibold text-sm shadow-lg hover:shadow-xl transition-all transform hover:scale-[1.02]"
+                          className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 font-semibold text-sm shadow-sm transition-colors"
                         >
                           <FaSync size={14} />
-                          Get DELHIVERY Rates
+                          Get DELHIVERY rates
                         </button>
                       )}
                       {loadingDelhiveryRate ? (
@@ -1947,7 +1947,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                           ))}
                         </div>
                       ) : (
-                        <p className="text-sm text-red-600">Not Serviceable</p>
+                        <p className="text-sm text-red-600">Not serviceable</p>
                       )}
                     </div>
                   )}

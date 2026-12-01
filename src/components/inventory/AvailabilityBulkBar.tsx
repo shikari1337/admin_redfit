@@ -76,8 +76,8 @@ const AvailabilityBulkBar: React.FC<{ onImported?: () => void }> = ({ onImported
         <p className="text-gray-600">
           Two facts per SKU. <strong>B2B Only</strong> = only wholesale accounts can see and buy it (bulk
           packs a retail shopper must not get, in India or abroad). <strong>Blocked / Allowed Countries</strong> =
-          where it may be sold — not every country admits every homeopathic medicine. Type <code>*</code> in
-          Blocked to stop a SKU leaving India. The <em>Product …</em> columns set the same for a whole
+          where it may be sold; not every country admits every homeopathic medicine. Type <code>*</code> in
+          Blocked to stop a SKU leaving India. The <span className="font-medium">Product …</span> columns set the same for a whole
           product. Blank cells leave things unchanged; <code>none</code> clears a list.
         </p>
         <div className="flex flex-wrap items-end gap-3">
@@ -98,7 +98,7 @@ const AvailabilityBulkBar: React.FC<{ onImported?: () => void }> = ({ onImported
         </div>
         <p className="text-xs text-gray-500">
           Export first: every active SKU arrives with its Variation ID and what is currently set. A restricted
-          SKU disappears from listings and the product page for that shopper, and checkout refuses it — so a
+          SKU disappears from listings and the product page for that shopper, and checkout refuses it, so a
           retail customer never sees a B2B-only pack, and a country that does not allow a medicine never gets it.
         </p>
         {error && <p className="rounded-md bg-red-50 px-3 py-2 text-red-700">{error}</p>}

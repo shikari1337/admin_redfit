@@ -111,7 +111,7 @@ const WhatsAppConnection: React.FC<{ canWrite: boolean; canWriteTemplates: boole
       <div className="space-y-4">
         {failure?.gap ? (
           <GapNotice what="The WhatsApp connection route (GET /comms/whatsapp/config) is not on this server yet.">
-            A number is connected in <a className="underline" href={platformUrl}>Growcord’s WhatsApp Platform</a>.
+            A number is connected in <a className="underline" href={platformUrl}>Growcord's WhatsApp Platform</a>.
           </GapNotice>
         ) : failure ? (
           <ErrorNotice message={failure.message} onRetry={load} />
@@ -120,7 +120,7 @@ const WhatsAppConnection: React.FC<{ canWrite: boolean; canWriteTemplates: boole
         ) : (
           <>
             <AccountBanner own={own}>
-              <p>Sent through Growcord’s WhatsApp Platform{own ? ', from your own number connected in the Platform.' : ', from Growcord’s shared number. Customers see your store’s name in the message.'}</p>
+              <p>Sent through Growcord's WhatsApp Platform{own ? ', from your own number connected in the Platform.' : ", from Growcord's shared number. Customers see your store's name in the message."}</p>
             </AccountBanner>
             <div className="rounded-lg border border-line bg-surface p-4">
               <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -135,8 +135,8 @@ const WhatsAppConnection: React.FC<{ canWrite: boolean; canWriteTemplates: boole
               </label>
               {cfg.note && <p className="mb-2 text-xs text-ink-soft">{cfg.note}</p>}
               <dl className="grid grid-cols-[minmax(0,8rem)_1fr] gap-x-3 gap-y-1.5 text-sm">
-                <dt className="text-ink-soft">Sent through</dt><dd className="text-ink">{cfg.via === 'growcord_platform' || !cfg.via ? 'Growcord’s WhatsApp Platform' : cfg.via.replace(/_/g, ' ')}</dd>
-                <dt className="text-ink-soft">Number</dt><dd className="text-ink"><span className="font-mono text-xs">{cfg.phone_number || '—'}</span> <span className="text-xs text-ink-soft">({own ? 'your own number' : 'Growcord’s number'})</span></dd>
+                <dt className="text-ink-soft">Sent through</dt><dd className="text-ink">{cfg.via === 'growcord_platform' || !cfg.via ? "Growcord's WhatsApp Platform" : cfg.via.replace(/_/g, ' ')}</dd>
+                <dt className="text-ink-soft">Number</dt><dd className="text-ink"><span className="font-mono text-xs">{cfg.phone_number || '—'}</span> <span className="text-xs text-ink-soft">({own ? 'your own number' : "Growcord's number"})</span></dd>
                 <dt className="text-ink-soft">Display name</dt><dd className="text-ink">{cfg.display_name || '—'}</dd>
                 <dt className="text-ink-soft">Quality</dt><dd className="text-ink">{cfg.quality ? <Chip tone={toneForStatus(cfg.quality)}>{cfg.quality}</Chip> : '—'}</dd>
                 <dt className="text-ink-soft">Platform account</dt><dd className="font-mono text-xs text-ink">{cfg.platform_account || '—'}</dd>

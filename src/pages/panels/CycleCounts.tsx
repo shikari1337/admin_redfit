@@ -53,7 +53,7 @@ const CycleCounts: React.FC = () => {
     if (!selBins.length) { setError('Select at least one bin.'); return; }
     try {
       const res = await api.post('/wms/counts', { binIds: selBins, reference: reference.trim() || null, blind });
-      flash('Count created — bins are now frozen for movements');
+      flash('Count created. Bins are now frozen for movements');
       setCreating(false); setSelBins([]); setReference(''); setBlind(false);
       load(); if (res.data?.id) open(res.data.id);
     } catch (e) { fail(e); }
@@ -80,8 +80,8 @@ const CycleCounts: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="Cycle Counts"
-        description="Bins under a count are frozen for picks and putaway until the count posts or is cancelled. Blind counts hide the expected quantity until review. Posting is the variance approval — corrections are written to the stock ledger."
+        title="Cycle counts"
+        description="Bins under a count are frozen for picks and putaway until the count posts or is cancelled. Blind counts hide the expected quantity until review. Posting is the variance approval: corrections are written to the stock ledger."
         actions={<Btn onClick={() => setCreating((v) => !v)}>{creating ? 'Close' : '+ New count'}</Btn>}
       />
       <InventoryLockBanner />
@@ -108,7 +108,7 @@ const CycleCounts: React.FC = () => {
                 {b.code}{b.status !== 'active' ? ` (${b.status})` : ''}
               </label>
             ))}
-            {bins.length === 0 && <span className="text-gray-500">No bins — build the warehouse layout first.</span>}
+            {bins.length === 0 && <span className="text-gray-500">No bins. Build the warehouse layout first.</span>}
           </div>
           <Btn onClick={create}>Create count</Btn>
         </div>
@@ -126,7 +126,7 @@ const CycleCounts: React.FC = () => {
               )}
               {rows.map((r: any) => (
                 <Tr key={r.id} className="cursor-pointer" onClick={() => open(r.id)}>
-                  <Td className="font-mono text-xs">{r.reference ?? r.id.slice(0, 8)}{r.blind ? ' 🙈' : ''}</Td>
+                  <Td className="font-mono text-xs">{r.reference ?? r.id.slice(0, 8)}{r.blind ? ' (blind)' : ''}</Td>
                   <Td><StatusChip status={r.status} /></Td>
                   <Td num>{r.counted_count}/{r.item_count}</Td>
                   <Td muted className="text-xs">{localeDateTime(r.created_at)}</Td>
@@ -148,10 +148,10 @@ const CycleCounts: React.FC = () => {
                   <Btn size="sm" onClick={() => act(`/wms/counts/${detail.id}/review`, 'Submitted for review')}>Submit for review</Btn>
                 )}
                 {detail.status === 'review' && (
-                  <Btn variant="success" size="sm" disabled={stockLock.locked} title={stockLock.why} onClick={() => act(`/wms/counts/${detail.id}/post`, 'Variances posted — bins released')}>Approve &amp; post</Btn>
+                  <Btn variant="success" size="sm" disabled={stockLock.locked} title={stockLock.why} onClick={() => act(`/wms/counts/${detail.id}/post`, 'Variances posted, bins released')}>Approve &amp; post</Btn>
                 )}
                 {(detail.status === 'counting' || detail.status === 'review') && (
-                  <Btn variant="outline" size="sm" onClick={() => act(`/wms/counts/${detail.id}/cancel`, 'Cancelled — bins released')}>Cancel</Btn>
+                  <Btn variant="outline" size="sm" onClick={() => act(`/wms/counts/${detail.id}/cancel`, 'Cancelled, bins released')}>Cancel</Btn>
                 )}
               </span>
             </div>
@@ -166,7 +166,7 @@ const CycleCounts: React.FC = () => {
                     <Td className="font-mono">{i.bin_code}</Td>
                     <Td className="font-mono">{i.sku}</Td>
                     <Td>{i.batch_number ?? '—'}</Td>
-                    <Td num>{i.expected_qty ?? '🙈'}</Td>
+                    <Td num>{i.expected_qty ?? 'hidden'}</Td>
                     <Td num>
                       {detail.status === 'counting' ? (
                         <input type="number" min={0}

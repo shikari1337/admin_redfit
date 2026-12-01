@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Hammer, Loader2, Plus, AlertTriangle, CheckCircle2, X, ArrowLeft, Lock, Unlock,
+  Hammer, Loader2, Plus, AlertTriangle, CheckCircle2, X, Lock, Unlock,
   ClipboardList, PlayCircle, CalendarClock, Package, Layers,
 } from 'lucide-react';
 import { api } from '../../services/api';
@@ -68,7 +68,7 @@ const statusTone = (s: string): 'green' | 'blue' | 'amber' | 'neutral' | 'red' =
         : s === 'cancelled' ? 'red' : 'neutral';
 
 const statusWords: Record<string, string> = {
-  draft: 'Draft', queued: 'Queued', released: 'Released — parts set aside',
+  draft: 'Draft', queued: 'Queued', released: 'Released, parts set aside',
   in_progress: 'In progress', completed: 'Built', cancelled: 'Cancelled',
 };
 
@@ -149,7 +149,7 @@ const WorkOrders: React.FC = () => {
         dueDate: dueDate || null, priority: Number(priority) || 3,
         autobuildSubassemblies: autobuild, notes: notes.trim() || null, queue: andQueue,
       }));
-      setOk(`${w.wo_ref} planned — ${w.output_qty_planned}× ${w.finished_name ?? 'finished units'}${andQueue ? ', on the queue.' : ' (draft).'}`);
+      setOk(`${w.wo_ref} planned: ${w.output_qty_planned}× ${w.finished_name ?? 'finished units'}${andQueue ? ', on the queue.' : ' (draft).'}`);
       resetCreate(); await refresh();
     } catch (e: any) { setMsg(e?.response?.data?.message ?? e.message); }
     finally { setBusy(false); }
@@ -167,15 +167,15 @@ const WorkOrders: React.FC = () => {
   };
 
   const release = (w: WorkOrder) => act(w.id, 'release', {}, (r) =>
-    `${w.wo_ref} released to the floor — ${r?.reserved_units ?? 0} part(s) set aside across ${(r?.reserved ?? []).length} SKU(s). Nobody can sell them now.`);
+    `${w.wo_ref} released to the floor: ${r?.reserved_units ?? 0} part(s) set aside across ${(r?.reserved ?? []).length} SKU(s). Nobody can sell them now.`);
   const start = (w: WorkOrder) => act(w.id, 'start', {}, () => `${w.wo_ref} is now in progress.`);
   const complete = (w: WorkOrder) => act(w.id, 'complete', {}, (r) =>
-    `${w.wo_ref} built — ${r?.assembly?.output_qty_produced ?? ''} finished units on the shelf (${r?.assembly?.assembly_number ?? 'done'}). The set-aside parts were used up.`);
+    `${w.wo_ref} built: ${r?.assembly?.output_qty_produced ?? ''} finished units on the shelf (${r?.assembly?.assembly_number ?? 'done'}). The set-aside parts were used up.`);
   const cancel = (w: WorkOrder) => {
     const reason = window.prompt(`Cancel ${w.wo_ref}? Any parts it is holding go straight back on sale. Reason (optional):`);
     if (reason === null) return;
     return act(w.id, 'cancel', { reason }, (r) =>
-      `${w.wo_ref} cancelled — ${r?.freed_units ?? 0} part(s) back on sale. No stock was moved.`);
+      `${w.wo_ref} cancelled: ${r?.freed_units ?? 0} part(s) back on sale. No stock was moved.`);
   };
   const queue = (w: WorkOrder) => act(w.id, 'queue', {}, () => `${w.wo_ref} is on the queue.`);
 
@@ -225,7 +225,7 @@ const WorkOrders: React.FC = () => {
       <PageHeader
         title="Work Orders"
         icon={Hammer}
-        description="Plan the builds before you make them. Write the job down (“make 50 Immunity Combos by Friday”), release it to the floor — that sets the parts aside so nobody sells them while the job waits — then mark it built when it's done. Cancel a job and the parts go straight back on sale."
+        description="Plan the builds before you make them. Write the job down ('make 50 Immunity Combos by Friday'), release it to the floor (that sets the parts aside so nobody sells them while the job waits), then mark it built when it's done. Cancel a job and the parts go straight back on sale."
       />
 
       {msg && <div className="flex items-start gap-2 whitespace-pre-line rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{msg}</div>}
@@ -233,7 +233,7 @@ const WorkOrders: React.FC = () => {
 
       {board && (
         <StatGrid cols={4}>
-          <StatCard label="Jobs open" value={board.totals.open} sub={`${board.totals.queued} waiting · ${board.totals.in_progress} on the bench`} icon={ClipboardList} />
+          <StatCard label="Jobs open" value={board.totals.open} sub={`${board.totals.queued} waiting, ${board.totals.in_progress} on the bench`} icon={ClipboardList} />
           <StatCard label="Released to the floor" value={board.totals.released} sub="parts set aside" tone="warn" icon={Lock} />
           <StatCard label="Parts set aside" value={board.totals.held_units} sub={`${board.totals.held_skus} SKU(s) held out of stock`} tone="info" icon={Package} />
           <StatCard label="Past their due date" value={board.totals.overdue} tone={board.totals.overdue > 0 ? 'bad' : 'default'} icon={CalendarClock} />
@@ -282,7 +282,7 @@ const WorkOrders: React.FC = () => {
             <EmptyState
               icon={Layers}
               title="No recipes yet"
-              description="A work order builds a recipe. Create one first in Kits & Assembly (“this Combo is made of 2× A + 1× B”), then come back and plan a job."
+              description="A work order builds a recipe. Create one first in Kits & Assembly ('this Combo is made of 2× A + 1× B'), then come back and plan a job."
             />
           ) : (
             <>
@@ -295,7 +295,7 @@ const WorkOrders: React.FC = () => {
                   >
                     <option value="">Choose a recipe…</option>
                     {recipes.map((r) => (
-                      <option key={r.id} value={r.id}>{r.name}{r.finished_sku ? ` · ${r.finished_sku}` : ''}</option>
+                      <option key={r.id} value={r.id}>{r.name}{r.finished_sku ? `, ${r.finished_sku}` : ''}</option>
                     ))}
                   </SelectInput>
                 </Field>
@@ -319,7 +319,7 @@ const WorkOrders: React.FC = () => {
 
               {chosenRecipe && (
                 <p className="mt-2 text-xs text-gray-500">
-                  One build makes {chosenRecipe.output_qty} finished unit(s) → this job makes{' '}
+                  One build makes {chosenRecipe.output_qty} finished unit(s), so this job makes{' '}
                   <b>{chosenRecipe.output_qty * Math.max(1, Number(qty) || 1)}</b>.
                 </p>
               )}
@@ -338,7 +338,7 @@ const WorkOrders: React.FC = () => {
                     Releasing this job would set aside:
                   </div>
                   {preview.holds.length === 0 ? (
-                    <p className="mt-1 text-sm text-gray-600">Nothing — check the recipe.</p>
+                    <p className="mt-1 text-sm text-gray-600">Nothing. Check the recipe.</p>
                   ) : (
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {preview.holds.map((h) => (
@@ -356,7 +356,7 @@ const WorkOrders: React.FC = () => {
                   {preview.shortage_message && (
                     <div className="mt-2 whitespace-pre-line rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                       {preview.shortage_message}
-                      <div className="mt-1 text-xs text-red-600">You can still write the job down — you just can't release it until the parts are in.</div>
+                      <div className="mt-1 text-xs text-red-600">You can still write the job down; you just can't release it until the parts are in.</div>
                     </div>
                   )}
                 </div>
@@ -376,7 +376,7 @@ const WorkOrders: React.FC = () => {
       {/* ── ONE JOB ── */}
       {detail && !creating && (
         <>
-          <Btn variant="ghost" onClick={() => { setDetail(null); setReleasePlan(null); }}><ArrowLeft className="h-4 w-4" />Back</Btn>
+          <Btn variant="ghost" onClick={() => { setDetail(null); setReleasePlan(null); }}>Back</Btn>
           <StatGrid cols={4}>
             <StatCard label="Job" value={<span className="text-base">{detail.wo_ref}</span>} sub={detail.bom_name ?? undefined} icon={Hammer} />
             <StatCard label="Making" value={`${detail.output_qty_planned}×`} sub={detail.finished_name ?? detail.finished_sku ?? undefined} icon={Package} />
@@ -392,12 +392,12 @@ const WorkOrders: React.FC = () => {
               <Actions w={detail} compact />
             </div>
             <p className="text-sm text-gray-600">
-              {detail.status === 'draft' && 'This is still a draft — nothing is set aside. Put it on the queue when it is agreed, or release it straight to the floor.'}
-              {detail.status === 'queued' && 'Waiting for the floor. Nothing is set aside yet — release it when you want the parts protected.'}
+              {detail.status === 'draft' && 'This is still a draft, so nothing is set aside. Put it on the queue when it is agreed, or release it straight to the floor.'}
+              {detail.status === 'queued' && 'Waiting for the floor. Nothing is set aside yet. Release it when you want the parts protected.'}
               {detail.status === 'released' && 'On the floor. The parts below are set aside: they will not be sold, shown as available, or published to any marketplace until this job is built or cancelled.'}
               {detail.status === 'in_progress' && 'Somebody is building this right now. The parts below are still set aside.'}
               {detail.status === 'completed' && `Built. The set-aside parts were used up and the finished goods are on the shelf${detail.assembly_number ? ` (build ${detail.assembly_number})` : ''}.`}
-              {detail.status === 'cancelled' && `Cancelled${detail.cancel_reason ? ` — ${detail.cancel_reason}` : ''}. Every part it was holding went back on sale and no stock moved.`}
+              {detail.status === 'cancelled' && `Cancelled${detail.cancel_reason ? ` (${detail.cancel_reason})` : ''}. Every part it was holding went back on sale and no stock moved.`}
             </p>
             {detail.notes && <p className="mt-2 rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-700">Note for the floor: {detail.notes}</p>}
           </SectionCard>
@@ -413,7 +413,7 @@ const WorkOrders: React.FC = () => {
                   <THead><Th>Part</Th><Th>Set aside</Th><Th>Available now</Th><Th>Status</Th></THead>
                   <TBody>
                     {releasePlan.holds.length === 0
-                      ? <EmptyRow colSpan={4}>Nothing to set aside — check the recipe.</EmptyRow>
+                      ? <EmptyRow colSpan={4}>Nothing to set aside. Check the recipe.</EmptyRow>
                       : releasePlan.holds.map((h) => (
                         <Tr key={h.variation_id}>
                           <Td><span className="font-medium">{h.product_name ?? h.label}</span> <span className="font-mono text-xs text-gray-500">{h.sku}</span>
@@ -448,7 +448,7 @@ const WorkOrders: React.FC = () => {
                         <Td><span className="font-medium">{r.product_name ?? '—'}</span> <span className="font-mono text-xs text-gray-500">{r.sku}</span></Td>
                         <Td className="font-medium">{r.qty}</Td>
                         <Td>{r.freed_at === null
-                          ? <Chip tone="amber">Held — not sellable</Chip>
+                          ? <Chip tone="amber">Held, not sellable</Chip>
                           : <Chip tone="neutral">{r.freed_reason === 'completed' ? 'Used by the build' : 'Given back'}</Chip>}</Td>
                       </Tr>
                     ))}

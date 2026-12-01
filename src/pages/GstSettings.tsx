@@ -183,7 +183,7 @@ const GstSettings: React.FC = () => {
         <Button variant="ghost" size="sm" onClick={() => navigate('/settings')} className="mb-3 text-muted-foreground">
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Settings
         </Button>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">GST Display</h1>
+        <h1 className="text-2xl font-bold text-foreground sm:text-3xl">GST Display</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Whether you charge GST, the rate for products without a tax rule, how prices show, and your GSTIN.
           Rates per product are set in <Link to="/settings/tax-rules" className="font-medium text-primary underline underline-offset-2">Tax Rules</Link>.

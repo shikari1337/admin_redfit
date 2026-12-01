@@ -50,7 +50,7 @@ class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError && this.state.reloading) {
       return (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', fontFamily: 'var(--font, system-ui)', backgroundColor: 'var(--bg)', color: 'var(--ink-soft)' }}>
-          <p style={{ fontSize: '14px' }}>A new version of the admin was just published — reloading…</p>
+          <p style={{ fontSize: '14px' }}>A new version of the admin was just published. Reloading…</p>
         </div>
       );
     }
@@ -80,7 +80,7 @@ class ErrorBoundary extends Component<Props, State> {
               color: 'var(--d-500)',
               marginBottom: '16px'
             }}>
-              ⚠️ Application Error
+              Application error
             </h1>
             <p style={{
               color: 'var(--n-500)',

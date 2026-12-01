@@ -59,7 +59,7 @@ const counterTone = (len: number, ideal: number) =>
 const Field: React.FC<{ label: string; hint?: string; children: React.ReactNode; right?: React.ReactNode }> = ({ label, hint, children, right }) => (
   <div className="mb-3.5">
     <div className="flex items-baseline justify-between mb-1">
-      <label className="text-[11px] font-semibold text-slate-600 uppercase tracking-wide">{label}</label>
+      <label className="text-[11px] font-semibold text-slate-600">{label}</label>
       {right}
     </div>
     {children}
@@ -155,7 +155,7 @@ const PageSeoPanel: React.FC<Props> = ({ basics, seo, storeName = 'Store', store
         </label>
         {!basics.isActive && (
           <p className="mt-1.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
-            Unpublished — visitors get a 404 until you tick this.
+            Unpublished. Visitors get a 404 until you tick this.
           </p>
         )}
       </Section>
@@ -164,7 +164,7 @@ const PageSeoPanel: React.FC<Props> = ({ basics, seo, storeName = 'Store', store
       <Section title="Search engine listing" icon={<Search size={13} />} defaultOpen>
         {/* Exactly what lib/seo.ts buildPageMetadata will emit — same rules. */}
         <div className="mb-4 rounded-md border border-slate-200 bg-slate-50 p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-2">Google preview</p>
+          <p className="text-[10px] font-bold text-slate-400 mb-2">Google preview</p>
           <p className="text-[12px] text-emerald-800 truncate">{previewUrl}</p>
           <p className="text-[15px] text-blue-800 leading-snug line-clamp-2 hover:underline cursor-default">
             {displayTitle.length > 65 ? `${displayTitle.slice(0, 65)}…` : displayTitle}
@@ -181,7 +181,7 @@ const PageSeoPanel: React.FC<Props> = ({ basics, seo, storeName = 'Store', store
 
         <Field label="Meta title"
           right={<span className={`text-[10.5px] tabular-nums ${counterTone(titleLen, TITLE_IDEAL)}`}>{titleLen}/{TITLE_IDEAL}</span>}
-          hint={seo.title ? 'Used exactly as typed — the store name is not appended.' : `Blank = "${basics.title || 'Page title'} | ${storeName}"`}>
+          hint={seo.title ? 'Used exactly as typed. The store name is not appended.' : `Blank = "${basics.title || 'Page title'} | ${storeName}"`}>
           <input className={inputCls} value={seo.title || ''}
             onChange={(e) => setSeo({ title: e.target.value })}
             placeholder={`${basics.title || 'Page title'} | ${storeName}`} />
@@ -263,7 +263,7 @@ const PageSeoPanel: React.FC<Props> = ({ basics, seo, storeName = 'Store', store
       {/* ── Structured data ──────────────────────────────────────────────── */}
       <Section title="Structured data (JSON-LD)" icon={<Code2 size={13} />}>
         <Field label="Schema"
-          hint="Optional schema.org markup for rich results — e.g. FAQPage, LocalBusiness, BreadcrumbList. Paste one object or an array.">
+          hint="Optional schema.org markup for rich results, e.g. FAQPage, LocalBusiness, BreadcrumbList. Paste one object or an array.">
           <textarea
             className={`${inputCls} font-mono text-[11.5px] resize-y ${schemaError ? 'border-red-400 focus:ring-red-500/30' : ''}`}
             rows={8} value={schemaText} onChange={(e) => applySchema(e.target.value)}
@@ -271,11 +271,11 @@ const PageSeoPanel: React.FC<Props> = ({ basics, seo, storeName = 'Store', store
         </Field>
         {schemaError ? (
           <p className="flex items-start gap-1.5 text-[11px] text-red-600">
-            <AlertTriangle size={12} className="mt-px shrink-0" /> {schemaError} — not saved until the JSON is valid.
+            <AlertTriangle size={12} className="mt-px shrink-0" /> {schemaError}. Not saved until the JSON is valid.
           </p>
         ) : schemaText.trim() ? (
           <p className="flex items-center gap-1.5 text-[11px] text-emerald-600">
-            <Check size={12} /> Valid JSON — will render on the page.
+            <Check size={12} /> Valid JSON, will render on the page.
           </p>
         ) : null}
       </Section>

@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Link } from 'react-router-dom';
-import { Wand2, Save, Trash2, Upload, Download } from 'lucide-react';
+import { Link2, Save, Trash2, Upload, Download } from 'lucide-react';
 import { Pagination } from '@/components/erp';
 
 interface Connection { id: string; platform_code: string; display_name?: string; }
@@ -195,7 +195,7 @@ export default function ChannelMapping() {
           <Label>Search</Label>
           <Input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="SKU, title, or ID…" className="h-9" disabled={!channelId} />
         </div>
-        <Button variant="outline" onClick={autoMap} disabled={!channelId || working}><Wand2 className="h-4 w-4 mr-2" /> Auto-map by SKU</Button>
+        <Button variant="outline" onClick={autoMap} disabled={!channelId || working}><Link2 className="h-4 w-4 mr-2" /> Auto-map by SKU</Button>
         <Button variant="outline" onClick={() => setShowCsv((s) => !s)} disabled={!channelId}><Upload className="h-4 w-4 mr-2" /> Bulk fill (CSV)</Button>
         <Button variant="outline" onClick={exportCsv} disabled={!total || exporting}>
           <Download className="h-4 w-4 mr-2" /> {exporting ? 'Exporting…' : 'Export'}

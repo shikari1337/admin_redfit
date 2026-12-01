@@ -156,7 +156,7 @@ const PaymentsReceived: React.FC = () => {
     <Page>
       <PageHeader
         title="Payments Received"
-        description="Record customer payments as receipts, apply them across open orders, or hold them as advances. Every receipt posts a balanced accounting journal (Dr Bank/Cash · Cr Accounts Receivable) automatically."
+        description="Record customer payments as receipts, apply them across open orders, or hold them as advances. Every receipt posts a balanced accounting journal (Dr Bank/Cash, Cr Accounts Receivable) automatically."
         actions={
           <div className="flex items-end gap-2">
             <ExportMenu filename="payments-received" columns={receiptCsvCols} rows={rows} canExport={canRead} />
@@ -227,9 +227,9 @@ const PaymentsReceived: React.FC = () => {
                   setForm((f) => ({ ...f, customerId: v, customerName: c?.name ?? '' }));
                 }}
                 className="w-full rounded border px-2 py-1.5">
-                <option value="__other">— Advance / other (enter name) —</option>
+                <option value="__other">Advance / other (enter name)</option>
                 {custs.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name || c.id.slice(0, 8)} · owes {c.outstanding.toFixed(2)}</option>
+                  <option key={c.id} value={c.id}>{c.name || c.id.slice(0, 8)}, owes {c.outstanding.toFixed(2)}</option>
                 ))}
               </select>
             </label>
@@ -278,7 +278,7 @@ const PaymentsReceived: React.FC = () => {
           </div>
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-gray-500">
-              The receipt is created as an unapplied advance — use <b>Apply</b> on its row to spread it across the customer's open orders.
+              The receipt is created as an unapplied advance. Use <b>Apply</b> on its row to spread it across the customer's open orders.
             </p>
             <Btn onClick={submit} disabled={saving || !(Number(form.amountRupees) > 0)}>
               {saving ? 'Saving…' : 'Record payment'}
@@ -335,7 +335,7 @@ const PaymentsReceived: React.FC = () => {
                               className="font-medium text-gray-900 hover:underline">
                               {allocFor?.id === r.id ? 'Close' : 'Apply'}
                             </button>
-                            <span className="text-gray-300"> · </span>
+                            <span className="inline-block w-3" aria-hidden />
                           </>
                         )}
                         <button onClick={() => voidReceipt(r.id, r.receipt_number)} className="font-medium text-red-600 hover:underline">Void</button>
@@ -448,7 +448,7 @@ const AllocatePanel: React.FC<{ receipt: any; onDone: () => void; onError: (m: s
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="font-semibold text-gray-900">Apply receipt {receipt.receipt_number}</div>
-          <div className="text-xs text-gray-500">{receipt.customer_name ?? 'Customer'} · amount {inrMinor(receipt.amount_minor)}</div>
+          <div className="text-xs text-gray-500">{receipt.customer_name ?? 'Customer'}, amount {inrMinor(receipt.amount_minor)}</div>
         </div>
         <Btn variant="outline" onClick={autoFill}>Auto-apply oldest first</Btn>
       </div>

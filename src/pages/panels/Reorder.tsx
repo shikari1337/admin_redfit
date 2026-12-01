@@ -15,8 +15,8 @@ const TABS = [
 ] as const;
 
 const HISTORY_LABEL: Record<string, { label: string; tone: string; hint: string }> = {
-  good: { label: 'Good', tone: 'text-emerald-700', hint: 'A year or more of sales history — the seasonal pattern is this product\'s own.' },
-  thin: { label: 'Thin', tone: 'text-amber-700', hint: 'Less than a year of sales history — the pattern is borrowed from the category, or left flat.' },
+  good: { label: 'Good', tone: 'text-emerald-700', hint: 'A year or more of sales history; the seasonal pattern is this product\'s own.' },
+  thin: { label: 'Thin', tone: 'text-amber-700', hint: 'Less than a year of sales history; the pattern is borrowed from the category, or left flat.' },
   none: { label: 'None', tone: 'text-gray-400', hint: 'No sales in the last year, so no economic order size can be worked out.' },
 };
 
@@ -234,7 +234,7 @@ const Reorder: React.FC = () => {
           {/* ── EOQ + seasonality settings (small card, collapsible) ── */}
           <SectionCard
             title="How much to order at a time"
-            description="Ordering costs money each time, and holding stock costs money all year. We use both — plus your own sales history — to work out the cheapest quantity to buy at a time, and nudge it up before your busy months."
+            description="Ordering costs money each time, and holding stock costs money all year. We use both, plus your own sales history, to work out the cheapest quantity to buy at a time, and nudge it up before your busy months."
             action={
               <Btn variant="outline" onClick={() => setCfgOpen((o) => !o)}>
                 {cfgOpen ? 'Hide' : cfg?.configured ? 'Edit costs' : 'Set up'}
@@ -244,10 +244,10 @@ const Reorder: React.FC = () => {
             {!cfgOpen && (
               <div className="text-sm text-gray-600">
                 {cfg?.configured
-                  ? <>Ordering cost <span className="font-medium text-gray-900">{inrMinor(cfg.orderingCostMinor)}</span> per order ·
-                      holding cost <span className="font-medium text-gray-900">{cfg.holdingCostPctAnnual}%</span> a year ·
+                  ? <>Ordering cost <span className="font-medium text-gray-900">{inrMinor(cfg.orderingCostMinor)}</span> per order,
+                      holding cost <span className="font-medium text-gray-900">{cfg.holdingCostPctAnnual}%</span> a year,
                       seasonal adjustment <span className="font-medium text-gray-900">{cfg.seasonalityEnabled ? 'on' : 'off'}</span>.</>
-                  : <>Not set up yet — the quantities below are the plain "top back up to target" numbers. Set your two costs and we will also suggest the most economic order size.</>}
+                  : <>Not set up yet: the quantities below are the plain "top back up to target" numbers. Set your two costs and we will also suggest the most economic order size.</>}
               </div>
             )}
             {cfgOpen && (
@@ -283,9 +283,9 @@ const Reorder: React.FC = () => {
                 </FilterBar>
                 <div className="mt-2 text-xs text-gray-500">
                   {cfg?.configured
-                    ? 'These are your figures — tune them whenever your costs change.'
+                    ? 'These are your figures. Tune them whenever your costs change.'
                     : <>Starting suggestions: <span className="font-medium">₹{Number(cfg?.defaults?.orderingCostMinor ?? 20000) / 100}</span> per order
-                        and <span className="font-medium">{cfg?.defaults?.holdingCostPctAnnual ?? 20}%</span> a year. They are only defaults —
+                        and <span className="font-medium">{cfg?.defaults?.holdingCostPctAnnual ?? 20}%</span> a year. They are only defaults:
                         replace them with your real costs before relying on the quantities.</>}
                 </div>
                 {cfgMsg && <div className="mt-2 text-xs text-emerald-700">{cfgMsg}</div>}
@@ -317,7 +317,7 @@ const Reorder: React.FC = () => {
                       </div>
                       {(draftResult.createdPos ?? []).map((p: any) => (
                         <div key={p.poId} className="mt-0.5 text-xs">
-                          {p.vendorName}: {p.lineCount} line(s), {p.units} unit(s) — review &amp; issue it under Purchasing.
+                          {p.vendorName}: {p.lineCount} line(s), {p.units} unit(s). Review &amp; issue it under Purchasing.
                         </div>
                       ))}
                       {(draftResult.skipped ?? []).length > 0 && (
@@ -351,7 +351,7 @@ const Reorder: React.FC = () => {
               <TBody>
                 {loading && <EmptyRow colSpan={14}>Loading…</EmptyRow>}
                 {!loading && sourceRows.length === 0 && (
-                  <EmptyRow colSpan={14}>Nothing to reorder — every managed SKU is above its reorder point. Set thresholds under "Thresholds &amp; vendors".</EmptyRow>
+                  <EmptyRow colSpan={14}>Nothing to reorder: every managed SKU is above its reorder point. Set thresholds under "Thresholds &amp; vendors".</EmptyRow>
                 )}
                 {!loading && sourceRows.length > 0 && reportRows.length === 0 && (
                   <EmptyRow colSpan={14}>No row matches this search and this vendor.</EmptyRow>
@@ -507,7 +507,7 @@ const Reorder: React.FC = () => {
           )}
 
           {!sel && <div className="mt-4"><EmptyState title="Search for a product to begin"
-            description="Set its reorder point and choose a preferred vendor — then it will show up on the reorder report." /></div>}
+            description="Set its reorder point and choose a preferred vendor, then it will show up on the reorder report." /></div>}
         </SectionCard>
       )}
     </Page>

@@ -31,8 +31,8 @@ const GATEWAYS = [{ code: 'razorpay', label: 'Razorpay' }];
 const FALLBACK_COURIERS = ['shiprocket', 'delhivery'];
 
 const MODE_HELP: Record<FeeMode, string> = {
-  automatic: 'Automatic: the exact fee (and its GST) of every settlement or payout is posted daily. The vendor’s monthly invoice is attached as the GST document — never entered as a bill.',
-  vendor_bill: 'From the vendor’s bill: the bill carries the expense and the GST; the deductions in its settlements or payouts only settle what you owe the vendor.',
+  automatic: 'Automatic: the exact fee (and its GST) of every settlement or payout is posted daily. The vendor\'s monthly invoice is attached as the GST document, never entered as a bill.',
+  vendor_bill: 'From the vendor\'s bill: the bill carries the expense and the GST; the deductions in its settlements or payouts only settle what you owe the vendor.',
 };
 
 const titleOf = (code: string) => code.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -110,15 +110,15 @@ export const FeeVendorsSection: React.FC = () => {
     <div id="fee-vendors">
       <SectionCard
         title={<span className="inline-flex items-center gap-2"><Wallet className="h-4 w-4 text-gray-500" />Gateway and courier vendors</span>}
-        description="Who your payment gateway and each courier are in the books, and which record carries their charges — so a cost is never counted twice."
+        description="Who your payment gateway and each courier are in the books, and which record carries their charges, so a cost is never counted twice."
         action={canEdit && value ? <Btn size="sm" onClick={save} disabled={saving || !dirty}>{saving && <Loader2 className="h-4 w-4 animate-spin" />}Save</Btn> : undefined}
       >
         <div className="mb-3 grid gap-2 text-xs text-gray-600 md:grid-cols-2">
           <p className="rounded-lg bg-gray-50 px-3 py-2"><strong className="text-gray-800">Automatic from settlements / payouts.</strong> {MODE_HELP.automatic.replace(/^Automatic: /, '')}</p>
-          <p className="rounded-lg bg-gray-50 px-3 py-2"><strong className="text-gray-800">From the vendor’s bill.</strong> {MODE_HELP.vendor_bill.replace(/^From the vendor’s bill: /, '')}</p>
+          <p className="rounded-lg bg-gray-50 px-3 py-2"><strong className="text-gray-800">From the vendor's bill.</strong> {MODE_HELP.vendor_bill.replace(/^From the vendor's bill: /, '')}</p>
         </div>
         {fail && (fail.forbidden
-          ? <p className="text-sm text-amber-800">Choosing these needs the “manage settings” permission.</p>
+          ? <p className="text-sm text-amber-800">Choosing these needs the "manage settings" permission.</p>
           : <FailureNotice failure={fail} what="Fee vendor settings are not on this server yet." onRetry={load} />)}
         {err && <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
         {ok && <p role="status" className="mb-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{ok}</p>}
@@ -126,7 +126,7 @@ export const FeeVendorsSection: React.FC = () => {
         {value && (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+              <thead className="text-left text-xs font-semibold text-gray-500">
                 <tr><th className="py-2 pr-3">Charges from</th><th className="py-2 pr-3">Books vendor</th><th className="py-2 pr-3">Record source</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -140,14 +140,14 @@ export const FeeVendorsSection: React.FC = () => {
                         <span className="inline-flex items-center gap-1.5 font-medium text-gray-800">
                           {r.group === 'gatewayFeeVendor' ? <Wallet className="h-3.5 w-3.5 text-gray-400" /> : <Truck className="h-3.5 w-3.5 text-gray-400" />}{r.label}
                         </span>
-                        <span className="block text-xs text-gray-500">{r.group === 'gatewayFeeVendor' ? 'Payment gateway fees' : 'Courier COD charges and deductions'}{r.note ? ` · ${r.note}` : ''}</span>
+                        <span className="block text-xs text-gray-500">{r.group === 'gatewayFeeVendor' ? 'Payment gateway fees' : 'Courier COD charges and deductions'}{r.note ? `, ${r.note}` : ''}</span>
                       </td>
                       <td className="py-2 pr-3">
                         <SelectInput value={e.vendorId ?? ''} disabled={!canEdit} aria-label={`${r.label}: Books vendor`} className="w-full min-w-[14rem]"
                           onChange={(ev) => set(r.group, r.code, { vendorId: ev.target.value || undefined })}>
-                          <option value="">— not chosen (fees wait) —</option>
+                          <option value="">Not chosen (fees wait)</option>
                           {e.vendorId && !v && <option value={e.vendorId}>Vendor {e.vendorId.slice(0, 8)}…</option>}
-                          {vendors.map((x) => <option key={x.id} value={x.id}>{x.name}{x.gstin ? ` · ${x.gstin}` : ' · no GSTIN'}</option>)}
+                          {vendors.map((x) => <option key={x.id} value={x.id}>{x.name}{x.gstin ? `, ${x.gstin}` : ', no GSTIN'}</option>)}
                         </SelectInput>
                         {!e.vendorId && <p className="mt-1 text-xs text-amber-700">No vendor chosen: these fees wait and are not posted.</p>}
                         {v && !v.gstin && (
@@ -159,7 +159,7 @@ export const FeeVendorsSection: React.FC = () => {
                         <SelectInput value={mode} disabled={!canEdit} aria-label={`${r.label}: record source`}
                           onChange={(ev) => set(r.group, r.code, { mode: ev.target.value as FeeMode })}>
                           <option value="automatic">Automatic from {r.group === 'gatewayFeeVendor' ? 'settlements' : 'payouts'}</option>
-                          <option value="vendor_bill">From the vendor’s bill</option>
+                          <option value="vendor_bill">From the vendor's bill</option>
                         </SelectInput>
                         <span className="ml-1 align-middle"><InfoTip text={MODE_HELP[mode]} /></span>
                       </td>
@@ -168,7 +168,7 @@ export const FeeVendorsSection: React.FC = () => {
                 })}
               </tbody>
             </table>
-            {!canEdit && <p className="mt-2 text-xs text-gray-500">Changing these needs the “manage settings” permission.</p>}
+            {!canEdit && <p className="mt-2 text-xs text-gray-500">Changing these needs the "manage settings" permission.</p>}
           </div>
         )}
       </SectionCard>
@@ -198,7 +198,7 @@ export const HeldFeesPanel: React.FC<{ compact?: boolean }> = ({ compact }) => {
       <div role="status" className="flex flex-wrap items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
         <PauseCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <div className="min-w-0 flex-1">
-          {held.count > 0 && <p><strong>{held.count} fee{held.count === 1 ? '' : 's'} waiting to post to the books.</strong> {reasons.join(' · ')}</p>}
+          {held.count > 0 && <p><strong>{held.count} fee{held.count === 1 ? '' : 's'} waiting to post to the books.</strong> {reasons.join(', ')}</p>}
           {held.notes.map((n) => <p key={n} className="text-xs">{n}</p>)}
         </div>
         <Link to={FEE_VENDORS_ANCHOR} className="shrink-0 text-xs font-medium underline underline-offset-2">Fix in Accounting settings</Link>
@@ -221,11 +221,11 @@ export const HeldFeesPanel: React.FC<{ compact?: boolean }> = ({ compact }) => {
               </ul>
             )}
             {held && held.count === 0 && held.notes.length === 0 ? (
-              <p className="flex items-center gap-2 px-5 py-4 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" />Nothing waiting — every fee has posted.</p>
+              <p className="flex items-center gap-2 px-5 py-4 text-sm text-emerald-700"><CheckCircle2 className="h-4 w-4" />Nothing waiting, every fee has posted.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                  <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-500">
                     <tr><th className="px-4 py-2">What</th><th className="px-4 py-2">Reference</th><th className="px-4 py-2 text-right">Amount</th><th className="px-4 py-2">Why it waits</th><th className="px-4 py-2" /></tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -304,15 +304,15 @@ export const AttachTaxInvoiceDialog: React.FC<{
           <DialogTitle>Attach a tax invoice</DialogTitle>
           <DialogDescription>
             For a vendor whose charges post automatically: the monthly invoice is the GST document for those entries.
-            It is attached to them — not entered as a bill, which would count the cost twice.
+            It is attached to them, not entered as a bill, which would count the cost twice.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Vendor *" className="sm:col-span-2">
             <SelectInput value={f.vendor_id} onChange={(e) => pickVendor(e.target.value)}>
-              <option value="">— choose —</option>
+              <option value="">Choose a vendor</option>
               {f.vendor_id && !vendors.some((v) => v.id === f.vendor_id) && <option value={f.vendor_id}>Vendor {f.vendor_id.slice(0, 8)}…</option>}
-              {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}{v.gstin ? ` · ${v.gstin}` : ' · no GSTIN'}</option>)}
+              {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}{v.gstin ? `, ${v.gstin}` : ', no GSTIN'}</option>)}
             </SelectInput>
           </Field>
           <Field label="GSTIN on the invoice *"><TextInput value={f.gstin} onChange={(e) => setF({ ...f, gstin: e.target.value })} placeholder="29ABCDE1234F1Z5" /></Field>
@@ -378,7 +378,7 @@ export const GatewayTaxInvoices: React.FC = () => {
     <div id="gateway-tax-invoices">
       <SectionCard
         title={<span className="inline-flex items-center gap-2"><FileText className="h-4 w-4 text-gray-500" />Gateway and courier tax invoices</span>}
-        description="The monthly invoices of vendors whose charges post automatically, attached to those entries. The invoice’s taxable value and GST should equal what the books posted for its period."
+        description="The monthly invoices of vendors whose charges post automatically, attached to those entries. The invoice's taxable value and GST should equal what the books posted for its period."
         action={canPost ? <Btn size="sm" onClick={() => setAttaching(true)}><Paperclip className="h-4 w-4" />Attach invoice</Btn> : undefined}
       >
         <FilterBar className="mb-3">
@@ -411,7 +411,7 @@ export const GatewayTaxInvoices: React.FC = () => {
                     {r.void_reason && <span className="block text-xs text-gray-500">{r.void_reason}</span>}
                   </Td>
                   <Td>{r.vendor_name ?? '—'}<span className="block font-mono text-[11px] text-gray-400">{r.vendor_gstin ?? ''}</span></Td>
-                  <Td className="whitespace-nowrap text-xs">{formatDay(r.period_from)} – {formatDay(r.period_to)}<span className="block text-gray-500">{r.journal_count} journal{r.journal_count === 1 ? '' : 's'}</span></Td>
+                  <Td className="whitespace-nowrap text-xs">{formatDay(r.period_from)} to {formatDay(r.period_to)}<span className="block text-gray-500">{r.journal_count} journal{r.journal_count === 1 ? '' : 's'}</span></Td>
                   <Td num>{money(r.invoice_taxable_minor, r.currency)}</Td>
                   <Td num muted>{money(r.journals_expense_minor, r.currency)}</Td>
                   <Td className="text-xs"><Compare inv={r.invoice_taxable_minor} jr={r.journals_expense_minor} cur={r.currency} /></Td>
@@ -424,7 +424,7 @@ export const GatewayTaxInvoices: React.FC = () => {
             </TBody>
           </table>
         </TableShell>
-        {!canPost && <p className="mt-2 text-xs text-gray-500">Attaching or detaching needs the “post to the books” permission.</p>}
+        {!canPost && <p className="mt-2 text-xs text-gray-500">Attaching or detaching needs the "post to the books" permission.</p>}
       </SectionCard>
 
       <AttachTaxInvoiceDialog open={attaching} onClose={() => setAttaching(false)} onDone={load} />
@@ -461,7 +461,7 @@ export const AttachTaxInvoiceOffer: React.FC<{ offer: FeeVendorOffer | null; onD
         <div className="flex flex-wrap items-center gap-2">
           {hasPerm('accounting.post')
             ? <Btn size="sm" variant="outline" onClick={() => setOpen(true)}><Paperclip className="h-4 w-4" />Attach as tax invoice</Btn>
-            : <span className="text-xs">Attaching needs the “post to the books” permission.</span>}
+            : <span className="text-xs">Attaching needs the "post to the books" permission.</span>}
           <Btn size="sm" variant="ghost" onClick={onDismiss}>Dismiss</Btn>
           <Link to={FEE_VENDORS_ANCHOR} className="text-xs underline">Vendor settings</Link>
         </div>

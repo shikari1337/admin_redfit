@@ -474,7 +474,7 @@ const DistributorNetwork: React.FC = () => {
             <EmptyState
               icon={Users}
               title="No partners yet"
-              description="Partners are created on the Consignment screen (Inventory ▸ Consignment). Once they exist, put them on a level here."
+              description="Partners are created on the Consignment screen (Inventory > Consignment). Once they exist, put them on a level here."
             />
           ) : (
             <TableShell>
@@ -549,7 +549,7 @@ const DistributorNetwork: React.FC = () => {
 
             {royaltyPartners.length === 0 && (
               <p className="text-sm text-gray-500">
-                No partner owes a royalty yet. Set a partner's royalty % on the “Who is on what level” tab first.
+                No partner owes a royalty yet. Set a partner's royalty % on the "Who is on what level" tab first.
               </p>
             )}
 

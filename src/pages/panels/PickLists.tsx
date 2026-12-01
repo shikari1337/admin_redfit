@@ -65,7 +65,7 @@ const PickLists: React.FC = () => {
       });
       const created = res.data;
       if (created?.uncovered?.length) {
-        flash(`Created — ${created.uncovered.reduce((s: number, u: any) => s + u.qty, 0)} unit(s) not binned (pick from loose stock)`);
+        flash(`Created, ${created.uncovered.reduce((s: number, u: any) => s + u.qty, 0)} unit(s) not binned (pick from loose stock)`);
       } else flash('Pick list created');
       setCreating(false); setReference(''); setLines([{ sku: '', qty: '1' }]);
       load(); if (created?.id) open(created.id);
@@ -138,7 +138,7 @@ const PickLists: React.FC = () => {
 
       {creating && (
         <div className="space-y-2 rounded-xl border border-gray-200 bg-white p-4 shadow-sm text-sm">
-          <TextInput className="w-72" placeholder="Reference (optional — order no, wave…)" value={reference}
+          <TextInput className="w-72" placeholder="Reference (optional: order no, wave…)" value={reference}
                  onChange={(e) => setReference(e.target.value)} />
           {lines.map((l, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
@@ -160,7 +160,7 @@ const PickLists: React.FC = () => {
 
       <p className="flex items-start gap-1.5 text-xs text-gray-500">
         Stock is always allocated from the lot that expires first, and the shelf is re-checked at the
-        moment a pick is confirmed — so a list built this morning cannot send a picker to an empty bin.
+        moment a pick is confirmed, so a list built this morning cannot send a picker to an empty bin.
       </p>
 
       <div className="grid gap-4 lg:grid-cols-2">

@@ -276,7 +276,7 @@ export default function B2BPriceLists() {
     if (d.length) bits.push(`${d.length} discount slab${d.length > 1 ? 's' : ''}`);
     if (fp != null && fp !== '') bits.push(`₹${fp} flat`);
     if (fd != null && fd !== '') bits.push(`${fd}% off`);
-    return bits.join(' · ') || '—';
+    return bits.join(', ') || '—';
   };
 
   // ── Detail view (rules + MOQ) ──────────────────────────────────────────────
@@ -300,14 +300,14 @@ export default function B2BPriceLists() {
 
         <Tabs defaultValue="pricing">
           <TabsList>
-            <TabsTrigger value="pricing">Pricing Rules</TabsTrigger>
-            <TabsTrigger value="moq">MOQ Rules</TabsTrigger>
+            <TabsTrigger value="pricing">Pricing rules</TabsTrigger>
+            <TabsTrigger value="moq">MOQ rules</TabsTrigger>
           </TabsList>
 
           {/* Pricing rules */}
           <TabsContent value="pricing" className="mt-4 space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">Most specific match wins: variation → product → category → everything.</p>
+              <p className="text-sm text-muted-foreground">Most specific match wins: variation, then product, then category, then everything.</p>
               <Button size="sm" onClick={() => openRuleModal()}><Plus className="h-4 w-4 mr-1" />Add pricing rule</Button>
             </div>
             {loading ? <div className="flex justify-center p-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
@@ -344,7 +344,7 @@ export default function B2BPriceLists() {
               <p className="text-sm text-muted-foreground">Minimum/maximum quantities, order value floor, and order-in-multiples-of (packs).</p>
               <Button size="sm" onClick={() => openMoqModal()}><Plus className="h-4 w-4 mr-1" />Add MOQ rule</Button>
             </div>
-            {moqRules.length === 0 ? <div className="text-center py-10 text-muted-foreground border border-dashed rounded-md">No MOQ rules — B2B orders on this list have no minimum.</div>
+            {moqRules.length === 0 ? <div className="text-center py-10 text-muted-foreground border border-dashed rounded-md">No MOQ rules. B2B orders on this list have no minimum.</div>
               : (
                 <div className="rounded-md border">
                   <Table>
@@ -397,7 +397,7 @@ export default function B2BPriceLists() {
                     <Label>Category</Label>
                     <select value={ruleForm.entityId} onChange={(e) => setRuleForm((f) => ({ ...f, entityId: e.target.value }))}
                       className="w-full h-9 px-2 border rounded-md text-sm bg-background">
-                      <option value="">— select —</option>
+                      <option value="">Select</option>
                       {categories.map((c) => <option key={rid(c)} value={rid(c)}>{c.name}</option>)}
                     </select>
                   </div>
@@ -458,7 +458,7 @@ export default function B2BPriceLists() {
               <label className="flex items-center gap-2 text-sm cursor-pointer">
                 <input type="checkbox" checked={ruleForm.isActive} onChange={(e) => setRuleForm((f) => ({ ...f, isActive: e.target.checked }))} /> Active
               </label>
-              <p className="text-xs text-muted-foreground">Priority within a rule: price slab → discount slab → flat price → flat discount. Never charged above MRP.</p>
+              <p className="text-xs text-muted-foreground">Priority within a rule: price slab, then discount slab, then flat price, then flat discount. Never charged above MRP.</p>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setShowRuleModal(false)}>Cancel</Button>
@@ -488,7 +488,7 @@ export default function B2BPriceLists() {
                   <div className="space-y-1"><Label>Category</Label>
                     <select value={moqForm.entityId} onChange={(e) => setMoqForm((f) => ({ ...f, entityId: e.target.value }))}
                       className="w-full h-9 px-2 border rounded-md text-sm bg-background">
-                      <option value="">— select —</option>
+                      <option value="">Select</option>
                       {categories.map((c) => <option key={rid(c)} value={rid(c)}>{c.name}</option>)}
                     </select>
                   </div>
@@ -590,7 +590,7 @@ export default function B2BPriceLists() {
               <div className="space-y-1"><Label>Applies to tier</Label>
                 <select value={listForm.tier} onChange={(e) => setListForm((f) => ({ ...f, tier: e.target.value }))}
                   className="w-full h-9 px-2 border rounded-md text-sm bg-background">
-                  <option value="">— any / via default —</option>
+                  <option value="">Any (via default)</option>
                   {tiers.map((t) => <option key={t} value={t} className="capitalize">{t}</option>)}
                 </select>
               </div>
@@ -605,7 +605,7 @@ export default function B2BPriceLists() {
                 <input type="checkbox" checked={listForm.isActive} onChange={(e) => setListForm((f) => ({ ...f, isActive: e.target.checked }))} /> Active
               </label>
             </div>
-            {tiers.length === 0 && <p className="text-xs text-amber-600">No tiers defined yet — add them in the “Plans &amp; Tiers” tab to target a list by tier.</p>}
+            {tiers.length === 0 && <p className="text-xs text-amber-600">No tiers defined yet. Add them in the "Plans &amp; Tiers" tab to target a list by tier.</p>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowListModal(false)}>Cancel</Button>

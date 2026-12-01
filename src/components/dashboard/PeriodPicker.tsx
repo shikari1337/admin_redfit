@@ -52,7 +52,7 @@ export const PeriodPicker: React.FC<{
           <div role="listbox" aria-label="Period" className="max-h-[60vh] overflow-auto">
             {GROUPS.map((g) => (
               <div key={g} className="py-1">
-                <div className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{g}</div>
+                <div className="px-3 pb-1 pt-1.5 text-[11px] font-semibold text-gray-400">{g}</div>
                 {PERIODS.filter((p) => p.group === g).map((p) => {
                   const selected = p.key === value;
                   return (
@@ -62,7 +62,7 @@ export const PeriodPicker: React.FC<{
                         selected ? 'font-semibold text-gray-900' : 'text-gray-700')}>
                       <span>{p.label}</span>
                       <span className="flex items-center gap-2">
-                        <span className="text-xs font-normal text-gray-400">{rangeLabel(p.range())}</span>
+                        <span className="text-xs font-normal tabular-nums text-gray-400">{rangeLabel(p.range())}</span>
                         <Check aria-hidden className={cn('size-4', selected ? 'text-gray-900' : 'invisible')} />
                       </span>
                     </button>
@@ -73,7 +73,7 @@ export const PeriodPicker: React.FC<{
           </div>
           <form className="border-t border-gray-100 px-3 pb-2 pt-2.5"
             onSubmit={(e) => { e.preventDefault(); if (draftOk) { onChange('custom', draft); setOpen(false); } }}>
-            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">Custom range</div>
+            <div className="mb-1.5 text-[11px] font-semibold text-gray-400">Custom range</div>
             <div className="flex items-center gap-2">
               <input type="date" aria-label="From" max={today} value={draft.from ?? ''}
                 onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value || undefined }))}

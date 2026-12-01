@@ -407,7 +407,7 @@ const Seo: React.FC = () => {
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back
         </Button>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">SEO &amp; Analytics</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-foreground">SEO &amp; analytics</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Tracking tags, review widgets, URL redirects, and the robots.txt and sitemap search engines read.
         </p>
@@ -551,7 +551,7 @@ const Seo: React.FC = () => {
               value={googleReviews.subtitle}
               disabled={!canSettings}
               onChange={(e) => setGoogleReviews((p) => ({ ...p, subtitle: e.target.value }))}
-              placeholder="Real reviews from our Google Business profile"
+              placeholder="Reviews from our Google Business profile"
               className="h-9 text-sm"
             />
           </div>

@@ -103,7 +103,7 @@ const STATUS_LABEL: Record<string, string> = {
 /** One fact in the side rail: a fixed-width label with its value beside it. */
 const TrackRow: React.FC<{ k: string; v: React.ReactNode }> = ({ k, v }) => (
   <div className="flex items-baseline gap-2 text-sm">
-    <span className="w-[86px] shrink-0 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{k}</span>
+    <span className="w-[86px] shrink-0 text-[11px] font-semibold text-slate-400">{k}</span>
     <span className="min-w-0 flex-1 text-slate-700">{v}</span>
   </div>
 );
@@ -598,7 +598,7 @@ const OrderDetail: React.FC = () => {
         title: res?.already_issued ? 'Already issued' : 'Tax invoice issued',
         description: res?.already_issued
           ? `This order already carries ${res?.invoice_number}.`
-          : `${res?.invoice_number} — the document is now fixed; corrections go on a credit note.`,
+          : `${res?.invoice_number} is issued. The document is now fixed; corrections go on a credit note.`,
       });
       fetchOrder();
     } catch (e: any) {
@@ -694,7 +694,7 @@ const OrderDetail: React.FC = () => {
         if (!hasProviderEnabled) {
           const providerName = selectedShippingProvider === 'shiprocket' ? 'Shiprocket' : 'DELHIVERY';
           if (!confirm(`Warning: ${providerName} is not enabled for the selected warehouse "${selectedWarehouse.name}".\n\nProceed anyway?`)) {
-            toast({ title: "Cancelled", description: `Shipment not created — ${providerName} isn't enabled for this warehouse.` });
+            toast({ title: "Cancelled", description: `Shipment not created: ${providerName} isn't enabled for this warehouse.` });
             return;
           }
         }
@@ -705,7 +705,7 @@ const OrderDetail: React.FC = () => {
     // shipment, and booking again is the normal next step.
     if (order?.shippingProvider && order?.shipmentId) {
       if (!confirm(`Warning: This order was previously shipped via ${order.shippingProvider.toUpperCase()}. Are you sure you want to reship it and create a NEW shipment record?`)) {
-        toast({ title: "Cancelled", description: 'Reship cancelled — no new shipment was created.' });
+        toast({ title: "Cancelled", description: 'Reship cancelled. No new shipment was created.' });
         return;
       }
     }
@@ -955,21 +955,21 @@ const OrderDetail: React.FC = () => {
             onClick={() => navigate('/orders')}>
             <FaArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Orders
           </Button>
-          <h1 className="shrink-0 text-base font-bold tracking-tight text-slate-900">#{order.orderId}</h1>
+          <h1 className="shrink-0 text-base font-bold text-slate-900">#{order.orderId}</h1>
           <span className="flex shrink-0 items-center gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Status</span>
-            <StatusBadge status={order.orderStatus} type="order" className="font-semibold uppercase tracking-wide" />
+            <span className="text-[11px] font-semibold text-slate-500">Status</span>
+            <StatusBadge status={order.orderStatus} type="order" className="font-semibold uppercase" />
           </span>
           <span className="flex shrink-0 items-center gap-1">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Payment</span>
-            <StatusBadge status={order.paymentStatus} type="payment" className="font-semibold uppercase tracking-wide" />
+            <span className="text-[11px] font-semibold text-slate-500">Payment</span>
+            <StatusBadge status={order.paymentStatus} type="payment" className="font-semibold uppercase" />
           </span>
           {(order.orderType ?? order.order_type) === 'b2b' ? (
             <Badge className="border-purple-200 bg-purple-100 font-semibold uppercase text-purple-800 hover:bg-purple-100">
-              B2B{(order.b2bTier ?? order.b2b_tier) ? ` · ${order.b2bTier ?? order.b2b_tier}` : ''}
+              B2B{(order.b2bTier ?? order.b2b_tier) ? `, ${order.b2bTier ?? order.b2b_tier}` : ''}
             </Badge>
           ) : (
-            <Badge variant="outline" className="border-slate-300 bg-slate-50 font-medium uppercase text-slate-600">Retail</Badge>
+            <Badge variant="outline" className="border-slate-300 bg-slate-50 font-medium text-slate-600">Retail</Badge>
           )}
           {/* Placed via the storefront's Bulk Order Platform + the buyer's own
               PO reference — both live in the order notes (portal checkout
@@ -1001,14 +1001,14 @@ const OrderDetail: React.FC = () => {
               <>
                 {mkt && mkt !== 'in' && (
                   <Badge variant="outline" className="border-sky-300 bg-sky-50 font-medium uppercase text-sky-700"
-                    title={`Placed on the ${mkt} market${cur && cur !== 'INR' && pm != null ? ` · paid ${fmtCurrencyMinor(pm, cur)} (booked ${fmtRupees(order.total)})` : ''}`}>
-                    {mkt}{cur && cur !== 'INR' && pm != null ? ` · ${fmtCurrencyMinor(pm, cur)}` : ''}
+                    title={`Placed on the ${mkt} market${cur && cur !== 'INR' && pm != null ? `, paid ${fmtCurrencyMinor(pm, cur)} (booked ${fmtRupees(order.total)})` : ''}`}>
+                    {mkt}{cur && cur !== 'INR' && pm != null ? `, ${fmtCurrencyMinor(pm, cur)}` : ''}
                   </Badge>
                 )}
                 {isExport && (
                   <Badge variant="outline" className="border-emerald-300 bg-emerald-50 font-medium text-emerald-800"
                     title={`Zero-rated export${order.gst?.lutNumber ? ` under LUT ${order.gst.lutNumber}` : ''}${order.gst?.destinationCountry ? ` to ${order.gst.destinationCountry}` : ''}`}>
-                    Export{order.gst?.supplyType === 'EXPWP' ? ' · IGST paid' : ' · LUT'}{order.gst?.destinationCountry ? ` · ${order.gst.destinationCountry}` : ''}
+                    Export{order.gst?.supplyType === 'EXPWP' ? ', IGST paid' : ', LUT'}{order.gst?.destinationCountry ? `, ${order.gst.destinationCountry}` : ''}
                   </Badge>
                 )}
                 {gw && !['razorpay', 'upi', 'manual', 'wallet', 'cod'].includes(gw) && (
@@ -1054,7 +1054,7 @@ const OrderDetail: React.FC = () => {
                 ))}
                 {statusOptions.length === 1 && (
                   <div className="px-2 py-1.5 text-xs text-slate-500">
-                    No further changes — this order is closed.
+                    No further changes: this order is closed.
                   </div>
                 )}
               </SelectContent>
@@ -1155,7 +1155,7 @@ const OrderDetail: React.FC = () => {
                       <FaFileInvoice className="mr-1.5 h-3.5 w-3.5" /> Issue tax invoice
                     </DropdownMenuItem>
                     <div className="px-2 pb-1.5 text-[11px] leading-snug text-muted-foreground">
-                      Not issued yet — the PDF prints as a <strong>proforma</strong> and no
+                      Not issued yet. The PDF prints as a <strong>proforma</strong> and no
                       invoice number is used up until you issue it.
                     </div>
                   </>
@@ -1416,14 +1416,14 @@ const OrderDetail: React.FC = () => {
                 <div className="flex items-center gap-1.5">
                   <Button size="sm" variant="outline" className="h-7 text-xs font-semibold"
                     disabled={!canEditItems}
-                    title={editItemsReason ?? 'Change quantities, add or remove lines — repriced on save'}
+                    title={editItemsReason ?? 'Change quantities, add or remove lines (repriced on save)'}
                     onClick={() => setShowEditItems(true)}>
                     Edit items
                   </Button>
                   <Button size="sm" variant="outline"
                     className="h-7 border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:text-slate-400"
                     disabled={!canCancelItems}
-                    title={cancelItemsReason ?? 'Cancel some units of some lines — restocks and refunds exactly those'}
+                    title={cancelItemsReason ?? 'Cancel some units of some lines (restocks and refunds exactly those)'}
                     onClick={() => setShowCancelItems(true)}>
                     Cancel items
                   </Button>
@@ -1710,12 +1710,12 @@ const OrderDetail: React.FC = () => {
             return (
               <Card className="shadow-sm">
                 <CardHeader className="border-b border-line px-4 py-2.5">
-                  <CardTitle className="flex items-center justify-between text-sm font-semibold uppercase tracking-wide text-slate-700">
+                  <CardTitle className="flex items-center justify-between text-sm font-semibold text-slate-700">
                     <span className="flex items-center gap-1.5">
                       Order authenticity
                       <InfoTip text="A score out of 100 from signals on the order itself: the address, the payment, where it was placed, the buyer's other orders at this store (returned, failed deliveries, cancellations, failed payments) and their trust band on the Growcord network. The score advises; the COD rules in Payment settings decide who may pay on delivery." />
                     </span>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${tone.chip}`}>
+                    <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${tone.chip}`}>
                       {tone.label}
                     </span>
                   </CardTitle>
@@ -1749,7 +1749,7 @@ const OrderDetail: React.FC = () => {
                   {networkBand && (
                     <p className="mt-3 border-t pt-3 text-xs text-slate-500">
                       Growcord network: {networkBand}
-                      {networkReasons.length > 0 && <> · {networkReasons.join(' · ')}</>}
+                      {networkReasons.length > 0 && <>, {networkReasons.join(', ')}</>}
                     </p>
                   )}
                   {(() => {
@@ -1785,7 +1785,7 @@ const OrderDetail: React.FC = () => {
 
             <Card className="shadow-sm">
               <CardHeader className="border-b border-line px-4 py-2.5">
-                <CardTitle className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-700">
+                <CardTitle className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
                   Invoiced by
                   <InfoTip text="The GSTIN and the place of supply frozen onto this order when it was placed. Changing the store's details later never rewrites what an issued invoice said." />
                 </CardTitle>
@@ -1827,7 +1827,7 @@ const OrderDetail: React.FC = () => {
 
           <Card className="shadow-sm">
             <CardHeader className="border-b border-line px-4 py-2.5">
-              <CardTitle className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-slate-700">
+              <CardTitle className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
                 Shipping &amp; tracking
                 <InfoTip text="The carrier, the waybill and where the parcel is. A parcel booked outside this system can be linked here by pasting its AWB." />
               </CardTitle>
@@ -1931,8 +1931,8 @@ const OrderDetail: React.FC = () => {
                 <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-2.5">
                   <p className="text-xs font-semibold text-amber-800">Order created, not dispatched</p>
                   <p className="text-xs text-amber-700">
-                    Shiprocket order #{order.shiprocketOrderId ?? order.shiprocket_order_id} exists but has no AWB —
-                    usually the Shiprocket wallet is below its ₹100 minimum. Top up, then assign the AWB here;
+                    Shiprocket order #{order.shiprocketOrderId ?? order.shiprocket_order_id} exists but has no AWB.
+                    Usually the Shiprocket wallet is below its ₹100 minimum. Top up, then assign the AWB here;
                     don&apos;t create the shipment again or a duplicate is booked.
                   </p>
                   <Button size="sm" variant="outline" className="h-8" onClick={handleAssignAwb} disabled={assigningAwb}>
@@ -2123,7 +2123,7 @@ const OrderDetail: React.FC = () => {
           } else {
             toast({
               variant: 'destructive',
-              title: refund.outcome === 'failed' ? 'Cancelled — refund did not go through' : 'Cancelled — refund not finished',
+              title: refund.outcome === 'failed' ? 'Cancelled, refund did not go through' : 'Cancelled, refund not finished',
               description: refund.message,
             });
           }

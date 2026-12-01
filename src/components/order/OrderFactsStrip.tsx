@@ -171,7 +171,7 @@ export const OrderFactsStrip: React.FC<{ order: Order; className?: string }> = (
         <Chip key={key} tone={tone ?? 'neutral'} className={cn('gap-1.5 py-1', brand && !tone && BRAND)}>
           <Icon className="h-3.5 w-3.5 shrink-0 opacity-80" />
           <span className={cn(value ? 'opacity-75' : 'font-semibold')} title={title}>{label}</span>
-          {value ? <span className="font-semibold" title={title}>{value}</span> : null}
+          {value ? <span className="font-semibold tabular-nums" title={title}>{value}</span> : null}
         </Chip>
       ))}
     </div>

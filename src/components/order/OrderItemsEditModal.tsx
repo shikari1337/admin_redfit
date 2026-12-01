@@ -73,7 +73,7 @@ const OrderItemsEditModal: React.FC<Props> = ({ isOpen, onClose, orderId, items,
         // the sale-time snapshot is the fallback.
         sku: i.catalog_sku ?? i.catalogSku ?? i.sku ?? undefined,
         name: i.catalog_name ?? i.catalogName ?? i.product_name ?? i.productName ?? 'Item',
-        variantLabel: Object.values(i.attributes ?? {}).filter(Boolean).join(' · ') || undefined,
+        variantLabel: Object.values(i.attributes ?? {}).filter(Boolean).join(', ') || undefined,
         quantity: Number(i.quantity) || 1,
         price: Number(i.price) || 0,
       })));
@@ -135,7 +135,7 @@ const OrderItemsEditModal: React.FC<Props> = ({ isOpen, onClose, orderId, items,
       name: v.name ?? v.title ?? 'Product',
       variantLabel: Object.entries(v.attributes ?? {})
         .filter(([, val]) => val != null && String(val).trim() !== '')
-        .map(([, val]) => String(val)).join(' · ') || undefined,
+        .map(([, val]) => String(val)).join(', ') || undefined,
       quantity: 1,
       price,
     }]);
@@ -144,7 +144,7 @@ const OrderItemsEditModal: React.FC<Props> = ({ isOpen, onClose, orderId, items,
   };
 
   const handleSave = async () => {
-    if (!lines.length) { setError('An order needs at least one item — cancel the order instead of emptying it.'); return; }
+    if (!lines.length) { setError('An order needs at least one item. Cancel the order instead of emptying it.'); return; }
     setSaving(true);
     setError(null);
     try {
@@ -176,7 +176,7 @@ const OrderItemsEditModal: React.FC<Props> = ({ isOpen, onClose, orderId, items,
         className="px-5 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm">
         {saving ? 'Saving…'
           : blocked ? 'Cannot be saved'
-          : preview ? `Save — new total ${money(preview.total)}`
+          : preview ? `Save (new total ${money(preview.total)})`
           : 'Save & Reprice'}
       </button>
     </>
@@ -192,7 +192,7 @@ const OrderItemsEditModal: React.FC<Props> = ({ isOpen, onClose, orderId, items,
           </p>
         ) : (
           <p className="text-xs text-gray-500">
-            Prices, discounts, GST and the total are recomputed on the server — the figures below
+            Prices, discounts, GST and the total are recomputed on the server. The figures below
             are the ones that will be saved.
           </p>
         )}
@@ -233,9 +233,9 @@ const OrderItemsEditModal: React.FC<Props> = ({ isOpen, onClose, orderId, items,
               <div key={idx} className="flex items-center gap-3 border rounded-md px-3 py-2">
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-sm text-gray-900 truncate">{l.name}</p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-gray-500 tabular-nums">
                     {[l.variantLabel, l.sku ? `SKU ${l.sku}` : null,
-                      `${money(priced?.price ?? l.price)}/unit`].filter(Boolean).join(' · ')}
+                      `${money(priced?.price ?? l.price)}/unit`].filter(Boolean).join(', ')}
                   </p>
                 </div>
                 <input
@@ -256,7 +256,7 @@ const OrderItemsEditModal: React.FC<Props> = ({ isOpen, onClose, orderId, items,
               </div>
             );
           })}
-          {lines.length === 0 && <p className="text-sm text-gray-400 text-center py-3">No items — add products above.</p>}
+          {lines.length === 0 && <p className="text-sm text-gray-400 text-center py-3">No items. Add products above.</p>}
         </div>
 
         <div className="flex items-center gap-3 border-t pt-3">
@@ -278,13 +278,13 @@ const OrderItemsEditModal: React.FC<Props> = ({ isOpen, onClose, orderId, items,
           <div className="rounded-lg border p-3">
             <dl className="space-y-1 text-sm">
               <Row label="Items" value={money(preview.subtotal)} />
-              {preview.discount > 0 && <Row label="Discount" value={`− ${money(preview.discount)}`} tone="credit" />}
+              {preview.discount > 0 && <Row label="Discount" value={`-${money(preview.discount)}`} tone="credit" />}
               {preview.shipping_cost > 0 && <Row label="Shipping" value={money(preview.shipping_cost)} />}
               {/* COD-SPLIT-1: the preview's COD charge holds the processing fee and the round off fee together. */}
               {preview.cod_fee > 0 && <Row label={`${COD_FEE_LABEL} and ${ROUND_OFF_LABEL}`} value={money(preview.cod_fee)} />}
               {preview.tax > 0 && <Row label="GST" value={money(preview.tax)} />}
               <div className="mt-1 flex items-baseline justify-between border-t pt-1.5">
-                <dt className="text-sm font-bold uppercase tracking-wider text-slate-700">New total</dt>
+                <dt className="text-sm font-bold text-slate-700">New total</dt>
                 <dd className="text-lg font-bold tabular-nums text-slate-900">{money(preview.total)}</dd>
               </div>
               <div className="flex items-baseline justify-between text-xs">
@@ -292,7 +292,7 @@ const OrderItemsEditModal: React.FC<Props> = ({ isOpen, onClose, orderId, items,
                 <dd className={`font-semibold tabular-nums ${
                   preview.difference > 0 ? 'text-rose-700' : preview.difference < 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
                   {preview.difference === 0 ? 'no change'
-                    : `${preview.difference > 0 ? '+' : '−'} ${money(Math.abs(preview.difference))}`}
+                    : `${preview.difference > 0 ? '+' : '-'} ${money(Math.abs(preview.difference))}`}
                 </dd>
               </div>
             </dl>

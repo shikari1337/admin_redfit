@@ -62,7 +62,7 @@ const AppAnswersCard: React.FC<{ customerId: string }> = ({ customerId }) => {
                     <div className="text-xs text-gray-500">{kindWord(kind)}</div>
                     <ul className="mt-1 flex flex-wrap gap-1.5">
                       {items.map((i) => (
-                        <li key={i.id} className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs text-gray-800">
+                        <li key={i.id} className="rounded-md border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs text-gray-800">
                           {i.name ?? 'An item that is no longer active'}
                         </li>
                       ))}

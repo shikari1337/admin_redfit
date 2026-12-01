@@ -184,7 +184,7 @@ const AppearanceStyle: React.FC = () => {
               <p className="text-sm text-gray-600">
                 Set in{' '}
                 <Link to="/settings/return-policies" className="text-red-600 hover:underline font-medium">
-                  Settings &rarr; Return Policies
+                  Settings &gt; Return Policies
                 </Link>
                 , on the policy marked <span className="font-medium">Store default</span>.
               </p>
@@ -261,7 +261,7 @@ const AppearanceStyle: React.FC = () => {
 
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
           <div className="flex items-center gap-4 mb-6">
-            <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center">
+            <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center">
               <FaInstagram className="w-6 h-6 text-white" />
             </div>
             <div>

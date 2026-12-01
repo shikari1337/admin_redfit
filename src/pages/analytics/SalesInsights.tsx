@@ -224,7 +224,7 @@ const SalesInsights: React.FC = () => {
     <div className="space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Sales Insights</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Sales insights</h1>
           <p className="text-sm text-gray-500">Brand, item and campaign sales, how each moved, and what to act on.</p>
         </div>
         <DateRangeBar preset={preset} onPreset={setPreset} custom={custom} onCustom={setCustom} />
@@ -260,7 +260,7 @@ const SalesInsights: React.FC = () => {
 
       {insights.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">What to act on</h2>
+          <h2 className="mb-3 text-sm font-semibold text-gray-500">What to act on</h2>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {insights.map((i) => <InsightCard key={i.title} insight={i} />)}
           </div>
@@ -315,10 +315,10 @@ const BreakdownTable: React.FC<{
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-2 text-sm font-semibold uppercase tracking-wider text-gray-500">Sales by</h2>
+        <h2 className="mr-2 text-sm font-semibold text-gray-500">Sales by</h2>
         {tabs.map((t) => (
           <button key={t.key} type="button" aria-pressed={tab === t.key} onClick={() => { onTab(t.key); setShowAll(false); }}
-            className={`rounded-full border px-3 py-1 text-sm font-medium ${tab === t.key ? 'border-gray-900 bg-gray-900 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>
+            className={`rounded-md border px-3 py-1 text-sm font-medium ${tab === t.key ? 'border-gray-900 bg-gray-900 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>
             {t.label}
           </button>
         ))}
@@ -354,7 +354,7 @@ const BreakdownTable: React.FC<{
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs uppercase text-gray-500">
+            <thead className="text-left text-xs text-gray-500">
               <tr>
                 <th className="px-4 py-2">{def?.label}</th>
                 <th className="px-4 py-2 text-right">Orders</th>

@@ -535,7 +535,7 @@ const GoogleReviews: React.FC = () => {
                     <div className="min-w-0">
                       <p className="max-w-[10rem] truncate font-medium text-gray-900">{nameOf(r)}</p>
                       {r.is_featured && (
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-600">Pinned</span>
+                        <span className="text-[11px] font-semibold text-amber-600">Pinned</span>
                       )}
                       <p className="text-[11px] text-gray-500 sm:hidden">{fmtDate(r.create_time)}</p>
                     </div>
@@ -545,10 +545,10 @@ const GoogleReviews: React.FC = () => {
                 <Td>
                   {r.comment
                     ? <p className="max-w-md text-gray-700 line-clamp-3">{r.comment}</p>
-                    : <span className="text-xs italic text-gray-500">Rating only, no written review</span>}
+                    : <span className="text-xs text-gray-500">Rating only, no written review</span>}
                   {r.reply_comment ? (
-                    <div className="mt-2 rounded-md border-l-2 border-blue-300 bg-blue-50/60 px-2.5 py-1.5">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-700">
+                    <div className="mt-2 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5">
+                      <p className="text-[11px] font-semibold text-blue-700">
                         Your public reply
                       </p>
                       <p className="mt-0.5 max-w-md text-xs text-gray-700 line-clamp-2">{r.reply_comment}</p>
@@ -643,7 +643,7 @@ const GoogleReviews: React.FC = () => {
                   <span className="text-xs font-medium text-gray-700">{nameOf(replyFor)}</span>
                 </div>
                 <p className="mt-1.5 text-sm text-gray-600">
-                  {replyFor.comment || <em className="text-gray-500">Rating only, no written review</em>}
+                  {replyFor.comment || <span className="text-gray-500">Rating only, no written review</span>}
                 </p>
               </div>
 

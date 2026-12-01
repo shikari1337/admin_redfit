@@ -61,13 +61,13 @@ const Reconciliation: React.FC = () => {
         <>
           <div className={`flex items-center gap-2 rounded-lg border p-4 font-semibold ${data.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-red-300 bg-red-50 text-red-800'}`}>
             {data.ok ? <ShieldCheck className="h-5 w-5" /> : <ShieldAlert className="h-5 w-5" />}
-            {data.ok ? 'Clean — ledger, balances and legacy columns agree.' : 'DRIFT DETECTED — investigate before any further stock operations.'}
+            {data.ok ? 'Clean: ledger, balances and legacy columns agree.' : 'DRIFT DETECTED: investigate before any further stock operations.'}
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
             <Card className="p-4">
-              <div className="font-semibold text-gray-900">I3 — ledger vs balances</div>
-              <div className="mt-1 text-2xl font-bold">{data.i3_ledger_vs_balance.driftRows}</div>
+              <div className="font-semibold text-gray-900">I3: ledger vs balances</div>
+              <div className="mt-1 text-2xl font-bold tabular-nums">{data.i3_ledger_vs_balance.driftRows}</div>
               <div className="text-sm text-gray-500">variations where Σ(ledger) ≠ on_hand</div>
               {data.i3_ledger_vs_balance.samples.map((s: any) => (
                 <div key={s.variation_id} className="mt-1 font-mono text-xs text-red-700">
@@ -77,7 +77,7 @@ const Reconciliation: React.FC = () => {
             </Card>
             <Card className="p-4">
               <div className="font-semibold text-gray-900">Dual-write bridge</div>
-              <div className="mt-1 text-2xl font-bold">{data.legacy_vs_balance.driftRows}</div>
+              <div className="mt-1 text-2xl font-bold tabular-nums">{data.legacy_vs_balance.driftRows}</div>
               <div className="text-sm text-gray-500">variations where balance ≠ legacy stock column</div>
               {data.legacy_vs_balance.samples.map((s: any) => (
                 <div key={s.variation_id} className="mt-1 font-mono text-xs text-red-700">
@@ -86,7 +86,7 @@ const Reconciliation: React.FC = () => {
               ))}
             </Card>
             <Card className="p-4">
-              <div className="font-semibold text-gray-900">I6 — valuation vs GL (informational)</div>
+              <div className="font-semibold text-gray-900">I6: valuation vs GL (informational)</div>
               <div className="mt-2 space-y-1 text-sm">
                 <div className="flex justify-between"><span>Valued stock (WAC)</span><span className="font-mono">{fmtMinor(data.valuation.valuedStockMinor)}</span></div>
                 <div className="flex justify-between"><span>GL Inventory (1200)</span><span className="font-mono">{fmtMinor(data.valuation.glInventoryPositionMinor)}</span></div>
@@ -105,7 +105,7 @@ const Reconciliation: React.FC = () => {
                 <div>Oldest pending <span className="ml-1 font-mono">{outbox.oldest_pending_seconds != null ? `${outbox.oldest_pending_seconds}s` : '—'}</span></div>
               </div>
               {outbox.dead > 0 && (
-                <p className="mt-2 text-sm text-red-700">Dead-lettered events need a human — they exhausted their retries.</p>
+                <p className="mt-2 text-sm text-red-700">Dead-lettered events need a human: they exhausted their retries.</p>
               )}
             </SectionCard>
           )}

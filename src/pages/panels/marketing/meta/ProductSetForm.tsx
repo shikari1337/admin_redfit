@@ -50,7 +50,7 @@ export const SetFields: React.FC<{ value: SetDraft; onChange: (d: SetDraft) => v
         <div className="mt-1 flex flex-wrap gap-1.5">
           {categories.map((c) => (
             <button key={c.id} type="button" onClick={() => toggle(c.id)} aria-pressed={value.category_ids.includes(c.id)}
-              className={`rounded-full border px-2.5 py-1 text-xs ${value.category_ids.includes(c.id) ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>
+              className={`rounded-md border px-2.5 py-1 text-xs ${value.category_ids.includes(c.id) ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>
               {c.name}
             </button>
           ))}

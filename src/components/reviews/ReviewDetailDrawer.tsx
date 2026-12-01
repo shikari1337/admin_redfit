@@ -142,12 +142,12 @@ export const ReviewDetailDrawer: React.FC<{
               <StarRating value={review.rating} size={16} />
               <StatusChip status={review.status} />
               {review.is_verified && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-600/20">
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-600/20">
                   <ShieldCheck className="h-3 w-3" /> Verified purchase
                 </span>
               )}
               {review.is_featured && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-600/20">
+                <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-600/20">
                   <Star className="h-3 w-3 fill-current" /> Pinned
                 </span>
               )}
@@ -174,7 +174,7 @@ export const ReviewDetailDrawer: React.FC<{
           {/* What it is about: the store, an outside product, or a product of this store */}
           {isStore ? (
           <section className="rounded-lg border border-gray-200 p-3">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">About</p>
+            <p className="mb-2 text-xs font-semibold text-gray-500">About</p>
             <div className="flex items-center gap-3">
               <span className="flex h-11 w-11 items-center justify-center rounded bg-indigo-50 text-indigo-600"><Store className="h-5 w-5" /></span>
               <div className="min-w-0 flex-1">
@@ -185,7 +185,7 @@ export const ReviewDetailDrawer: React.FC<{
           </section>
           ) : (
           <section className="rounded-lg border border-gray-200 p-3">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{isSubject ? 'Product on another site' : 'Product'}</p>
+            <p className="mb-2 text-xs font-semibold text-gray-500">{isSubject ? 'Product on another site' : 'Product'}</p>
             <div className="flex items-center gap-3">
               {review.product_image ? (
                 <img src={review.product_image} alt="" className="h-11 w-11 rounded object-cover" />
@@ -281,7 +281,7 @@ export const ReviewDetailDrawer: React.FC<{
           {/* Signals */}
           {(review.auto_flags?.length || review.reported_count > 0) && (
             <section className="rounded-lg border border-amber-200 bg-amber-50 p-3">
-              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-amber-800">
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-amber-800">
                 <AlertTriangle className="h-3.5 w-3.5" /> Needs a look
               </p>
               <ul className="list-disc space-y-1 pl-5 text-sm text-amber-900">
@@ -313,7 +313,7 @@ export const ReviewDetailDrawer: React.FC<{
 
           {/* Store reply */}
           <section>
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-gray-500">
               <MessageSquare className="h-3.5 w-3.5" /> Your public reply
             </p>
             <textarea

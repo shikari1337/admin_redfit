@@ -146,8 +146,8 @@ const FixedAssets: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="Fixed Assets"
-        description="Things you bought that last years — vans, fridges, computers. They lose value monthly; we book that depreciation for you and track what each is worth today."
+        title="Fixed assets"
+        description="Things you bought that last years: vans, fridges, computers. They lose value monthly; we book that depreciation for you and track what each is worth today."
         actions={
           <div className="flex items-center gap-2">
             <ExportMenu filename="fixed-assets" columns={assetCols} rows={rows} disabled={!rows.length} />
@@ -175,7 +175,7 @@ const FixedAssets: React.FC = () => {
           <Btn variant="outline" onClick={runDepreciation} disabled={depRunning}>
             {depRunning ? 'Booking…' : 'Run depreciation'}
           </Btn>
-          <span className="text-xs text-gray-400">Safe to run monthly — each asset is booked once per month.</span>
+          <span className="text-xs text-gray-400">Safe to run monthly: each asset is booked once per month.</span>
         </div>
       )}
 
@@ -258,7 +258,7 @@ const FixedAssets: React.FC = () => {
               {preview
                 ? preview.method === 'wdv'
                   ? <span className="rounded-lg bg-emerald-50 px-3 py-1.5 font-medium text-emerald-700">
-                      Year 1 ≈ <strong>₹{(preview.year1 / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> ({preview.rate}% per year on the reducing balance, spread across the year’s months)
+                      Year 1 ≈ <strong>₹{(preview.year1 / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> ({preview.rate}% per year on the reducing balance, spread across the year's months)
                     </span>
                   : <span className="rounded-lg bg-emerald-50 px-3 py-1.5 font-medium text-emerald-700">
                       Depreciation ≈ <strong>₹{(preview.monthly / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> every month for {preview.life} months
@@ -277,7 +277,7 @@ const FixedAssets: React.FC = () => {
           <span className="text-gray-500">Show:</span>
           {(['active', 'disposed', ''] as const).map((s) => (
             <button key={s || 'all'} onClick={() => setStatusFilter(s)}
-              className={`rounded-full px-3 py-1 ${statusFilter === s ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+              className={`rounded-md px-3 py-1 ${statusFilter === s ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
               {s === '' ? 'All' : s === 'active' ? 'In use' : 'Disposed'}
             </button>
           ))}
@@ -312,13 +312,10 @@ const FixedAssets: React.FC = () => {
                 <Td num className="font-medium">{inrMinor(a.book_value_minor)}</Td>
                 <Td><StatusChip status={a.status} /></Td>
                 <Td num>
-                  <span className="whitespace-nowrap">
+                  <span className="inline-flex items-center gap-3 whitespace-nowrap">
                     <button onClick={() => openSchedule(a.id)} className="font-medium text-gray-900 hover:underline">Schedule</button>
                     {canPost && a.status === 'active' && (
-                      <>
-                        <span className="text-gray-300"> · </span>
-                        <button onClick={() => setDisposing(a)} className="font-medium text-red-600 hover:underline">Dispose</button>
-                      </>
+                      <button onClick={() => setDisposing(a)} className="font-medium text-red-600 hover:underline">Dispose</button>
                     )}
                   </span>
                 </Td>
@@ -346,7 +343,7 @@ const ScheduleDrawer: React.FC<{ data: { asset: any; rows: any[] }; onClose: () 
         <div className="flex items-start justify-between">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">{a.name}</h2>
-            <p className="text-sm text-gray-500">{a.asset_number} · {a.category_label} · bought {a.purchase_date}</p>
+            <p className="text-sm text-gray-500">{a.asset_number}, {a.category_label}, bought {a.purchase_date}</p>
           </div>
           <Btn variant="ghost" onClick={onClose}>Close</Btn>
         </div>
@@ -359,7 +356,7 @@ const ScheduleDrawer: React.FC<{ data: { asset: any; rows: any[] }; onClose: () 
           {a.method === 'wdv'
             ? <>Written-down value at {a.wdv_rate_pct ?? '—'}% per year over {a.useful_life_months} months</>
             : <>Straight-line over {a.useful_life_months} months</>}
-          {Number(a.salvage_minor) > 0 && <> · scrap value {inrMinor(a.salvage_minor)}</>}.
+          {Number(a.salvage_minor) > 0 && <>, scrap value {inrMinor(a.salvage_minor)}</>}.
           {a.status === 'disposed' && <span className="ml-1 font-medium text-red-600">Disposed on {a.disposal_date}.</span>}
         </p>
         <TableShell maxHeight="60vh">
@@ -409,7 +406,7 @@ const DisposeModal: React.FC<{ asset: any; onClose: () => void; onDone: () => vo
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
       <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl space-y-4 text-sm" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-semibold text-gray-900">Dispose “{asset.name}”</h2>
+        <h2 className="text-lg font-semibold text-gray-900">Dispose "{asset.name}"</h2>
         <p className="text-gray-500">Current book value is <strong>{inrMinor(asset.book_value_minor)}</strong>. Enter what you sold it for (0 if scrapped).</p>
         <label className="block space-y-1">
           <span className="text-gray-600">Disposal date</span>

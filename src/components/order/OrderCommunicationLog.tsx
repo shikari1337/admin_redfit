@@ -69,15 +69,15 @@ const SKIP_REASON: Record<string, string> = {
   // The hub's own vocabulary (services/comms/consent.ts BlockedReason).
   consent_opted_out: 'The customer opted out of this kind of message.',
   consent_missing: 'The customer has not opted in to this kind of message.',
-  suppressed: 'This address is on the store’s suppression list.',
-  quiet_hours: 'Held back by quiet hours — it goes out when the window opens.',
+  suppressed: "This address is on the store's suppression list.",
+  quiet_hours: 'Held back by quiet hours. It goes out when the window opens.',
   frequency_cap: 'Held back by the message frequency cap.',
   outbound_disabled: 'Non-transactional sending is switched off for this store.',
   channel_reserved: 'This channel is not available yet.',
   // Template and credential refusals.
-  template_missing: 'No template for this message on this channel — add one in Settings ▸ Message templates.',
+  template_missing: 'No template for this message on this channel. Add one in Settings > Message templates.',
   template_not_approved: 'The WhatsApp template exists but Meta has not approved it yet.',
-  no_template: 'No template for this message on this channel — add one in Settings ▸ Message templates.',
+  no_template: 'No template for this message on this channel. Add one in Settings > Message templates.',
   not_configured: 'This channel has no credentials configured for this store.',
   switched_off: 'This channel is switched off for this store.',
 };
@@ -157,7 +157,7 @@ const OrderCommunicationLog: React.FC<Props> = ({ orderId }) => {
   return (
     <Card className="shadow-sm">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-line px-4 py-2.5">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-700">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-700">
           <MessageSquare className="h-3.5 w-3.5 text-slate-400" /> Communication log
         </CardTitle>
         <Button type="button" variant="outline" size="sm" className="h-7" disabled={loading} onClick={load}>
@@ -167,7 +167,7 @@ const OrderCommunicationLog: React.FC<Props> = ({ orderId }) => {
       <CardContent className="p-4">
         <p className="mb-3 text-xs text-muted-foreground">
           Every message sent for this order. A provider accepting a message is not proof it was
-          delivered — WhatsApp and SMS don&apos;t report that back to us.
+          delivered: WhatsApp and SMS don&apos;t report that back to us.
         </p>
 
         {loading && !rows && (

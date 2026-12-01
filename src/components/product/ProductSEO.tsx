@@ -71,7 +71,7 @@ const ProductSEO: React.FC<ProductSEOProps> = ({
         <div className="space-y-5">
           {showSku && (
             <Field label="Base SKU" htmlFor="seoBaseSku"
-              help="Base code for this product — variant SKUs build on it (BASE-COLOR-SIZE). Leave empty to auto-generate.">
+              help="Base code for this product. Variant SKUs build on it (BASE-COLOR-SIZE). Leave empty to auto-generate.">
               <input
                 id="seoBaseSku"
                 type="text"
@@ -87,7 +87,7 @@ const ProductSEO: React.FC<ProductSEOProps> = ({
           )}
 
           <Field label="Product slug" htmlFor="seoSlug" required error={errors.slug}
-            help="The web address part — lowercase letters, numbers and hyphens only."
+            help="The web address part: lowercase letters, numbers and hyphens only."
             labelRight={<span className="text-xs text-gray-400">{slug.length}/{SLUG_MAX_LENGTH}</span>}>
             <div className="flex flex-col md:flex-row md:items-center gap-3">
               <input
@@ -137,7 +137,7 @@ const ProductSEO: React.FC<ProductSEOProps> = ({
                 </a>
               </div>
               <p className="mt-1 text-xs text-gray-400">
-                {websiteUrl ? 'Click to view the product on your website.' : 'Website URL not configured. Set it in Settings → General Settings.'}
+                {websiteUrl ? 'Click to view the product on your website.' : 'Website URL not configured. Set it in Settings > General Settings.'}
               </p>
             </div>
           )}
@@ -158,7 +158,7 @@ const ProductSEO: React.FC<ProductSEOProps> = ({
         }>
         <div className="space-y-5">
           <Field label="Meta title" htmlFor="seoMetaTitle" error={errors.metaTitle}
-            help={`The clickable headline in Google — keep it under ${META_TITLE_LIMIT} characters.`}
+            help={`The clickable headline in Google. Keep it under ${META_TITLE_LIMIT} characters.`}
             labelRight={<span className="text-xs text-gray-400">{seoData.title.length}/{META_TITLE_LIMIT}</span>}
             where="The blue headline in Google results and the browser tab."
             ai={<AiTextButton entity="product" entityId={productId} draft={draft} field="product.meta_title" label="Meta title" value={seoData.title} onResult={(v) => updateSeoField('title', String(v).slice(0, META_TITLE_LIMIT))} />}>
@@ -176,7 +176,7 @@ const ProductSEO: React.FC<ProductSEOProps> = ({
           </Field>
 
           <Field label="Meta description" htmlFor="seoMetaDescription" error={errors.metaDescription}
-            help={`The short blurb under the title in Google — up to ${META_DESCRIPTION_LIMIT} characters.`}
+            help={`The short blurb under the title in Google, up to ${META_DESCRIPTION_LIMIT} characters.`}
             labelRight={<span className="text-xs text-gray-400">{seoData.description.length}/{META_DESCRIPTION_LIMIT}</span>}
             where="The grey snippet under the headline in Google results."
             ai={<AiTextButton entity="product" entityId={productId} draft={draft} field="product.meta_description" label="Meta description" value={seoData.description} onResult={(v) => updateSeoField('description', String(v).slice(0, META_DESCRIPTION_LIMIT))} />}>
@@ -221,7 +221,7 @@ const ProductSEO: React.FC<ProductSEOProps> = ({
               </div>
 
               <Field label="Meta keywords" htmlFor="seoMetaKeywords"
-                help="Comma-separated keywords (optional — most search engines ignore these)."
+                help="Comma-separated keywords (optional; most search engines ignore these)."
                 ai={<AiTextButton entity="product" entityId={productId} draft={draft} field="product.keywords" label="Keywords" format="json" onResult={(v: any) => updateSeoField('keywords', (Array.isArray(v?.keywords) ? v.keywords : []).join(', '))} />}>
                 <input
                   id="seoMetaKeywords"

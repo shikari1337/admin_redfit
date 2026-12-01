@@ -187,7 +187,7 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
           <div className="mb-8">
             {isEditing ? (
               <div className="space-y-4">
-                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Full Name</label>
+                <label className="block text-xs font-bold text-slate-400 mb-1">Full name</label>
                 <input
                   name="name"
                   value={formData.name}
@@ -200,7 +200,7 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
                     onClick={handleSaveDetails}
                     className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2 rounded-lg text-sm font-semibold transition-colors shadow-sm"
                   >
-                    Save Changes
+                    Save changes
                   </button>
                   <button
                     onClick={() => setIsEditing(false)}
@@ -216,16 +216,15 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
                   <h2 className="text-2xl font-extrabold text-slate-900 leading-tight">{getLeadName()}</h2>
                   <button
                     onClick={() => setIsEditing(true)}
-                    className="text-red-600 text-xs font-semibold bg-red-50 hover:bg-red-100 px-3 py-1 rounded-full transition-colors"
+                    className="text-red-600 text-xs font-semibold bg-red-50 hover:bg-red-100 px-3 py-1 rounded-md transition-colors"
                   >
-                    Edit Profile
+                    Edit profile
                   </button>
                 </div>
                 <div className="mt-2 flex items-center gap-2 text-sm text-slate-500">
                   <span className="bg-slate-200 text-slate-600 px-2 py-0.5 rounded text-xs font-bold uppercase">
                     {lead.status}
                   </span>
-                  <span>•</span>
                   <span>Added {localeDate(lead.createdAt)}</span>
                 </div>
               </div>
@@ -234,8 +233,8 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
 
           <div className="space-y-8">
             <section className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2">
-                Contact Details
+              <h3 className="text-xs font-bold text-slate-400 mb-4 border-b border-slate-100 pb-2">
+                Contact details
               </h3>
               {isEditing ? (
                 <div className="space-y-4">
@@ -310,7 +309,7 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
                       <Mail className="w-4 h-4" />
                     </div>
                     <span className="text-slate-700 text-sm break-all font-medium">
-                      {lead.email || <span className="text-slate-400 italic">No email provided</span>}
+                      {lead.email || <span className="text-slate-400">No email provided</span>}
                     </span>
                   </div>
                   <div className="flex items-center gap-3 group">
@@ -327,7 +326,7 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
 
             {(lead.address || lead.city || lead.state || isEditing) && (
               <section className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2">
+                <h3 className="text-xs font-bold text-slate-400 mb-4 border-b border-slate-100 pb-2">
                   Location
                 </h3>
                 {isEditing ? (
@@ -359,7 +358,7 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
                 ) : (
                   <div className="text-sm text-slate-700">
                     <p className="font-medium">
-                      {lead.address || <span className="text-slate-400 italic">No Street Address</span>}
+                      {lead.address || <span className="text-slate-400">No street address</span>}
                     </p>
                     <p className="text-slate-500">
                       {lead.city}
@@ -373,8 +372,8 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block flex items-center gap-1">
-                  <Calendar className="w-3 h-3" /> Next Follow Up
+                <label className="text-xs font-bold text-slate-400 mb-2 block flex items-center gap-1">
+                  <Calendar className="w-3 h-3" /> Next follow up
                 </label>
                 <input
                   type="datetime-local"
@@ -384,8 +383,8 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
                 />
               </div>
               <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block flex items-center gap-1">
-                  <Tag className="w-3 h-3" /> Budget Range
+                <label className="text-xs font-bold text-slate-400 mb-2 block flex items-center gap-1">
+                  <Tag className="w-3 h-3" /> Budget range
                 </label>
                 <input
                   type="text"
@@ -400,7 +399,7 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
             </div>
 
             <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-              <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 block">Tags</label>
+              <label className="text-xs font-bold text-slate-400 mb-3 block">Tags</label>
               <div className="flex flex-wrap gap-2 mb-3">
                 {tags.map((tag) => (
                   <span
@@ -411,7 +410,7 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
                     <X className="w-3 h-3 cursor-pointer hover:text-red-900" onClick={() => removeTag(tag)} />
                   </span>
                 ))}
-                {tags.length === 0 && <span className="text-xs text-slate-400 italic">No tags added</span>}
+                {tags.length === 0 && <span className="text-xs text-slate-400">No tags added</span>}
               </div>
               <input
                 type="text"
@@ -438,7 +437,7 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
               </div>
               <div>
                 <p className={`font-bold ${isBrochureSent ? 'text-green-800' : 'text-slate-700'}`}>
-                  {isBrochureSent ? 'Brochure Sent' : 'Send Brochure'}
+                  {isBrochureSent ? 'Brochure sent' : 'Send brochure'}
                 </p>
                 <p className="text-xs text-slate-500">
                   {isBrochureSent ? 'Lead has received project details' : 'Mark if you have shared details'}
@@ -452,7 +451,7 @@ const LeadDetailsModal: React.FC<LeadDetailsModalProps> = ({ lead, onClose, onUp
           <div className="p-5 border-b border-slate-200 bg-white flex justify-between items-center shadow-sm z-10">
             <h3 className="font-bold text-slate-800 flex items-center gap-2">
               <Clock className="w-5 h-5 text-red-600" />
-              <span>Activity Timeline</span>
+              <span>Activity timeline</span>
             </h3>
             <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
               <X className="w-6 h-6 text-slate-400 hover:text-slate-700" />

@@ -300,7 +300,7 @@ const VendorForm: React.FC = () => {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{isEdit ? 'Edit supplier' : 'Add a supplier'}</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">{isEdit ? 'Edit supplier' : 'Add a supplier'}</h1>
 
       {error && (
         <div className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">

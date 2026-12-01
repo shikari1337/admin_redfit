@@ -184,7 +184,7 @@ const CartRecoveryAutomation: React.FC<{ embedded?: boolean }> = ({ embedded = f
           <Button variant="ghost" size="sm" onClick={() => navigate('/settings')} className="text-muted-foreground mb-4">
             <FaArrowLeft className="mr-2 h-4 w-4" /> Back to Settings
           </Button>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Cart Recovery Automation</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Cart Recovery Automation</h1>
         </div>
       )}
       <p className="text-sm text-muted-foreground">
@@ -352,7 +352,7 @@ const CartRecoveryAutomation: React.FC<{ embedded?: boolean }> = ({ embedded = f
                         {waDetailLoading === step.key && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
                         {!!step.channels.whatsapp.paramOrder?.length && (
                           <div className="bg-muted/50 border rounded-md p-3 space-y-2">
-                            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            <p className="text-xs font-semibold text-muted-foreground">
                               Fill each placeholder ({'{{1}}'}, {'{{2}}'}, …) with a variable, in order
                             </p>
                             {step.channels.whatsapp.paramOrder.map((val, idx) => (
@@ -393,7 +393,7 @@ const CartRecoveryAutomation: React.FC<{ embedded?: boolean }> = ({ embedded = f
                 {step.channels.sms.enabled && (
                   <div className="space-y-2 pl-1">
                     <p className="text-sm bg-muted/50 border rounded-md p-3 font-mono">
-                      {smsPreview.cart_recovery || <span className="text-muted-foreground italic">No cart SMS template registered yet, so nothing will send on SMS.</span>}
+                      {smsPreview.cart_recovery || <span className="text-muted-foreground">No cart SMS template registered yet, so nothing will send on SMS.</span>}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       Every step sends this same text. An SMS in India must match your DLT-registered
@@ -435,7 +435,7 @@ const CartRecoveryAutomation: React.FC<{ embedded?: boolean }> = ({ embedded = f
                         onChange={(e) => patchStep(step.key, (s) => ({ ...s, channels: { ...s.channels, email: { ...s.channels.email, message: e.target.value } } }))} />
                     </div>
                     <div className="bg-muted/50 border rounded-md p-3 space-y-2">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Variables</p>
+                      <p className="text-xs font-semibold text-muted-foreground">Variables</p>
                       <div className="grid gap-2 sm:grid-cols-2">
                         {variables.map((k) => (
                           <div key={k} className="text-sm flex items-center gap-2">

@@ -277,7 +277,7 @@ const MediaLibraryBrowser: React.FC<MediaLibraryBrowserProps> = ({
       )}
       {mode === 'manager' && (
         <div className="mt-3 border-t border-gray-100 pt-2">
-          <p className="text-[10px] uppercase tracking-wider text-gray-400 mb-1">Where it is used</p>
+          <p className="text-[11px] font-medium text-gray-400 mb-1">Where it is used</p>
           {detailUsage === undefined || detailUsage === 'loading' ? (
             <p className="text-gray-400 inline-flex items-center gap-1"><Loader2 size={11} className="animate-spin" /> Checking</p>
           ) : detailUsage === 'error' ? (
@@ -320,7 +320,7 @@ const MediaLibraryBrowser: React.FC<MediaLibraryBrowserProps> = ({
     <div className={`flex flex-col md:flex-row gap-0 border border-gray-200 rounded-lg overflow-hidden bg-white ${className}`} style={{ height }}>
       {/* Folder tree */}
       <aside className="md:w-56 shrink-0 max-h-36 md:max-h-none border-b md:border-b-0 md:border-r border-gray-200 bg-gray-50/60 overflow-auto p-2">
-        <div className="text-[10px] uppercase tracking-wider text-gray-400 px-2 pt-1 pb-1.5">Folders</div>
+        <div className="text-[11px] font-medium text-gray-400 px-2 pt-1 pb-1.5">Folders</div>
         <TreeNode prefix="" name="All media" depth={0} current={prefix} onNavigate={setPrefix} childrenOf={childrenOf} />
       </aside>
 

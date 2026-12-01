@@ -496,7 +496,7 @@ const COL_HELP: Record<string, string> = {
   mrp: 'The printed price the shop strikes through.',
   stock: 'Whether this product, or any of its variations, has stock. Open the product for the figure per SKU.',
   hsn: 'The tax code on the invoice. A product whose variations each have their own HSN shows "per variation".',
-  tax: 'The GST rule that sets this product’s rate. Blank means the store default applies.',
+  tax: 'The GST rule that sets this product\'s rate. Blank means the store default applies.',
   type: 'Simple: one thing to buy. Variable: several potencies or pack sizes under one product.',
   identifier: "What Google is told: the barcode (GTIN), only the maker's part number (MPN), that the item has none, or nothing yet (missing). Set it per variant on the product.",
 };
@@ -785,7 +785,7 @@ const Products: React.FC = () => {
       if (product?.slug || product?.id || product?._id) {
         navigate(`/products/${product.slug || product.id || product._id}/edit`);
       } else {
-        alert('Duplicate failed — the server returned no product.');
+        alert('Duplicate failed: the server returned no product.');
       }
     } catch (error) {
       console.error('Failed to duplicate:', error);
@@ -1269,14 +1269,14 @@ const Products: React.FC = () => {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuItem onClick={() => handleExport('all')}>
-                  Whole catalogue — workbook (.xlsx)
+                  Whole catalogue as a workbook (.xlsx)
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => handleExport('page')} disabled={products.length === 0}>
-                  This page ({products.length}) — .csv
+                  This page ({products.length}) as .csv
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleExport('selected')} disabled={selectedIds.size === 0}>
-                  Selected ({selectedIds.size}) — .csv
+                  Selected ({selectedIds.size}) as .csv
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

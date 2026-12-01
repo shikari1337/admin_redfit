@@ -215,14 +215,14 @@ const ProductB2BPricing: React.FC<ProductB2BPricingProps> = ({ tiers, onChange, 
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 space-y-5">
       <div>
-        <h3 className="text-sm font-semibold text-gray-900">B2B / Wholesale Pricing</h3>
+        <h3 className="text-sm font-semibold text-gray-900">B2B and wholesale pricing</h3>
         <p className="text-xs text-gray-500 mt-0.5">Prices for approved business customers. First match wins:</p>
         <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-[11px] text-gray-600">
           <li><span className="font-bold bg-gray-100 text-gray-700 rounded px-1">1</span> Account price (this card)</li>
           <li>
             <span className="font-bold bg-gray-100 text-gray-700 rounded px-1">2</span>{' '}
             <Link to="/b2b" className="text-blue-600 hover:underline">Price-list rules</Link>
-            {' '}(B2B → Price Lists — override everything below)
+            {' '}(B2B &gt; Price Lists, which override everything below)
           </li>
           <li><span className="font-bold bg-gray-100 text-gray-700 rounded px-1">3</span> Tier slab (this card)</li>
           <li><span className="font-bold bg-gray-100 text-gray-700 rounded px-1">4</span> Any-tier slab (this card)</li>
@@ -232,7 +232,7 @@ const ProductB2BPricing: React.FC<ProductB2BPricingProps> = ({ tiers, onChange, 
           <li className="font-semibold text-gray-700">Never above MRP.</li>
         </ol>
         <p className="text-[11px] text-gray-500 mt-1">
-          Saving these prices requires the <span className="font-semibold">b2b.manage</span> permission — rows are ignored otherwise.
+          Saving these prices requires the <span className="font-semibold">b2b.manage</span> permission. Rows are ignored otherwise.
         </p>
       </div>
 
@@ -241,7 +241,7 @@ const ProductB2BPricing: React.FC<ProductB2BPricingProps> = ({ tiers, onChange, 
       {plOverrides.length > 0 && (
         <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1.5 rounded">
           A price-list rule ({plOverrides.map((n) => `'${n}'`).join(', ')}) also prices this product for
-          customers on that list — it overrides the slabs below.{' '}
+          customers on that list, and it overrides the slabs below.{' '}
           <Link to="/b2b" className="font-semibold underline">Review price lists</Link>
         </p>
       )}
@@ -275,10 +275,10 @@ const ProductB2BPricing: React.FC<ProductB2BPricingProps> = ({ tiers, onChange, 
       <div className="border border-gray-200 rounded-lg p-3">
         <div className="flex items-center justify-between mb-2">
           <div>
-            <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wide">Account prices</h4>
-            <p className="text-[11px] text-gray-500">Highest priority — overrides every tier and bulk rule for that account.</p>
+            <h4 className="text-xs font-bold text-gray-900">Account prices</h4>
+            <p className="text-[11px] text-gray-500">Highest priority: overrides every tier and bulk rule for that account.</p>
           </div>
-          <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">P1 · Account prices</span>
+          <span className="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">P1: account prices</span>
         </div>
 
         {!productId ? (
@@ -304,11 +304,11 @@ const ProductB2BPricing: React.FC<ProductB2BPricingProps> = ({ tiers, onChange, 
             {customers.length === 0 ? (
               accountsDenied ? (
                 <p className="text-[11px] text-gray-400 py-1">
-                  Your role can’t read B2B accounts (needs b2b.read).
+                  Your role can't read B2B accounts (needs b2b.read).
                 </p>
               ) : (
                 <p className="text-[11px] text-amber-600 py-1">
-                  No approved B2B accounts yet — approve one in B2B → Applications.
+                  No approved B2B accounts yet. Approve one in B2B &gt; Applications.
                 </p>
               )
             ) : (
@@ -353,7 +353,7 @@ const ProductB2BPricing: React.FC<ProductB2BPricingProps> = ({ tiers, onChange, 
                 </div>
               </div>
             )}
-            <p className="text-[10px] text-gray-400 mt-1.5">Account prices save immediately (they aren’t part of the product save).</p>
+            <p className="text-[10px] text-gray-400 mt-1.5">Account prices save immediately (they aren't part of the product save).</p>
           </>
         )}
       </div>
@@ -364,7 +364,7 @@ const ProductB2BPricing: React.FC<ProductB2BPricingProps> = ({ tiers, onChange, 
           <button type="button" onClick={() => setAdvToggled(!advOpen)}
             className="w-full flex items-center justify-between text-left group"
             aria-expanded={advOpen}>
-            <span className="text-xs font-bold text-gray-700 uppercase tracking-wide group-hover:text-gray-900">
+            <span className="text-xs font-bold text-gray-700 group-hover:text-gray-900">
               Advanced: tiers &amp; quantity slabs
             </span>
             <span className="text-gray-400 text-xs">{advOpen ? '▲ Hide' : '▼ Show'}</span>
@@ -373,11 +373,11 @@ const ProductB2BPricing: React.FC<ProductB2BPricingProps> = ({ tiers, onChange, 
         {(!isSimple || advOpen) && (<div className={isSimple ? 'mt-3' : undefined}>
         <div className="flex items-center justify-between mb-2">
           <div>
-            <h4 className="text-xs font-bold text-gray-900 uppercase tracking-wide">Tier &amp; bulk prices</h4>
+            <h4 className="text-xs font-bold text-gray-900">Tier &amp; bulk prices</h4>
             <p className="text-[11px] text-gray-500">Per tier, optionally per quantity band and variation.</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">P3–P4 · Tier &amp; bulk slabs</span>
+            <span className="text-[10px] font-bold bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">P3 to P4: tier &amp; bulk slabs</span>
             <button type="button" onClick={add} className="px-3 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700">
               + Add
             </button>
@@ -386,11 +386,11 @@ const ProductB2BPricing: React.FC<ProductB2BPricingProps> = ({ tiers, onChange, 
 
         {tiersDenied ? (
           <p className="text-[11px] text-gray-400 mb-2">
-            Your role can’t read B2B settings (needs b2b.read) — tier names unavailable.
+            Your role can't read B2B settings (needs b2b.read), so tier names are unavailable.
           </p>
         ) : storeTiers.length === 0 && (
           <p className="text-[11px] text-amber-600 mb-2">
-            No tiers defined — add them in B2B → Plans &amp; Tiers, or use “Any tier”.
+            No tiers defined. Add them in B2B &gt; Plans &amp; Tiers, or use &quot;Any tier&quot;.
           </p>
         )}
 
@@ -438,7 +438,7 @@ const ProductB2BPricing: React.FC<ProductB2BPricingProps> = ({ tiers, onChange, 
                     <option value="percentage_off">% Off</option>
                     {/* Dead option — no cost_price exists anywhere; kept ONLY for rows that already use it. */}
                     {tier.priceType === 'markup_on_cost' && (
-                      <option value="markup_on_cost">Markup on cost (no cost configured — prices ABOVE retail)</option>
+                      <option value="markup_on_cost">Markup on cost (no cost configured; prices ABOVE retail)</option>
                     )}
                   </select>
                 </div>
@@ -470,7 +470,7 @@ const ProductB2BPricing: React.FC<ProductB2BPricingProps> = ({ tiers, onChange, 
               {tier.priceType === 'markup_on_cost' && (
                 <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1.5 rounded">
                   No cost price exists in this store, so this computes retail + {Number(tier.priceValue) || 0}%
-                  (capped at MRP) — almost certainly not what you want. Switch to Fixed or % off retail.
+                  (capped at MRP). This is almost certainly not what you want. Switch to Fixed or % off retail.
                 </p>
               )}
 

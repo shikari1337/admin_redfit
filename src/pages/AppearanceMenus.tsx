@@ -140,7 +140,7 @@ function MenuItemRow({
         <LinkGlyph link={item as MegaLink} size={34} />
         <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setExpanded((e) => !e)}>
           <p className="text-sm font-semibold text-gray-800 truncate">
-            {item.label || <span className="text-gray-400 italic font-normal">Untitled</span>}
+            {item.label || <span className="text-gray-400 font-normal">Untitled</span>}
           </p>
           <div className="flex items-center gap-1.5 mt-0.5">
             <span className={`text-[9.5px] font-bold px-1.5 py-px rounded ${meta.tone}`}>{meta.label}</span>
@@ -522,8 +522,8 @@ const AppearanceMenus: React.FC = () => {
             <span className={`text-xs font-semibold ${saveMsg === 'Saved!' ? 'text-green-600' : 'text-red-500'}`}>{saveMsg}</span>
           )}
           {dirtyTabs[activeTab] && !saveMsg && (
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" /> Unsaved changes
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-md">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Unsaved changes
             </span>
           )}
           <button
@@ -558,7 +558,7 @@ const AppearanceMenus: React.FC = () => {
               }`}
             >
               {tab.label}
-              <span className={`text-[10.5px] font-bold px-1.5 py-px rounded-full ${
+              <span className={`text-[10.5px] font-bold px-1.5 py-px rounded-md tabular-nums ${
                 activeTab === tab.id ? 'bg-blue-50 text-blue-600' : 'bg-gray-100 text-gray-500'
               }`}>
                 {records[tab.id].items.length}
@@ -573,7 +573,7 @@ const AppearanceMenus: React.FC = () => {
       <div className="px-6 py-6 flex gap-6 items-start">
         {/* Left: add-items panel */}
         <div className="w-72 flex-shrink-0 sticky top-4">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Add to menu</p>
+          <p className="text-sm font-semibold text-gray-600 mb-2">Add to menu</p>
           <AddContentPanel
             key={addPanelKey}
             onAdd={addLinks}
@@ -601,10 +601,10 @@ const AppearanceMenus: React.FC = () => {
         {/* Right: menu structure */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between mb-3">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+            <p className="text-sm font-semibold text-gray-600">
               Menu structure
-              <span className="ml-2 font-normal normal-case text-gray-400">
-                ({items.length} item{items.length !== 1 ? 's' : ''}{isHeader && totalMegaLinks > 0 ? ` · ${totalMegaLinks} dropdown links` : ''})
+              <span className="ml-2 font-normal text-gray-400 tabular-nums">
+                ({items.length} item{items.length !== 1 ? 's' : ''}{isHeader && totalMegaLinks > 0 ? `, ${totalMegaLinks} dropdown links` : ''})
               </span>
             </p>
             {activeTab !== 'header' && (

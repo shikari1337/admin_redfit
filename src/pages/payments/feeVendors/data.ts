@@ -121,7 +121,7 @@ export function feeVendorAlternative(e: any): FeeVendorOffer | null {
   const d = e?.response?.data;
   const det = d?.details ?? d?.error?.details;
   if (e?.response?.status !== 409 || det?.alternative !== 'attach_tax_invoice') return null;
-  return { vendorId: str(det?.vendor_id), message: String(d?.message ?? d?.error?.message ?? 'This vendor’s charges are already posted automatically.') };
+  return { vendorId: str(det?.vendor_id), message: String(d?.message ?? d?.error?.message ?? 'This vendor\'s charges are already posted automatically.') };
 }
 
 export const FEE_VENDORS_ANCHOR = '/panel/accounting/settings#fee-vendors';

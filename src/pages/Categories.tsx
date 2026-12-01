@@ -620,7 +620,7 @@ const Categories: React.FC = () => {
                     key={a.label}
                     type="button"
                     onClick={a.apply}
-                    className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs text-amber-800 hover:bg-amber-100"
+                    className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs text-amber-800 tabular-nums hover:bg-amber-100"
                   >
                     {a.n} {a.label}
                   </button>
@@ -658,7 +658,7 @@ const Categories: React.FC = () => {
                   <EmptyState
                     icon={Search}
                     title="Nothing matches"
-                    description={search ? `No category matches “${search}”.` : 'No category matches these filters.'}
+                    description={search ? `No category matches "${search}".` : 'No category matches these filters.'}
                     action={
                       <Button
                         variant="outline" size="sm"
@@ -700,7 +700,6 @@ const Categories: React.FC = () => {
                   <span>{breadcrumb || 'Top level'}</span>
                   {selectedId && savedSlug && categoryPageUrl(siteUrl, savedSlug) && (
                     <>
-                      <span className="opacity-50">·</span>
                       <a
                         href={categoryPageUrl(siteUrl, savedSlug)!}
                         target="_blank" rel="noopener noreferrer"
@@ -865,7 +864,7 @@ const Categories: React.FC = () => {
                       onChange={(e) => setFormState({ ...formState, metaTitle: e.target.value })}
                       placeholder="Defaults to the category name" />
                     <p className="text-[11px] text-muted-foreground">
-                      The store name is added automatically — leave it out.
+                      The store name is added automatically, so leave it out.
                     </p>
                   </div>
                   <div className="space-y-2">
@@ -895,14 +894,14 @@ const Categories: React.FC = () => {
 
                 {/* Filter */}
                 <TabsContent value="filter" className="m-0 space-y-3">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                  <p className="text-sm font-semibold text-muted-foreground">
                     Filter by a product attribute
                   </p>
                   <p className="-mt-1 text-[11px] text-muted-foreground">
-                    Show <strong>only</strong> — or <strong>hide</strong> — variations whose attribute value matches.
-                    E.g. a “Dilutions” category with <em>Potency · Hide · Q</em> hides mother tinctures;
-                    “Mother Tinctures” with <em>Potency · Only show · Q</em> shows only them. Tick several values to
-                    show all of them (“Globules &amp; Sundries”: <em>Product form · Only show · Globules, Sundries</em>).
+                    Show <strong>only</strong> (or <strong>hide</strong>) variations whose attribute value matches.
+                    E.g. a "Dilutions" category with <span className="font-medium text-foreground">Potency, Hide, Q</span> hides mother tinctures;
+                    "Mother Tinctures" with <span className="font-medium text-foreground">Potency, Only show, Q</span> shows only them. Tick several values to
+                    show all of them ("Globules &amp; Sundries": <span className="font-medium text-foreground">Product form, Only show, Globules and Sundries</span>).
                     Leave blank to show everything.
                   </p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

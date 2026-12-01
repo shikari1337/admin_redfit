@@ -149,7 +149,7 @@ const SentLog: React.FC<{
             action={filtered ? <Button size="sm" variant="outline" onClick={clearAll}>Clear the filters</Button> : undefined} />
         ) : rows.length > 0 && (
           <table className="w-full min-w-[640px] text-sm" data-testid="sent-log">
-            <thead className="border-b border-line bg-surface-2 text-left text-xs font-semibold uppercase tracking-wide text-ink-soft">
+            <thead className="border-b border-line bg-surface-2 text-left text-xs font-semibold text-ink-soft">
               <tr>
                 <th scope="col" className="px-3 py-2">When</th>
                 <th scope="col" className="px-3 py-2">Message</th>
@@ -214,9 +214,9 @@ const DispatchDrawer: React.FC<{ id: string | null; onClose: () => void; label: 
   const facts: Array<[string, React.ReactNode]> = d ? [
     ['Channel', d.channel ? (MSG_CHANNEL_LABEL[d.channel as MsgCh] ?? d.channel) : '—'],
     ['To', <span className="font-mono text-xs">{d.recipient || '—'}</span>],
-    ['Sent through', [d.provider, d.account_source === 'store' ? 'your own account' : d.account_source === 'platform' ? 'Growcord’s account' : d.account_source].filter(Boolean).join(' · ') || '—'],
-    ['Template', d.template_key ? `${d.template_key}${d.template_version ? ` · version ${d.template_version}` : ''}` : '—'],
-    ['Kind', [d.purpose_category, d.send_purpose].filter(Boolean).join(' · ').replace(/_/g, ' ') || '—'],
+    ['Sent through', [d.provider, d.account_source === 'store' ? 'your own account' : d.account_source === 'platform' ? "Growcord's account" : d.account_source].filter(Boolean).join(', ') || '—'],
+    ['Template', d.template_key ? `${d.template_key}${d.template_version ? `, version ${d.template_version}` : ''}` : '—'],
+    ['Kind', [d.purpose_category, d.send_purpose].filter(Boolean).join(', ').replace(/_/g, ' ') || '—'],
     ['Sent by', d.is_automated ? 'Automatic' : shownActor(d.actor_name) || '—'],
     ['Provider message id', d.provider_message_id ? <span className="break-all font-mono text-xs">{d.provider_message_id}</span> : '—'],
     ['Held until', d.deferred_until ? formatDateTime(d.deferred_until) : null],
@@ -246,7 +246,7 @@ const DispatchDrawer: React.FC<{ id: string | null; onClose: () => void; label: 
               ))}
             </dl>
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">What happened</p>
+              <p className="mb-2 text-xs font-semibold text-ink-soft">What happened</p>
               {d.timeline.length === 0 ? (
                 <p className="text-sm text-ink-soft">The provider has not reported anything back for this message.</p>
               ) : (
@@ -259,7 +259,7 @@ const DispatchDrawer: React.FC<{ id: string | null; onClose: () => void; label: 
                         <span className="tabular-nums text-xs text-ink-soft">{formatDateTime(e.occurred_at)}</span>
                       </div>
                       {(e.detail || e.provider_status) && (
-                        <p className="mt-0.5 text-xs text-ink-soft">{[e.provider_status, e.detail].filter(Boolean).join(' · ')}</p>
+                        <p className="mt-0.5 text-xs text-ink-soft">{[e.provider_status, e.detail].filter(Boolean).join(', ')}</p>
                       )}
                     </li>
                   ))}

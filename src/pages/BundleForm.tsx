@@ -81,7 +81,7 @@ const ProductSearchPicker: React.FC<{
         <div className="absolute z-30 left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-72 overflow-y-auto">
           {loading && <p className="px-3 py-2 text-xs text-gray-400">Searching…</p>}
           {!loading && shown.length === 0 && query && (
-            <p className="px-3 py-2 text-xs text-gray-400">No products found for “{query}”.</p>
+            <p className="px-3 py-2 text-xs text-gray-400">No products found for "{query}".</p>
           )}
           {shown.map(p => {
             const id = p.id || p._id;
@@ -295,7 +295,7 @@ const BundleForm: React.FC = () => {
 
           {items.length === 0 ? (
             <div className="text-center py-8 border-2 border-dashed border-gray-200 rounded-lg text-sm text-gray-400">
-              No products yet — search above to add them.
+              No products yet. Search above to add them.
             </div>
           ) : (
             <div className="border border-gray-200 rounded-lg divide-y divide-gray-100">
@@ -305,7 +305,7 @@ const BundleForm: React.FC = () => {
                     : <div className="w-11 h-11 bg-gray-100 rounded shrink-0" />}
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-medium text-gray-800 truncate">{it.name}</p>
-                    <p className="text-xs text-gray-400 truncate">{it.sku || '—'} · {inr(it.unitPrice)} each</p>
+                    <p className="text-xs text-gray-400 truncate tabular-nums">{it.sku || '—'}, {inr(it.unitPrice)} each</p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <label className="text-xs text-gray-500">Qty</label>

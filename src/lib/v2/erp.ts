@@ -939,7 +939,7 @@ export function errorText(err: unknown, fallback = 'Something went wrong.'): str
   if (status === 403 && message && code && code !== 'access.permission_denied' && code !== 'FORBIDDEN') return message;
   if (status === 403) return 'You do not have permission to do this. Ask an owner to add it to your role.';
   if (!status && !code) return message ? `Could not reach the server: ${message}` : 'Could not reach the server.';
-  const said = typeof details?.source_message === 'string' && details.source_message ? ` The ERP said: “${details.source_message}”.` : '';
+  const said = typeof details?.source_message === 'string' && details.source_message ? ` The ERP said: "${details.source_message}".` : '';
   if (code === INVENTORY_LOCKED_CODE) {
     noteInventoryLockedRefusal();
     return `${lockedMessage(inventoryLockSnapshot().erpLabel)} An admin can unlock it on the Inventory page.`;
@@ -1077,7 +1077,7 @@ export function lastDayOnSale(expiry: string | null | undefined, stopDays: numbe
 
 /** ERP-LOTS-1: "On sale until 12 Mar 2026" / "Held — expires 30 Jun 2026" / "On sale" (no expiry). */
 export function saleWindowText(expiry: string | null | undefined, onSaleUntil: string | null | undefined, held: boolean | undefined): { text: string; held: boolean } {
-  if (held) return { text: `Held — expires ${dayText(expiry)}`, held: true };
+  if (held) return { text: `Held, expires ${dayText(expiry)}`, held: true };
   if (!expiry) return { text: 'On sale', held: false };
   return { text: onSaleUntil ? `On sale until ${dayText(onSaleUntil)}` : 'On sale', held: false };
 }
@@ -1086,8 +1086,8 @@ export function saleWindowText(expiry: string | null | undefined, onSaleUntil: s
 export function restartPhaseText(phase: string): string {
   switch (phase) {
     case 'fetching': return 'Fetching all stock from the ERP';
-    case 'zeroing_lots': return 'Zeroing the store’s old batches';
-    case 'zeroing_skus': return 'Zeroing every SKU’s stock';
+    case 'zeroing_lots': return 'Zeroing the store\'s old batches';
+    case 'zeroing_skus': return 'Zeroing every SKU\'s stock';
     case 'applying': return 'Setting stock from the ERP';
     case 'done': return 'Finished';
     default: return phase || '—';
@@ -1111,7 +1111,7 @@ export function outcomeText(o: ErpRunOutcome): string {
   const parts = [`${plural(o.rows_fetched, 'row')} read`, `${n(o.records_changed)} changed`];
   if (o.rows_unkeyed > 0) parts.push(`${n(o.rows_unkeyed)} could not be identified`);
   if (o.cursor_to) parts.push(`now up to ${o.cursor_to}`);
-  return parts.join(' · ');
+  return parts.join(', ');
 }
 
 /** The sentence a stock apply earns — what really happened to the store's stock. */

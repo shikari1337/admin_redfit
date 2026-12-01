@@ -23,7 +23,7 @@ type Model = 'first' | 'last';
 
 const CHANNEL_LABEL: Record<string, string> = {
   google_ads: 'Google Ads', meta_ads: 'Meta Ads', microsoft_ads: 'Microsoft Ads',
-  tiktok_ads: 'TikTok Ads', organic_search: 'Organic Search', organic_social: 'Organic Social',
+  tiktok_ads: 'TikTok Ads', organic_search: 'Organic search', organic_social: 'Organic social',
   referral: 'Referral', email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp',
   affiliate: 'Affiliate', direct: 'Direct', other: 'Other',
 };
@@ -46,8 +46,8 @@ const Kpi: React.FC<{ title: string; value: React.ReactNode; sub?: React.ReactNo
       <CardContent className="p-4">
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>
-            <p className="mt-1 text-2xl font-bold" style={accent ? { color: accent } : undefined}>{value}</p>
+            <p className="text-xs font-medium text-muted-foreground">{title}</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums" style={accent ? { color: accent } : undefined}>{value}</p>
             {sub && <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>}
           </div>
           <div className="rounded-lg bg-muted p-2 text-muted-foreground">{icon}</div>
@@ -149,7 +149,7 @@ const MarketingAnalytics: React.FC = () => {
     <div className="space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="text-2xl font-bold flex items-center gap-2">
             <Megaphone className="h-5 w-5" /> Marketing
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -178,7 +178,7 @@ const MarketingAnalytics: React.FC = () => {
         <>
           {insights.length > 0 && (
             <section>
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">What to act on</h2>
+              <h2 className="mb-3 text-sm font-semibold text-muted-foreground">What to act on</h2>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {insights.map((i) => <InsightCard key={i.title} insight={i} />)}
               </div>
@@ -226,7 +226,7 @@ const MarketingAnalytics: React.FC = () => {
                   {(data?.new_vs_repeat ?? []).map((n: any) => (
                     <div key={n.type}>
                       <span className="text-xs capitalize text-muted-foreground">{n.type} customers</span>
-                      <p className="font-semibold">{Number(n.orders ?? 0).toLocaleString('en-IN')} orders, {inr(n.revenue)}</p>
+                      <p className="font-semibold tabular-nums">{Number(n.orders ?? 0).toLocaleString('en-IN')} orders, {inr(n.revenue)}</p>
                     </div>
                   ))}
                 </div>
@@ -245,7 +245,7 @@ const MarketingAnalytics: React.FC = () => {
                       <th className="pb-2 font-medium">Channel</th>
                       <th className="pb-2 font-medium">Source</th>
                       <th className="pb-2 text-right font-medium">Orders</th>
-                      <th className="pb-2 text-right font-medium">New / Repeat</th>
+                      <th className="pb-2 text-right font-medium">New / repeat</th>
                       <th className="pb-2 text-right font-medium">Revenue</th>
                       <th className="pb-2 text-right font-medium">AOV</th>
                     </tr>

@@ -147,7 +147,7 @@ export const MediaLightbox: React.FC<{
           <img src={current.url} alt="" className="max-h-[80vh] rounded-lg object-contain" />
         )}
         <p className="mt-3 text-center text-xs text-white/60">
-          {index + 1} of {media.length} · {current.type}
+          {index + 1} of {media.length}, {current.type}
         </p>
       </div>
     </div>

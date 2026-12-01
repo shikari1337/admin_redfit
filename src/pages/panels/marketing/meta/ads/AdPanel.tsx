@@ -51,7 +51,7 @@ export const AdPanel: React.FC<{
         {row && (
           <div className="space-y-4 p-4 sm:p-6">
             <SheetHeader className="space-y-1 pr-6 text-left">
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{LEVEL_WORD[row.level][0]}{row.parent_name ? ` in ${row.parent_name}` : ''}</p>
+              <p className="text-sm text-gray-500 first-letter:uppercase">{LEVEL_WORD[row.level][0]}{row.parent_name ? ` in ${row.parent_name}` : ''}</p>
               <SheetTitle className="break-words text-lg">{row.name}</SheetTitle>
               <SheetDescription asChild>
                 <div className="flex flex-wrap items-center gap-2">

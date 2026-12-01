@@ -160,11 +160,11 @@ export function buildTasks(f: HomeSources, commerce?: CommerceSummary | null): T
 const SeverityTag: React.FC<{ severity: TaskSeverity }> = ({ severity }) => {
   if (severity === 'normal') return null;
   return severity === 'critical' ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-bad-bg px-1.5 py-0.5 text-[11px] font-medium text-bad-ink">
+    <span className="inline-flex items-center gap-1 rounded-md bg-bad-bg px-1.5 py-0.5 text-[11px] font-medium text-bad-ink">
       <AlertTriangle aria-hidden className="size-3" />Urgent
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 rounded-full bg-warn-bg px-1.5 py-0.5 text-[11px] font-medium text-warn-ink">
+    <span className="inline-flex items-center gap-1 rounded-md bg-warn-bg px-1.5 py-0.5 text-[11px] font-medium text-warn-ink">
       <Clock aria-hidden className="size-3" />Soon
     </span>
   );

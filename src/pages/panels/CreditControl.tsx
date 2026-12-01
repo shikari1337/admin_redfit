@@ -158,7 +158,7 @@ const CreditControl: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="Credit Control"
+        title="Credit control"
         description="Who is on hold or over their limit, and how much credit each customer gets. The order desk will not let a customer go past what you trust them for."
       />
 
@@ -217,7 +217,7 @@ const CreditControl: React.FC = () => {
                     On hold{status.hold_reason ? `: ${status.hold_reason}` : ''}. No new orders on credit until the hold is released.
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 tabular-nums sm:grid-cols-4">
                   <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
                     <div className="text-xs text-gray-500">They owe</div>
                     <div className="text-lg font-bold text-gray-900">{inr(status.outstanding)}</div>
@@ -298,7 +298,7 @@ const CreditControl: React.FC = () => {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="border-y border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+              <thead className="border-y border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-500">
                 <tr>
                   <th className="px-4 py-2">Customer</th>
                   <th className="px-4 py-2">Standing</th>

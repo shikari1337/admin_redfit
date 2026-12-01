@@ -49,7 +49,7 @@ const InventoryPanelDashboard: React.FC = () => {
     <Page>
       <PageHeader
         title="Inventory"
-        description={<>Stock health{lotsOn ? ', movements and expiry' : ' and movements'}. Stock is ledgered — every change is recorded
+        description={<>Stock health{lotsOn ? ', movements and expiry' : ' and movements'}. Stock is ledgered: every change is recorded
           {data?.ledger_since ? ` (ledger since ${data.ledger_since})` : ''}.</>}
         actions={(
           <>
@@ -73,7 +73,7 @@ const InventoryPanelDashboard: React.FC = () => {
             <StatTile label="Low stock" value={s.low_stock.toLocaleString('en-IN')}
               sub={`≤ ${s.low_stock_threshold} units`} accent={STATUS.warning} />
             <StatTile label="Stock value (WAC)" value={fmtMinor(s.stock_value_minor)}
-              sub={s.uncosted_skus > 0 ? `${s.uncosted_skus.toLocaleString('en-IN')} SKUs uncosted — value understated` : 'all stocked SKUs costed'} />
+              sub={s.uncosted_skus > 0 ? `${s.uncosted_skus.toLocaleString('en-IN')} SKUs uncosted, value understated` : 'all stocked SKUs costed'} />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-3">
@@ -92,7 +92,7 @@ const InventoryPanelDashboard: React.FC = () => {
                 {([
                   ['Expired', exp.expired, STATUS.critical],
                   ['Within 30 days', exp.within_30d, STATUS.serious],
-                  ['31–90 days', exp.within_90d, STATUS.warning],
+                  ['31 to 90 days', exp.within_90d, STATUS.warning],
                   ['Later', exp.later, STATUS.good],
                   ['No expiry set', exp.no_expiry, 'var(--n-400)'],
                 ] as const).map(([label, n, color]) => (
@@ -105,7 +105,7 @@ const InventoryPanelDashboard: React.FC = () => {
                   </div>
                 ))}
                 <Link to="/panel/inventory/batches" className="mt-2 inline-block text-sm font-medium text-gray-900 hover:underline">
-                  Batches &amp; expiry →
+                  Batches &amp; expiry
                 </Link>
               </div>
             </SectionCard>
@@ -156,7 +156,7 @@ const InventoryPanelDashboard: React.FC = () => {
       {intel && (
         <div className="grid gap-6 lg:grid-cols-2">
           <SectionCard title="Reorder suggestions"
-            description={`Sales velocity (last ${intel.window_days}d) vs current stock — movers with under ${intel.cover_days} days of cover`} flush>
+            description={`Sales velocity (last ${intel.window_days}d) vs current stock: movers with under ${intel.cover_days} days of cover`} flush>
             {(intel.reorder ?? []).length > 0 ? (
               <table className="w-full text-sm">
                 <THead sticky={false}>
@@ -178,7 +178,7 @@ const InventoryPanelDashboard: React.FC = () => {
               </table>
             ) : (
               <div className="p-5 text-sm text-gray-500">
-                Nothing urgent — every mover has {intel.cover_days}+ days of cover.
+                Nothing urgent: every mover has {intel.cover_days}+ days of cover.
                 {(intel.movers ?? []).length > 0 && (
                   <span> Fastest: {intel.movers[0].name} at {intel.movers[0].velocity_per_day.toFixed(2)}/day
                     ({intel.movers[0].days_of_cover === null ? '∞' : `${Math.round(intel.movers[0].days_of_cover)}d`} cover).</span>
@@ -188,7 +188,7 @@ const InventoryPanelDashboard: React.FC = () => {
           </SectionCard>
 
           <SectionCard title="Dead stock"
-            description={`On-hand with zero sales in ${intel.dead_days} days — capital locked on the shelf`} flush>
+            description={`On-hand with zero sales in ${intel.dead_days} days, capital locked on the shelf`} flush>
             <div className="grid grid-cols-3 divide-x divide-gray-100 border-b border-gray-100 text-center">
               {[
                 ['SKUs', Number(intel.dead_stock?.skus ?? 0).toLocaleString('en-IN')],
@@ -196,7 +196,7 @@ const InventoryPanelDashboard: React.FC = () => {
                 ['Retail value', fmtRupees(intel.dead_stock?.retail_value ?? 0)],
               ].map(([label, value]) => (
                 <div key={label as string} className="px-2 py-3">
-                  <div className="text-xs uppercase tracking-wide text-gray-500">{label}</div>
+                  <div className="text-xs text-gray-500">{label}</div>
                   <div className="mt-0.5 font-bold tabular-nums text-gray-900">{value}</div>
                 </div>
               ))}
@@ -219,29 +219,26 @@ const InventoryPanelDashboard: React.FC = () => {
       )}
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Link to="/inventory" className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md">
-          <PackageSearch className="h-6 w-6 text-gray-700" />
-          <div className="mt-2 font-semibold text-gray-900">Stock levels</div>
-          <div className="text-sm text-gray-500">Search, adjust and export SKU stock</div>
+        <Link to="/inventory" className="group block">
+          <div className="flex items-center gap-2 font-semibold text-gray-900 group-hover:underline"><PackageSearch className="h-4 w-4 shrink-0 text-gray-500" />Stock levels</div>
+          <div className="mt-0.5 text-sm text-gray-500">Search, adjust and export SKU stock</div>
         </Link>
-        <Link to="/panel/inventory/purchasing" className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md">
-          <ShoppingBag className="h-6 w-6 text-gray-700" />
-          <div className="mt-2 font-semibold text-gray-900">Purchasing</div>
-          <div className="text-sm text-gray-500">POs, receiving and batch capture</div>
+        <Link to="/panel/inventory/purchasing" className="group block">
+          <div className="flex items-center gap-2 font-semibold text-gray-900 group-hover:underline"><ShoppingBag className="h-4 w-4 shrink-0 text-gray-500" />Purchasing</div>
+          <div className="mt-0.5 text-sm text-gray-500">POs, receiving and batch capture</div>
         </Link>
-        <Link to="/warehouses" className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md">
-          <Warehouse className="h-6 w-6 text-gray-700" />
-          <div className="mt-2 font-semibold text-gray-900">Warehouses</div>
-          <div className="text-sm text-gray-500">Locations, pickup addresses, carrier mapping</div>
+        <Link to="/warehouses" className="group block">
+          <div className="flex items-center gap-2 font-semibold text-gray-900 group-hover:underline"><Warehouse className="h-4 w-4 shrink-0 text-gray-500" />Warehouses</div>
+          <div className="mt-0.5 text-sm text-gray-500">Locations, pickup addresses, carrier mapping</div>
         </Link>
       </div>
 
       <SectionCard
-        title={<span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-500" /> Low stock — act first</span>}
+        title={<span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-500" /> Low stock: act first</span>}
         flush
       >
         <div className="divide-y divide-gray-100 text-sm">
-          {low.length === 0 && <div className="p-5 text-gray-500">Nothing low. 🎉</div>}
+          {low.length === 0 && <div className="p-5 text-gray-500">Nothing low.</div>}
           {low.map((r: any) => (
             <div key={r.id} className="flex items-center justify-between px-5 py-2.5">
               <div className="truncate pr-4">

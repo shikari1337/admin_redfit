@@ -106,11 +106,11 @@ const WhatsAppStatusPanel: React.FC<{
         )}
       </div>
       {blockers.length > 0 && (
-        <div className="rounded-md border border-bad bg-bad-bg px-3 py-2 text-xs text-bad-ink">{blockers.join(' · ')}</div>
+        <div className="rounded-md border border-bad bg-bad-bg px-3 py-2 text-xs text-bad-ink">{blockers.join(', ')}</div>
       )}
       {missing.length > 0 && (
         <div className="rounded-md border border-warn bg-warn-bg p-3">
-          <p className="text-xs font-semibold text-warn-ink">No approved template — these will not send on WhatsApp:</p>
+          <p className="text-xs font-semibold text-warn-ink">No approved template, so these will not send on WhatsApp:</p>
           <div className="mt-1.5 flex flex-wrap gap-1">{missing.map((m) => <Chip key={m} tone="amber">{m}</Chip>)}</div>
           <p className="mt-1.5 text-[11px] text-warn-ink">
             Submitting sends them to Meta. Approval is Meta's decision and takes time; SMS and email keep working meanwhile.

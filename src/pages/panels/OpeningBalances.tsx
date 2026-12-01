@@ -118,7 +118,7 @@ const OpeningBalances: React.FC = () => {
     <Page>
       <PageHeader
         title="Opening Balances"
-        description="Enter balances as of your books opening date. One balanced journal is posted; everything nets against 3900 Opening Balance Equity. Re-posting replaces the last entry (reverses + re-posts) — it never duplicates."
+        description="Enter balances as of your books opening date. One balanced journal is posted; everything nets against 3900 Opening Balance Equity. Re-posting replaces the last entry (reverses + re-posts); it never duplicates."
         actions={
           <ExportMenu filename={`opening-balances-${openingDate}`} columns={obCols} rows={exportRows} disabled={!exportRows.length} />
         }
@@ -141,8 +141,8 @@ const OpeningBalances: React.FC = () => {
           {accRows.map((r, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
               <SelectInput className="min-w-[260px]" value={r.code} onChange={(e) => setAcc(i, { code: e.target.value })}>
-                <option value="">— account —</option>
-                {accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.name} ({a.account_type})</option>)}
+                <option value="">Choose an account</option>
+                {accounts.map((a) => <option key={a.code} value={a.code}>{a.code}, {a.name} ({a.account_type})</option>)}
               </SelectInput>
               <TextInput type="number" min="0" step="0.01" placeholder="Debit ₹" className="w-32 text-right tabular-nums"
                 value={r.debit} onChange={(e) => setAcc(i, { debit: e.target.value, credit: '' })} />
@@ -158,7 +158,7 @@ const OpeningBalances: React.FC = () => {
         </div>
       </SectionCard>
 
-      <SectionCard title="Customer opening balances (receivable — they owe you)">
+      <SectionCard title="Customer opening balances (receivable: they owe you)">
         <div className="space-y-2">
           {custRows.map((r, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
@@ -176,7 +176,7 @@ const OpeningBalances: React.FC = () => {
         </div>
       </SectionCard>
 
-      <SectionCard title="Vendor opening balances (payable — you owe them)">
+      <SectionCard title="Vendor opening balances (payable: you owe them)">
         <div className="space-y-2">
           {venRows.map((r, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
@@ -199,7 +199,7 @@ const OpeningBalances: React.FC = () => {
           <span className="tabular-nums">Total debits <b>{inr(totalDr)}</b></span>
           <span className="tabular-nums">Total credits <b>{inr(totalCr)}</b></span>
           <span className="tabular-nums text-gray-600">
-            → 3900 Opening Balance Equity: {plug === 0 ? 'none' : plug > 0 ? `Credit ${inr(plug)}` : `Debit ${inr(-plug)}`}
+            3900 Opening Balance Equity: {plug === 0 ? 'none' : plug > 0 ? `Credit ${inr(plug)}` : `Debit ${inr(-plug)}`}
           </span>
           <span className="text-emerald-700">Journal will balance ✔</span>
           {canPost && (
@@ -209,9 +209,9 @@ const OpeningBalances: React.FC = () => {
         {error && <div className="mt-2 text-sm text-red-700">{error}</div>}
         {result && (
           <div className="mt-3 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
-            Posted <b><DrillLink to={`/panel/accounting/journals?q=${encodeURIComponent(result.journalNumber)}`} title="Find this journal">{result.journalNumber}</DrillLink></b> as of {result.openingDate} —
+            Posted <b><DrillLink to={`/panel/accounting/journals?q=${encodeURIComponent(result.journalNumber)}`} title="Find this journal">{result.journalNumber}</DrillLink></b> as of {result.openingDate}:
             Dr {inr(rup(result.totalDebitMinor))} / Cr {inr(rup(result.totalCreditMinor))}
-            {result.balanced ? ' · balanced ✔' : ' · NOT balanced ✖'}
+            {result.balanced ? ', balanced ✔' : ', NOT balanced ✖'}
             {result.reversedPrior?.length ? ` (replaced ${result.reversedPrior.join(', ')})` : ''}
           </div>
         )}

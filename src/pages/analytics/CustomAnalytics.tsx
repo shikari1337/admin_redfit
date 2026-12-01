@@ -217,11 +217,11 @@ const CustomAnalytics: React.FC = () => {
 
       <section className="space-y-2 rounded-lg border bg-white p-3 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium uppercase tracking-wider text-gray-500">
+          <span className="text-xs font-medium text-gray-500">
             {teamReady ? 'Saved for the team' : 'Saved on this computer'}
           </span>
           {saved.map((s) => (
-            <span key={s.id ?? s.name} className="inline-flex items-center overflow-hidden rounded-full border text-xs">
+            <span key={s.id ?? s.name} className="inline-flex items-center overflow-hidden rounded-md border text-xs">
               <button type="button" onClick={() => open(s)}
                 className="px-2.5 py-1 font-medium text-gray-700 hover:bg-gray-50"
                 title={`${dimLabel(s.config.dimension)}, ${s.config.preset ?? 'period'}${s.savedBy ? `, saved by ${s.savedBy}` : ''}`}>
@@ -269,7 +269,7 @@ const CustomAnalytics: React.FC = () => {
 
       <div className="overflow-x-auto rounded-lg border bg-white shadow-sm">
         <table className="w-full text-sm">
-          <thead className="text-left text-xs uppercase text-gray-500">
+          <thead className="text-left text-xs text-gray-500">
             <tr>
               {columns.map((c) => (
                 <th key={c.key} className={`px-4 py-2 ${c.key !== 'dimension' ? 'text-right' : ''}`}>{c.label}</th>

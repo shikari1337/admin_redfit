@@ -34,7 +34,7 @@ const channelBadge = (channel?: string) => {
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="flex justify-between gap-3 text-sm">
     <span className="text-muted-foreground shrink-0">{label}</span>
-    <span className="text-right text-foreground font-medium break-all">{children}</span>
+    <span className="text-right text-foreground font-medium break-all tabular-nums">{children}</span>
   </div>
 );
 
@@ -43,12 +43,12 @@ const OrderJourneyCard: React.FC<Props> = ({ attribution }) => {
   return (
     <Card className="shadow-sm">
       <CardHeader className="border-b border-line px-4 py-2.5">
-        <CardTitle className="text-sm font-semibold uppercase tracking-wide text-slate-700">Marketing &amp; journey</CardTitle>
+        <CardTitle className="text-sm font-semibold text-slate-700">Marketing &amp; journey</CardTitle>
       </CardHeader>
       <CardContent className="p-4 space-y-2.5">
         {!a ? (
           <p className="text-sm text-muted-foreground">
-            No attribution captured for this order — it was placed before journey
+            No attribution captured for this order: it was placed before journey
             tracking, or the shopper declined analytics consent.
           </p>
         ) : (
@@ -80,10 +80,10 @@ const OrderJourneyCard: React.FC<Props> = ({ attribution }) => {
               )}
               <Row label="Checkout attempts">{a.checkoutAttempts ?? a.checkout_attempts ?? 1}</Row>
               <Row label="Customer">{(a.isRepeatCustomer ?? a.is_repeat_customer)
-                ? `Repeat — ${a.previousOrderCount ?? a.previous_order_count ?? 0} prior order(s)`
+                ? `Repeat, ${a.previousOrderCount ?? a.previous_order_count ?? 0} prior order(s)`
                 : 'First order'}</Row>
               {(a.deviceType ?? a.device_type) && (
-                <Row label="Device">{`${a.deviceType ?? a.device_type} · ${a.browser ?? '?'} · ${a.os ?? '?'}`}</Row>
+                <Row label="Device">{`${a.deviceType ?? a.device_type}, ${a.browser ?? '?'}, ${a.os ?? '?'}`}</Row>
               )}
               {(a.city || a.region || a.country) && (
                 <Row label="Location">{[a.city, a.region, a.country].filter(Boolean).join(', ')}</Row>
@@ -106,7 +106,7 @@ const OrderJourneyCard: React.FC<Props> = ({ attribution }) => {
                 {[a.gclid && 'gclid', a.gbraid && 'gbraid', a.wbraid && 'wbraid',
                   a.fbclid && 'fbclid', a.msclkid && 'msclkid', a.ttclid && 'ttclid']
                   .filter(Boolean).join(', ')}{' '}
-                — usable for offline conversion upload.
+                (usable for offline conversion upload).
               </div>
             )}
           </>

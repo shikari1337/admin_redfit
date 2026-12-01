@@ -25,7 +25,7 @@ const sel = (property: string, label: string, values: string[], def = '') => ({
   name: label,
   type: 'select' as const,
   default: def,
-  options: [{ id: '', label: '— unset —' }, ...values.map((v) => ({ id: v, label: v }))],
+  options: [{ id: '', label: 'Not set' }, ...values.map((v) => ({ id: v, label: v }))],
 });
 
 const num = (property: string, label: string, units: string[], def = '') => ({

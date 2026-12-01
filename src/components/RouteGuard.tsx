@@ -44,7 +44,7 @@ const AccessDenied: React.FC<{ perms: string[]; role?: string }> = ({ perms, rol
   <Notice
     icon={<ShieldAlert className="h-6 w-6 text-warn" />}
     tone="bg-warn-bg"
-    title="You don’t have access to this page"
+    title="You don't have access to this page"
   >
     <p>
       {perms.length > 1 ? 'This page needs one of ' : 'This page needs the '}
@@ -58,7 +58,7 @@ const AccessDenied: React.FC<{ perms: string[]; role?: string }> = ({ perms, rol
       {role && <> Your role is <span className="font-medium">{role}</span>.</>}
     </p>
     <p className="mt-4 text-ink-mute">
-      Ask a store administrator if you need it — they can change your role under Settings → Staff.
+      Ask a store administrator if you need it; they can change your role under Settings &gt; Staff.
     </p>
   </Notice>
 );
@@ -68,7 +68,7 @@ const ModuleOff: React.FC<{ module: string }> = ({ module }) => (
   <Notice
     icon={<Lock className="h-6 w-6 text-ink-mute" />}
     tone="bg-surface-2"
-    title="This feature isn’t enabled for your store"
+    title="This feature isn't enabled for your store"
   >
     <p>
       <Perm name={module} /> is switched off for this store, so its data and actions are unavailable.

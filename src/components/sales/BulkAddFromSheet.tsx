@@ -127,7 +127,7 @@ const BulkAddFromSheet: React.FC<Props> = ({ onAdd }) => {
               .map((c) => (
                 <li key={c.header}>
                   <span className="font-medium text-ink">{c.header}</span>
-                  {c.required ? '' : ' (optional)'}{c.help ? ` — ${c.help}` : ''}
+                  {c.required ? '' : ' (optional)'}{c.help ? `: ${c.help}` : ''}
                 </li>
               ))}
           </ul>
@@ -186,7 +186,7 @@ const BulkAddFromSheet: React.FC<Props> = ({ onAdd }) => {
           )}
           {result.matched === 0 && result.headers.length > 0 && (
             <p className="mt-2 text-xs text-ink-soft">
-              The columns found were: {result.headers.join(' · ')}. A SKU column is what this needs.
+              The columns found were: {result.headers.join(', ')}. A SKU column is what this needs.
             </p>
           )}
           <div className="mt-2.5 flex gap-2">

@@ -184,13 +184,13 @@ const ProductTags: React.FC<ProductTagsProps> = ({
             Add
           </button>
         </div>
-        <p className="mt-1 text-xs text-gray-400">New names are created automatically — no setup needed.</p>
+        <p className="mt-1 text-xs text-gray-400">New names are created automatically, no setup needed.</p>
       </div>
 
       {/* Selected Tags */}
       {tags.length > 0 && (
         <div className="mb-4">
-          <p className="text-xs text-gray-500 mb-1.5 font-medium uppercase tracking-wide">On this product</p>
+          <p className="text-xs text-gray-500 mb-1.5 font-medium">On this product</p>
           <div className="flex flex-wrap gap-2">
             {tags.map((tag, index) => {
               const tagName = getTagName(tag);
@@ -222,7 +222,7 @@ const ProductTags: React.FC<ProductTagsProps> = ({
         </p>
       ) : (
         <div>
-          <p className="text-xs text-gray-500 mb-1.5 font-medium uppercase tracking-wide">Pick from existing</p>
+          <p className="text-xs text-gray-500 mb-1.5 font-medium">Pick from existing</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
             {availableTags.map((tag) => {
               const tagId = normalizeTagId(tag._id);
@@ -263,7 +263,7 @@ const ProductTags: React.FC<ProductTagsProps> = ({
 
       {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
       <p className="mt-2 text-xs text-gray-400">
-        Tags help customers find products — pick existing ones or type a new name above.
+        Tags help customers find products. Pick existing ones or type a new name above.
       </p>
     </div>
   );

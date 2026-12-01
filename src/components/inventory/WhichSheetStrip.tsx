@@ -25,7 +25,7 @@ export default function WhichSheetStrip({ here }: { here: 'inventory' | 'batches
   const name: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: 'var(--n-900)', marginBottom: 2 };
   const body: React.CSSProperties = { fontSize: 12, color: 'var(--n-600)', lineHeight: 1.45 };
   const tag: React.CSSProperties = {
-    marginLeft: 6, fontSize: 10, fontWeight: 700, letterSpacing: 0.3, textTransform: 'uppercase',
+    marginLeft: 6, fontSize: 11, fontWeight: 700,
     color: 'var(--accent)',
   };
 
@@ -39,7 +39,7 @@ export default function WhichSheetStrip({ here }: { here: 'inventory' | 'batches
         <div style={here === 'inventory' ? mine : box}>
           <div style={name}>
             Inventory sheet <span style={{ fontWeight: 400, color: 'var(--n-500)' }}>(inventory-….xlsx)</span>
-            {here === 'inventory' && <span style={tag}>this page</span>}
+            {here === 'inventory' && <span style={tag}>This page</span>}
           </div>
           <div style={body}>
             Prices, MRP, B2B price, HSN and pack size, one row per SKU.{' '}
@@ -52,7 +52,7 @@ export default function WhichSheetStrip({ here }: { here: 'inventory' | 'batches
         <div style={here === 'batches' ? mine : box}>
           <div style={name}>
             Batches sheet <span style={{ fontWeight: 400, color: 'var(--n-500)' }}>(batches-….xlsx)</span>
-            {here === 'batches' && <span style={tag}>this page</span>}
+            {here === 'batches' && <span style={tag}>This page</span>}
           </div>
           <div style={body}>
             The quantity of every lot, its printed MRP and its expiry.{' '}
@@ -64,7 +64,7 @@ export default function WhichSheetStrip({ here }: { here: 'inventory' | 'batches
         </div>
       </div>
       <div style={{ ...body, marginTop: 8 }}>
-        Drop either file on either page — it is sent to the right importer for you. A big sheet is
+        Drop either file on either page: it is sent to the right importer for you. A big sheet is
         applied in the background and its progress appears under Downloads, so you can leave the page.
       </div>
     </div>

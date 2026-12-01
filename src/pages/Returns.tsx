@@ -143,7 +143,7 @@ const Returns: React.FC = () => {
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight">Returns</h1>
+          <h1 className="text-2xl font-bold">Returns</h1>
           <p className="text-muted-foreground mt-1 text-sm">
             What is coming back, what condition it arrived in, and what the customer gets:
             a refund, a replacement, or store credit.
@@ -230,7 +230,7 @@ const Returns: React.FC = () => {
       <div className="rounded-lg border border-border overflow-hidden bg-background">
         <div className="w-0 min-w-full overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
+            <thead className="bg-muted/60 text-xs text-muted-foreground">
               <tr>
                 <th className="text-left font-medium px-4 py-3">Return</th>
                 <th className="text-left font-medium px-4 py-3">Order</th>
@@ -282,7 +282,7 @@ const Returns: React.FC = () => {
                         )}
                         {r.line_count != null && (
                           <span className="text-xs text-muted-foreground">
-                            · {r.line_count} item{r.line_count !== 1 ? 's' : ''}
+                            {r.line_count} item{r.line_count !== 1 ? 's' : ''}
                           </span>
                         )}
                       </div>
@@ -332,7 +332,7 @@ const Returns: React.FC = () => {
         {total > PAGE_SIZE && (
           <div className="flex items-center justify-between px-4 py-3 border-t border-border text-sm">
             <span className="text-muted-foreground">
-              Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, total)} of {total}
+              Showing {page * PAGE_SIZE + 1} to {Math.min((page + 1) * PAGE_SIZE, total)} of {total}
             </span>
             <div className="flex gap-2">
               <button disabled={page === 0} onClick={() => setPage((p) => p - 1)}

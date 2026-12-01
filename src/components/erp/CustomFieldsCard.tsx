@@ -151,18 +151,18 @@ export const CustomFieldsCard: React.FC<{
           {title}
         </span>
       }
-      description={description ?? 'Fields your business added under Settings → Custom Fields.'}
+      description={description ?? 'Fields your business added under Settings > Custom Fields.'}
       className={className}
     >
       {!defs.length ? (
         <p className="text-sm text-gray-500">
-          No extra fields yet. Add one under Settings → Custom Fields and it will appear here.
+          No extra fields yet. Add one under Settings &gt; Custom Fields and it will appear here.
         </p>
       ) : (
         <div className="space-y-4">
           {!entityId && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              Save this record first — then these extra details can be filled in.
+              Save this record first, then these extra details can be filled in.
             </div>
           )}
 
@@ -183,7 +183,7 @@ export const CustomFieldsCard: React.FC<{
                     disabled={!entityId}
                     onChange={(e) => setForm((f) => ({ ...f, [d.field_key]: e.target.value }))}
                   >
-                    <option value="">— not set —</option>
+                    <option value="">Not set</option>
                     {(d.options ?? []).map((o) => (
                       <option key={o} value={o}>{o}</option>
                     ))}
@@ -194,7 +194,7 @@ export const CustomFieldsCard: React.FC<{
                     disabled={!entityId}
                     onChange={(e) => setForm((f) => ({ ...f, [d.field_key]: e.target.value }))}
                   >
-                    <option value="">— not set —</option>
+                    <option value="">Not set</option>
                     <option value="true">Yes</option>
                     <option value="false">No</option>
                   </SelectInput>

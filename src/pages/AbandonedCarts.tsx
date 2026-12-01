@@ -314,7 +314,7 @@ const AbandonedCarts: React.FC = () => {
     <div className="space-y-4">
       <ListHeader
         title="Abandoned carts"
-        purpose="Carts that went quiet before checkout: who they belong to, what was in them, and whether a reminder brought them back."
+        purpose="Carts left idle before checkout: who they belong to, what was in them, and whether a reminder brought them back."
         aside={
           <div className="flex items-center gap-2">
             <span className="hidden text-xs text-ink-soft lg:inline">
@@ -413,9 +413,9 @@ const AbandonedCarts: React.FC = () => {
               <span className="text-sm">
                 <span className="font-medium text-gray-900">Send automated recovery messages</span>
                 {cartSettings?.recoveryAutomationEnabled === true ? (
-                  <span className="ml-2 align-middle inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-green-100 text-green-700">ON</span>
+                  <span className="ml-2 align-middle inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-green-100 text-green-700">On</span>
                 ) : (
-                  <span className="ml-2 align-middle inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600">OFF</span>
+                  <span className="ml-2 align-middle inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600">Off</span>
                 )}
                 <span className="block text-xs text-gray-500 mt-1">
                   While this is off nothing goes out on its own: carts are still tracked, and you
@@ -468,19 +468,19 @@ const AbandonedCarts: React.FC = () => {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500 uppercase tracking-wider">
+                <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500">
                   Cart
                 </th>
-                <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500 uppercase tracking-wider">
+                <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500">
                   Customer
                 </th>
-                <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500 uppercase tracking-wider">
+                <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500">
                   Value &amp; items
                 </th>
-                <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500 uppercase tracking-wider hidden xl:table-cell">
+                <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500 hidden xl:table-cell">
                   Timeline
                 </th>
-                <th className="px-3 py-2 text-right text-[11px] font-medium text-slate-500 uppercase tracking-wider">
+                <th className="px-3 py-2 text-right text-[11px] font-medium text-slate-500">
                   Actions
                 </th>
               </tr>

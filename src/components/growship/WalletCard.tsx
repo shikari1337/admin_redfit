@@ -119,7 +119,7 @@ export const WalletCard: React.FC<{
       {wallet && (
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="text-xs uppercase tracking-wide text-gray-500">Balance</div>
+            <div className="text-xs text-gray-500">Balance</div>
             <div className={`text-3xl font-bold tabular-nums ${low ? 'text-red-700' : 'text-gray-900'}`}>{fmtRupees(wallet.balance)}</div>
             {wallet.low_balance_threshold != null && (
               <div className="mt-1 text-xs text-gray-500">Low balance alert below {fmtRupees(wallet.low_balance_threshold)}.</div>

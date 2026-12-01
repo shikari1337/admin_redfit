@@ -59,8 +59,8 @@ const daysSince = (d?: string | null): number | null => {
 
 function PaidChip({ paid }: { paid: boolean }) {
   return paid
-    ? <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">Paid</span>
-    : <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">Unpaid</span>;
+    ? <span className="rounded-md bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">Paid</span>
+    : <span className="rounded-md bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">Unpaid</span>;
 }
 
 // ── screens ───────────────────────────────────────────────────────────────────
@@ -132,7 +132,7 @@ const CustomerPortal: React.FC = () => {
     <div className="min-h-screen bg-slate-50 pb-16">
       {/* Header */}
       <header className="bg-gray-900 px-5 pb-6 pt-7 text-white">
-        <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Account statement</p>
+        <p className="text-sm text-gray-400">Account statement</p>
         <h1 className="mt-1 text-2xl font-bold leading-tight">{displayName}</h1>
         {customer?.gstin && <p className="mt-1 text-sm text-gray-400">GSTIN {customer.gstin}</p>}
       </header>
@@ -143,13 +143,13 @@ const CustomerPortal: React.FC = () => {
           {owed > 0 ? (
             <>
               <p className="text-sm font-medium text-slate-500">You currently owe</p>
-              <p className="mt-1 text-4xl font-extrabold tracking-tight text-slate-900">{rupees(owed)}</p>
+              <p className="mt-1 text-4xl font-extrabold tabular-nums text-slate-900">{rupees(owed)}</p>
               {oldest?.date && (() => {
                 const ago = daysSince(oldest.date);
                 return (
                   <p className="mt-2 text-sm text-amber-700">
                     Oldest unpaid invoice: {prettyDate(oldest.date)}
-                    {ago !== null ? ` · ${ago} days ago` : ''}
+                    {ago !== null ? `, ${ago} days ago` : ''}
                   </p>
                 );
               })()}
@@ -166,15 +166,15 @@ const CustomerPortal: React.FC = () => {
           {owed > 0 && summary?.ageing && (
             <div className="mt-4 grid grid-cols-4 gap-2 border-t border-slate-100 pt-4 text-center">
               {[
-                { k: 'd0_30', label: '0–30d' },
-                { k: 'd31_60', label: '31–60d' },
-                { k: 'd61_90', label: '61–90d' },
-                { k: 'd90_plus', label: '90+ d' },
+                { k: 'd0_30', label: '0 to 30 days' },
+                { k: 'd31_60', label: '31 to 60 days' },
+                { k: 'd61_90', label: '61 to 90 days' },
+                { k: 'd90_plus', label: '90+ days' },
               ].map(({ k, label }) => {
                 const v = Number(summary.ageing[k] ?? 0);
                 return (
                   <div key={k}>
-                    <div className={`text-sm font-bold ${k === 'd90_plus' && v > 0 ? 'text-red-600' : 'text-slate-800'}`}>{rupees(v)}</div>
+                    <div className={`text-sm font-bold tabular-nums ${k === 'd90_plus' && v > 0 ? 'text-red-600' : 'text-slate-800'}`}>{rupees(v)}</div>
                     <div className="mt-0.5 text-[11px] text-slate-400">{label}</div>
                   </div>
                 );
@@ -193,7 +193,7 @@ const CustomerPortal: React.FC = () => {
             disabled={downloading}
             className="mt-5 w-full rounded-xl bg-gray-900 py-3.5 text-center text-[15px] font-semibold text-white hover:bg-gray-800 active:bg-gray-800 disabled:opacity-60"
           >
-            {downloading ? 'Preparing…' : '⬇  Download statement (PDF)'}
+            {downloading ? 'Preparing…' : 'Download statement (PDF)'}
           </button>
         </div>
 
@@ -201,11 +201,11 @@ const CustomerPortal: React.FC = () => {
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-2xl bg-white p-4 shadow-sm">
             <p className="text-xs text-slate-400">Total billed</p>
-            <p className="mt-1 text-lg font-bold text-slate-900">{rupees(summary?.total_billed)}</p>
+            <p className="mt-1 text-lg font-bold tabular-nums text-slate-900">{rupees(summary?.total_billed)}</p>
           </div>
           <div className="rounded-2xl bg-white p-4 shadow-sm">
             <p className="text-xs text-slate-400">Total paid</p>
-            <p className="mt-1 text-lg font-bold text-slate-900">{rupees(summary?.total_collected)}</p>
+            <p className="mt-1 text-lg font-bold tabular-nums text-slate-900">{rupees(summary?.total_collected)}</p>
           </div>
         </div>
 
@@ -229,14 +229,14 @@ const CustomerPortal: React.FC = () => {
                       <div className="font-bold text-slate-900">{o.invoice_number || o.order_id}</div>
                       <div className="mt-0.5 text-sm text-slate-500">
                         {prettyDate(o.date)}
-                        {o.order_type && o.order_type !== 'retail' ? ` · ${o.order_type}` : ''}
+                        {o.order_type && o.order_type !== 'retail' ? `, ${o.order_type}` : ''}
                       </div>
                     </div>
                     <PaidChip paid={!!o.paid} />
                   </div>
                   <div className="mt-3 flex items-end justify-between border-t border-slate-100 pt-3">
                     <span className="text-sm text-slate-500">Amount</span>
-                    <span className="text-xl font-bold text-slate-900">{rupees(o.total)}</span>
+                    <span className="text-xl font-bold tabular-nums text-slate-900">{rupees(o.total)}</span>
                   </div>
                 </div>
               ))}

@@ -103,18 +103,18 @@ const ErpAtTheErp: React.FC<{
 
   let body: React.ReactNode;
   if (stock.loading && !stock.data) {
-    body = <p className="text-sm text-gray-500" role="status">Reading the ERP’s stock of this SKU…</p>;
+    body = <p className="text-sm text-gray-500" role="status">Reading the ERP's stock of this SKU…</p>;
   } else if (stock.error) {
     const { status, code: errCode } = errInfo(stock.error);
     if (status === 404 && errCode.startsWith('erp.')) body = <p className="text-sm text-gray-600">The ERP lists no stock for SKU {code}.</p>;
-    else if (status === 403) body = <p className="text-sm text-gray-600">Seeing the ERP’s stock needs the Read inventory permission.</p>;
+    else if (status === 403) body = <p className="text-sm text-gray-600">Seeing the ERP's stock needs the Read inventory permission.</p>;
     else if (status === 404 || status === 405 || status === 501 || errCode === 'v2.backend_gap' || errCode === 'v2.not_migrated') {
       if (erpPresent === false) return null;
-      body = <p className="text-sm text-gray-500">The ERP’s stock by branch is not available on this server yet.</p>;
+      body = <p className="text-sm text-gray-500">The ERP's stock by branch is not available on this server yet.</p>;
     } else {
       body = (
         <p className="text-sm text-red-700">
-          The ERP’s stock could not be read.{' '}
+          The ERP's stock could not be read.{' '}
           <button type="button" className="font-medium underline" onClick={() => void stock.reload()}>Try again</button>
         </p>
       );
@@ -127,25 +127,25 @@ const ErpAtTheErp: React.FC<{
       <div className="space-y-3">
         <dl className="grid grid-cols-2 gap-2 sm:max-w-3xl sm:grid-cols-4">
           <div className="rounded-lg bg-gray-50 px-3 py-2">
-            <dt className="text-[11px] uppercase tracking-wide text-gray-500">Counted</dt>
+            <dt className="text-xs text-gray-500">Counted</dt>
             <dd className="text-lg font-semibold tabular-nums text-gray-900">{countedKnown ? unitsText(countedUnits) : '—'}</dd>
             <dd className="text-[11px] text-gray-500">{countedKnown ? 'what store stock is set from' : 'which branches count is not visible to you'}</dd>
           </div>
           <div className="rounded-lg bg-gray-50 px-3 py-2">
-            <dt className="text-[11px] uppercase tracking-wide text-gray-500">All branches</dt>
+            <dt className="text-xs text-gray-500">All branches</dt>
             <dd className="text-lg font-semibold tabular-nums text-gray-900">{unitsText(allUnits)}</dd>
-            <dd className="text-[11px] text-gray-500">{plural(groups.length, 'branch', 'branches')} · {plural(batches.length, 'batch', 'batches')}</dd>
+            <dd className="text-[11px] text-gray-500">{plural(groups.length, 'branch', 'branches')}, {plural(batches.length, 'batch', 'batches')}</dd>
           </div>
           {stock.data?.sellable_units !== undefined && (
             <div className="rounded-lg bg-gray-50 px-3 py-2">
-              <dt className="text-[11px] uppercase tracking-wide text-gray-500">On sale</dt>
+              <dt className="text-xs text-gray-500">On sale</dt>
               <dd className="text-lg font-semibold tabular-nums text-gray-900">{unitsText(stock.data.sellable_units)}</dd>
               <dd className="text-[11px] text-gray-500">counted batches outside the order window</dd>
             </div>
           )}
           {stock.data?.held_units !== undefined && (
             <div className={cn('rounded-lg px-3 py-2', unitsNum(stock.data.held_units) > 0 ? 'bg-red-50' : 'bg-gray-50')}>
-              <dt className="text-[11px] uppercase tracking-wide text-gray-500">Held for expiry</dt>
+              <dt className="text-xs text-gray-500">Held for expiry</dt>
               <dd className="text-lg font-semibold tabular-nums text-gray-900">{unitsText(stock.data.held_units)}</dd>
               <dd className="text-[11px] text-gray-500">
                 {stock.data.stop_selling === false
@@ -163,8 +163,8 @@ const ErpAtTheErp: React.FC<{
                 <div className="min-w-0 text-sm">
                   <span className="font-semibold text-gray-900">{branchName(g.code, g.label)}</span>
                   <span className="text-gray-500">
-                    {' · '}{wh ?? (g.facilityId ? 'mapped warehouse' : 'no warehouse mapped')}
-                    {g.connectionLabel ? ` · ${g.connectionLabel}` : ''}
+                    {', '}{wh ?? (g.facilityId ? 'mapped warehouse' : 'no warehouse mapped')}
+                    {g.connectionLabel ? `, ${g.connectionLabel}` : ''}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -178,7 +178,7 @@ const ErpAtTheErp: React.FC<{
           );
         })}
         <p className="text-xs text-gray-500">
-          The ERP is the stock master: this SKU’s on-hand is set to the counted batches still on sale at each hourly update; a batch inside its order window is held.
+          The ERP is the stock master: this SKU's on-hand is set to the counted batches still on sale at each hourly update; a batch inside its order window is held.
           {canReadErp && connId && <> Which branches count is chosen on the <Link className="font-medium underline" to={erpConnUrl(connId, 'warehouses')}>ERP Warehouses tab</Link>.</>}
         </p>
       </div>
@@ -197,7 +197,7 @@ const ErpAtTheErp: React.FC<{
     <section className={cn('rounded-lg border border-gray-200 bg-white p-5 shadow-sm', className)} aria-labelledby="erp-at-the-erp">
       <div className="mb-4">
         <h3 id="erp-at-the-erp" className="text-sm font-semibold text-gray-900">At the ERP</h3>
-        <p className="mt-0.5 text-xs text-gray-500">Where the ERP’s figure for this SKU comes from: its branches and batches, read-only.</p>
+        <p className="mt-0.5 text-xs text-gray-500">Where the ERP's figure for this SKU comes from: its branches and batches, read-only.</p>
       </div>
       {body}
     </section>

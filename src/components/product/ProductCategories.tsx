@@ -166,15 +166,15 @@ const ProductCategories: React.FC<ProductCategoriesProps> = ({
           />
           {selectedCats.length > 0 && (
             <div>
-              <p className="text-xs text-gray-500 mb-1.5 font-medium uppercase tracking-wide">Selected</p>
+              <p className="text-xs text-gray-500 mb-1.5 font-medium">Selected</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {selectedCats.map(renderCategory)}
               </div>
             </div>
           )}
           <div>
-            <p className="text-xs text-gray-500 mb-1.5 font-medium uppercase tracking-wide">
-              {search.trim().length >= MIN_SEARCH_LENGTH ? `Results (max 10)` : `Suggestions (top 10 — search for more)`}
+            <p className="text-xs text-gray-500 mb-1.5 font-medium">
+              {search.trim().length >= MIN_SEARCH_LENGTH ? `Results (max 10)` : `Suggestions (top 10, search for more)`}
             </p>
             {results.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

@@ -108,7 +108,7 @@ const Receivables: React.FC = () => {
     <Page>
       <PageHeader
         title="Receivables (AR)"
-        description="Money owed to you — who owes what, since when. Click a customer for a printable statement to send them."
+        description="Money owed to you: who owes what, since when. Click a customer for a printable statement to send them."
         actions={
           <div className="flex items-end gap-2">
             <Field label="As of"><TextInput type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} /></Field>
@@ -161,7 +161,7 @@ const Receivables: React.FC = () => {
           <TBody>
             {!loading && filtered.length === 0 && (
               <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">
-                {customers.length === 0 ? 'Nothing outstanding — every customer is settled.' : 'No customers match your filters.'}
+                {customers.length === 0 ? 'Nothing outstanding. Every customer is settled.' : 'No customers match your filters.'}
               </td></tr>
             )}
             {!loading && pageRows.map((c) => (
@@ -253,13 +253,13 @@ const Statement: React.FC<{ customer: Customer; onBack: () => void }> = ({ custo
 
   return (
     <Page>
-      <button onClick={onBack} className="text-sm font-medium text-gray-600 hover:text-gray-900 hover:underline">← Back to Receivables</button>
+      <button onClick={onBack} className="text-sm font-medium text-gray-600 hover:text-gray-900 hover:underline">Back to Receivables</button>
 
       <PageHeader
         title="Statement of Account"
         description={<><span className="font-medium text-gray-700">{label}</span>
-          {c.phone && <span className="text-gray-500"> · {c.phone}</span>}
-          {c.gstin && <span className="font-mono text-gray-400"> · {c.gstin}</span>}</>}
+          {c.phone && <span className="text-gray-500">, {c.phone}</span>}
+          {c.gstin && <span className="font-mono text-gray-400">, {c.gstin}</span>}</>}
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <Field label="From"><TextInput type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
@@ -300,7 +300,7 @@ const Statement: React.FC<{ customer: Customer; onBack: () => void }> = ({ custo
                 <Tr className="text-gray-500">
                   <Td>{stmt.period?.from ?? ''}</Td>
                   <Td></Td>
-                  <Td className="italic">Opening balance</Td>
+                  <Td>Opening balance</Td>
                   <Td num></Td><Td num></Td>
                   <Td num className="font-mono">{inr(stmt.opening_balance)}</Td>
                 </Tr>

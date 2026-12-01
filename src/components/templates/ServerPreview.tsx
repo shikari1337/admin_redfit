@@ -85,7 +85,7 @@ const ServerPreview: React.FC<{
         </p>
       )}
       {!err && !!data?.missing?.length && (
-        <p className="text-xs text-ink-soft">No example for {data.missing.map((m) => `{{${m}}}`).join(', ')} — shown as written.</p>
+        <p className="text-xs text-ink-soft">No example for {data.missing.map((m) => `{{${m}}}`).join(', ')}, shown as written.</p>
       )}
 
       {!err && data && (

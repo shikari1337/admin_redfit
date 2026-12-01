@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, Loader2, RefreshCw, Check, Pencil, Settings2, X } from 'lucide-react';
+import { PenLine, Loader2, RefreshCw, Check, Pencil, Settings2, X } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   aiStudioAPI, useAiStatus, aiErrorMessage,
@@ -65,7 +65,7 @@ export const AiTextButton: React.FC<AiTextButtonProps> = ({
                 ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 hover:border-brand-300'
                 : 'border-gray-200 bg-white text-gray-400 hover:text-gray-600'} ${className}`}
             >
-              <Sparkles size={size === 'xs' ? 12 : 14} />
+              <PenLine size={size === 'xs' ? 12 : 14} />
               {variant === 'label' && <span>AI</span>}
             </button>
           </TooltipTrigger>
@@ -152,12 +152,11 @@ export const AiTextDialog: React.FC<{
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-brand-50 text-brand-700"><Sparkles size={15} /></span>
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-gray-900 truncate">{label || 'Generate with AI'}</h3>
               <p className="text-[11px] text-gray-500 truncate">
-                {ai.status?.text ? `${ai.status.providers.find((p) => p.id === ai.status!.text!.provider)?.label} · ${ai.status.text.model}` : 'AI'}
-                {' · '}context: {entity}{entityId ? ' (saved)' : ' (unsaved draft)'}
+                {ai.status?.text ? `${ai.status.providers.find((p) => p.id === ai.status!.text!.provider)?.label}, ${ai.status.text.model}` : 'AI'}
+                {', '}context: {entity}{entityId ? ' (saved)' : ' (unsaved draft)'}
               </p>
             </div>
           </div>
@@ -224,7 +223,7 @@ export const AiTextDialog: React.FC<{
               {result && (
                 <div className="rounded-lg border border-brand-200 overflow-hidden">
                   <div className="flex items-center justify-between px-3 py-1.5 bg-brand-50 text-[11px] text-brand-800">
-                    <span>Result · {result.provider} · {result.model}{result.maxChars ? ` · ${(editing ? edited : String(result.value ?? '')).replace(/<[^>]*>/g, '').length}/${result.maxChars} chars` : ''}</span>
+                    <span>Result: {result.provider}, {result.model}{result.maxChars ? `, ${(editing ? edited : String(result.value ?? '')).replace(/<[^>]*>/g, '').length}/${result.maxChars} chars` : ''}</span>
                     <button type="button" onClick={() => setEditing((v) => !v)} className="inline-flex items-center gap-1 hover:underline"><Pencil size={11} /> {editing ? 'Preview' : 'Edit before using'}</button>
                   </div>
                   <div className="p-3 max-h-72 overflow-auto">
@@ -239,8 +238,8 @@ export const AiTextDialog: React.FC<{
                             {typeof it === 'string' ? it
                               : it.question ? <><span className="font-medium">{it.question}</span><br /><span className="text-gray-600">{it.answer}</span></>
                               : it.q ? <><span className="font-medium">{it.q}</span><br /><span className="text-gray-600">{it.a}</span></>
-                              : it.heading ? <><span className="font-medium">{it.heading}</span>{Array.isArray(it.items) && <span className="text-gray-600"> — {it.items.map((x: any) => `${x.key}: ${x.value}`).join(' · ')}</span>}</>
-                              : it.title ? <><span className="font-medium">{it.title}</span>{it.text || it.desc ? <span className="text-gray-600"> — {it.text || it.desc}</span> : null}</>
+                              : it.heading ? <><span className="font-medium">{it.heading}</span>{Array.isArray(it.items) && <span className="text-gray-600">: {it.items.map((x: any) => `${x.key}: ${x.value}`).join('; ')}</span>}</>
+                              : it.title ? <><span className="font-medium">{it.title}</span>{it.text || it.desc ? <span className="text-gray-600">: {it.text || it.desc}</span> : null}</>
                               : Array.isArray(it) ? it.join(' | ') : JSON.stringify(it)}
                           </li>
                         ))}
@@ -263,7 +262,7 @@ export const AiTextDialog: React.FC<{
             {ai.canText && (
               <button type="button" onClick={run} disabled={busy || (action === 'custom' && !instruction.trim())}
                 className="inline-flex items-center gap-1.5 px-3 h-8 text-sm rounded-md border border-brand-600 bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50">
-                {busy ? <Loader2 size={14} className="animate-spin" /> : result ? <RefreshCw size={14} /> : <Sparkles size={14} />}
+                {busy ? <Loader2 size={14} className="animate-spin" /> : result ? <RefreshCw size={14} /> : <PenLine size={14} />}
                 {busy ? 'Working…' : result ? 'Regenerate' : ACTION_LABELS[action]}
               </button>
             )}

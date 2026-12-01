@@ -81,7 +81,7 @@ const MarketingAudiences: React.FC = () => {
         <div className="text-xs text-gray-400">
           <a href="/panel/marketing" className="hover:underline">Marketing</a> / Contact lists
         </div>
-        <h1 className="text-xl font-semibold tracking-tight text-gray-900">Contact lists</h1>
+        <h1 className="text-xl font-semibold text-gray-900">Contact lists</h1>
         <p className="text-sm text-gray-500">
           Lists are for marketing only (campaigns and automation). Fill one from a saved audience, from CRM leads
           or contacts, or from a CSV file. Contact details stay on the server: a list keeps ids, and the details are
@@ -102,7 +102,7 @@ const MarketingAudiences: React.FC = () => {
           {systemAudiences.map((a) => (
             <div key={a.key} className="rounded border p-3" title={a.description}>
               <div className="text-xs text-gray-500">{a.label}</div>
-              <div className="text-xl font-bold">{a.count}</div>
+              <div className="text-xl font-bold tabular-nums">{a.count}</div>
               {hasPerm('marketing.manage') && a.key !== 'push_subscribers' && (
                 <button onClick={() => act(async () => {
                   const r = await api.post('/marketing-hub/audiences/lists/from-system', { system: a.key });
@@ -118,8 +118,8 @@ const MarketingAudiences: React.FC = () => {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {sources.map((s) => (
           <div key={s.key} className="rounded-lg border bg-white p-4 shadow-sm">
-            <div className="text-xs uppercase tracking-wide text-gray-500">{s.label}</div>
-            <div className="mt-1 text-2xl font-bold">{s.count}</div>
+            <div className="text-xs uppercase text-gray-500">{s.label}</div>
+            <div className="mt-1 text-2xl font-bold tabular-nums">{s.count}</div>
             <div className="mt-0.5 text-xs text-gray-400">
               {s.kind === 'server_filter' ? 'target via campaign filter' : 'copyable into lists'}
             </div>

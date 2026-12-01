@@ -31,7 +31,7 @@ const ScanCount: React.FC = () => {
       `Count ${item.bin_code} ${item.sku} = ${v}`);
     if (r.ok) {
       scanFeedback(true);
-      if (r.queued) setMsg('⏳ queued — will sync when online');
+      if (r.queued) setMsg('Queued, it syncs when you are back online');
       open(detail.id);
     } else { scanFeedback(false); setMsg(r.error!); }
   };
@@ -52,14 +52,14 @@ const ScanCount: React.FC = () => {
         {msg && <div className="rounded-lg bg-red-50 px-4 py-3 text-red-700">{msg}</div>}
         {counts.length === 0 && (
           <div className="rounded-lg bg-white p-4 text-gray-500 shadow-sm">
-            No open counts — a manager creates them in Cycle Counts.
+            No open counts. A manager creates them in Cycle counts.
           </div>
         )}
         {counts.map((r: any) => (
           <button key={r.id} onClick={() => open(r.id)}
                   className="block w-full rounded-xl border-2 bg-white p-4 text-left shadow-sm active:border-gray-900">
             <div className="font-mono font-bold">{r.reference ?? r.id.slice(0, 8)}{r.blind ? ' 🙈' : ''}</div>
-            <div className="text-sm text-gray-500">{r.counted_count}/{r.item_count} counted</div>
+            <div className="text-sm tabular-nums text-gray-500">{r.counted_count}/{r.item_count} counted</div>
           </button>
         ))}
       </div>

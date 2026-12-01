@@ -16,7 +16,7 @@ export const MOVEMENT_LABELS: Record<string, string> = {
   purchase_return: 'Returned to supplier',
   cycle_count_correction: 'Count correction',
   damage: 'Damaged',
-  expiry_write_off: 'Expired — written off',
+  expiry_write_off: 'Expired, written off',
   rto_receipt: 'Came back undelivered (RTO)',
 };
 

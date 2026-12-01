@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, AlertTriangle, ArrowRight } from 'lucide-react';
+import { CheckCircle2, AlertTriangle } from 'lucide-react';
 import { StatusChip } from '@/components/erp';
 import { CARD } from '@/components/erp';
 import { cn } from '@/lib/utils';
@@ -78,7 +78,7 @@ export const ChannelCard: React.FC<{ status: ChannelStatus }> = ({ status }) => 
           { k: 'Templates', v: status.templates_approved },
         ].map((x) => (
           <div key={x.k}>
-            <dt className="text-[10px] uppercase tracking-wide text-gray-400">{x.k}</dt>
+            <dt className="text-[11px] text-gray-400">{x.k}</dt>
             <dd className="text-lg font-bold tabular-nums text-gray-900">{x.v}</dd>
           </div>
         ))}
@@ -97,7 +97,7 @@ export const ChannelCard: React.FC<{ status: ChannelStatus }> = ({ status }) => 
           </span>
         )}
         <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-gray-500 group-hover:text-gray-900">
-          Open <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.25} />
+          Open
         </span>
       </div>
     </Link>

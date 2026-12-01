@@ -28,7 +28,7 @@ export const FilterChip: React.FC<{
   count?: number;
   children: React.ReactNode;
 }> = ({ on, tone, onClick, count, children }) => {
-  const base = 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors';
+  const base = 'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors';
   const off = tone === 'bad' ? 'border-line bg-surface text-bad-ink hover:border-bad'
     : tone === 'warn' ? 'border-line bg-surface text-warn-ink hover:border-warn'
     : tone === 'good' ? 'border-line bg-surface text-good-ink hover:border-good'
@@ -78,7 +78,7 @@ export const ListHeader: React.FC<{
 }> = ({ title, purpose, action, aside }) => (
   <div className="flex flex-wrap items-start justify-between gap-3">
     <div>
-      <h1 className="text-2xl font-bold tracking-tight text-ink">{title}</h1>
+      <h1 className="text-2xl font-bold text-ink">{title}</h1>
       <p className="mt-0.5 max-w-2xl text-sm text-ink-soft">{purpose}</p>
     </div>
     <div className="flex items-center gap-2">{aside}{action}</div>
@@ -169,12 +169,12 @@ export function SavedViewBar<T>({ views, current, onApply, onSave, onRemove }: {
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-ink-mute">
+      <span className="flex items-center gap-1 text-[11px] font-medium text-ink-mute">
         <Bookmark className="h-3 w-3" /> Views
         <InfoTip text="A filter set you use often, kept in this browser. It is a shortcut for you, not something the rest of the team sees." />
       </span>
       {views.map((v) => (
-        <span key={v.name} className="inline-flex items-center overflow-hidden rounded-full border border-line bg-surface">
+        <span key={v.name} className="inline-flex items-center overflow-hidden rounded-md border border-line bg-surface">
           <button type="button" onClick={() => onApply(v.filters)}
             className="px-2.5 py-1 text-xs font-medium text-ink-soft hover:bg-brand-soft hover:text-ink">
             {v.name}
@@ -287,7 +287,7 @@ export function MenuChip({ name, value, options, current, onPick, hint }: {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" aria-pressed={on} title={hint}
-          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+          className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
             on ? 'border-brand bg-brand-soft text-ink' : 'border-line bg-surface text-ink-soft hover:border-line-strong'}`}>
           {name}{on && <span className="font-semibold">: {value}</span>}
           <ChevronDown className="h-3 w-3 opacity-60" />

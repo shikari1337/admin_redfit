@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Megaphone, Send, Trash2, RefreshCw, ArrowLeft, Clock, Users, Wallet } from 'lucide-react';
+import { Megaphone, Send, Trash2, RefreshCw, Clock, Users, Wallet } from 'lucide-react';
 import { api } from '../../../services/api';
 import { useAuth } from '../../../contexts/AuthContext';
 import { useStore } from '../../../contexts/StoreContext';
@@ -236,7 +236,7 @@ const MarketingCampaigns: React.FC = () => {
         {/* What the recipient sees, rendered the way this channel renders. */}
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-md border border-gray-200 p-3">
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Preview</div>
+            <div className="mb-2 text-sm font-medium text-gray-500">Preview</div>
             <ChannelPreview
               channel={formChannel}
               subject={selectedTemplate?.subject}
@@ -245,7 +245,7 @@ const MarketingCampaigns: React.FC = () => {
             />
           </div>
           <div className="rounded-md border border-gray-200 bg-gray-50/60 p-3 text-xs text-gray-600">
-            <div className="mb-1 font-semibold uppercase tracking-wide text-gray-500">Worth knowing</div>
+            <div className="mb-1 text-sm font-medium text-gray-500">Worth knowing</div>
             <p className="leading-relaxed">{CHANNEL_META[formChannel].gotcha}</p>
             <p className="mt-2 leading-relaxed">
               {CHANNEL_META[formChannel].preApproved
@@ -549,7 +549,7 @@ const MarketingCampaigns: React.FC = () => {
           description={meta.blurb}
           actions={
             <>
-              <Btn variant="outline" size="sm" asChild><Link to="/panel/marketing/campaigns"><ArrowLeft className="h-4 w-4" /> All channels</Link></Btn>
+              <Btn variant="outline" size="sm" asChild><Link to="/panel/marketing/campaigns">All channels</Link></Btn>
               <Btn variant="outline" size="sm" onClick={() => { loadChannels(); load(); }}><RefreshCw className="h-4 w-4" /> Refresh</Btn>
               <Btn variant="outline" size="sm" asChild><Link to="/panel/marketing/templates">Templates</Link></Btn>
               {canCompose && (

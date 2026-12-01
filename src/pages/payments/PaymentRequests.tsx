@@ -125,7 +125,7 @@ const PaymentRequests: React.FC = () => {
               {rows.length === 0 ? (
                 <EmptyRow colSpan={7}>{fail ? 'Nothing to show.' : (
                   <EmptyState title={filtered ? 'No requests match these filters' : 'No payment requests in this period'}
-                    description={filtered ? 'Try a wider date range or clear a filter.' : 'When your store takes payments through Growcord Payments, each order’s request to pay appears here.'} />
+                    description={filtered ? 'Try a wider date range or clear a filter.' : 'When your store takes payments through Growcord Payments, each order\'s request to pay appears here.'} />
                 )}</EmptyRow>
               ) : rows.map((i) => {
                 const to = ownerLink(i);
@@ -220,7 +220,7 @@ const IntentDrawer: React.FC<{ id: string | null; onClose: () => void }> = ({ id
               <section aria-label="Gateway orders">
                 <h3 className="mb-1 text-sm font-semibold text-gray-800">Gateway orders ({d.attempts.length})</h3>
                 {d.attempts.length === 0 ? <p className="text-sm text-gray-500">No payment window was opened at a gateway.</p> : (
-                  <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm">
+                  <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm tabular-nums">
                     {d.attempts.map((a) => (
                       <li key={a.id} className="px-3 py-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -228,8 +228,8 @@ const IntentDrawer: React.FC<{ id: string | null; onClose: () => void }> = ({ id
                           <Chip tone={INTENT_STATUS_TONE[a.status] ?? 'neutral'}>{label(ATTEMPT_STATUS_LABEL, a.status)}</Chip>
                         </div>
                         <div className="text-xs text-gray-500">
-                          {a.provider}{a.method ? ` · ${a.method}` : ''} · {money(a.amount_minor, a.currency)} · {formatDateTime(a.created_at)}
-                          {a.account_source ? ` · ${a.account_source === 'store' ? 'your own account' : a.account_source}` : ''}
+                          {a.provider}{a.method ? `, ${a.method}` : ''}, {money(a.amount_minor, a.currency)}, {formatDateTime(a.created_at)}
+                          {a.account_source ? `, ${a.account_source === 'store' ? 'your own account' : a.account_source}` : ''}
                         </div>
                         {a.payment_ref && <div className="font-mono text-[11px] text-gray-500">{a.payment_ref}</div>}
                         {a.failure_reason && <div className="text-xs text-red-700">{a.failure_reason}</div>}
@@ -242,11 +242,11 @@ const IntentDrawer: React.FC<{ id: string | null; onClose: () => void }> = ({ id
               {d.refunds.length > 0 && (
                 <section aria-label="Refunds">
                   <h3 className="mb-1 text-sm font-semibold text-gray-800">Refunds</h3>
-                  <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm">
+                  <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm tabular-nums">
                     {d.refunds.map((r) => (
                       <li key={r.id} className="px-3 py-2">
                         <div className="flex justify-between gap-2"><strong>{money(r.amount_minor, r.currency)}</strong><span className="text-xs text-gray-500">{r.status}</span></div>
-                        <div className="text-xs text-gray-500">{formatDateTime(r.processed_at ?? r.created_at)}{r.reason ? ` · ${r.reason}` : ''}</div>
+                        <div className="text-xs text-gray-500">{formatDateTime(r.processed_at ?? r.created_at)}{r.reason ? `, ${r.reason}` : ''}</div>
                         {r.failure_reason && <div className="text-xs text-red-700">{r.failure_reason}</div>}
                       </li>
                     ))}
@@ -261,7 +261,7 @@ const IntentDrawer: React.FC<{ id: string | null; onClose: () => void }> = ({ id
                     {d.timeline.map((e, n) => (
                       <li key={n}>
                         <span className="text-gray-900">{eventText(e)}</span>
-                        <span className="block text-xs text-gray-500">{formatDateTime(e.at)}{e.actor ? ` · ${e.actor}` : ''}</span>
+                        <span className="block text-xs tabular-nums text-gray-500">{formatDateTime(e.at)}{e.actor ? `, ${e.actor}` : ''}</span>
                       </li>
                     ))}
                   </ol>

@@ -486,7 +486,7 @@ export default function ThemeCustomizer() {
           {draftError && <span className="text-[11px] font-semibold text-red-600 max-w-[280px] truncate" title={draftError}>{draftError}</span>}
           {!draftError && dirty && <span className="text-[11px] font-semibold text-amber-600 hidden sm:inline">Not published yet</span>}
           {payload.publishAt && (
-            <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5 hidden md:inline-flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-md px-2 py-0.5 hidden md:inline-flex items-center gap-1.5">
               Publishes {formatDateTime(payload.publishAt)}
               <button onClick={onCancelSchedule} className="underline">Cancel</button>
             </span>
@@ -634,7 +634,7 @@ export default function ThemeCustomizer() {
               )}
               {moreSections(payload.sectionSchemas).length > 0 && (
                 <>
-                  <p className="col-span-2 text-[11px] font-bold uppercase tracking-wide text-gray-400 mt-2 mb-0 px-1">More sections</p>
+                  <p className="col-span-2 text-[13px] font-semibold text-gray-500 mt-2 mb-0 px-1">More sections</p>
                   <p className="col-span-2 text-[11.5px] text-gray-500 m-0 px-1 -mt-1">The theme did not make these to be added, so they start empty: fill in their settings after adding.</p>
                   {moreSections(payload.sectionSchemas).map((s) => (
                     <button key={s.type} onClick={() => addSection(addPicker, s)}
@@ -695,7 +695,7 @@ function SectionTreeGroup({ label, scope, container, schemaByType, onSelect, onM
   const onDragEnd = (e: DragEndEvent) => { if (e.over && e.active.id !== e.over.id) onReorder(scope, String(e.active.id), String(e.over.id)); };
   return (
     <div className="border-b border-gray-100 py-2">
-      <p className="px-4 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-gray-400 m-0">{label}</p>
+      <p className="px-4 pt-2 pb-1 text-[11px] font-bold uppercase text-gray-400 m-0">{label}</p>
       {order.length === 0 && <p className="px-4 py-1 text-[12px] text-gray-400 m-0">{emptyNote || 'No sections.'}</p>}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
@@ -801,7 +801,7 @@ function SectionSettingsPanel({ sel, container, schemaByType, onBack, onChange, 
         <>
           {(schema.blocks || []).length > 0 && (
             <div className="border-b border-gray-100 p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-gray-400 mb-2">Items ({blockOrder.length})</p>
+              <p className="text-[13px] font-semibold text-gray-500 mb-2">Items ({blockOrder.length})</p>
               {blockOrder.length === 0 && <p className="text-[12px] text-gray-400 mb-1">No items yet.</p>}
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
                 <SortableContext items={blockOrder} strategy={verticalListSortingStrategy}>

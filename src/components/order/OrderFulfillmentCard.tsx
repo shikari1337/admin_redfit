@@ -83,10 +83,10 @@ const OrderFulfillmentCard: React.FC<Props> = ({ fulfillment, shipments, sla, va
   if (variant === 'inline') {
     return (
       <div>
-        <h3 className="mb-1 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+        <h3 className="mb-1 flex items-center gap-2 text-[11px] font-semibold text-slate-500">
           Fulfilment
           {f && (
-            <span className={`rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
+            <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
               f.fully_shipped ? 'bg-emerald-100 text-emerald-700'
                 : f.partially_shipped ? 'bg-blue-100 text-blue-700'
                 : 'bg-amber-100 text-amber-700'}`}>
@@ -107,7 +107,7 @@ const OrderFulfillmentCard: React.FC<Props> = ({ fulfillment, shipments, sla, va
         )}
         {sla?.pending && (
           <p className={`mt-1 font-medium ${sla.breached ? 'text-red-700' : 'text-emerald-700'}`}>
-            {sla.breached ? 'Dispatch SLA breached — ' : ''}
+            {sla.breached ? 'Dispatch SLA breached, ' : ''}
             ship by {formatDate(expectedShipBy, 'dd MMM, HH:mm', 'N/A')}
           </p>
         )}
@@ -118,11 +118,11 @@ const OrderFulfillmentCard: React.FC<Props> = ({ fulfillment, shipments, sla, va
               return (
                 <p key={sh.id} className="text-slate-600">
                   <span className="font-medium text-slate-800">{sh.shipmentNumber ?? sh.shipment_number ?? sh.id}</span>
-                  <span className="capitalize"> · {String(sh.status).replace(/_/g, ' ')}</span>
+                  <span className="capitalize">, {String(sh.status).replace(/_/g, ' ')}</span>
                   {sh.awb && (trackingUrl
-                    ? <> · <a href={trackingUrl} target="_blank" rel="noopener noreferrer"
+                    ? <>, <a href={trackingUrl} target="_blank" rel="noopener noreferrer"
                         className="font-mono text-blue-700 hover:underline">{sh.awb}</a></>
-                    : <> · <span className="font-mono">{sh.awb}</span></>)}
+                    : <>, <span className="font-mono">{sh.awb}</span></>)}
                 </p>
               );
             })}
@@ -161,7 +161,7 @@ const OrderFulfillmentCard: React.FC<Props> = ({ fulfillment, shipments, sla, va
           <div>
             <div className="flex justify-between text-sm mb-1">
               <span className="text-muted-foreground">Units shipped</span>
-              <span className="font-semibold">{f.shipped_qty} of {f.total_qty}</span>
+              <span className="font-semibold tabular-nums">{f.shipped_qty} of {f.total_qty}</span>
             </div>
             <div className="h-2 rounded-full bg-muted overflow-hidden">
               <div
@@ -179,7 +179,7 @@ const OrderFulfillmentCard: React.FC<Props> = ({ fulfillment, shipments, sla, va
             {f.lines.length > 0 && (f.partially_shipped || f.shipped_qty > 0) && (
               <div className="mt-3 overflow-hidden rounded-md border">
                 <table className="w-full text-xs">
-                  <thead className="bg-muted/60 text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <thead className="bg-muted/60 text-[11px] text-muted-foreground">
                     <tr>
                       <th className="px-2 py-1.5 text-left font-semibold">Item</th>
                       <th className="px-2 py-1.5 text-center font-semibold">Ordered</th>
@@ -218,12 +218,12 @@ const OrderFulfillmentCard: React.FC<Props> = ({ fulfillment, shipments, sla, va
           }`}>
             {sla.pending ? (
               <>
-                {sla.breached ? '⚠ Dispatch SLA breached — ' : ''}
+                {sla.breached ? '⚠ Dispatch SLA breached. ' : ''}
                 Ship by <span className="font-semibold">{formatDate(expectedShipBy, 'MMM dd, yyyy HH:mm', 'N/A')}</span>
                 <span className="text-xs"> ({sla.hours}h SLA)</span>
               </>
             ) : (
-              <>Dispatch SLA: {sla.hours}h — met</>
+              <>Dispatch SLA: {sla.hours}h, met</>
             )}
           </div>
         )}

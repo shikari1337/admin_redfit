@@ -33,19 +33,19 @@ interface SectionOpt { key: string; label: string; nonResident?: boolean; }
 
 type FormKey = '26Q' | '27Q';
 const FORM_TABS: Array<{ key: FormKey; label: string; blurb: string }> = [
-  { key: '26Q', label: 'Form 26Q — residents', blurb: 'Deductions on payments to vendors based in India.' },
+  { key: '26Q', label: 'Form 26Q (residents)', blurb: 'Deductions on payments to vendors based in India.' },
   {
-    key: '27Q', label: 'Form 27Q — non-residents',
+    key: '27Q', label: 'Form 27Q (non-residents)',
     blurb: 'Deductions on payments to vendors outside India (section 195 and friends). '
-      + 'The rate depends on the tax treaty with the vendor’s country, so it must be set on the vendor — '
-      + 'the system will not guess it.',
+      + 'The rate depends on the tax treaty with the vendor\'s country, so it must be set on the vendor. '
+      + 'The system will not guess it.',
   },
 ];
 
 const UnverifiedBanner: React.FC = () => (
   <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
     <strong>Provisional rates.</strong> The tax rates and limits shown are carried forward from the
-    old Income-tax Act and are <em>not yet verified</em> against the new Income-tax Act 2025 tables.
+    old Income-tax Act and are not yet verified against the new Income-tax Act 2025 tables.
     Confirm the exact rate for each vendor with your CA and set it as an override. Nothing here is
     ready to file until your CA signs off.
   </div>
@@ -168,10 +168,10 @@ const RegisterTab: React.FC<{ onError: (m: string) => void }> = ({ onError }) =>
           <span className="text-gray-600">Quarter</span>
           <select value={quarter} onChange={(e) => setQuarter(e.target.value)} className="block rounded border px-2 py-1.5">
             <option value="">Whole year</option>
-            <option value="Q1">Q1 (Apr–Jun)</option>
-            <option value="Q2">Q2 (Jul–Sep)</option>
-            <option value="Q3">Q3 (Oct–Dec)</option>
-            <option value="Q4">Q4 (Jan–Mar)</option>
+            <option value="Q1">Q1 (Apr to Jun)</option>
+            <option value="Q2">Q2 (Jul to Sep)</option>
+            <option value="Q3">Q3 (Oct to Dec)</option>
+            <option value="Q4">Q4 (Jan to Mar)</option>
           </select>
         </label>
         <Btn variant="outline" onClick={load}>Apply</Btn>
@@ -197,7 +197,7 @@ const RegisterTab: React.FC<{ onError: (m: string) => void }> = ({ onError }) =>
           <StatCard label="Total TDS deducted" value={inrMinor(s.total_tds_minor)} sub="owed to the government" tone="good" />
           <StatCard
             label="Missing PAN" value={s.deductees_without_pan ?? 0}
-            sub={(s.deductees_without_pan ?? 0) > 0 ? 'fix before filing — the return needs it' : 'all deductees have a PAN'}
+            sub={(s.deductees_without_pan ?? 0) > 0 ? 'fix before filing, the return needs it' : 'all deductees have a PAN'}
             tone={(s.deductees_without_pan ?? 0) > 0 ? 'bad' : 'good'}
           />
         </StatGrid>
@@ -208,8 +208,8 @@ const RegisterTab: React.FC<{ onError: (m: string) => void }> = ({ onError }) =>
           <p className="mb-2 font-medium text-gray-800">By country of residence</p>
           <div className="flex flex-wrap gap-2">
             {byCountry.map(([country, v]) => (
-              <span key={country} className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-xs text-gray-700">
-                {country} · {v.count} deduction(s) · {inrMinor(v.tds_minor)} TDS
+              <span key={country} className="rounded-md border border-gray-200 bg-gray-50 px-3 py-1 text-xs tabular-nums text-gray-700">
+                {country}, {v.count} deduction(s), {inrMinor(v.tds_minor)} TDS
               </span>
             ))}
           </div>
@@ -227,7 +227,7 @@ const RegisterTab: React.FC<{ onError: (m: string) => void }> = ({ onError }) =>
             {reg && allRows.length === 0 && (
               <EmptyRow colSpan={is27q ? 10 : 9}>
                 {is27q
-                  ? 'No TDS deducted on payments to non-residents in this period — nothing to file on 27Q.'
+                  ? 'No TDS deducted on payments to non-residents in this period, so nothing to file on 27Q.'
                   : 'No TDS deducted in this period.'}
               </EmptyRow>
             )}
@@ -252,7 +252,7 @@ const RegisterTab: React.FC<{ onError: (m: string) => void }> = ({ onError }) =>
       <p className="text-xs text-gray-400">
         Rows show actual deductions. Payments below the annual threshold are tracked silently until
         the vendor's yearly total crosses the limit, then TDS starts (catching up on the earlier amount).
-        {is27q && ' For a non-resident vendor, your CA also needs Form 15CA/15CB for the remittance itself — that is not produced here.'}
+        {is27q && ' For a non-resident vendor, your CA also needs Form 15CA/15CB for the remittance itself; that is not produced here.'}
       </p>
     </>
   );
@@ -317,12 +317,12 @@ const SetupTab: React.FC<{ canPost: boolean; onError: (m: string) => void }> = (
       <UnverifiedBanner />
       <p className="text-sm text-gray-600">
         Mark which vendors you must deduct TDS from and their section. Ask your CA for the exact rate
-        and enter it as an override — otherwise a provisional default is used. A vendor with no PAN is
+        and enter it as an override; otherwise a provisional default is used. A vendor with no PAN is
         deducted at a higher rate automatically.
       </p>
       <p className="text-sm text-gray-600">
         Tick <strong>Outside India</strong> for a vendor based abroad: their deductions go on
-        Form&nbsp;27Q instead of 26Q. For those vendors the rate <em>must</em> be entered here —
+        Form&nbsp;27Q instead of 26Q. For those vendors the rate must be entered here:
         it depends on the tax treaty with their country, so the system will not guess it.
       </p>
       <div className="flex items-end gap-3">
@@ -350,7 +350,7 @@ const SetupTab: React.FC<{ canPost: boolean; onError: (m: string) => void }> = (
                     {canPost ? (
                       <select value={st.section} onChange={(e) => setRow(v.id, { section: e.target.value })}
                         className="rounded border px-2 py-1">
-                        <option value="">— none —</option>
+                        <option value="">None</option>
                         {sections.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                       </select>
                     ) : (v.section_label ?? '—')}
@@ -378,9 +378,8 @@ const SetupTab: React.FC<{ canPost: boolean; onError: (m: string) => void }> = (
                   {canPost && (
                     <Td num className="whitespace-nowrap">
                       <button onClick={() => save(v)} className="font-medium text-gray-900 hover:underline">Save</button>
-                      <span className="text-gray-300"> · </span>
                       <button onClick={() => { setPreviewFor(v.id); setPreview(null); setPreviewAmt(''); }}
-                        className="font-medium text-gray-900 hover:underline">Check</button>
+                        className="ml-3 font-medium text-gray-900 hover:underline">Check</button>
                     </Td>
                   )}
                 </Tr>
@@ -393,7 +392,7 @@ const SetupTab: React.FC<{ canPost: boolean; onError: (m: string) => void }> = (
       {previewFor && (
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3 text-sm">
           <div className="flex items-center justify-between">
-            <span className="font-medium text-gray-800">Will TDS apply? — {vendors.find((v) => v.id === previewFor)?.business_name}</span>
+            <span className="font-medium text-gray-800">Will TDS apply to {vendors.find((v) => v.id === previewFor)?.business_name}?</span>
             <button onClick={() => { setPreviewFor(null); setPreview(null); }} className="text-gray-400 hover:text-gray-600">Close</button>
           </div>
           <div className="flex items-end gap-3">
@@ -415,7 +414,7 @@ const SetupTab: React.FC<{ canPost: boolean; onError: (m: string) => void }> = (
                 </p>
               )}
               {preview.verificationState === 'UNVERIFIED' && (
-                <p className="mt-1 text-xs text-amber-700">Provisional rate — confirm with your CA.</p>
+                <p className="mt-1 text-xs text-amber-700">Provisional rate. Confirm with your CA.</p>
               )}
             </div>
           )}
@@ -473,7 +472,7 @@ const ChallanTab: React.FC<{ canPost: boolean; onError: (m: string) => void }> =
       <OwnerQueueNote>
         This builds the <strong>deposit challan (ITNS-281)</strong> that groups a period's deducted TDS (or collected TCS)
         by section into one amount. <strong>Actual payment and the CIN</strong> (BSR code, challan serial, deposit date)
-        happen on your bank / the income-tax portal — record them here afterwards. Filing the quarterly return still needs
+        happen on your bank / the income-tax portal; record them here afterwards. Filing the quarterly return still needs
         your TAN-linked TRACES / NSDL login, which is not part of this system.
       </OwnerQueueNote>
 
@@ -517,7 +516,7 @@ const ChallanTab: React.FC<{ canPost: boolean; onError: (m: string) => void }> =
               <Tr key={c.id}>
                 <Td className="uppercase font-medium">{c.challan_type}</Td>
                 <Td>{c.form ?? '—'}</Td>
-                <Td className="whitespace-nowrap">{c.period_from} → {c.period_to}</Td>
+                <Td className="whitespace-nowrap">{c.period_from} to {c.period_to}</Td>
                 <Td className="font-mono text-xs">{c.quarter}</Td>
                 <Td num>{c.entry_count}</Td>
                 <Td num>{inrMinor(c.total_base_minor)}</Td>
@@ -526,8 +525,8 @@ const ChallanTab: React.FC<{ canPost: boolean; onError: (m: string) => void }> =
                 <Td className="font-mono text-xs">{c.challan_serial ? `${c.bsr_code}/${c.challan_serial}` : <span className="text-amber-600">not deposited</span>}</Td>
                 <Td num className="whitespace-nowrap">
                   <button onClick={() => pdf(c.id)} className="font-medium text-gray-900 hover:underline">PDF</button>
-                  {canPost && <><span className="text-gray-300"> · </span>
-                    <button onClick={() => setDepositFor(c)} className="font-medium text-gray-900 hover:underline">Record CIN</button></>}
+                  {canPost && <>
+                    <button onClick={() => setDepositFor(c)} className="ml-3 font-medium text-gray-900 hover:underline">Record CIN</button></>}
                 </Td>
               </Tr>
             ))}
@@ -554,7 +553,7 @@ const DepositModal: React.FC<{ challan: any; onClose: () => void; onSaved: () =>
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3 text-sm">
       <div className="flex items-center justify-between">
-        <span className="font-medium text-gray-800">Record the challan identification number (CIN) — {challan.challan_type.toUpperCase()} {challan.quarter}</span>
+        <span className="font-medium text-gray-800">Record the challan identification number (CIN) for {challan.challan_type.toUpperCase()} {challan.quarter}</span>
         <button onClick={onClose} className="text-gray-400 hover:text-gray-600">Close</button>
       </div>
       <p className="text-xs text-gray-500">Enter these from the bank / portal receipt after you deposit {inrMinor(challan.total_tax_minor)}.</p>
@@ -607,7 +606,7 @@ const Form16ATab: React.FC<{ canPost: boolean; onError: (m: string) => void }> =
       <OwnerQueueNote>
         Form 16A is the certificate you give each deductee for the TDS you deducted from them. This generates a
         <strong> draft certificate PDF</strong> from the recorded deductions. The <strong>official, digitally-signed
-        Form 16A</strong> is downloaded from the TRACES portal against your TAN after you file the quarterly return —
+        Form 16A</strong> is downloaded from the TRACES portal against your TAN after you file the quarterly return;
         that step needs your TRACES login.
       </OwnerQueueNote>
 
@@ -615,8 +614,8 @@ const Form16ATab: React.FC<{ canPost: boolean; onError: (m: string) => void }> =
         <Field label="Financial year"><TextInput value={fy} onChange={(e) => setFy(e.target.value)} placeholder="26-27" className="w-28" /></Field>
         <Field label="Quarter">
           <SelectInput value={q} onChange={(e) => setQ(e.target.value)} className="w-44">
-            <option value="Q1">Q1 (Apr–Jun)</option><option value="Q2">Q2 (Jul–Sep)</option>
-            <option value="Q3">Q3 (Oct–Dec)</option><option value="Q4">Q4 (Jan–Mar)</option>
+            <option value="Q1">Q1 (Apr to Jun)</option><option value="Q2">Q2 (Jul to Sep)</option>
+            <option value="Q3">Q3 (Oct to Dec)</option><option value="Q4">Q4 (Jan to Mar)</option>
           </SelectInput>
         </Field>
         <Btn variant="outline" onClick={load}>Apply</Btn>
@@ -646,8 +645,8 @@ const Form16ATab: React.FC<{ canPost: boolean; onError: (m: string) => void }> =
                 <Td num className="font-medium">{inrMinor(d.tds_minor)}</Td>
                 <Td num className="whitespace-nowrap">
                   <button onClick={() => pdf(d.vendor_id, d.vendor_name ?? 'deductee')} className="font-medium text-gray-900 hover:underline">Form 16A PDF</button>
-                  {canPost && <><span className="text-gray-300"> · </span>
-                    <button onClick={() => issue(d.vendor_id)} className="font-medium text-gray-900 hover:underline">Mark issued</button></>}
+                  {canPost && <>
+                    <button onClick={() => issue(d.vendor_id)} className="ml-3 font-medium text-gray-900 hover:underline">Mark issued</button></>}
                 </Td>
               </Tr>
             ))}

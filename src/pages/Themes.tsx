@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutTemplate, Upload, Paintbrush, Trash2, CheckCircle2, Globe, Loader2, Info, Copy, History, Sparkles } from 'lucide-react';
+import { LayoutTemplate, Upload, Paintbrush, Trash2, CheckCircle2, Globe, Loader2, Info, Copy, History } from 'lucide-react';
 import { themeEngineAPI, ThemeMeta, ThemeVersion } from '../services/themeEngine';
 import { formatDateTime, localeDate } from '../utils/date';
 
@@ -150,7 +150,7 @@ export default function Themes() {
             disabled={busy === 'starter'}
             className="mt-4 inline-flex items-center gap-2 px-4 py-2 border border-indigo-300 text-indigo-700 rounded-lg text-sm font-semibold hover:bg-indigo-50 disabled:opacity-60"
           >
-            {busy === 'starter' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Add the starter theme
+            {busy === 'starter' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LayoutTemplate className="h-4 w-4" />} Add the starter theme
           </button>
         </div>
       )}
@@ -165,7 +165,7 @@ export default function Themes() {
                   <p className="font-bold text-gray-900 m-0 flex items-center gap-2 flex-wrap">
                     <span className="truncate">{t.name}</span>
                     {isActive && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
                         <Globe className="h-3 w-3" /> Live
                       </span>
                     )}
@@ -219,7 +219,7 @@ export default function Themes() {
               </div>
               {versionsOf === t.id && (
                 <div className="mt-4 border-t border-gray-100 pt-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Versions</p>
+                  <p className="text-sm font-semibold text-gray-500 mb-2">Versions</p>
                   {versions === null ? (
                     <p className="text-xs text-gray-400 flex items-center gap-1.5"><Loader2 className="h-3 w-3 animate-spin" /> Loading...</p>
                   ) : versions.length === 0 ? (

@@ -515,7 +515,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
   /** Where this order came from — derived, since orders carry no channel column. */
   const viaBulkPortal = /Source:\s*Bulk Order Platform/i.test(String(orderNotes ?? ''));
   const poRef = String(orderNotes ?? '').match(/PO Ref:\s*([^\n]+)/i)?.[1]?.trim();
-  const channel = importedFrom ? `Imported · ${importedFrom}`
+  const channel = importedFrom ? `Imported from ${importedFrom}`
     : viaBulkPortal ? 'Bulk Order Platform'
     : salesperson ? 'Admin / phone order'
     : 'Online Store';
@@ -580,7 +580,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
           {n ?? ''}
         </span>
         <span className={
-          tone === 'total' ? 'text-base font-bold uppercase tracking-wider'
+          tone === 'total' ? 'text-base font-bold'
             : tone === 'credit' ? 'text-sm font-medium text-emerald-800'
             : 'text-sm font-medium text-slate-700'
         }>
@@ -624,7 +624,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
   /** A labelled fact for the info pane beside the ladder. */
   const Fact: React.FC<{ k: string; v: React.ReactNode; accent?: boolean }> = ({ k, v, accent }) => (
     <div className="flex items-baseline gap-2 leading-tight">
-      <span className="w-[84px] shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{k}</span>
+      <span className="w-[84px] shrink-0 text-[11px] font-semibold text-slate-400">{k}</span>
       <span className={`text-sm font-medium ${accent ? 'text-emerald-700' : 'text-slate-700'}`}>{v}</span>
     </div>
   );
@@ -640,7 +640,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
     // Coupon FIRST so it lands on the coupon's own discount row, not three rows below it.
     ...(couponCode ? [<Fact key="cp" k="Coupon" v={<span className="font-mono font-semibold text-emerald-700">{couponCode}</span>} />] : []),
     <Fact key="ch" k="Channel" v={channel} />,
-    <Fact key="pay" k="Payment" v={`${paymentMethod === 'cod' ? 'Cash on delivery' : 'Prepaid'}${paymentGateway ? ` · ${paymentGateway}` : ''}`} />,
+    <Fact key="pay" k="Payment" v={`${paymentMethod === 'cod' ? 'Cash on delivery' : 'Prepaid'}${paymentGateway ? `, ${paymentGateway}` : ''}`} />,
     ...(placedAt ? [<Fact key="pl" k="Placed" v={dateTime(placedAt)} />] : []),
     ...(poRef ? [<Fact key="po" k="PO ref" v={<span className="font-mono">{poRef}</span>} />] : []),
     ...(orderType === 'b2b' && customerGstin
@@ -653,16 +653,16 @@ const OrderItems: React.FC<OrderItemsProps> = ({
   return (
     <Card className="shadow-sm">
       <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 border-b border-line px-4 py-3">
-        <CardTitle className="flex items-baseline gap-2 text-base font-semibold uppercase tracking-wide text-slate-700">
-          Order Items &amp; Calculation
+        <CardTitle className="flex items-baseline gap-2 text-base font-semibold text-slate-700">
+          Order items &amp; calculation
           <span className="text-sm font-medium normal-case tracking-normal text-slate-400">
-            {rows.length} line{rows.length === 1 ? '' : 's'} · {totalQty} unit{totalQty === 1 ? '' : 's'}
+            {rows.length} line{rows.length === 1 ? '' : 's'}, {totalQty} unit{totalQty === 1 ? '' : 's'}
           </span>
           {/* Said ONCE, here, instead of a "/unit" on four separate headers —
               those labels were setting the width of columns holding "₹3.85" and
               pushing Qty, Taxable and GST off the right edge. */}
           <span className="hidden text-xs font-medium normal-case tracking-normal text-slate-400 sm:inline">
-            everything up to Qty is per unit · after it, per line
+            everything up to Qty is per unit; after it, per line
           </span>
         </CardTitle>
         {headerAction}
@@ -678,7 +678,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
           <div ref={scrollerRef} className="w-0 min-w-full overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-left text-[11px] uppercase tracking-wider text-blue-900">
+                <tr className="border-b border-slate-200 text-left text-[11px] text-blue-900">
                   <th rowSpan={2} className="whitespace-nowrap px-1.5 py-2 align-bottom font-semibold">SKU</th>
                   {/* CAPPED. Product name is the only content-sized column, so it
                       took whatever it wanted (329px on a real order) and pushed
@@ -698,7 +698,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
                   <th colSpan={orderDiscCols} className="whitespace-nowrap border-l border-slate-300 px-2 pb-0.5 pt-2 text-center font-semibold">
                     Order disc.
                   </th>
-                  {show.netRate && <th rowSpan={2} className={`border-l border-slate-300 ${TH}`} title="One pack after the order-level discount share — this × Qty is the line total">Net&nbsp;rate</th>}
+                  {show.netRate && <th rowSpan={2} className={`border-l border-slate-300 ${TH}`} title="One pack after the order-level discount share; this × Qty is the line total">Net&nbsp;rate</th>}
                   {/* Qty is the MULTIPLIER, so it sits between the per-unit block
                       (MRP → discounts → Rate → Net rate) and the line money
                       (Taxable → GST → Total). Owner's column order. */}
@@ -721,7 +721,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
                   )}
                   <th rowSpan={2} className={`border-l border-slate-300 ${TH}`}>Total</th>
                 </tr>
-                <tr className="border-b border-slate-200 text-left text-[10px] uppercase tracking-wider text-blue-700">
+                <tr className="border-b border-slate-200 text-left text-[10px] text-blue-700">
                   {show.lineDiscPct && <th className="whitespace-nowrap border-l border-slate-300 px-2 pb-2 text-right font-medium">%</th>}
                   <th className={`whitespace-nowrap px-2 pb-2 text-right font-medium ${show.lineDiscPct ? '' : 'border-l border-slate-300'}`} title="Cut off ONE pack">₹</th>
                   {show.orderDiscPct && <th className="whitespace-nowrap border-l border-slate-300 px-2 pb-2 text-right font-medium">%</th>}
@@ -783,8 +783,8 @@ const OrderItems: React.FC<OrderItemsProps> = ({
                               {r.hsn
                                 ? <>HSN <span className="font-mono text-slate-700">{r.hsn}</span></>
                                 : <span className="text-amber-600">No HSN set</span>}
-                              {r.rate != null && <span className="ml-2 text-slate-400">· GST {r.rate}%</span>}
-                              {r.form && <span className="ml-2 text-slate-400">· {prettyAttr(r.form)}</span>}
+                              {r.rate != null && <span className="text-slate-400">, GST {r.rate}%</span>}
+                              {r.form && <span className="text-slate-400">, {prettyAttr(r.form)}</span>}
                             </p>
                             {/* When Brand and Variation have no columns of their own
                                 they fall back to here — on ONE line, not two. Five
@@ -792,18 +792,18 @@ const OrderItems: React.FC<OrderItemsProps> = ({
                                 an eight-line order was 1,300px of table for 8 facts. */}
                             {(!show.brand && r.brand) || (!show.variation && r.attrs.length > 0) ? (
                               <p className="mt-0.5 truncate text-xs font-medium text-slate-500"
-                                title={[!show.variation ? r.attrs.map(([k, v]) => `${prettyAttr(k)} ${v}`).join(' · ') : null,
+                                title={[!show.variation ? r.attrs.map(([k, v]) => `${prettyAttr(k)} ${v}`).join(', ') : null,
                                         !show.brand ? r.brand : null]
-                                        .filter(Boolean).join(' · ')}>
+                                        .filter(Boolean).join(', ')}>
                                 {/* VARIATION FIRST. This line truncates, and potency is
                                     what separates a 30C from a 200C on an eight-line
                                     order — the brand is identical on every row of most
                                     of them, so it is the part that can afford to be
                                     cut. */}
                                 {!show.variation && r.attrs.length > 0 && (
-                                  <span className="text-slate-600">{r.attrs.map(([k, v]) => `${prettyAttr(k)} ${v}`).join(' · ')}</span>
+                                  <span className="text-slate-600">{r.attrs.map(([k, v]) => `${prettyAttr(k)} ${v}`).join(', ')}</span>
                                 )}
-                                {!show.variation && r.attrs.length > 0 && !show.brand && r.brand && <span className="text-slate-300"> · </span>}
+                                {!show.variation && r.attrs.length > 0 && !show.brand && r.brand && <span className="text-slate-300">, </span>}
                                 {!show.brand && r.brand && <span className="text-slate-400">{r.brand}</span>}
                               </p>
                             ) : null}
@@ -943,7 +943,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
                                    did not SHIP either, and a green tick beside a
                                    cancelled line reads as "delivered". */
                                 : r.qty === 0
-                                  ? <span className="text-slate-300" title="Cancelled — nothing to ship">—</span>
+                                  ? <span className="text-slate-300" title="Cancelled, nothing to ship">—</span>
                                   : <span className="text-emerald-600" title="Fully shipped">✓</span>}
                             </td>
                           </>
@@ -986,7 +986,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
               <tfoot>
                 {/* ── Totals of every column ── */}
                 <tr className="border-t-2 border-slate-200 text-blue-900">
-                  <td className="px-1.5 py-3 text-sm font-semibold uppercase tracking-wider text-slate-500">Totals</td>
+                  <td className="px-1.5 py-3 text-sm font-semibold text-slate-500">Totals</td>
                   <td className="px-2 py-3 text-sm font-medium text-slate-500">
                     {rows.length} line{rows.length === 1 ? '' : 's'}
                   </td>
@@ -1060,7 +1060,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
                 {hasLadder && (
                   <>
                     <tr>
-                      <td colSpan={infoSpan} className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                      <td colSpan={infoSpan} className="px-3 pb-1 pt-3 text-xs font-semibold text-slate-400">
                         Order details
                       </td>
                       <td colSpan={visibleCols - infoSpan} className="px-2 pb-1 pt-3" />
@@ -1080,7 +1080,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
                             <Step key={`d${i}`} tone="credit" label={part} value={priced[i]}
                               note={roundingNote(part, priced[i])} info={nextFact()} />
                           ))
-                        : <Step tone="credit" label={parts.join(' · ')} value={orderDiscount}
+                        : <Step tone="credit" label={parts.join(', ')} value={orderDiscount}
                             note={parts.length === 1 ? roundingNote(parts[0], orderDiscount) : null}
                             info={nextFact()} />;
                     })()}
@@ -1186,7 +1186,7 @@ const OrderItems: React.FC<OrderItemsProps> = ({
 
         {hasLadder && !hasGst && (
           <div className="border-t border-amber-100 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800">
-            No GST breakdown was recorded for this order — GST was not enabled/configured when it
+            No GST breakdown was recorded for this order: GST was not enabled/configured when it
             was placed, so the Taxable value and GST columns are not shown.
           </div>
         )}

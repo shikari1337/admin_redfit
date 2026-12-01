@@ -81,7 +81,7 @@ const RecordCodPaymentModal: React.FC<RecordCodPaymentModalProps> = ({
     <Modal isOpen={isOpen} onClose={handleClose} title="Record Payment" footer={footer} maxWidth="md">
       <div className="space-y-4">
         <p className="text-sm text-gray-600">
-          For a COD order the customer already settled directly — UPI, bank transfer, or cash —
+          For a COD order the customer already settled directly (UPI, bank transfer, or cash)
           before delivery. Full payment marks the order paid and tells the courier to collect
           nothing; a partial amount reduces what's collected on delivery.
         </p>

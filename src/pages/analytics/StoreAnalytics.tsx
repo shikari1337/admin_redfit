@@ -154,7 +154,7 @@ const StoreAnalytics: React.FC = () => {
 
       {insights.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">What to act on</h2>
+          <h2 className="mb-3 text-sm font-semibold text-gray-500">What to act on</h2>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {insights.map((i) => <InsightCard key={i.title} insight={i} />)}
           </div>
@@ -194,7 +194,7 @@ const StoreAnalytics: React.FC = () => {
           <h2 className="border-b px-4 py-3 font-semibold text-gray-900">Orders by state</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase text-gray-500">
+              <thead className="text-left text-xs text-gray-500">
                 <tr><th className="px-4 py-2">State</th><th className="py-2 text-right">Orders</th><th className="px-4 py-2 text-right">Gross sales</th></tr>
               </thead>
               <tbody className="divide-y">

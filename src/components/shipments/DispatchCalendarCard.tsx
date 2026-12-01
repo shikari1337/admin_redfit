@@ -86,7 +86,7 @@ const DispatchCalendarCard: React.FC = () => {
             {closed.length === 0 ? <p className="text-sm text-gray-500">None.</p> : (
               <ul className="flex flex-wrap gap-2">
                 {[...closed].sort().map((c) => (
-                  <li key={c} className="inline-flex items-center gap-1 rounded-full border border-gray-200 px-2.5 py-1 text-xs">
+                  <li key={c} className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-xs">
                     {formatDay(c, c)}
                     <button type="button" disabled={!canSave} onClick={() => { setClosed((l) => l.filter((x) => x !== c)); touch(); }}
                       className="rounded p-0.5 text-gray-500 hover:text-red-700 disabled:opacity-30" aria-label={`Remove ${formatDay(c, c)}`}>

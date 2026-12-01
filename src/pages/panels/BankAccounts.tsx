@@ -111,7 +111,7 @@ const BankAccounts: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title={<span className="inline-flex items-center gap-1.5">Bank Accounts <InfoTip text="Every bank account, cash drawer and credit card in one place — with live balances. Record money in, money out, card charges and transfers; each posts to your books automatically." /></span>}
+        title={<span className="inline-flex items-center gap-1.5">Bank accounts <InfoTip text="Every bank account, cash drawer and credit card in one place, with live balances. Record money in, money out, card charges and transfers; each posts to your books automatically." /></span>}
         description="Every bank, cash and card account with its live balance."
         actions={
           <>
@@ -266,8 +266,8 @@ const TransactionRegisterModal: React.FC<{ account: BankAccountRow; onClose: () 
       <div className="flex max-h-[85vh] w-full max-w-3xl flex-col rounded-xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-base font-semibold text-gray-900">{account.name} — transaction register</h3>
-            <p className="text-xs text-gray-500">Ledger {account.gl_account_code} · balance {rup(account.balance_minor)}</p>
+            <h3 className="text-base font-semibold text-gray-900">{account.name}: transaction register</h3>
+            <p className="text-xs text-gray-500">Ledger {account.gl_account_code}, balance {rup(account.balance_minor)}</p>
           </div>
           <div className="flex items-center gap-2">
             <ExportMenu filename={`register-${account.gl_account_code}`} columns={REGISTER_COLS} rows={rows} disabled={rows.length === 0} />
@@ -420,9 +420,9 @@ const MoneyModal: React.FC<{
   const [busy, setBusy] = useState(false);
 
   const title = isTransfer ? `Transfer from ${action.account.name}`
-    : action.kind === 'deposit' ? `Money in — ${action.account.name}`
-    : action.kind === 'card_payment' ? `Card charge — ${action.account.name}`
-    : `Money out — ${action.account.name}`;
+    : action.kind === 'deposit' ? `Money in: ${action.account.name}`
+    : action.kind === 'card_payment' ? `Card charge: ${action.account.name}`
+    : `Money out: ${action.account.name}`;
 
   // For a non-transfer, the contra can be any active ledger except this account's own code.
   const contraOptions = coa.filter((c) => c.code !== action.account.gl_account_code);
@@ -470,7 +470,7 @@ const MoneyModal: React.FC<{
             <Field label={action.kind === 'deposit' ? 'Category (where it came from)' : 'Category (what it was for)'}>
               <SelectInput value={contraAccountCode} onChange={(e) => setContraAccountCode(e.target.value)} className="w-full">
                 <option value="">Choose a category…</option>
-                {contraOptions.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+                {contraOptions.map((c) => <option key={c.code} value={c.code}>{c.code}, {c.name}</option>)}
               </SelectInput>
             </Field>
           )}

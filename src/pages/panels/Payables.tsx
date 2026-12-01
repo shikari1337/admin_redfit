@@ -97,7 +97,7 @@ const MsmeBadge: React.FC<{ v: Vendor }> = ({ v }) => {
   const isRisk = v.is_msme;
   const label = v.msme_classification[0].toUpperCase() + v.msme_classification.slice(1);
   return (
-    <span className="ml-1" title={isRisk ? 'Micro/Small — Section 43B(h) applies' : 'Medium — 43B(h) does not apply'}>
+    <span className="ml-1" title={isRisk ? 'Micro/Small: Section 43B(h) applies' : 'Medium: 43B(h) does not apply'}>
       <Chip tone={isRisk ? 'red' : 'neutral'}>{label}</Chip>
     </span>
   );
@@ -149,7 +149,7 @@ const Payables: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title={<span className="inline-flex items-center gap-1.5">Payables (AP) <InfoTip text="Money you owe your vendors — with the MSME 45-day (Section 43B(h)) warning. Older-than-45-day dues to Micro/Small vendors are not tax-deductible until you pay them." /></span>}
+        title={<span className="inline-flex items-center gap-1.5">Payables (AP) <InfoTip text="Money you owe your vendors, with the MSME 45-day (Section 43B(h)) warning. Older-than-45-day dues to Micro/Small vendors are not tax-deductible until you pay them." /></span>}
         description="What you owe your vendors, and how long it has been owed."
         actions={
           <div className="flex items-end gap-2">
@@ -174,7 +174,7 @@ const Payables: React.FC = () => {
           <div className="flex items-start gap-2">
             <span className="text-lg leading-none">⚠️</span>
             <div className="flex-1">
-              <div className="text-sm font-bold text-red-800">MSME payment warning — Section 43B(h)</div>
+              <div className="text-sm font-bold text-red-800">MSME payment warning: Section 43B(h)</div>
               <p className="mt-0.5 text-sm text-red-700">{exposure.headline}</p>
               <div className="mt-2 flex flex-wrap gap-4 text-xs text-red-800">
                 <span><span className="font-semibold">{inr(exposure.breached_amount)}</span> already past {exposure.statutory_max_days} days</span>
@@ -189,7 +189,7 @@ const Payables: React.FC = () => {
                   ))}
                 </ul>
               )}
-              <p className="mt-2 text-[11px] italic text-red-600">{exposure.explanation}</p>
+              <p className="mt-2 text-[11px] text-red-600">{exposure.explanation}</p>
               <div className="mt-2">
                 <Btn variant="outline" onClick={() => download('/ap/msme-exposure', { asOf, format: 'csv' }, `msme-exposure-${asOf}.csv`)}>
                   Download MSME exposure (CSV)
@@ -232,7 +232,7 @@ const Payables: React.FC = () => {
           </THead>
           <TBody>
             {filtered.length === 0 && !loading && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">{vendors.length === 0 ? 'Nothing payable — no open vendor bills. 🎉' : 'No vendors match your filter.'}</td></tr>
+              <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">{vendors.length === 0 ? 'Nothing payable: no open vendor bills. 🎉' : 'No vendors match your filter.'}</td></tr>
             )}
             {loading && (
               <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">Loading…</td></tr>
@@ -320,7 +320,7 @@ const VendorMsmeEditor: React.FC<{ onSaved: () => void; maxDays: number }> = ({ 
       <div className="mb-1 text-sm font-semibold text-gray-900">Vendor MSME details</div>
       <p className="mb-3 text-xs text-gray-500">
         Set each vendor's Udyam number and Micro/Small/Medium classification so the {maxDays}-day
-        warning above is accurate. <span className="italic">Find this on their Udyam certificate.</span>
+        warning above is accurate. Find this on their Udyam certificate.
       </p>
       <div className="mb-3 max-w-sm">
         <SearchInput placeholder="Search vendor by name / GSTIN / Udyam" value={q} onChange={(e) => setQ(e.target.value)} />

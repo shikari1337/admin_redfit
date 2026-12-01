@@ -217,7 +217,7 @@ const CategoryProductsPanel: React.FC<Props> = ({ categoryId, categoryName, canM
       if (!own.length && productIds.includes(categoryId)) {
         setNotice({
           kind: 'ok',
-          text: `${hit.sku || hit.name} is already in ${categoryName} through its product — nothing to change.`,
+          text: `${hit.sku || hit.name} is already in ${categoryName} through its product. Nothing to change.`,
         });
         return;
       }
@@ -312,7 +312,7 @@ const CategoryProductsPanel: React.FC<Props> = ({ categoryId, categoryName, canM
       {canManage && (
         <div className="rounded-md border bg-muted/30 p-3 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Add to this category</span>
+            <span className="text-xs font-semibold text-muted-foreground">Add to this category</span>
             <div className="ml-auto inline-flex rounded-md border bg-background p-0.5">
               {([
                 { key: 'product', label: 'Whole product', icon: Package },
@@ -335,7 +335,7 @@ const CategoryProductsPanel: React.FC<Props> = ({ categoryId, categoryName, canM
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             {grain === 'product'
               ? 'Adds every pack of the product to this category (packs that carry their own category links keep those instead).'
-              : 'Links one specific pack. Use this when a product’s sizes or potencies belong in different categories.'}
+              : "Links one specific pack. Use this when a product's sizes or potencies belong in different categories."}
           </p>
 
           <div className="relative">
@@ -359,15 +359,15 @@ const CategoryProductsPanel: React.FC<Props> = ({ categoryId, categoryName, canM
               />
               <span>
                 <strong>Keep its current categories.</strong> A pack with no category links of its own
-                inherits its product’s. Its first explicit link ends that, so it would vanish from every
+                inherits its product's. Its first explicit link ends that, so it would vanish from every
                 other category unless they are copied across. Untick only if this pack should appear
-                <em> here and nowhere else</em>.
+                here and nowhere else.
               </span>
             </label>
           )}
 
           {query.trim().length >= searchAPI.MIN_LENGTH && !searching && hits.length === 0 && (
-            <p className="px-1 py-2 text-xs text-muted-foreground">Nothing matches “{query.trim()}”.</p>
+            <p className="px-1 py-2 text-xs text-muted-foreground">Nothing matches "{query.trim()}".</p>
           )}
 
           {hits.length > 0 && (
@@ -421,10 +421,10 @@ const CategoryProductsPanel: React.FC<Props> = ({ categoryId, categoryName, canM
       {/* ── Current contents ──────────────────────────────────────────────── */}
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <p className="text-xs font-semibold text-muted-foreground">
             In this category
           </p>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs tabular-nums text-muted-foreground">
             {loading ? 'Loading…' : `${total.toLocaleString('en-IN')} SKU${total === 1 ? '' : 's'}`}
           </span>
         </div>
@@ -464,7 +464,7 @@ const CategoryProductsPanel: React.FC<Props> = ({ categoryId, categoryName, canM
                         variant="outline"
                         className={`shrink-0 text-[10px] ${viaProduct ? '' : 'border-violet-300 text-violet-700 dark:text-violet-300'}`}
                         title={viaProduct
-                          ? 'Linked through the product — all of its packs are in this category'
+                          ? 'Linked through the product: all of its packs are in this category'
                           : 'This pack carries its own link to this category'}
                       >
                         {viaProduct ? 'Product' : 'SKU'}
@@ -502,7 +502,7 @@ const CategoryProductsPanel: React.FC<Props> = ({ categoryId, categoryName, canM
         {total > PAGE_SIZE && (
           <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
             <span>
-              Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, total)} of {total.toLocaleString('en-IN')}
+              Showing {page * PAGE_SIZE + 1} to {Math.min((page + 1) * PAGE_SIZE, total)} of {total.toLocaleString('en-IN')}
             </span>
             <div className="flex items-center gap-2">
               <Button

@@ -32,9 +32,9 @@ import { ReturnTermsLine, useReturnEligibility, type EligibleLine } from './Retu
  * problems needing different fixes.
  */
 const DISPOSITIONS = [
-  { code: 'resellable', label: 'Good — back on sale', icon: Recycle, cls: 'text-green-700 border-green-300 hover:bg-green-50' },
-  { code: 'damaged',    label: 'Damaged — hold',      icon: ShieldAlert, cls: 'text-amber-700 border-amber-300 hover:bg-amber-50' },
-  { code: 'expired',    label: 'Expired — hold',      icon: Clock, cls: 'text-orange-700 border-orange-300 hover:bg-orange-50' },
+  { code: 'resellable', label: 'Good, back on sale', icon: Recycle, cls: 'text-green-700 border-green-300 hover:bg-green-50' },
+  { code: 'damaged',    label: 'Damaged, hold',      icon: ShieldAlert, cls: 'text-amber-700 border-amber-300 hover:bg-amber-50' },
+  { code: 'expired',    label: 'Expired, hold',      icon: Clock, cls: 'text-orange-700 border-orange-300 hover:bg-orange-50' },
   { code: 'scrapped',   label: 'Destroy',             icon: Trash2, cls: 'text-red-700 border-red-300 hover:bg-red-50' },
 ];
 
@@ -295,9 +295,7 @@ const ReturnDetailPanel: React.FC<Props> = ({
                     {doc.order_number} <ExternalLink className="h-3 w-3" />
                   </Link>
                 ) : <span>No linked order</span>}
-                <span>·</span>
                 <span>{doc?.customer_name || doc?.customer_email || 'Customer'}</span>
-                <span>·</span>
                 <span>raised {doc?.created_at ? formatDate(doc.created_at, 'dd MMM yyyy') : '—'}</span>
               </p>
             </div>
@@ -435,7 +433,7 @@ const ReturnDetailPanel: React.FC<Props> = ({
                   <select value={pickup.provider}
                           onChange={(e) => setPickup((p) => ({ ...p, provider: e.target.value }))}
                           className="sm:col-span-3 rounded-md border border-border bg-background px-2 py-1.5 text-sm">
-                    <option value="shiprocket">Book with Shiprocket — they collect from the customer</option>
+                    <option value="shiprocket">Book with Shiprocket (they collect from the customer)</option>
                     {/* GS-RETURNS: offered only where the store has Growcord Ship switched on. */}
                     {(gsEnabled || pickup.provider === 'growcord_ship') && (
                       <option value="growcord_ship">Book with Growcord Ship: its courier collects from the customer</option>
@@ -468,7 +466,7 @@ const ReturnDetailPanel: React.FC<Props> = ({
                                className="h-3.5 w-3.5 mt-0.5 accent-primary" />
                         <span>
                           <strong className="text-foreground">Check the item at the door.</strong>{' '}
-                          The rider inspects it against the product before accepting it — you find
+                          The rider inspects it against the product before accepting it, so you find
                           out at the customer&apos;s doorstep instead of at your dock.
                         </span>
                       </label>
@@ -600,7 +598,7 @@ const ReturnDetailPanel: React.FC<Props> = ({
                     {outstanding > 0 && canManageStock && (
                       <div className="mt-3 pt-3 border-t border-border">
                         <p className="text-xs text-muted-foreground mb-2">
-                          {outstanding} unit{outstanding !== 1 ? 's' : ''} in quarantine — what condition?
+                          {outstanding} unit{outstanding !== 1 ? 's' : ''} in quarantine. What condition?
                         </p>
                         <div className="flex items-center gap-2 flex-wrap">
                           {/* How many this decision covers. Defaults to everything
@@ -685,7 +683,7 @@ const ReturnDetailPanel: React.FC<Props> = ({
                 <Row label="Credit note" value={doc.credit_note_id.slice(0, 8) + '…'} />
                 <Row label="Settled" value={doc.settled_at ? formatDateTime(doc.settled_at) : '—'} />
                 <Row label="Refund request"
-                     value={doc.refund_request_id ? doc.refund_request_id.slice(0, 8) + '…' : 'None — no cash moved'} />
+                     value={doc.refund_request_id ? doc.refund_request_id.slice(0, 8) + '…' : 'None, no cash moved'} />
                 <Row label="Replacement order" value={
                   doc.replacement_order_id
                     ? <Link to={`/orders/${doc.replacement_order_id}`} className="text-primary hover:underline">
@@ -700,7 +698,7 @@ const ReturnDetailPanel: React.FC<Props> = ({
               </p>
             ) : totalReceived === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Nothing is owed yet — no goods have been booked in. Receive the parcel first.
+                Nothing is owed yet: no goods have been booked in. Receive the parcel first.
               </p>
             ) : (
               <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -908,7 +906,7 @@ const ReturnDetailPanel: React.FC<Props> = ({
 
 const Fact: React.FC<{ label: string; value: React.ReactNode; tone?: 'amber' | 'red' }> = ({ label, value, tone }) => (
   <div className="rounded-lg border border-border px-3 py-2">
-    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
+    <p className="text-[11px] text-muted-foreground">{label}</p>
     <p className={`text-sm font-medium mt-0.5 tabular-nums ${
       tone === 'amber' ? 'text-amber-700' : tone === 'red' ? 'text-destructive' : ''}`}>{value}</p>
   </div>

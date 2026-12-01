@@ -76,7 +76,7 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
 
 const Block: React.FC<{ title: string; icon: React.ElementType; children: React.ReactNode }> = ({ title, icon: Icon, children }) => (
   <div className="rounded-lg border border-gray-200 bg-white p-3">
-    <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-600">
+    <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-gray-600">
       <Icon className="h-3.5 w-3.5 text-gray-400" />{title}
     </div>
     <div className="text-xs">{children}</div>
@@ -111,7 +111,7 @@ const RefundDossier: React.FC<{ refundId: string }> = ({ refundId }) => {
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             Some of this record could not be read just now: <strong>{d.withheld.join(', ')}</strong>.
-            What you see below is complete apart from that — it is not a sign that nothing happened.
+            What you see below is complete apart from that. It is not a sign that nothing happened.
           </span>
         </div>
       )}
@@ -123,8 +123,8 @@ const RefundDossier: React.FC<{ refundId: string }> = ({ refundId }) => {
         <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
-            <strong>Approved by the person who raised it</strong> — an exception to the two-person rule.
-            {a.self_approved_reason && <> Reason given: “{a.self_approved_reason}”.</>}
+            <strong>Approved by the person who raised it</strong>, an exception to the two-person rule.
+            {a.self_approved_reason && <> Reason given: "{a.self_approved_reason}".</>}
             {a.other_approvers_at_approval != null && (
               <> At that moment <strong>{a.other_approvers_at_approval}</strong> other
                 {a.other_approvers_at_approval === 1 ? ' person' : ' people'} could have signed it.</>
@@ -152,7 +152,7 @@ const RefundDossier: React.FC<{ refundId: string }> = ({ refundId }) => {
             <>
               <Row label="Order">{d.order.order_id}</Row>
               <Row label="Order status">{d.order.order_status}</Row>
-              <Row label="Payment">{d.order.payment_status}{d.order.payment_method ? ` · ${d.order.payment_method}` : ''}</Row>
+              <Row label="Payment">{d.order.payment_status}{d.order.payment_method ? `, ${d.order.payment_method}` : ''}</Row>
               {d.order.razorpay_payment_id && (
                 <Row label="Paid with"><code className="text-[11px]">{d.order.razorpay_payment_id}</code></Row>
               )}
@@ -175,7 +175,7 @@ const RefundDossier: React.FC<{ refundId: string }> = ({ refundId }) => {
         {d.returnDoc && (
           <Block title="The return" icon={Package}>
             <Row label="Return">{d.returnDoc.return_number ?? d.returnDoc.id}</Row>
-            <Row label="Status">{d.returnDoc.status}{d.returnDoc.resolution ? ` · ${d.returnDoc.resolution}` : ''}</Row>
+            <Row label="Status">{d.returnDoc.status}{d.returnDoc.resolution ? `, ${d.returnDoc.resolution}` : ''}</Row>
             <Row label="Received">{d.returnDoc.total_received ?? 0}</Row>
             <Row label="Back on the shelf">{d.returnDoc.total_resellable ?? 0}</Row>
             <Row label="Damaged / scrapped">
@@ -233,9 +233,9 @@ const RefundDossier: React.FC<{ refundId: string }> = ({ refundId }) => {
               <li key={i} className="flex flex-wrap gap-x-2">
                 <span className="font-medium text-gray-800">Step {x.step_no}: {x.decision}</span>
                 <span className="text-gray-600">
-                  by {x.decided_by_name ?? x.decider_role ?? 'unknown'}{x.decided_at ? ` · ${when(x.decided_at)}` : ''}
+                  by {x.decided_by_name ?? x.decider_role ?? 'unknown'}{x.decided_at ? `, ${when(x.decided_at)}` : ''}
                 </span>
-                {x.reason && <span className="w-full text-gray-500">“{x.reason}”</span>}
+                {x.reason && <span className="w-full text-gray-500">"{x.reason}"</span>}
               </li>
             ))}
           </ul>

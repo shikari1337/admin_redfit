@@ -239,6 +239,6 @@ export const BlockEditor: React.FC<{ block: ContentBlock; onChange: (b: ContentB
     case 'image': case 'banner': return <ImageOnlyBlockEditor block={{ ...b, data: { heading: '', imageUrl: '', alt: '', ...(b.data || {}) } }} onChange={onChange} ctx={ctx} />;
     case 'comparison_table': return <ComparisonTableBlockEditor block={{ ...b, data: { heading: '', headers: [], rows: [], ...(b.data || {}) } }} onChange={onChange} ctx={ctx} />;
     default:
-      return <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">This block type (<b>{String(b.type ?? 'unknown')}</b>) has no editor yet. It stays on the product exactly as it is — nothing is lost when you save.</p>;
+      return <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">This block type (<b>{String(b.type ?? 'unknown')}</b>) has no editor yet. It stays on the product exactly as it is. Nothing is lost when you save.</p>;
   }
 };

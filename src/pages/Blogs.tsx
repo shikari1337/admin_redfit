@@ -158,7 +158,7 @@ const Blogs: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Blog Posts</h1>
+          <h1 className="text-3xl font-bold text-foreground">Blog Posts</h1>
           <p className="text-muted-foreground mt-1 text-sm">Manage your store's blog content.</p>
         </div>
         {canManageBlogs && (
@@ -173,11 +173,11 @@ const Blogs: React.FC = () => {
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
         {FILTERS.map((f) => (
           <button key={f.key} type="button" onClick={() => { setStatusFilter(f.key); setPage(1); }}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors ${
+            className={`flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1 text-xs transition-colors ${
               statusFilter === f.key ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-muted'
             }`}>
             {f.label}
-            {counts && <span className={statusFilter === f.key ? 'opacity-80' : 'text-muted-foreground'}>{counts[f.key] ?? 0}</span>}
+            {counts && <span className={`tabular-nums ${statusFilter === f.key ? 'opacity-80' : 'text-muted-foreground'}`}>{counts[f.key] ?? 0}</span>}
           </button>
         ))}
       </div>

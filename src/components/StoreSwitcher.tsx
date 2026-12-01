@@ -151,7 +151,7 @@ const StoreSwitcher: React.FC = () => {
                 autoComplete="off"
               />
               <p className="text-xs text-muted-foreground">
-                Found in the target store's Settings → API Integrations.
+                Found in the target store's Settings &gt; API Integrations.
               </p>
             </div>
             <div className="space-y-1.5">

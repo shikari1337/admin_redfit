@@ -78,7 +78,7 @@ export async function saveSettingsThroughRegistry(body: unknown): Promise<{ save
     }
   }
   if (notSaved.length) {
-    const msg = `Saved: ${saved.join(', ') || 'nothing'}. Not saved — this server has no store setting for: ${notSaved.join(', ')}.`;
+    const msg = `Saved: ${saved.join(', ') || 'nothing'}. Not saved, this server has no store setting for: ${notSaved.join(', ')}.`;
     const err = new Error(msg) as Error & { response?: unknown };
     err.response = { status: 422, statusText: 'Partly saved', headers: {}, data: { success: false, code: 'v2.settings_partly_saved', message: msg } };
     throw err;

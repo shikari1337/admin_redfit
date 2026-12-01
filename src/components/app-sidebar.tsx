@@ -46,7 +46,7 @@ export interface AppSidebarProps {
   onSearch: () => void;
 }
 
-const GROUP_LABEL = 'h-6 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/80 group-data-[collapsible=icon]:-mt-6';
+const GROUP_LABEL = 'h-6 text-xs font-semibold text-muted-foreground/80 group-data-[collapsible=icon]:-mt-6';
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
 
 /** One flyout open at a time: opening one closes the one before. */
@@ -151,7 +151,7 @@ const AreaRow: React.FC<{
           {sections.map((s) => (
             <React.Fragment key={s.label ?? 'all'}>
               {sections.length > 1 && (
-                <li className="px-2 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-mute">{s.label}</li>
+                <li className="px-2 pb-0.5 pt-1.5 text-xs font-semibold text-ink-mute">{s.label}</li>
               )}
               {s.tabs.map((t) => (
                 <SidebarMenuSubItem key={t.to}>
@@ -195,7 +195,7 @@ const AreaRow: React.FC<{
           {sections.map((s) => (
             <div key={s.label ?? 'all'} className="py-0.5">
               {sections.length > 1 && (
-                <div className="px-2 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-mute">{s.label}</div>
+                <div className="px-2 pb-0.5 pt-1.5 text-xs font-semibold text-ink-mute">{s.label}</div>
               )}
               {s.tabs.map((t) => (
                 <Link
@@ -270,7 +270,7 @@ export function AppSidebar({ userPerms, onLogout, storeName, groups, pinned, rec
                 <div className="grid flex-1 gap-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                   <img src="/brand/growcord-logo.png" alt="Growcord" className="h-[21px] w-auto justify-self-start object-contain dark:hidden" />
                   <img src="/brand/growcord-logo-white.png" alt="Growcord" className="hidden h-[21px] w-auto justify-self-start object-contain dark:block" />
-                  <span className="truncate text-[11px] font-medium uppercase tracking-[0.08em] text-ink-mute">
+                  <span className="truncate text-[11px] font-medium text-ink-mute">
                     {storeName ? `Admin, ${storeName}` : 'Admin, ERP and Commerce'}
                   </span>
                 </div>

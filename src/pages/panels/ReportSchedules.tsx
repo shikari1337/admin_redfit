@@ -170,7 +170,7 @@ const ReportSchedules: React.FC = () => {
     <Page>
       <PageHeader
         title="Scheduled Reports"
-        description="Have your sales, GST, trial balance, low-stock and receivables reports emailed to you automatically — daily, weekly or monthly — as a PDF or CSV, without logging in."
+        description="Have your sales, GST, trial balance, low-stock and receivables reports emailed to you automatically (daily, weekly or monthly) as a PDF or CSV, without logging in."
       />
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
@@ -267,11 +267,11 @@ const ReportSchedules: React.FC = () => {
 
           {/* ── Existing schedules ───────────────────────────────────────────── */}
           {schedules.length === 0 ? (
-            <EmptyState title="No scheduled reports yet" description="Build one above — pick a report, a cadence and who to email." />
+            <EmptyState title="No scheduled reports yet" description="Build one above: pick a report, a cadence and who to email." />
           ) : (
             <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
               <table className="w-full text-sm">
-                <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold text-gray-500">
                   <tr>
                     <th className="px-4 py-2">Report</th>
                     <th className="px-4 py-2">When</th>
@@ -323,7 +323,7 @@ const ReportSchedules: React.FC = () => {
             <div className="p-6"><EmptyState title="Nothing sent yet" description="Runs will appear here once a schedule fires or you use Send now." /></div>
           ) : (
             <table className="w-full text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+              <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold text-gray-500">
                 <tr>
                   <th className="px-4 py-2">Report</th>
                   <th className="px-4 py-2">Period</th>

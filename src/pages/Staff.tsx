@@ -276,7 +276,7 @@ const Staff: React.FC = () => {
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight">Staff &amp; Access</h1>
+            <h1 className="text-2xl font-bold">Staff &amp; access</h1>
             <p className="text-sm text-muted-foreground mt-1">
               Who can sign in to this store, their role, and anything granted on top of it.
             </p>

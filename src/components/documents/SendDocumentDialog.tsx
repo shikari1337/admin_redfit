@@ -70,11 +70,11 @@ const SendDocumentDialog: React.FC<{
     if (c === 'email') return { tone: 'neutral', text: 'The PDF goes as an attachment.' };
     const t = opts.templates?.[c];
     if (!t) return { tone: 'neutral', text: 'Template state could not be read.' };
-    if (!t.registered) return { tone: 'red', text: 'No template is registered for this message — the gateway will refuse it.' };
+    if (!t.registered) return { tone: 'red', text: 'No template is registered for this message, so the gateway will refuse it.' };
     if (c === 'whatsapp' && t.approval_status && t.approval_status !== 'approved') {
-      return { tone: 'amber', text: `Template ${t.provider_ref ?? ''} is ${t.approval_status} — WhatsApp sends only an approved one.` };
+      return { tone: 'amber', text: `Template ${t.provider_ref ?? ''} is ${t.approval_status}. WhatsApp sends only an approved one.` };
     }
-    return { tone: 'green', text: c === 'whatsapp' ? 'Approved template — a summary goes, not the PDF.' : 'A summary goes, not the PDF.' };
+    return { tone: 'green', text: c === 'whatsapp' ? 'Approved template: a summary goes, not the PDF.' : 'A summary goes, not the PDF.' };
   };
 
   const standingFor = (c: Ch) =>
@@ -119,7 +119,7 @@ const SendDocumentDialog: React.FC<{
           <div className="space-y-4 text-sm">
             {!opts.sendable && (
               <div className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">
-                Only an issued document can be sent — issue it first. A draft has no number yet.
+                Only an issued document can be sent. Issue it first. A draft has no number yet.
               </div>
             )}
 
@@ -148,12 +148,12 @@ const SendDocumentDialog: React.FC<{
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 font-medium text-gray-900">
                         <c.icon className="h-4 w-4 text-gray-500" /> {c.label}
-                        {!addr.trim() && <span className="text-xs font-normal text-gray-500">— no {c.addr} to send to</span>}
+                        {!addr.trim() && <span className="text-xs font-normal text-gray-500">(no {c.addr} to send to)</span>}
                       </span>
                       {note && <span className="mt-1 block"><Chip tone={note.tone}>{note.text}</Chip></span>}
                       {standings.length > 0 && (
                         <span className="mt-1 block text-xs text-gray-600">
-                          On file: {standings.map((s: any) => `${s.purpose_category} ${s.status}`).join(' · ')}
+                          On file: {standings.map((s: any) => `${s.purpose_category} ${s.status}`).join(', ')}
                         </span>
                       )}
                     </span>
@@ -164,7 +164,7 @@ const SendDocumentDialog: React.FC<{
 
             {opts.consent && (
               <div className="flex items-start gap-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
-                <InfoTip text="An invoice is a transactional message, so marketing consent is not needed. An opt-out on a channel, or a missing template, can still stop it — the hub decides at send time." />
+                <InfoTip text="An invoice is a transactional message, so marketing consent is not needed. An opt-out on a channel, or a missing template, can still stop it. The hub decides at send time." />
                 <span>
                   {opts.consent.held_by_person
                     ? `Consent is held by the person themselves (Growcord ID): ${opts.consent.holder_reason}`
@@ -184,8 +184,8 @@ const SendDocumentDialog: React.FC<{
                 {results.map((r) => (
                   <div key={r.channel} className={`rounded-lg px-3 py-2 text-sm ${r.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'}`}>
                     <span className="font-medium capitalize">{r.channel}:</span>{' '}
-                    {r.ok ? 'sent' : (r.status ? `${r.status} — ` : '')}{r.ok ? '' : (r.detail ?? 'not sent')}
-                    {r.dispatch_id && <span className="ml-1 font-mono text-xs opacity-80">· dispatch {r.dispatch_id.slice(0, 8)}</span>}
+                    {r.ok ? 'sent' : (r.status ? `${r.status}: ` : '')}{r.ok ? '' : (r.detail ?? 'not sent')}
+                    {r.dispatch_id && <span className="font-mono text-xs opacity-80">, dispatch {r.dispatch_id.slice(0, 8)}</span>}
                   </div>
                 ))}
               </div>

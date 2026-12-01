@@ -36,7 +36,7 @@ const STAGE_STATUSES: Record<string, string[]> = {
 };
 
 const STEPS = [
-  { key: 'placed', label: 'Order Placed' },
+  { key: 'placed', label: 'Order placed' },
   { key: 'payment', label: 'Payment' },
   { key: 'confirmed', label: 'Confirmed' },
   { key: 'shipped', label: 'Shipped' },
@@ -143,7 +143,7 @@ const OrderProgressStepper: React.FC<OrderProgressStepperProps> = ({
     <Card className="shadow-sm">
       <CardContent className="pt-3 pb-3 px-4">
         {isOnHold && (
-          <div role="alert" className="mb-3 rounded-md border border-l-4 border-warn bg-warn-bg px-3 py-2.5 text-sm text-warn-ink">
+          <div role="alert" className="mb-3 rounded-md border border-warn bg-warn-bg px-3 py-2.5 text-sm text-warn-ink">
             <p className="flex items-center gap-2 font-bold">
               <FaPause className="h-3.5 w-3.5 shrink-0" />
               This order is on hold. Progress is paused until it is released.
@@ -174,8 +174,8 @@ const OrderProgressStepper: React.FC<OrderProgressStepperProps> = ({
                     {state === 'partial' ? '!' : state === 'done' ? <FaCheck className="h-2.5 w-2.5" /> : i + 1}
                   </div>
                   <span className={`text-center text-[11px] leading-tight ${state === 'pending' ? 'text-slate-400' : 'font-semibold text-slate-700'}`}>
-                    {step.key === 'payment' && isCod ? 'Pay on Delivery' : step.label}
-                    {state === 'partial' ? ' (Partial)' : ''}
+                    {step.key === 'payment' && isCod ? 'Pay on delivery' : step.label}
+                    {state === 'partial' ? ' (partial)' : ''}
                   </span>
                   {/* WHEN it happened — a progress bar without times cannot answer
                       "how long has this been sitting in Confirmed?". */}

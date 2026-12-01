@@ -306,7 +306,7 @@ const CodPayoutRecorder: React.FC<Props> = ({ payers, initialPayer, initialOrder
       )}
 
       {/* The tie-out before saving: what the ticked parcels should bring in, against what reached the bank. */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm tabular-nums">
         <span>{count} parcel{count === 1 ? '' : 's'}</span>
         <span>Collected <strong className="tabular-nums">{money(collectedTotal, 'INR')}</strong></span>
         <span>Courier kept <strong className="tabular-nums">{money(keptTotal, 'INR')}</strong></span>

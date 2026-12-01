@@ -79,13 +79,13 @@ const blankParty = (): PartyForm => ({
 const KIND_COPY: Record<ComposerKind, { title: string; blurb: string; cta: string; issueCta: string }> = {
   invoice: {
     title: 'New tax invoice',
-    blurb: 'A tax invoice is the bill itself — it is what the customer owes, what goes into your GSTR-1 and what your books post.',
+    blurb: 'A tax invoice is the bill itself: it is what the customer owes, what goes into your GSTR-1 and what your books post.',
     cta: 'Save as draft',
     issueCta: 'Save and issue',
   },
   proforma: {
     title: 'New proforma invoice',
-    blurb: 'A proforma is what you send BEFORE the sale — a priced offer the buyer can pay or raise a PO against. It is not a tax invoice, claims no GST, and moves no stock. Turn it into the real invoice in one click once they accept.',
+    blurb: 'A proforma is what you send BEFORE the sale: a priced offer the buyer can pay or raise a PO against. It is not a tax invoice, claims no GST, and moves no stock. Turn it into the real invoice in one click once they accept.',
     cta: 'Save as draft',
     issueCta: 'Save and issue',
   },
@@ -334,7 +334,7 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
   // ── Save ───────────────────────────────────────────────────────────────────
   const save = async (mode: 'draft' | 'issue') => {
     if (!readyLines) { setErr('Add at least one line with a description and a quantity.'); return; }
-    if (!party.name.trim() && !party.company.trim()) { setErr('Say who this is for — a name or a company.'); return; }
+    if (!party.name.trim() && !party.company.trim()) { setErr('Say who this is for: a name or a company.'); return; }
     setSaving(mode); setErr('');
     try {
       const doc = await documentsAPI.create(draft);
@@ -345,7 +345,7 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
   };
 
   const posLabel = preview
-    ? `${preview.place_of_supply}${preview.interstate ? ' — outside your state, so this is IGST' : ' — your own state, so this is CGST + SGST'}`
+    ? `${preview.place_of_supply}${preview.interstate ? ', outside your state, so this is IGST' : ', your own state, so this is CGST + SGST'}`
     : '';
 
   return (
@@ -375,7 +375,7 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
                 >
                   <UserRound className="h-4 w-4 text-gray-400" />
                   <span className="font-medium text-gray-900">{h.name || h.email || h.phone || 'Customer'}</span>
-                  <span className="text-xs text-gray-500">{[h.phone, h.email].filter(Boolean).join(' · ')}</span>
+                  <span className="text-xs text-gray-500">{[h.phone, h.email].filter(Boolean).join(', ')}</span>
                 </button>
               ))}
             </div>
@@ -384,7 +384,7 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
 
         {party.ref && (
           <div className="mt-3 flex items-center gap-2 text-xs text-emerald-700">
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 ring-1 ring-emerald-600/20">Known customer attached</span>
+            <span className="rounded-md bg-emerald-50 px-2 py-0.5 ring-1 ring-emerald-600/20">Known customer attached</span>
             <span className="text-gray-500">Their past rates fill new lines automatically.</span>
             <button type="button" className="text-gray-500 underline" onClick={() => setParty((p) => ({ ...p, ref: null }))}>
               detach
@@ -395,7 +395,7 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Name"><TextInput value={party.name} onChange={(e) => setParty({ ...party, name: e.target.value })} placeholder="Person the bill is addressed to" /></Field>
           <Field label="Company"><TextInput value={party.company} onChange={(e) => setParty({ ...party, company: e.target.value })} /></Field>
-          <Field label={<span className="inline-flex items-center gap-1">GSTIN <InfoTip text="Their GST number. Leave it blank for an unregistered buyer — the invoice is still valid, it just carries no buyer GSTIN." where="Fills the place of supply when no address state is set." /></span>}>
+          <Field label={<span className="inline-flex items-center gap-1">GSTIN <InfoTip text="Their GST number. Leave it blank for an unregistered buyer. The invoice is still valid, it just carries no buyer GSTIN." where="Fills the place of supply when no address state is set." /></span>}>
             <TextInput value={party.gstin} onChange={(e) => setParty({ ...party, gstin: e.target.value.toUpperCase() })} placeholder="27AAAAA0000A1Z5" maxLength={15} />
           </Field>
           <Field label="Phone"><TextInput value={party.phone} onChange={(e) => setParty({ ...party, phone: e.target.value })} /></Field>
@@ -420,13 +420,13 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
       <SectionCard title="Dates and terms">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Document date"><TextInput type="date" value={documentDate} onChange={(e) => setDocumentDate(e.target.value)} /></Field>
-          <Field label={<span className="inline-flex items-center gap-1">Due date <InfoTip text={preview?.due_days ? `Blank uses your payment terms — ${preview.due_days} day(s) after the document date.` : 'Blank means due on the document date. Set your default under Invoice settings.'} /></span>}>
+          <Field label={<span className="inline-flex items-center gap-1">Due date <InfoTip text={preview?.due_days ? `Blank uses your payment terms: ${preview.due_days} day(s) after the document date.` : 'Blank means due on the document date. Set your default under Invoice settings.'} /></span>}>
             <TextInput type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} placeholder={preview?.due_date ?? ''} />
           </Field>
           <Field label={<span className="inline-flex items-center gap-1">Prices include GST <InfoTip text="On: the rate you type already has GST in it and the tax is extracted out of it. Off: GST is added on top of the rate." /></span>}>
             <SelectInput value={taxInclusive ? 'yes' : 'no'} onChange={(e) => setTaxInclusive(e.target.value === 'yes')}>
-              <option value="no">No — add GST on top</option>
-              <option value="yes">Yes — GST is inside the rate</option>
+              <option value="no">No, add GST on top</option>
+              <option value="yes">Yes, GST is inside the rate</option>
             </SelectInput>
           </Field>
           <Field label={<span className="inline-flex items-center gap-1">Number <InfoTip text="Nothing is reserved while you type. The number is taken the moment you issue it, so two people drafting at once cannot take the same one." /></span>}>
@@ -447,7 +447,7 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
           <SearchInput placeholder="Search your catalogue by name or SKU…" value={itemQuery} onChange={(e) => searchItems(e.target.value)} />
           {itemsUnavailable && (
             <div className="mt-1 text-xs text-gray-500">
-              The catalogue could not be searched here. Type the line by hand — a document line needs only a description, a quantity and a rate.
+              The catalogue could not be searched here. Type the line by hand: a document line needs only a description, a quantity and a rate.
             </div>
           )}
           {itemHits.length > 0 && (
@@ -455,8 +455,8 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
               {itemHits.map((h) => (
                 <button key={h.id} type="button" className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50" onClick={() => addCatalogueLine(h)}>
                   <span className="min-w-0">
-                    <span className="block truncate font-medium text-gray-900">{[h.product_name, h.variation_name].filter(Boolean).join(' · ')}</span>
-                    <span className="block font-mono text-[11px] text-gray-500">{h.sku}{h.hsn_code ? ` · HSN ${h.hsn_code}` : ''}</span>
+                    <span className="block truncate font-medium text-gray-900">{[h.product_name, h.variation_name].filter(Boolean).join(', ')}</span>
+                    <span className="block font-mono text-[11px] text-gray-500">{h.sku}{h.hsn_code ? `, HSN ${h.hsn_code}` : ''}</span>
                   </span>
                   <span className="shrink-0 tabular-nums text-gray-700">{fmtMinor(Number(h.selling_price ?? h.mrp ?? 0) * 100)}</span>
                 </button>
@@ -494,7 +494,7 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
                         <button type="button"
                           className="mt-1 text-[11px] text-gray-500 underline decoration-dotted"
                           onClick={() => patchLine(l.key, { unit_price: String(Number(prior.unit_price_minor) / 100), tax_rate: prior.tax_rate != null ? String(prior.tax_rate) : l.tax_rate })}>
-                          Last billed to them at {fmtMinor(prior.unit_price_minor)} on {prior.document_date} ({prior.number}) — use it
+                          Last billed to them at {fmtMinor(prior.unit_price_minor)} on {prior.document_date} ({prior.number}). Use it
                         </button>
                       )}
                     </Td>
@@ -526,7 +526,7 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
         {anyGoods && (
           <p className="mt-2 text-xs text-gray-500">
             Batch and expiry print on the document because a medicine has to carry them. Naming a batch here
-            states what was supplied — it allocates no stock.
+            states what was supplied. It allocates no stock.
           </p>
         )}
       </SectionCard>
@@ -541,7 +541,7 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
         </SectionCard>
 
         <SectionCard
-          title={<span className="inline-flex items-center gap-1">Totals <InfoTip text="Every figure here is calculated by the server with the same code that will save the document — nothing on this page is added up in your browser." /></span>}
+          title={<span className="inline-flex items-center gap-1">Totals <InfoTip text="Every figure here is calculated by the server with the same code that will save the document. Nothing on this page is added up in your browser." /></span>}
         >
           {previewErr && <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{previewErr}</div>}
           {!preview && !previewErr && (
@@ -579,7 +579,7 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
           <p className="mt-3 text-[11px] leading-relaxed text-gray-500">
             {kind === 'proforma'
               ? 'Issuing a proforma numbers it in its own PF/ series and posts nothing to your books. The tax-invoice series does not move.'
-              : 'Issuing takes the next invoice number and makes the document immutable — a mistake after that is corrected with a credit note.'}
+              : 'Issuing takes the next invoice number and makes the document immutable. A mistake after that is corrected with a credit note.'}
           </p>
         </SectionCard>
       </div>

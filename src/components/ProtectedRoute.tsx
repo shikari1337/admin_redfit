@@ -44,9 +44,9 @@ export const ProtectedRoute: React.FC<Props> = ({ children }) => {
         <div className="text-center space-y-4 max-w-sm">
           <WifiOff className="h-8 w-8 text-muted-foreground mx-auto" />
           <div className="space-y-1">
-            <p className="font-medium">Couldn’t verify your session</p>
+            <p className="font-medium">Couldn't verify your session</p>
             <p className="text-sm text-muted-foreground">
-              The server didn’t respond. You are still signed in — this is not a
+              The server didn't respond. You are still signed in. This is not a
               sign-out.
             </p>
           </div>

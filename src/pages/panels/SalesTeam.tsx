@@ -9,7 +9,7 @@ import { StatTile, ChartCard, CategoryBars } from '../../components/panelAnalyti
 import { SERIES } from '../../components/panelAnalytics/vizTheme';
 import { Page, PageHeader, SectionCard, StatusChip, EmptyState } from '../../components/erp';
 import { actionLabel } from '../../lib/activityVocab';
-import { Inbox, AlertTriangle, ArrowRight, Activity, X } from 'lucide-react';
+import { Inbox, AlertTriangle, Activity, X } from 'lucide-react';
 import { localeDate, localeDateTime } from '../../utils/date';
 import { shownActor } from '../../lib/v2/activityLog';
 
@@ -116,7 +116,7 @@ const SalesTeam: React.FC = () => {
               <Inbox className="h-4 w-4 shrink-0 text-gray-400" />
               <span>
                 <strong className="text-gray-900">{Number(un.orders).toLocaleString('en-IN')}</strong> orders
-                ({fmtRupees(un.gross)}) in this range have no sales agent — self-serve website orders
+                ({fmtRupees(un.gross)}) in this range have no sales agent: self-serve website orders
                 {un.legacy_imported > 0 && <> and <strong>{Number(un.legacy_imported).toLocaleString('en-IN')}</strong> legacy imports</>}.
                 They are excluded from the table below by design.
               </span>
@@ -186,15 +186,15 @@ const SalesTeam: React.FC = () => {
           {/* ── Leaderboard ─────────────────────────────────────────────── */}
           <SectionCard
             title="Team performance"
-            description="Sales credit and steps are for the selected range. Open / stale orders are LIVE — an order from any date that is still unresolved counts here."
+            description="Sales credit and steps are for the selected range. Open / stale orders are LIVE: an order from any date that is still unresolved counts here."
           >
             {agents.length === 0 ? (
-              <EmptyState title="No staff accounts yet" description="Add staff under Settings → Staff to start attributing orders." />
+              <EmptyState title="No staff accounts yet" description="Add staff under Settings > Staff to start attributing orders." />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
+                    <tr className="border-b border-gray-200 text-left text-xs text-gray-500">
                       <th className="px-3 py-2 font-medium">Person</th>
                       <th className="px-3 py-2 text-right font-medium">Orders</th>
                       <th className="px-3 py-2 text-right font-medium" title="Orders this person keyed in themselves">Direct</th>
@@ -287,7 +287,7 @@ const SalesTeam: React.FC = () => {
                   </div>}
             </ChartCard>
 
-            <SectionCard title="Recent activity" description="Newest first — every tracked step, across the team.">
+            <SectionCard title="Recent activity" description="Newest first: every tracked step, across the team.">
               {feed === null && <div className="p-4 text-sm text-gray-500">Loading…</div>}
               {feed?.length === 0 && (
                 <EmptyState title="Nothing tracked yet"
@@ -307,7 +307,7 @@ const SalesTeam: React.FC = () => {
                           </Link>
                         )}
                         {r.from_value && r.to_value && (
-                          <span className="text-xs text-gray-500"> · {r.from_value} → {r.to_value}</span>
+                          <span className="text-xs text-gray-500">, {r.from_value} to {r.to_value}</span>
                         )}
                       </div>
                       <span className="shrink-0 text-xs text-gray-400">
@@ -381,7 +381,7 @@ const SalesTeam: React.FC = () => {
 
               <Link to={`/orders?assignedTo=${openAgent.id}`}
                 className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline">
-                See everything on their desk <ArrowRight className="h-3.5 w-3.5" />
+                See everything on their desk
               </Link>
             </div>
           </div>

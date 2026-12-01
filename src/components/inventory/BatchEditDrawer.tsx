@@ -228,18 +228,18 @@ const BatchEditDrawer: React.FC<{
 
           {/* ── Prices ───────────────────────────────────────────────── */}
           <section>
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">This batch's prices</h3>
+            <h3 className="mb-1 text-xs font-semibold text-gray-500">This batch's prices</h3>
             <p className="mb-2.5 text-[11px] leading-snug text-gray-500">{pricingLine}</p>
             <div className="grid grid-cols-3 gap-3">
               <Field label="Batch MRP" hint={`Printed on the pack. Catalogue: ${money(batch.catalogue_mrp)}`}>
                 <input className={input} type="number" step="0.01" min="0" inputMode="decimal"
                   value={val('mrp')} onChange={set('mrp')} disabled={!canEdit} placeholder="-" />
               </Field>
-              <Field label="Batch retail price" hint={`Blank ⇒ sells at the Batch MRP. Catalogue: ${money(batch.catalogue_selling_price)}`}>
+              <Field label="Batch retail price" hint={`If blank, it sells at the batch MRP. Catalogue: ${money(batch.catalogue_selling_price)}`}>
                 <input className={input} type="number" step="0.01" min="0" inputMode="decimal"
                   value={val('sellingPrice')} onChange={set('sellingPrice')} disabled={!canEdit} placeholder="-" />
               </Field>
-              <Field label="Batch B2B price" hint={`Blank ⇒ the SKU's B2B price. Catalogue: ${money(batch.catalogue_b2b_price)}`}>
+              <Field label="Batch B2B price" hint={`If blank, the SKU's B2B price applies. Catalogue: ${money(batch.catalogue_b2b_price)}`}>
                 <input className={input} type="number" step="0.01" min="0" inputMode="decimal"
                   value={val('b2bPrice')} onChange={set('b2bPrice')} disabled={!canEdit} placeholder="-" />
               </Field>
@@ -259,7 +259,7 @@ const BatchEditDrawer: React.FC<{
 
           {/* ── Dates ────────────────────────────────────────────────── */}
           <section>
-            <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Dates</h3>
+            <h3 className="mb-2.5 text-xs font-semibold text-gray-500">Dates</h3>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Purchase date" hint="When these units were bought in.">
                 <input className={input} type="date" value={val('purchaseDate')} onChange={set('purchaseDate')} disabled={!canEdit} />
@@ -287,7 +287,7 @@ const BatchEditDrawer: React.FC<{
           {/* ── Order window (ERP-LOTS-1) ─────────────────────────────── */}
           {sale && (
             <section>
-              <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Order window</h3>
+              <h3 className="mb-1 text-xs font-semibold text-gray-500">Order window</h3>
               <p className={`mb-2 text-sm ${sale.held ? 'font-medium text-red-700' : 'text-gray-700'}`}>
                 {sale.text}
                 {batch.expiry_date && typeof batch.stop_days === 'number' && (
@@ -313,7 +313,7 @@ const BatchEditDrawer: React.FC<{
 
           {/* ── Identity ─────────────────────────────────────────────── */}
           <section>
-            <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Identity</h3>
+            <h3 className="mb-2.5 text-xs font-semibold text-gray-500">Identity</h3>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Batch number">
                 <input className={input} value={val('batchNumber')} onChange={set('batchNumber')} disabled={!canEdit} />
@@ -326,7 +326,7 @@ const BatchEditDrawer: React.FC<{
 
           {/* ── Quantity (ledgered) ──────────────────────────────────── */}
           <section className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">Physical count</h3>
+            <h3 className="text-xs font-semibold text-gray-500">Physical count</h3>
             <p className="mt-1 text-[11px] leading-snug text-gray-500">
               A quantity is moved, never typed over. Entering the counted figure records the
               difference in the stock ledger as a count correction, the same as everywhere else

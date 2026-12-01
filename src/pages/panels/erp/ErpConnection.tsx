@@ -55,7 +55,7 @@ const ErpConnectionPage: React.FC = () => {
     );
   }
   const c = one.data;
-  if (!c) return <Page><EmptyState title="No such connection." action={<BackLink />} /></Page>;
+  if (!c) return <Page><EmptyState title="No such connection" action={<BackLink />} /></Page>;
   const connector = catalogue.data?.find((x) => x.key === c.connector) ?? null;
   const refresh = () => void one.reload();
 
@@ -132,7 +132,7 @@ function Header({ c, onChange }: { c: ErpConnection; onChange: () => void }) {
             ? <StatusChip status="pending" tone="amber" label="Check settings" />
             : c.last_probe_ok === false && <StatusChip status="failed" label="Last test failed" />}
         </span>}
-        description={`${c.connector} · amounts in ${c.currency} · dates read as ${c.timezone}`}
+        description={`${c.connector}, amounts in ${c.currency}, dates read as ${c.timezone}`}
         actions={(
           <Btn variant="outline" disabled={!!blocked || busy} title={blocked ?? undefined} onClick={() => void test()}>
             {busy ? 'Testing…' : 'Test the connection'}
@@ -143,13 +143,13 @@ function Header({ c, onChange }: { c: ErpConnection; onChange: () => void }) {
       {result && (
         <Notice
           tone={result.tone}
-          title={result.tone === 'good' ? 'It answered' : result.tone === 'warn' ? 'It answered, but sent nothing — check the settings' : 'It did not answer'}
+          title={result.tone === 'good' ? 'It answered' : result.tone === 'warn' ? 'It answered, but sent nothing: check the settings' : 'It did not answer'}
         >
           <p>{result.text}</p>
           {result.tone === 'warn' && (
             <p>
               Correct it on the <Link className="font-medium underline" to={erpConnUrl(c.id, 'settings')}>Settings</Link> tab and test again.
-              A feed that already ran with the wrong setting asks only for what changed since its “Up to”: use “Read whole history again” on the{' '}
+              A feed that already ran with the wrong setting asks only for what changed since its "Up to": use "Read whole history again" on the{' '}
               <Link className="font-medium underline" to={erpConnUrl(c.id, 'feeds')}>Feeds</Link> tab to read it from the start.
             </p>
           )}
@@ -172,7 +172,7 @@ function Header({ c, onChange }: { c: ErpConnection; onChange: () => void }) {
 
 function Feeds({ c, connector, onChange }: { c: ErpConnection; connector: ErpConnector | null; onChange: () => void }) {
   if (!c.feeds.length) {
-    return <EmptyState title="This connector declares no feeds." description="Nothing can be fetched until it does." />;
+    return <EmptyState title="This connector declares no feeds" description="Nothing can be fetched until it does." />;
   }
   const unmapped = c.feeds.filter((f) => f.enabled && !f.mapping_saved).length;
   return (
@@ -185,7 +185,7 @@ function Feeds({ c, connector, onChange }: { c: ErpConnection; connector: ErpCon
       )}
       {unmapped > 0 && c.missing.length === 0 && (
         <Notice tone="info" title="Some feeds are not mapped yet">
-          {plural(unmapped, 'feed')} will run on the connector’s suggested mapping until you confirm your own. Open its mapping to check it against real rows.
+          {plural(unmapped, 'feed')} will run on the connector's suggested mapping until you confirm your own. Open its mapping to check it against real rows.
         </Notice>
       )}
       <TableShell>
@@ -199,8 +199,8 @@ function Feeds({ c, connector, onChange }: { c: ErpConnection; connector: ErpCon
         </table>
       </TableShell>
       <p className="text-xs text-gray-500">
-        Every enabled feed is fetched again each hour, asking only for what changed since “Up to”. The stock feed is fetched right before stock is set from it.
-        “Read whole history again” clears “Up to” and reads everything since the connection’s history date — for after a setting (the provider, say) was corrected.
+        Every enabled feed is fetched again each hour, asking only for what changed since "Up to". The stock feed is fetched right before stock is set from it.
+        "Read whole history again" clears "Up to" and reads everything since the connection's history date, for after a setting (the provider, say) was corrected.
       </p>
     </div>
   );
@@ -222,7 +222,7 @@ function FeedRow({ c, f, connector, onChange }: { c: ErpConnection; f: ErpConnec
   const fromLabel = connector?.config_fields.find((x) => x.key === ERP_BACKFILL_FROM_KEY)?.label ?? 'Fetch history from';
   const fromText = !c.configured.includes(ERP_BACKFILL_FROM_KEY) && declared?.backfill_from
     ? dayText(declared.backfill_from)
-    : `the “${fromLabel}” date on the Settings tab`;
+    : `the "${fromLabel}" date on the Settings tab`;
   const isStock = f.entity === 'stock';
   const blocked = whyDisabled(canManage, [
     c.missing.length > 0 && 'The connection is not finished.',
@@ -266,7 +266,7 @@ function FeedRow({ c, f, connector, onChange }: { c: ErpConnection; f: ErpConnec
       : r.status === 'running'
         ? {
           tone: 'info',
-          text: `${feedRun.alreadyRunning ? 'Already running — showing its progress' : how === 'backfill' ? 'Reading the whole history again in the background' : 'Fetching in the background'}: ${bytesText(r.bytes_received)} received, ${n(r.records_written)} of ${plural(r.rows_fetched, 'row')} saved so far.${feedRun.following ? '' : ' Follow it on the Run log tab.'}`,
+          text: `${feedRun.alreadyRunning ? 'Already running, showing its progress' : how === 'backfill' ? 'Reading the whole history again in the background' : 'Fetching in the background'}: ${bytesText(r.bytes_received)} received, ${n(r.records_written)} of ${plural(r.rows_fetched, 'row')} saved so far.${feedRun.following ? '' : ' Follow it on the Run log tab.'}`,
         }
         : r.status === 'ok'
           ? { tone: 'good', text: `${how === 'backfill' ? 'Read the whole history again into the ERP copy' : 'Fetched into the ERP copy'}: ${outcomeText(r)}.${isStock ? ' Store stock is set from it on the Stock sync tab.' : ''}` }
@@ -307,7 +307,7 @@ function FeedRow({ c, f, connector, onChange }: { c: ErpConnection; f: ErpConnec
               size="sm"
               variant="outline"
               disabled={!!blocked || !!busy || feedRun.working}
-              title={blocked ?? `Read everything since ${fromText} again, not only what changed since “Up to”`}
+              title={blocked ?? `Read everything since ${fromText} again, not only what changed since "Up to"`}
               onClick={() => setAskBackfill(true)}
               aria-busy={feedRun.working && how === 'backfill'}
             >
@@ -322,7 +322,7 @@ function FeedRow({ c, f, connector, onChange }: { c: ErpConnection; f: ErpConnec
             onConfirm={backfill}
           >
             <p>
-              This clears “Up to” and asks {c.label} for everything since {fromText} again, not only what changed since the last run.
+              This clears "Up to" and asks {c.label} for everything since {fromText} again, not only what changed since the last run.
             </p>
             <p>
               Records already held are updated in place, never deleted{isStock ? ', so store stock keeps its figures while it runs' : ''}.{' '}
@@ -352,7 +352,7 @@ function Runs({ c }: { c: ErpConnection }) {
   return (
     <SectionCard
       title="Run log"
-      description="Every fetch of every feed, newest first — by the hourly run or by hand."
+      description="Every fetch of every feed, newest first, by the hourly run or by hand."
       action={<Btn variant="outline" size="sm" onClick={() => void runs.reload()} disabled={runs.loading}><RefreshCw /> Refresh</Btn>}
       flush
     >
@@ -379,7 +379,7 @@ function Runs({ c }: { c: ErpConnection }) {
                     <Td num>{num(r.records_changed)}</Td>
                     <Td>
                       {r.cursor_from ? <Code>{r.cursor_from}</Code> : <span className="text-gray-400">the start</span>}
-                      {' → '}
+                      {' to '}
                       {r.cursor_to ? <Code>{r.cursor_to}</Code> : <span className="text-gray-400">unchanged</span>}
                       {bad && (
                         <div className="mt-1 text-xs text-red-700">
@@ -413,11 +413,11 @@ function Records({ c }: { c: ErpConnection }) {
   const [page, setPage] = useState(1);
   const offset = (page - 1) * PAGE;
   const rows = useLoad(() => erpApi.records(c.id, entity, PAGE, offset), [c.id, entity, offset], !!entity);
-  if (!entities.length) return <EmptyState title="This connection holds nothing yet." />;
+  if (!entities.length) return <EmptyState title="This connection holds nothing yet" />;
   return (
     <SectionCard
       title="What we hold"
-      description="This store’s own copy of what the ERP sent, exactly as it arrived and as we read it."
+      description="This store's own copy of what the ERP sent, exactly as it arrived and as we read it."
       action={(
         <Field className="w-44" label={<span className="sr-only">Which records</span>}>
           <SelectInput aria-label="Which records" value={entity} onChange={(e) => { setEntity(e.target.value); setPage(1); }}>
@@ -429,7 +429,7 @@ function Records({ c }: { c: ErpConnection }) {
       {rows.loading && <Loading label={`Reading the ${entity} records…`} />}
       {!!rows.error && <ErrorNote error={rows.error} what="The ERP copy" onRetry={() => void rows.reload()} />}
       {rows.data && !rows.loading && rows.data.items.length === 0 && (
-        <EmptyState title={`No ${entity} records yet.`} description="Fetch the feed that fills them." />
+        <EmptyState title={`No ${entity} records yet`} description="Fetch the feed that fills them." />
       )}
       {rows.data && !rows.loading && rows.data.items.length > 0 && (
         <div className="space-y-3">
@@ -550,19 +550,19 @@ function Settings({ c, connector, connectorLoading, onChange }: { c: ErpConnecti
                     type={f.secret ? 'password' : 'text'}
                     autoComplete={f.secret ? 'new-password' : 'off'}
                     disabled={!canManage}
-                    placeholder={filled ? (f.secret ? '••••••••' : 'set — type to replace') : 'not set'}
+                    placeholder={filled ? (f.secret ? '••••••••' : 'set, type to replace') : 'not set'}
                     value={config[f.key] ?? ''}
                     onChange={(e) => setConfig({ ...config, [f.key]: e.target.value })}
                   />
                   <span className="text-xs text-gray-500">
-                    {f.help}{f.secret ? ' Saved and never shown again — leave blank to keep it.' : filled ? ' Leave blank to keep what is saved.' : ''}
+                    {f.help}{f.secret ? ' Saved and never shown again. Leave blank to keep it.' : filled ? ' Leave blank to keep what is saved.' : ''}
                   </span>
                 </Field>
               );
             })}
           </div>
-          {connectorLoading && <p className="text-xs text-gray-500">Reading this ERP’s settings…</p>}
-          {!connectorLoading && !connector && <p className="text-xs text-gray-500">This server did not describe this ERP’s own settings, so only the name, currency and zone can be changed here.</p>}
+          {connectorLoading && <p className="text-xs text-gray-500">Reading this ERP's settings…</p>}
+          {!connectorLoading && !connector && <p className="text-xs text-gray-500">This server did not describe this ERP's own settings, so only the name, currency and zone can be changed here.</p>}
           {c.missing.length > 0 && <Notice tone="warn" title="Still to fill in">{c.missing.join(', ')}.</Notice>}
           <div className="flex justify-end">
             <Btn type="submit" disabled={!canManage || !!busy} title={noPerm}>{busy === 'save' ? 'Saving…' : 'Save'}</Btn>

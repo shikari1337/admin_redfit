@@ -155,7 +155,7 @@ const GoodsInLabels: React.FC = () => {
         ensureBarcode: needBarcode,
       });
       const out = payload<any>(r);
-      flash(`${out.generated ? 'Lot' : 'Batch'} ${out.batchNumber} ${stockAction === 'receive' ? `received — ${qty} pieces added to stock` : stockAction === 'assign' ? 'labelled on stock already on the shelf' : 'noted for printing'}${out.barcodeAllocated ? ` · internal barcode ${out.barcode}` : ''}`);
+      flash(`${out.generated ? 'Lot' : 'Batch'} ${out.batchNumber} ${stockAction === 'receive' ? `received, ${qty} pieces added to stock` : stockAction === 'assign' ? 'labelled on stock already on the shelf' : 'noted for printing'}${out.barcodeAllocated ? `, internal barcode ${out.barcode}` : ''}`);
       await loadSku(sku);
       if (out.batchId) { setLotMode('existing'); setLotId(out.batchId); }
     } catch (e) { fail(e); } finally { setBusy(false); }
@@ -191,7 +191,7 @@ const GoodsInLabels: React.FC = () => {
 
   return (
     <Page>
-      <PageHeader icon={PackageCheck} title="Goods in — packs, lots & stickers"
+      <PageHeader icon={PackageCheck} title="Goods in: packs, lots & stickers"
         description="Check what arrived, give it a lot number if it has none, and print a sticker for every piece and every carton." />
       {error && <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</div>}
       {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{notice}</div>}
@@ -203,7 +203,7 @@ const GoodsInLabels: React.FC = () => {
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
               <input className={`${input} pl-8`} value={q} onChange={(e) => setQ(e.target.value)}
                 aria-label="Search for the product that arrived" data-testid="goodsin-search"
-                placeholder="Name or SKU — 3 letters or more" autoFocus />
+                placeholder="Name or SKU, 3 letters or more" autoFocus />
               {hits.length > 0 && (
                 <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-md border border-slate-200 bg-white shadow-lg">
                   {hits.map((h) => (
@@ -228,12 +228,12 @@ const GoodsInLabels: React.FC = () => {
 
           <Step n={2} title="How did it come?" hint="packs or loose pieces" muted={!sku}>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <label><L tip="How many of the unit on the right arrived — 3 boxes, or 36 loose pieces.">Quantity received</L><input className={input} inputMode="numeric" value={qtyIn} onChange={(e) => setQtyIn(e.target.value)} disabled={!sku} /></label>
+              <label><L tip="How many of the unit on the right arrived: 3 boxes, or 36 loose pieces.">Quantity received</L><input className={input} inputMode="numeric" value={qtyIn} onChange={(e) => setQtyIn(e.target.value)} disabled={!sku} /></label>
               <label className="sm:col-span-2"><L tip="The thing you counted. A box of 12 is one pack; the 12 inside it are the pieces you sell.">Unit</L>
                 <select className={input} value={unitId} onChange={(e) => setUnitId(e.target.value)} disabled={!sku}>
                   {convs.map((c) => (
                     <option key={c.uom_id} value={c.uom_id} disabled={!c.is_base && !c.to_base_factor}>
-                      {c.is_base ? `${c.uom_name} (loose pieces)` : c.to_base_factor ? `${c.uom_name} of ${c.to_base_factor}` : `${c.uom_name} — pack size not set`}
+                      {c.is_base ? `${c.uom_name} (loose pieces)` : c.to_base_factor ? `${c.uom_name} of ${c.to_base_factor}` : `${c.uom_name}, pack size not set`}
                     </option>
                   ))}
                 </select>
@@ -248,7 +248,7 @@ const GoodsInLabels: React.FC = () => {
           </Step>
 
           {isPack && (
-            <Step n={3} title={`Check the ${unit?.uom_name.toLowerCase()}es`} hint={`open some and count — each should hold ${factor}`}>
+            <Step n={3} title={`Check the ${unit?.uom_name.toLowerCase()}es`} hint={`open some and count; each should hold ${factor}`}>
               <div className="flex flex-wrap items-end gap-2">
                 {counts.map((c, i) => (
                   <label key={i} className="w-24"><L>{unit?.uom_code} {i + 1}</L>
@@ -264,7 +264,7 @@ const GoodsInLabels: React.FC = () => {
                   <span>{checkResult.message}</span>
                 </div>
               )}
-              <p className="mt-2 text-[11px] text-slate-500">A check records what was counted — it never changes stock. If boxes are short, receive what is really there in step 4.</p>
+              <p className="mt-2 text-[11px] text-slate-500">A check records what was counted; it never changes stock. If boxes are short, receive what is really there in step 4.</p>
             </Step>
           )}
 
@@ -273,7 +273,7 @@ const GoodsInLabels: React.FC = () => {
               {([
                 ['existing', 'A lot already on file', lots.length ? `${lots.length} on file` : 'none on file'],
                 ['carried', 'The goods carry a batch no.', 'type what is printed'],
-                ['generate', 'No batch no. on the goods', 'we make one — LOT/…'],
+                ['generate', 'No batch no. on the goods', 'we make one (LOT/…)'],
               ] as const).map(([k, t, s]) => (
                 <button key={k} onClick={() => setLotMode(k)} disabled={!sku || (k === 'existing' && !lots.length)}
                   className={`rounded-lg border p-2.5 text-left text-sm disabled:opacity-40 ${lotMode === k ? 'border-slate-900 bg-slate-50' : 'border-slate-200 hover:border-slate-400'}`}>
@@ -283,7 +283,7 @@ const GoodsInLabels: React.FC = () => {
             </div>
             {lotMode === 'existing' && lots.length > 0 && (
               <select className={input} value={lotId} onChange={(e) => setLotId(e.target.value)}>
-                {lots.map((l) => <option key={l.id} value={l.id}>{l.batch_number} · MRP {l.mrp ?? '—'} · exp {dateOnly(l.expiry_date) || '—'} · {l.qty_on_hand} on hand</option>)}
+                {lots.map((l) => <option key={l.id} value={l.id}>{l.batch_number}, MRP {l.mrp ?? '—'}, exp {dateOnly(l.expiry_date) || '—'}, {l.qty_on_hand} on hand</option>)}
               </select>
             )}
             {lotMode === 'carried' && (
@@ -298,9 +298,9 @@ const GoodsInLabels: React.FC = () => {
               <div className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
                 <div className="text-xs font-semibold text-slate-700">Stock</div>
                 {([
-                  ['receive', `Receiving now — add ${pieces || 'the'} pieces to stock`],
-                  ['assign', 'Already on the shelf — just label them as this lot'],
-                  ...(lotMode === 'carried' ? [['none', 'Only print — no batch record'] as const] : []),
+                  ['receive', `Receiving now: add ${pieces || 'the'} pieces to stock`],
+                  ['assign', 'Already on the shelf: just label them as this lot'],
+                  ...(lotMode === 'carried' ? [['none', 'Only print, no batch record'] as const] : []),
                 ] as Array<readonly [string, string]>).map(([k, t]) => (
                   <label key={k} className="flex items-center gap-2 text-sm text-slate-700">
                     <input type="radio" checked={stockAction === k} onChange={() => setStockAction(k as any)} />{t}
@@ -309,7 +309,7 @@ const GoodsInLabels: React.FC = () => {
                 {!hasBarcode && (
                   <label className="flex items-center gap-2 text-sm text-slate-700">
                     <input type="checkbox" checked={needBarcode} onChange={(e) => setNeedBarcode(e.target.checked)} />
-                    No barcode on the goods — give this product an internal barcode
+                    No barcode on the goods: give this product an internal barcode
                   </label>
                 )}
                 <div className="flex items-center justify-between gap-2 pt-1">
@@ -340,9 +340,9 @@ const GoodsInLabels: React.FC = () => {
               </label>
             </div>
             <label className="mt-3 block"><L hint="optional">Extra line</L>
-              <input className={input} value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="e.g. Distributed by … · Store below 25 °C" maxLength={80} />
+              <input className={input} value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="e.g. Distributed by …, Store below 25 °C" maxLength={80} />
             </label>
-            {lotMode === 'generate' && <p className="mt-2 flex gap-1.5 text-xs text-amber-700"><Info className="h-3.5 w-3.5" />Create the lot first — then print.</p>}
+            {lotMode === 'generate' && <p className="mt-2 flex gap-1.5 text-xs text-amber-700"><Info className="h-3.5 w-3.5" />Create the lot first, then print.</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               <Btn variant="outline" onClick={doPreview} disabled={!canPrint}>Check before printing</Btn>
               <Btn onClick={() => doPrint('pdf')} disabled={!canPrint}><Printer className="mr-1 h-4 w-4" />Print (PDF)</Btn>
@@ -353,7 +353,7 @@ const GoodsInLabels: React.FC = () => {
 
         <div className="space-y-4">
           <div className={card}>
-            <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">The sticker</div>
+            <div className="mb-2 text-sm font-medium text-slate-500">The sticker</div>
             {preview?.sample ? (
               <>
                 <div className="mx-auto w-full max-w-[300px] rounded-md border-2 border-slate-800 bg-white p-3 font-sans shadow-inner">
@@ -375,17 +375,17 @@ const GoodsInLabels: React.FC = () => {
                 ))}
               </>
             ) : (
-              <div className="py-8 text-center text-sm text-slate-400"><Tag className="mx-auto mb-2 h-6 w-6" />Choose a product and lot, then “Check before printing”.</div>
+              <div className="py-8 text-center text-sm text-slate-400"><Tag className="mx-auto mb-2 h-6 w-6" />Choose a product and lot, then "Check before printing".</div>
             )}
           </div>
 
           {sku && (
             <div className={card}>
-              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400"><Boxes className="h-3.5 w-3.5" />Recent pack checks</div>
+              <div className="mb-2 flex items-center gap-1.5 text-sm font-medium text-slate-500"><Boxes className="h-3.5 w-3.5" />Recent pack checks</div>
               {checks.length === 0 && <div className="text-xs text-slate-500">None yet for this product.</div>}
               {checks.map((c: any) => (
                 <div key={c.id} className="flex items-center justify-between border-b border-slate-100 py-1.5 text-xs last:border-0">
-                  <span>{c.packs_opened} of {c.packs_received} {c.uom_code} · counted {c.counted_inner}/{c.expected_inner}</span>
+                  <span className="tabular-nums">{c.packs_opened} of {c.packs_received} {c.uom_code}, counted {c.counted_inner}/{c.expected_inner}</span>
                   <span className={`rounded px-1.5 py-0.5 font-medium ${c.result === 'ok' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{c.result}</span>
                 </div>
               ))}

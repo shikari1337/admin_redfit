@@ -38,7 +38,7 @@ const is403 = (e: any) => e?.response?.status === 403;
 const Section: React.FC<{ title: string; action?: React.ReactNode; children: React.ReactNode }> = ({ title, action, children }) => (
   <div className="pt-3 border-t first:pt-0 first:border-t-0">
     <div className="flex items-center justify-between mb-2">
-      <h4 className="text-xs font-semibold text-gray-700 uppercase tracking-wide">{title}</h4>
+      <h4 className="text-xs font-semibold text-gray-700">{title}</h4>
       {action}
     </div>
     {children}
@@ -46,7 +46,7 @@ const Section: React.FC<{ title: string; action?: React.ReactNode; children: Rea
 );
 
 const DeniedNote: React.FC<{ perm: string }> = ({ perm }) => (
-  <p className="text-xs text-gray-400">Your role doesn't include <span className="font-mono">{perm}</span> — ask your store admin if you need this.</p>
+  <p className="text-xs text-gray-400">Your role doesn't include <span className="font-mono">{perm}</span>. Ask your store admin if you need this.</p>
 );
 
 const ProductInventoryPanel: React.FC<Props> = ({ variationId, sku, onStockChanged }) => {
@@ -111,7 +111,7 @@ const ProductInventoryPanel: React.FC<Props> = ({ variationId, sku, onStockChang
     return (
       <div className="bg-white rounded-lg border border-gray-200 p-5">
         <h2 className="text-sm font-semibold text-gray-900">Inventory &amp; ERP</h2>
-        <p className="text-xs text-gray-400 mt-2">Save this variation first — stock, batches and movement history attach once it exists.</p>
+        <p className="text-xs text-gray-400 mt-2">Save this variation first: stock, batches and movement history attach once it exists.</p>
       </div>
     );
   }
@@ -217,13 +217,13 @@ const ProductInventoryPanel: React.FC<Props> = ({ variationId, sku, onStockChang
                     {adjustBusy ? 'Saving…' : 'Apply'}
                   </button>
                 </div>
-                <p className="text-[11px] text-gray-500">Booked through the stock ledger as a manual adjustment — it will appear in movement history.</p>
+                <p className="text-[11px] text-gray-500">Booked through the stock ledger as a manual adjustment. It will appear in movement history.</p>
               </div>
             )}
           </Section>
 
           {/* Incoming from open POs */}
-          <Section title={`Incoming${totalIncoming ? ` — ${totalIncoming} unit(s) on order` : ''}`}>
+          <Section title={`Incoming${totalIncoming ? `: ${totalIncoming} unit(s) on order` : ''}`}>
             {incomingDenied ? <DeniedNote perm="purchasing.read" /> : incoming.length === 0 ? (
               <p className="text-xs text-gray-400">Nothing on order for this SKU.</p>
             ) : (
@@ -250,7 +250,7 @@ const ProductInventoryPanel: React.FC<Props> = ({ variationId, sku, onStockChang
             )}
           >
             {batchesDenied ? <DeniedNote perm="inventory.read" /> : batches.length === 0 && !batchOpen ? (
-              <p className="text-xs text-gray-400">No batches — add one here, or capture batch/expiry while receiving a PO.</p>
+              <p className="text-xs text-gray-400">No batches. Add one here, or capture batch/expiry while receiving a PO.</p>
             ) : (
               <ul className="space-y-1">
                 {batches.map((b: any) => (
@@ -289,7 +289,7 @@ const ProductInventoryPanel: React.FC<Props> = ({ variationId, sku, onStockChang
                 </div>
                 {batchMode === 'receive' && (
                   <input type="number" step="0.01" value={batchCost} onChange={e => setBatchCost(e.target.value)}
-                    placeholder="Unit cost ₹ (optional — feeds average cost)" className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm" />
+                    placeholder="Unit cost ₹ (optional, feeds average cost)" className="w-full px-2 py-1.5 border border-gray-300 rounded text-sm" />
                 )}
                 {batchError && <p className="text-xs text-red-600">{batchError}</p>}
                 <button type="button" onClick={submitBatch} disabled={batchBusy || (stockLock.locked && batchMode === 'receive')}

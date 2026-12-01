@@ -120,15 +120,15 @@ const Payments: React.FC = () => {
       </FilterBar>
       <FilterChips groups={chips} onClearAll={clearAll} />
 
-      {fail && <FailureNotice failure={fail} what="This server does not keep the store’s payment ledger yet. Payments still show on each order." onRetry={load} />}
+      {fail && <FailureNotice failure={fail} what="This server does not keep the store's payment ledger yet. Payments still show on each order." onRetry={load} />}
 
       {rows && rows.length > 0 && (
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-gray-600" aria-live="polite">
+        <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums text-gray-600" aria-live="polite">
           {sums.map(([cur, s]) => (
             <span key={cur}>
-              Showing <strong className="text-gray-900">{s.n}{cursor ? '+' : ''}</strong> payments · paid <strong className="text-gray-900">{money(s.gross, cur)}</strong>
-              {' '}· fees <strong className="text-gray-900">{money(s.fee, cur)}</strong> · net <strong className="text-gray-900">{money(s.net, cur)}</strong>
-              {s.unknown > 0 && <span className="text-gray-500"> · {s.unknown} fee{s.unknown === 1 ? '' : 's'} not known yet</span>}
+              Showing <strong className="text-gray-900">{s.n}{cursor ? '+' : ''}</strong> payments, paid <strong className="text-gray-900">{money(s.gross, cur)}</strong>
+              {', '}fees <strong className="text-gray-900">{money(s.fee, cur)}</strong>, net <strong className="text-gray-900">{money(s.net, cur)}</strong>
+              {s.unknown > 0 && <span className="text-gray-500">, {s.unknown} fee{s.unknown === 1 ? '' : 's'} not known yet</span>}
             </span>
           ))}
         </div>

@@ -52,8 +52,8 @@ const TrialBalance: React.FC = () => {
       {data && (
         <div className={`rounded-lg border px-4 py-2.5 text-sm font-medium ${data.nets_to_zero ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-800'}`}>
           {data.nets_to_zero
-            ? `Balanced — debits ${fmtMinor(data.total_debit_minor)} = credits ${fmtMinor(data.total_credit_minor)}`
-            : `OUT OF BALANCE — debits ${fmtMinor(data.total_debit_minor)} vs credits ${fmtMinor(data.total_credit_minor)} (invariant I2 broken — escalate)`}
+            ? `Balanced: debits ${fmtMinor(data.total_debit_minor)} = credits ${fmtMinor(data.total_credit_minor)}`
+            : `OUT OF BALANCE: debits ${fmtMinor(data.total_debit_minor)} vs credits ${fmtMinor(data.total_credit_minor)} (invariant I2 broken, escalate)`}
         </div>
       )}
 

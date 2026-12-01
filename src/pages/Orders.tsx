@@ -88,11 +88,11 @@ const OPTIONAL_COLUMNS: OptionalColumn[] = [
         : 'border-amber-300 bg-amber-50 text-amber-800';
       return (
         <div className="leading-tight">
-          <Badge variant="outline" className={`px-1.5 py-0 text-[10px] font-semibold uppercase ${tone}`}>
+          <Badge variant="outline" className={`px-1.5 py-0 text-[11px] font-semibold ${tone}`}>
             {state === 'shipped' ? 'Shipped' : state === 'partial' ? 'Part' : 'To ship'}
           </Badge>
           {state === 'partial' && (
-            <div className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">{shipped} out · {left} left</div>
+            <div className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">{shipped} out, {left} left</div>
           )}
           {parcels > 1 && <div className="text-[11px] text-muted-foreground">{parcels} parcels</div>}
         </div>
@@ -106,7 +106,7 @@ const OPTIONAL_COLUMNS: OptionalColumn[] = [
       const n = o.invoiceNumber ?? o.invoice_number;
       return n
         ? <span className="font-mono text-xs">{n}</span>
-        : <span className="text-[11px] italic text-muted-foreground">not issued</span>;
+        : <span className="text-[11px] text-muted-foreground">not issued</span>;
     },
   },
   {
@@ -143,7 +143,7 @@ const OPTIONAL_COLUMNS: OptionalColumn[] = [
           <div className="whitespace-nowrap font-medium tabular-nums">{sent == null ? 'Not booked' : fmtRupees(num(sent))}</div>
           <div className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">due {fmtRupees(due)}</div>
           {over > 0 && <div className="whitespace-nowrap text-[11px] font-semibold tabular-nums text-rose-700">{fmtRupees(over)} too much</div>}
-          {sent != null && basis !== 'recorded' && <div className="text-[11px] italic text-muted-foreground">estimated</div>}
+          {sent != null && basis !== 'recorded' && <div className="text-[11px] text-muted-foreground">estimated</div>}
         </div>
       );
     },
@@ -618,7 +618,7 @@ const Orders: React.FC = () => {
     <div className="space-y-4">
       <ListHeader
         title="Orders"
-        purpose="Every sale, wherever it came from — the website, the counter, the bulk portal or a phone call."
+        purpose="Every sale, wherever it came from: the website, the counter, the bulk portal or a phone call."
         action={(canManageOrders || hasPerm('shipments.manage')) && (
           <div className="flex flex-wrap items-center gap-2">
             {hasPerm('shipments.manage') && canAccess('shipping') && (
@@ -656,7 +656,7 @@ const Orders: React.FC = () => {
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowColumnPicker(false)} />
                   <div className="absolute right-0 z-50 mt-1 w-60 rounded-md border border-line bg-surface-raised p-2 shadow-lg">
-                    <p className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-mute">Extra columns</p>
+                    <p className="px-1 pb-1 text-xs font-medium text-ink-mute">Extra columns</p>
                     {OPTIONAL_COLUMNS.map((c) => (
                       <label key={c.key} title={c.title}
                         className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 text-sm hover:bg-surface-2">
@@ -730,8 +730,8 @@ const Orders: React.FC = () => {
 
         {channelAccess.length > 0 && (
           <p className="text-xs text-warn-ink">
-            You work orders from {channelAccess.length === 1 ? 'one channel' : `${channelAccess.length} channels`} only —
-            other channels' orders are not shown.
+            You work orders from {channelAccess.length === 1 ? 'one channel' : `${channelAccess.length} channels`} only.
+            Other channels' orders are not shown.
           </p>
         )}
       </div>
@@ -858,7 +858,7 @@ const Orders: React.FC = () => {
                     <TableCell className="px-3 py-2.5">
                       {b2b ? (
                         <Badge variant="outline" className="whitespace-nowrap border-info bg-info-bg px-1.5 py-0 text-[10px] text-info-ink">
-                          B2B{tier ? ` · ${tier}` : ''}
+                          B2B{tier ? `, ${tier}` : ''}
                         </Badge>
                       ) : (
                         <span className="text-xs text-ink-soft">Retail</span>
@@ -899,16 +899,16 @@ const Orders: React.FC = () => {
                     ))}
                     <TableCell className="px-3 py-2.5">
                       <div className="flex flex-col items-start gap-0.5">
-                        <span className="text-[11px] font-semibold uppercase text-ink-soft">
+                        <span className="text-[11px] font-semibold text-ink-soft">
                           {order.paymentMethod === 'cod' ? 'COD' : 'Prepaid'}
                         </span>
-                        <Badge variant="outline" className={`rounded-sm border-transparent px-1.5 py-0 text-[10px] font-bold uppercase tracking-wider ${getStatusColorClass('payment', order.paymentStatus)}`}>
+                        <Badge variant="outline" className={`rounded-sm border-transparent px-1.5 py-0 text-[10px] font-bold uppercase ${getStatusColorClass('payment', order.paymentStatus)}`}>
                           {order.paymentStatus}
                         </Badge>
                       </div>
                     </TableCell>
                     <TableCell className="px-3 py-2.5">
-                      <Badge variant="outline" className={`whitespace-nowrap border-transparent text-[11px] font-bold uppercase tracking-wider ${getStatusColorClass('order', order.orderStatus)}`}>
+                      <Badge variant="outline" className={`whitespace-nowrap border-transparent text-[11px] font-bold uppercase ${getStatusColorClass('order', order.orderStatus)}`}>
                         {String(order.orderStatus ?? '').replace(/_/g, ' ')}
                       </Badge>
                     </TableCell>
@@ -924,7 +924,7 @@ const Orders: React.FC = () => {
                           <Button
                             variant="default"
                             size="sm"
-                            title={confirmBlocked ? 'Confirm — waiting for payment' : 'Confirm order'}
+                            title={confirmBlocked ? 'Confirm (waiting for payment)' : 'Confirm order'}
                             aria-label={`Confirm order ${order.orderId ?? ''}`}
                             className="h-8 w-8 shrink-0 rounded-full p-0"
                             onClick={() => handleConfirmOrder(order._id)}

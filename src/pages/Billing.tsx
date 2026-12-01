@@ -208,8 +208,8 @@ const ORDER_CSV: CsvColumn<OrderLine>[] = [
 
 function Tile({ label, value, sub, tone, tip }: { label: string; value: string; sub?: string; tone?: 'warn' | 'plain'; tip?: string }) {
   return (
-    <div className={`rounded-lg border bg-white p-4 shadow-sm ${tone === 'warn' ? 'border-l-4 border-l-warn' : ''}`}>
-      <div className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-gray-500">
+    <div className={`rounded-lg border p-4 shadow-sm ${tone === 'warn' ? 'border-amber-200 bg-amber-50' : 'bg-white'}`}>
+      <div className="flex items-center gap-1 text-xs font-medium text-gray-500">
         {label}{tip && <InfoTip text={tip} />}
       </div>
       <div className="mt-1 text-2xl font-semibold tabular-nums text-gray-900">{value}</div>
@@ -344,7 +344,7 @@ function InvoiceDetail({ invoice, onDownload, onPay, busy }: {
             <div>
               <h3 className="text-sm font-semibold text-gray-900">Orders on this invoice</h3>
               <p className="text-xs text-gray-500">
-                Commission is charged on an order’s taxable value: what the shopper was billed, less the GST inside it and any refund.
+                Commission is charged on an order's taxable value: what the shopper was billed, less the GST inside it and any refund.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -396,7 +396,7 @@ function InvoiceDetail({ invoice, onDownload, onPay, busy }: {
                 </TableRow>
               ))}
               {rows.length === 0 && (
-                <TableRow><TableCell colSpan={14} className="py-6 text-center text-gray-500">No order matches “{q}”.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={14} className="py-6 text-center text-gray-500">No order matches "{q}".</TableCell></TableRow>
               )}
             </TableBody>
             {!q && (
@@ -418,7 +418,7 @@ function InvoiceDetail({ invoice, onDownload, onPay, busy }: {
           </Table>
           {pages > 1 && (
             <div className="flex items-center justify-between border-t px-4 py-2 text-xs text-gray-500">
-              <span>Showing {page * PAGE + 1}–{Math.min(shown.length, page * PAGE + PAGE)} of {shown.length}</span>
+              <span>Showing {page * PAGE + 1} to {Math.min(shown.length, page * PAGE + PAGE)} of {shown.length}</span>
               <span className="flex items-center gap-2">
                 <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>Previous</Button>
                 <span>Page {page + 1} of {pages}</span>
@@ -585,12 +585,12 @@ export default function Billing() {
             <Tile
               label="Due now" value={fmtRupees(usage?.totalDue ?? 0)} tone={(usage?.totalDue ?? 0) > 0 ? 'warn' : 'plain'}
               sub={(usage?.openInvoices ?? 0) === 0 ? 'Nothing is outstanding.'
-                : `${usage!.openInvoices} open invoice${usage!.openInvoices === 1 ? '' : 's'}${(usage?.overdue ?? 0) > 0 ? ` · ${fmtRupees(usage!.overdue)} overdue` : ''}`}
+                : `${usage!.openInvoices} open invoice${usage!.openInvoices === 1 ? '' : 's'}${(usage?.overdue ?? 0) > 0 ? `, ${fmtRupees(usage!.overdue)} overdue` : ''}`}
             />
             <Tile
               label="Next invoice so far" value={fmtRupees(ready?.total ?? 0)}
               tip="Orders that are delivered and past their return window, and not yet on an invoice. This is what the next invoice will charge."
-              sub={ready?.orders ? `${ready.orders} order${ready.orders === 1 ? '' : 's'} · commission ${fmtRupees(ready.commission)} + GST ${fmtRupees(ready.gst)}` : 'No order is ready to bill yet.'}
+              sub={ready?.orders ? `${ready.orders} order${ready.orders === 1 ? '' : 's'}, commission ${fmtRupees(ready.commission)} + GST ${fmtRupees(ready.gst)}` : 'No order is ready to bill yet.'}
             />
             <Tile
               label="Still in progress" value={fmtRupees(progress?.commission ?? 0)}
@@ -601,7 +601,7 @@ export default function Billing() {
               label="Messages this month" value={fmtRupees(msg?.amount ?? 0)}
               tip="Order updates, OTPs and cart reminders are charged only when they go out on a Growcord account. Messages sent on your own SMS, WhatsApp or email accounts are not charged."
               sub={(msg?.amount ?? 0) > 0 ? `${msg!.units} message${msg!.units === 1 ? '' : 's'} sent on Growcord accounts`
-                : notCharged > 0 ? `${notCharged.toLocaleString('en-IN')} sent on your own accounts — not charged` : 'Nothing to charge.'}
+                : notCharged > 0 ? `${notCharged.toLocaleString('en-IN')} sent on your own accounts, not charged` : 'Nothing to charge.'}
             />
           </div>
 
@@ -742,8 +742,8 @@ export default function Billing() {
                     <TableCell />
                     <TableCell colSpan={2}>
                       {charged.length} invoice{charged.length === 1 ? '' : 's'}
-                      {waived > 0 && <span className="font-normal text-gray-500"> · totals leave out {waived} waived</span>}
-                      {cancelledCount > 0 && <span className="font-normal text-gray-500"> · {cancelledCount} cancelled, not counted</span>}
+                      {waived > 0 && <span className="font-normal text-gray-500">, totals leave out {waived} waived</span>}
+                      {cancelledCount > 0 && <span className="font-normal text-gray-500">, {cancelledCount} cancelled, not counted</span>}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{sum('orders') || '—'}</TableCell>
                     <TableCell className="text-right tabular-nums">{fmtRupees(sum('commission'))}</TableCell>

@@ -111,13 +111,13 @@ const DeliveryStatusModal: React.FC<DeliveryStatusModalProps> = ({
       <div className="space-y-4">
         {eligible.length === 0 ? (
           <p className="text-sm text-gray-600">
-            Every shipment on this order is already in a final state — there's nothing left to mark.
+            Every shipment on this order is already in a final state, so there's nothing left to mark.
           </p>
         ) : (
           <>
             <p className="text-sm text-gray-600">
               {mode === 'delivered'
-                ? 'Confirm the courier actually delivered this parcel. If the order has more than one shipment, only the ones you select here are affected — the order itself only shows fully "Delivered" once every parcel is.'
+                ? 'Confirm the courier actually delivered this parcel. If the order has more than one shipment, only the ones you select here are affected. The order itself only shows fully "Delivered" once every parcel is.'
                 : 'Record that this parcel failed delivery and is coming back to you (or already has). This does NOT cancel the whole order if other parcels on it still delivered.'}
             </p>
 

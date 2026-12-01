@@ -24,7 +24,7 @@ const TITLES: Record<string, string> = {
   MODULE_DISABLED: 'Feature not enabled',
   MODULE_NOT_IN_PLAN: 'Not included in your plan',
   MODULE_VIEW_ONLY: 'View-only on your plan',
-  PERMISSION_DENIED: 'You don’t have permission',
+  PERMISSION_DENIED: 'You do not have permission',
 };
 
 export const AccessNotice: React.FC = () => {
@@ -73,7 +73,7 @@ export const AccessNotice: React.FC = () => {
           )}
           {isPerm && (
             <p className="mt-2 text-xs text-gray-500">
-              A store administrator can change your role under Settings → Staff.
+              A store administrator can change your role under Settings &gt; Staff.
             </p>
           )}
         </div>

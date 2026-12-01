@@ -308,7 +308,7 @@ export function formatCarrierWhen(value: unknown, fallback = '—'): string {
   const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
   if (m) {
     const day = `${MONTH_ABBR[Number(m[2]) - 1]} ${m[3]}, ${m[1]}`;
-    return m[4] ? `${day} · ${m[4]}:${m[5]}` : day;
+    return m[4] ? `${day}, ${m[4]}:${m[5]}` : day;
   }
   return formatDate(value, 'MMM dd, yyyy', fallback);
 }

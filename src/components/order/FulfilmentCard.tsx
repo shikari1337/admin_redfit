@@ -52,7 +52,7 @@ const WarehouseFulfilmentCard: React.FC<Props> = ({ orderId, wmsUrl }) => {
     try {
       setData(await ordersAPI.fulfilmentGuidance(orderId));
     } catch (e: any) {
-      setError(e?.response?.data?.message || e?.message || 'Could not read where this order’s goods are.');
+      setError(e?.response?.data?.message || e?.message || "Could not read where this order's goods are.");
     } finally {
       setLoading(false);
     }
@@ -140,7 +140,7 @@ const WarehouseFulfilmentCard: React.FC<Props> = ({ orderId, wmsUrl }) => {
                       ? <Badge variant="secondary" className="text-[10px]">{p.awb}</Badge>
                       : p.shipment_number
                         ? <Badge variant="secondary" className="text-[10px]">{p.shipment_number}</Badge>
-                        : <Badge variant="outline" className="text-[10px]">no courier — self delivery</Badge>}
+                        : <Badge variant="outline" className="text-[10px]">no courier (self delivery)</Badge>}
                     <span className="ml-auto">
                       <Button
                         variant="outline"
@@ -154,17 +154,17 @@ const WarehouseFulfilmentCard: React.FC<Props> = ({ orderId, wmsUrl }) => {
                       </Button>
                     </span>
                   </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
+                  <div className="mt-1 text-xs text-muted-foreground tabular-nums">
                     {p.box_name || p.box_code || 'no box recorded'}
-                    {p.length_cm && p.breadth_cm && p.height_cm ? ` · ${p.length_cm}×${p.breadth_cm}×${p.height_cm} cm` : ''}
-                    {p.weight_g ? ` · ${kg(p.weight_g)} gross` : ' · not weighed'}
-                    {net != null ? ` · ${kg(net)} net` : ''}
+                    {p.length_cm && p.breadth_cm && p.height_cm ? `, ${p.length_cm}×${p.breadth_cm}×${p.height_cm} cm` : ''}
+                    {p.weight_g ? `, ${kg(p.weight_g)} gross` : ', not weighed'}
+                    {net != null ? `, ${kg(net)} net` : ''}
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-xs text-muted-foreground tabular-nums">
                     {p.packed_by_name ? `Packed by ${p.packed_by_name}` : 'Packed'}
-                    {p.packed_at ? ` · ${localeDateTime(p.packed_at)}` : ''}
+                    {p.packed_at ? `, ${localeDateTime(p.packed_at)}` : ''}
                     {(p.label_print_count ?? 0) > 1
-                      ? ` · label printed ${p.label_print_count} times${p.label_printed_at ? `, last ${localeDateTime(p.label_printed_at)}` : ''}`
+                      ? `, label printed ${p.label_print_count} times${p.label_printed_at ? `, last ${localeDateTime(p.label_printed_at)}` : ''}`
                       : ''}
                   </div>
                 </div>
@@ -181,7 +181,7 @@ const WarehouseFulfilmentCard: React.FC<Props> = ({ orderId, wmsUrl }) => {
 
         {/* ── where the goods are ─────────────────────────────────────────── */}
         <div>
-          <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             <MapPin className="h-3.5 w-3.5" />
             Where to find it
           </div>
@@ -193,7 +193,7 @@ const WarehouseFulfilmentCard: React.FC<Props> = ({ orderId, wmsUrl }) => {
             <>
               <p className="text-xs text-muted-foreground">
                 {data.summary}
-                {data.warehouse_name ? ` · ${data.warehouse_name}` : ''}
+                {data.warehouse_name ? `, ${data.warehouse_name}` : ''}
               </p>
               {data.withheld.map((w) => (
                 <p key={w} className="mt-1 flex items-start gap-1.5 text-xs text-amber-700">
@@ -205,7 +205,7 @@ const WarehouseFulfilmentCard: React.FC<Props> = ({ orderId, wmsUrl }) => {
                 {data.lines.map((l) => <GuidanceLine key={l.order_item_id ?? l.sku} line={l} />)}
               </div>
               <p className="mt-2 text-[11px] text-muted-foreground">
-                Reading this page does not reserve anything — only raising a pick list does.
+                Reading this page does not reserve anything; only raising a pick list does.
               </p>
             </>
           )}
@@ -244,11 +244,11 @@ function GuidanceLine({ line }: { line: FulfilmentGuidanceLine }) {
                 {loc.walk_order}
               </span>{' '}
               <span className="font-mono font-semibold">{loc.bin_code}</span>
-              {loc.aisle_code ? <span className="text-muted-foreground"> · aisle {loc.aisle_code}</span> : null}
-              <span className="text-muted-foreground">
-                {' '}· take {loc.take} of {loc.qty_here}
-                {loc.batch_number ? ` · batch ${loc.batch_number}` : ' · no batch'}
-                {loc.expiry_date ? ` · expires ${loc.expiry_date}` : ''}
+              {loc.aisle_code ? <span className="text-muted-foreground">, aisle {loc.aisle_code}</span> : null}
+              <span className="text-muted-foreground tabular-nums">
+                , take {loc.take} of {loc.qty_here}
+                {loc.batch_number ? `, batch ${loc.batch_number}` : ', no batch'}
+                {loc.expiry_date ? `, expires ${loc.expiry_date}` : ''}
               </span>
             </li>
           ))}
@@ -257,7 +257,7 @@ function GuidanceLine({ line }: { line: FulfilmentGuidanceLine }) {
         <p className="mt-1 text-xs text-muted-foreground">
           {line.note}
           {line.pool_available != null && line.state === 'pool' ? (
-            <> — {line.pool_available} available{line.pool_source === 'legacy_column' ? ' (not ledgered yet)' : ''}</>
+            <> ({line.pool_available} available{line.pool_source === 'legacy_column' ? ', not ledgered yet' : ''})</>
           ) : null}
         </p>
       )}

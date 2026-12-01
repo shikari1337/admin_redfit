@@ -62,7 +62,7 @@ const PaymentAnalytics: React.FC = () => {
     storePaymentsAPI.summary({ ...money_, group: 'day' }).then(setByDay).catch((e) => setFail(failureOf(e, 'the payment summary could not be read')));
     storePaymentsAPI.summary({ ...money_, group: 'method' }).then(setByMethod).catch(() => setByMethod({ totals: null as any, rows: [], currencies: [] }));
     storePaymentsAPI.summary({ ...money_, group: 'source' }).then(setBySource).catch(() => setBySource({ totals: null as any, rows: [], currencies: [] }));
-    if (days > 366) { setCodFail({ gap: false, forbidden: false, message: 'The COD summary covers at most 366 days — pick a shorter range.' }); return; }
+    if (days > 366) { setCodFail({ gap: false, forbidden: false, message: 'The COD summary covers at most 366 days. Pick a shorter range.' }); return; }
     codPayoutsAPI.summary(range).then(setCod).catch((e) => setCodFail(failureOf(e, 'the COD summary could not be read')));
     // The attention counts read the table itself (limit 100 → "100+"), so a count and its link always agree.
     (['unsettled', 'orphan', 'mismatch'] as const).forEach((k) => {
@@ -77,7 +77,7 @@ const PaymentAnalytics: React.FC = () => {
   const runRecon = async () => {
     setRunning(true); setRunErr(''); setRan(null);
     try { setRan(await storePaymentsAPI.reconRun({ from: f.from, to: f.to })); load(); }
-    catch (e: any) { const x = failureOf(e, 'reconciliation could not run'); setRunErr(x.gap ? 'Reconciliation is not available on this server yet.' : x.forbidden ? 'You need the “manage settings” permission to run reconciliation.' : x.message); }
+    catch (e: any) { const x = failureOf(e, 'reconciliation could not run'); setRunErr(x.gap ? 'Reconciliation is not available on this server yet.' : x.forbidden ? 'You need the "manage settings" permission to run reconciliation.' : x.message); }
     finally { setRunning(false); }
   };
 
@@ -99,13 +99,13 @@ const PaymentAnalytics: React.FC = () => {
       <PageHeader
         title="Payment analytics"
         icon={LineChart}
-        description="What customers paid online, what the gateway kept, and what reached your bank — with anything that needs a look."
+        description="What customers paid online, what the gateway kept, and what reached your bank, with anything that needs a look."
         actions={(
           <>
             <Link to={LINK.filtered({ from: f.from, to: f.to })} className={linkBtn}><CreditCard className="h-4 w-4" />Payments</Link>
             <Link to={LINK.settlements} className={linkBtn}><Landmark className="h-4 w-4" />Settlements</Link>
             <Btn variant="outline" onClick={runRecon} disabled={!canRecon || running || reconTooLong}
-              title={!canRecon ? 'Needs the “manage settings” permission' : reconTooLong ? 'Pick at most 31 days to reconcile' : 'Read the gateway’s settlement report for these dates and match every payment'}>
+              title={!canRecon ? 'Needs the "manage settings" permission' : reconTooLong ? 'Pick at most 31 days to reconcile' : 'Read the gateway\'s settlement report for these dates and match every payment'}>
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}Run reconciliation
             </Btn>
           </>
@@ -117,31 +117,31 @@ const PaymentAnalytics: React.FC = () => {
           <span className="text-gray-500">Currency:</span>
           {byDay!.currencies.map((c) => (
             <button key={c} type="button" aria-pressed={(f.currency || byDay!.totals.currency) === c} onClick={() => setF({ currency: c })}
-              className={(f.currency || byDay!.totals.currency) === c ? 'h-8 rounded-full border border-gray-900 bg-gray-900 px-3 text-xs font-medium text-white' : 'h-8 rounded-full border border-gray-200 bg-white px-3 text-xs font-medium text-gray-600 hover:text-gray-900'}>
+              className={(f.currency || byDay!.totals.currency) === c ? 'h-8 rounded-md border border-gray-900 bg-gray-900 px-3 text-xs font-medium text-white' : 'h-8 rounded-md border border-gray-200 bg-white px-3 text-xs font-medium text-gray-600 hover:text-gray-900'}>
               {c}
             </button>
           ))}
           <span className="text-xs text-gray-500">Amounts in different currencies are never added together.</span>
         </div>
       )}
-      {!canRecon && <p className="-mt-3 text-xs text-gray-500">Running reconciliation needs the “manage settings” permission; it also runs on its own every night.</p>}
-      {canRecon && reconTooLong && <p className="-mt-3 text-xs text-gray-500">Reconciliation runs on at most 31 days at a time — narrow the dates to run it.</p>}
+      {!canRecon && <p className="-mt-3 text-xs text-gray-500">Running reconciliation needs the "manage settings" permission; it also runs on its own every night.</p>}
+      {canRecon && reconTooLong && <p className="-mt-3 text-xs text-gray-500">Reconciliation runs on at most 31 days at a time. Narrow the dates to run it.</p>}
 
       {ran && (ran.own_account ? (
         <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          Reconciliation done: checked {ran.checked} payments — {ran.settled} now in the bank, {ran.refunds} refunds read, {ran.orphans} not from our checkout, {ran.mismatches} mismatched
+          Reconciliation done. Checked {ran.checked} payments: {ran.settled} now in the bank, {ran.refunds} refunds read, {ran.orphans} not from our checkout, {ran.mismatches} mismatched
           {ran.unchecked > 0 ? `, ${ran.unchecked} not in a settlement report yet (they are checked again on the next run)` : ''}.
         </div>
       ) : (
         <div role="status" className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
-          This store takes payments on Growcord’s account, so there is nothing to reconcile here — Growcord settles those payments to you.
+          This store takes payments on Growcord's account, so there is nothing to reconcile here. Growcord settles those payments to you.
         </div>
       ))}
       {runErr && <ErrorNotice message={runErr} />}
       {/* Gateway fees / courier charges the books are holding (DEC-072), with the fix one click away. */}
       <HeldFeesPanel compact />
 
-      {fail && <FailureNotice failure={fail} what="This server does not keep the store’s payment ledger yet." onRetry={load} />}
+      {fail && <FailureNotice failure={fail} what="This server does not keep the store's payment ledger yet." onRetry={load} />}
 
       {/* Money flow */}
       {!fail && (
@@ -153,7 +153,7 @@ const PaymentAnalytics: React.FC = () => {
               <Step label={<Hint tip={TIPS.amount}>Customers paid</Hint>} value={money(t.gross_minor, cur)} sub={`${t.count} payments`} />
               <ArrowRight className="hidden h-4 w-4 text-gray-300 sm:block" aria-hidden />
               <div>
-                <Step label={<Hint tip={TIPS.fee}>Gateway fee (incl. GST)</Hint>} value={`− ${money(t.fee_minor, cur)}`} sub={`Effective fee ${feePct(t.fee_minor, t.gross_minor)}`} tone="minus" />
+                <Step label={<Hint tip={TIPS.fee}>Gateway fee (incl. GST)</Hint>} value={`-${money(t.fee_minor, cur)}`} sub={`Effective fee ${feePct(t.fee_minor, t.gross_minor)}`} tone="minus" />
                 <Step label={<Hint tip={TIPS.tax}>of which GST on fee</Hint>} value={money(t.tax_minor, cur)} tone="part" />
               </div>
               <ArrowRight className="hidden h-4 w-4 text-gray-300 sm:block" aria-hidden />
@@ -175,7 +175,7 @@ const PaymentAnalytics: React.FC = () => {
             <StatCard label="Not paid out yet" value={countText(counts.unsettled)} sub={t ? `${money(t.unsettled_minor, cur)} the gateway still owes you` : 'Captured, not yet in the bank'} tone={(counts.unsettled?.n ?? 0) > 0 ? 'warn' : 'default'} />
           </Link>
           <Link to={filtered('orphan')} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300">
-            <StatCard label={<Hint tip="Payments on your gateway account that no order or checkout of ours recorded — money taken outside the store’s checkout.">Not from our checkout</Hint>} value={countText(counts.orphan ?? (orphanBySource !== null ? { n: orphanBySource, more: false } : null))} sub="Open to see each one" tone={(counts.orphan?.n ?? 0) > 0 ? 'bad' : 'default'} />
+            <StatCard label={<Hint tip="Payments on your gateway account that no order or checkout of ours recorded: money taken outside the store's checkout.">Not from our checkout</Hint>} value={countText(counts.orphan ?? (orphanBySource !== null ? { n: orphanBySource, more: false } : null))} sub="Open to see each one" tone={(counts.orphan?.n ?? 0) > 0 ? 'bad' : 'default'} />
           </Link>
           <Link to={filtered('mismatch')} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-300">
             <StatCard label={<Hint tip="The gateway took a different amount or currency than the order says.">Mismatched</Hint>} value={countText(counts.mismatch)} sub="Amount or currency differs from the order" tone={(counts.mismatch?.n ?? 0) > 0 ? 'bad' : 'default'} />
@@ -186,7 +186,7 @@ const PaymentAnalytics: React.FC = () => {
 
       {/* By day */}
       {!fail && (
-        <ChartCard title="By day" sub="Paid, fee and net per day (store’s calendar)." dim={!byDay}
+        <ChartCard title="By day" sub="Paid, fee and net per day (store's calendar)." dim={!byDay}
           table={{
             columns: [
               { key: 'bucket', label: 'Day', align: 'left' },
@@ -248,7 +248,7 @@ const PaymentAnalytics: React.FC = () => {
                   <dt className="text-gray-500">Courier COD charges</dt><dd className="text-right tabular-nums">{money(cod.courier_cod_charges_minor, cod.currency)}</dd>
                   <dt className="text-gray-500">Kept by the courier</dt><dd className="text-right tabular-nums">{feePct(cod.courier_cod_charges_minor, cod.collected_minor)}</dd>
                   <dt className="text-gray-500"><Hint tip="The COD fee your shoppers paid at checkout, without its GST.">COD fee from shoppers (excl. GST)</Hint></dt><dd className="text-right tabular-nums">{money(cod.cod_fee_from_shoppers_minor, cod.currency)}</dd>
-                  <dt className="font-medium text-gray-700"><Hint tip="COD margin = COD fee from shoppers (without GST) − courier COD charges. Negative means COD costs you more than you charge for it.">COD margin (fee excl. GST − courier charges)</Hint></dt>
+                  <dt className="font-medium text-gray-700"><Hint tip="COD margin = COD fee from shoppers (without GST) - courier COD charges. Negative means COD costs you more than you charge for it.">COD margin (fee excl. GST - courier charges)</Hint></dt>
                   <dd className={`text-right font-semibold tabular-nums ${(cod.cod_margin_minor ?? 0) < 0 ? 'text-red-700' : ''}`}>{money(cod.cod_margin_minor, cod.currency)}</dd>
                   <dt className="text-gray-500">Still to be paid by couriers</dt><dd className="text-right tabular-nums">{money(cod.pending_minor, cod.currency)}</dd>
                 </dl>
@@ -270,7 +270,7 @@ const SummaryTable: React.FC<{
 }> = ({ rows, keyLabel, name, cur, link }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-sm">
-      <thead className="bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+      <thead className="bg-gray-50 text-left text-xs font-semibold text-gray-500">
         <tr>
           <th className="px-4 py-2">{keyLabel}</th>
           <th className="px-4 py-2 text-right">Payments</th>

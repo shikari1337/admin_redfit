@@ -295,7 +295,7 @@ const RemarketingWizard: React.FC<{ ctx: MetaCtx; currency: string; onClose: () 
                         const on = (countries ?? []).includes(code);
                         return (
                           <button key={code} type="button" aria-pressed={on} onClick={() => setCountries(on ? (countries ?? []).filter((x) => x !== code) : [...(countries ?? []), code])}
-                            className={`rounded-full border px-2.5 py-1 text-xs ${on ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>
+                            className={`rounded-md border px-2.5 py-1 text-xs ${on ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>
                             {countryName(code)}
                           </button>
                         );

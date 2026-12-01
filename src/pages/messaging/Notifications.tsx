@@ -178,7 +178,7 @@ const MessagesTab: React.FC<{
     try {
       const cell = await messagingAPI.setChannel(row.key, ch, enabled);
       put(cell ?? { ...before, enabled });
-      toast({ title: `${row.label} · ${MSG_CHANNEL_LABEL[ch]} ${enabled ? 'on' : 'off'}` });
+      toast({ title: `${row.label}, ${MSG_CHANNEL_LABEL[ch]} ${enabled ? 'on' : 'off'}` });
     } catch (e: any) {
       put(before);
       toast({ variant: 'destructive', title: 'Not changed', description: errText(e, 'The server refused the change.') });
@@ -205,7 +205,7 @@ const MessagesTab: React.FC<{
         <SearchBox value={search} onChange={setSearch} placeholder="Search messages" className="w-full sm:w-72" />
         <FilterChips groups={groups} onClearAll={clearAll}>
           <button type="button" aria-pressed={attention} onClick={() => setAttention(!attention)}
-            className={cn('inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium',
+            className={cn('inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium',
               attention ? 'border-warn bg-warn-bg text-warn-ink' : 'border-line bg-surface text-ink-soft hover:text-ink')}
             title="Switched on, but cannot go out: no template, not approved by Meta, SMS words not matching DLT, or most sends failing.">
             <AlertTriangle className="h-3.5 w-3.5" /> Needs attention{attentionCount ? ` (${attentionCount})` : ''}
@@ -223,14 +223,14 @@ const MessagesTab: React.FC<{
         </div>
       ) : sections.map(([g, list]) => (
         <section key={g} aria-labelledby={`grp-${g}`} className="space-y-2">
-          <h2 id={`grp-${g}`} className="flex items-baseline gap-2 text-sm font-semibold uppercase tracking-wide text-ink-soft">
-            {groupLabel(g)} <span className="text-xs font-normal normal-case tracking-normal text-ink-mute">{list.length}</span>
+          <h2 id={`grp-${g}`} className="flex items-baseline gap-2 text-sm font-semibold text-ink-soft">
+            {groupLabel(g)} <span className="text-xs font-normal tabular-nums text-ink-mute">{list.length}</span>
           </h2>
           {g === 'reviews' && <ReviewTimingCard />}
           {g === 'staff' && <StaffAlertContactsCard registry={registry} />}
           {g === 'orders' && <InvoiceAutoSendCard registry={registry} />}
           <div className="overflow-hidden rounded-lg border border-line bg-surface">
-            <div aria-hidden className={cn('hidden gap-3 border-b border-line bg-surface-2 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-soft md:grid', gridCols(columns.length))}>
+            <div aria-hidden className={cn('hidden gap-3 border-b border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-ink-soft md:grid', gridCols(columns.length))}>
               <span>Message</span>
               {columns.map((c) => <span key={c}>{MSG_CHANNEL_LABEL[c]}</span>)}
             </div>

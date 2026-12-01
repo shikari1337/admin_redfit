@@ -547,7 +547,7 @@ const Connections: React.FC = () => {
                                   <span className="ml-1 rounded bg-amber-100 px-1 py-0.5 text-[10px] text-amber-800">you must give this</span>
                                 )}
                                 {saved?.set && (
-                                  <em className="ml-2 not-italic text-gray-400">saved, ends {saved.preview}</em>
+                                  <span className="ml-2 text-gray-400">saved, ends {saved.preview}</span>
                                 )}
                               </span>
                               <input type={f.secret ? 'password' : 'text'}
