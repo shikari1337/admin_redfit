@@ -108,7 +108,7 @@ const FIELDS: Record<PolicyKey, FieldDef> = {
   },
   floor_price: {
     key: 'floor_price', kind: 'money', label: 'Never sell below',
-    help: 'A fixed lowest price, on top of the margin rule. Inherit for none.',
+    help: "A fixed lowest price, on top of the margin rule. Google's automated discounts keep it too. Inherit for none.",
   },
   max_daily_change_pct: {
     key: 'max_daily_change_pct', kind: 'pct', label: 'Most a price may change in a day', unit: 'percent per day',
@@ -117,11 +117,11 @@ const FIELDS: Record<PolicyKey, FieldDef> = {
   },
   google_auto_discounts: {
     key: 'google_auto_discounts', kind: 'flag', label: 'Allow Google automated discounts',
-    help: 'Google may show a shopper from your Shopping ads a lower price, never below the cost plus the least margin. Needs the Automated discounts add-on in Merchant Center.',
+    help: 'Google may show a shopper from your Shopping ads a lower price, never below the cost plus the least margin or the Never sell below price. Google uses a change once it reads your product list again: it is asked to about 10 to 25 minutes after a save, then takes up to a few hours. Needs the Automated discounts add-on in Merchant Center.',
   },
   google_max_discount_pct: {
     key: 'google_max_discount_pct', kind: 'pct', label: 'Largest Google discount', unit: 'percent off the price',
-    help: 'Google may take at most this much off the website price.',
+    help: 'Google may take at most this much off the website price. It takes less when the cost plus the least margin, or the Never sell below price, is reached first.',
     range: { min: 0, minOpen: false, max: 100, maxOpen: false, words: 'From 0 to 100.' },
   },
 };
