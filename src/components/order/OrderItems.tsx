@@ -1095,7 +1095,12 @@ const OrderItems: React.FC<OrderItemsProps> = ({
                       const cTax = (c.cgst ?? 0) + (c.sgst ?? 0) + (c.igst ?? 0);
                       // COD-SPLIT-1: the COD charge holds the processing fee and the round off fee; one row keeps its
                       // tax columns, its name and note say the two amounts apart.
-                      const codUp = isCod ? Math.min(Number(c.amount), Math.max(0, Number(gst?.codRoundUp) || 0)) : 0;
+                      // THE rule (growcord-rs cod_due::cod_round_off_part_minor, review F1): the round-up takes the row's
+                      // share amount * up / (taxable + tax), so a charge adding GST on top shows it before GST.
+                      const codGross = Number(c.taxableAmount ?? 0) + cTax;
+                      const codUp = isCod && codGross > 0
+                        ? Math.min(Number(c.amount), Math.round((Math.max(0, Number(gst?.codRoundUp) || 0) * Number(c.amount) / codGross) * 100) / 100)
+                        : 0;
                       const codNote = codUp > 0
                         ? `${COD_FEE_LABEL} ${money(Number(c.amount) - codUp)}, ${ROUND_OFF_LABEL} ${money(codUp)}`
                         : undefined;
