@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
+import InfoTip from '../common/InfoTip';
 import { inventoryAPI } from '../../services/api';
 import { formatDay, formatDateTime } from '../../utils/date';
 import { movementLabel, refDocLabel, shortHash } from './ledgerLabels';
@@ -150,7 +151,7 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
                 {[
                   { k: 'On hand', v: num(rec?.trusted), sub: rec?.source === 'ledger' ? 'stock ledger' : 'older column', strong: true },
                   { k: 'Stock ledger', v: rec?.ledger_on_hand == null ? 'no record' : num(rec.ledger_on_hand), sub: "the platform's truth" },
-                  { k: 'Older column', v: num(rec?.legacy_stock), sub: 'the variant record' },
+                  { k: 'Older column', v: num(rec?.legacy_stock), sub: 'the variant record', tip: 'Read from the product_variations table.' },
                   ...(lotsOn ? [
                     { k: 'In batches', v: num(rec?.batched_qty), sub: `${sku.lot_count} lot(s)` },
                     { k: 'Not in a batch', v: num(rec?.unbatched_qty), sub: 'no expiry or printed price' },
@@ -159,7 +160,7 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
                   <div key={c.k} style={{ background: 'var(--surface)', padding: '10px 14px' }}>
                     <div style={{ fontSize: 12, color: 'var(--n-500)' }}>{c.k}</div>
                     <div style={{ fontSize: c.strong ? 20 : 17, fontWeight: c.strong ? 700 : 600, color: 'var(--n-900)', fontVariantNumeric: 'tabular-nums' }}>{c.v}</div>
-                    <div style={{ fontSize: 11, color: 'var(--n-400)' }}>{c.sub}</div>
+                    <div style={{ fontSize: 11, color: 'var(--n-400)' }}>{c.sub}{'tip' in c && c.tip ? <> <InfoTip text={c.tip} /></> : null}</div>
                   </div>
                 ))}
               </div>
