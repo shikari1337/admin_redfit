@@ -5,7 +5,7 @@
  * The rules: an order is re-read just before it is sent and only a confirmed or processing order with no live
  * parcel is booked; a booking whose answer was lost is looked up on the order and never sent twice.
  */
-import { api, shipmentsAPI, errorText } from '../services/api';
+import { api, shipmentsAPI, errorText, type ParcelBox } from '../services/api';
 import { shipmentAwb } from '../components/shipments/shipmentFacts';
 import type { CourierRate } from '../components/order/ShipmentCreationModal';
 
@@ -93,7 +93,8 @@ export async function bookOrder(id: string, send: (order: any) => Promise<any>, 
   if (why) return { ok: false, skip: true, text: `Skipped: ${why}` };
   try {
     const res: any = await send(checked.order);
-    const s = res?.shipment ?? res?.data?.shipment ?? {};
+    // The carrier booking answers {shipment}; the store booking (several boxes) its facts flat (lib/v2 bookingReply).
+    const s = res?.shipment ?? res?.data?.shipment ?? res ?? {};
     const awb = s.awbCode ?? s.awb_code ?? s.waybill;
     return { ok: true, text: [s.courierName ?? s.courier, awb ? `AWB ${awb}` : 'waiting for its AWB'].filter(Boolean).join(', ') };
   } catch (e) {
@@ -151,6 +152,25 @@ export function boxOf(b: any): { length: number; breadth: number; height: number
   const height = Number(b.height ?? b.heightCm) || 0;
   if (!(length > 0 && breadth > 0 && height > 0)) return null;
   return { length, breadth, height, deadWeightKg: Number(b.weight ?? b.deadWeightKg ?? 0) || 0 };
+}
+
+/**
+ * An order in `count` boxes of one box (GS-FEAT-1 F1; GS-BOXES-1: shared by Growcord Ship's Bulk shipment and the
+ * order list's bulk bar): its goods shared evenly, each box's own weight added once per box; undefined for one box.
+ * `weightKg` is the order's whole weight with ONE box's own weight in it.
+ */
+export function evenBoxes(
+  box: { length: number; breadth: number; height: number; deadWeightKg: number },
+  boxId: string | undefined,
+  weightKg: number,
+  count: number,
+): ParcelBox[] | undefined {
+  if (count < 2) return undefined;
+  const goods = Math.max(weightKg - box.deadWeightKg, 0) / count;
+  const each = Math.max(Math.round((goods + box.deadWeightKg) * 100) / 100, 0.05);
+  return Array.from({ length: count }, () => ({
+    ...(boxId ? { packageBoxId: boxId } : {}), weight: each, length: box.length, breadth: box.breadth, height: box.height,
+  }));
 }
 
 /**

@@ -4,8 +4,8 @@ import {
   FaTruck, FaUserCheck, FaCheck, FaTimes, FaMinus, FaBalanceScale,
 } from 'react-icons/fa';
 import Modal from './Modal';
-import { api, ordersAPI, packagesAPI, shipmentsAPI, shippingAPI, warehousesAPI } from '../../services/api';
-import { BOOKABLE, bookOrder, boxLabel, boxOf, defaultBoxOf, listOf, orderWeightKg, unwrap } from '../../lib/bulkShip';
+import { api, ordersAPI, packagesAPI, shipmentsAPI, shippingAPI, warehousesAPI, BOXES_COD_NOTE, takesSeveralBoxes } from '../../services/api';
+import { BOOKABLE, bookOrder, boxLabel, boxOf, defaultBoxOf, evenBoxes, listOf, orderWeightKg, unwrap } from '../../lib/bulkShip';
 
 /**
  * Bulk actions for the Orders list, and Create shipments alone on the Growcord Ship board's Pending Orders
@@ -190,6 +190,12 @@ const OrderBulkBar: React.FC<Props> = ({
   // own board starts on Growcord Ship (owner 27 Nov 2026).
   const [shipProvider, setShipProvider] = useState<'shiprocket' | 'growcord_ship'>(startProvider);
   const [hasGrowcordShip, setHasGrowcordShip] = useState(false);
+  // GS-BOXES-1: the providers as the server lists them (whether each takes several boxes), and how many boxes of the
+  // chosen box each order goes in (1 = one box, as before).
+  const [providerRows, setProviderRows] = useState<any[]>([]);
+  const [boxCount, setBoxCount] = useState(1);
+  const chosenProvider = providerRows.find((p) => p?.id === shipProvider) ?? { id: shipProvider };
+  const boxesGo = takesSeveralBoxes(chosenProvider);
   // Orders whose booking got no answer here: never sent again from this screen (read the page again to retry).
   const [unknownIds, setUnknownIds] = useState<string[]>([]);
   // Where the parcels leave from and the box they go in (null until read): the first warehouse in use and the store's
@@ -227,6 +233,7 @@ const OrderBulkBar: React.FC<Props> = ({
     shippingAPI.getProviders()
       .then((res: any) => {
         const rows: any[] = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+        setProviderRows(rows);
         const on = rows.some((p) => p?.id === 'growcord_ship' && p?.enabled !== false);
         setHasGrowcordShip(on);
         if (!on) setShipProvider('shiprocket');
@@ -336,11 +343,24 @@ const OrderBulkBar: React.FC<Props> = ({
           const partial = fulfilOf(o) === 'partial';
           const kgOf = (order: any, tare: number) => orderWeightKg(order, tare, { remaining: partial });
           const noWeight = (order: any) => (kgOf(order, 0) > 0 ? null : 'none of its lines is left to ship, so no weight could be worked out');
-          const send = (order: any) => shippingAPI.createShipment(o._id, {
-            shippingProvider: shipProvider,
-            warehouseId,
-            dimensions: { weight: kgOf(order, box.deadWeightKg), length: box.length, breadth: box.breadth, height: box.height },
-          });
+          // GS-BOXES-1: several boxes per order go through the store booking, which takes them where the provider's
+          // API books them (lib/bulkShip evenBoxes, as Growcord Ship's Bulk shipment); one box as before.
+          // The count is offered only where the provider takes several boxes; anywhere else each order is one box.
+          const several = boxCount > 1 && boxesGo;
+          if (several && partial) {
+            return { id: o._id, label, state: 'skipped', detail: 'Skipped: part shipped already; book its remaining boxes from the order' };
+          }
+          const send = (order: any) => {
+            const weight = kgOf(order, box.deadWeightKg);
+            const list = several ? evenBoxes(box, boxId || undefined, weight, boxCount) : undefined;
+            return list
+              ? shipmentsAPI.create({ orderIds: [o._id], warehouseId, shippingProvider: shipProvider, boxes: list })
+              : shippingAPI.createShipment(o._id, {
+                shippingProvider: shipProvider,
+                warehouseId,
+                dimensions: { weight, length: box.length, breadth: box.breadth, height: box.height },
+              });
+          };
           if (!partial) {
             // Nothing shipped yet (the list's none or unshipped, or a Pending Orders row): the shared safe step
             // (lib/bulkShip bookOrder), as Growcord Ship's Bulk shipment. An order already holding a parcel is skipped.
@@ -684,9 +704,24 @@ const OrderBulkBar: React.FC<Props> = ({
                   })}
                 </select>
               </label>
+              {boxesGo && (
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-mute">Boxes per order</span>
+                  <input
+                    type="number" min={1} max={30} value={boxCount}
+                    onChange={(e) => setBoxCount(Math.min(30, Math.max(1, Math.round(Number(e.target.value) || 1))))}
+                    aria-label="Boxes per order"
+                    className="h-9 w-24 rounded border border-line bg-surface px-2"
+                  />
+                </label>
+              )}
               <span className="block text-xs text-ink-soft sm:col-span-2">
                 Each parcel weighs its items (0.5 kg for an item whose product has no weight) plus the box's own weight,
                 and goes with the box's sides. An order that cannot be weighed is skipped and says why.
+                {boxCount > 1 && boxesGo && (
+                  <> Each order goes as {boxCount} boxes of this box, priced and labelled per box: its weight is shared evenly
+                    and each box's own weight is added. An order already part shipped is skipped. {BOXES_COD_NOTE}</>
+                )}
               </span>
             </div>
           )}

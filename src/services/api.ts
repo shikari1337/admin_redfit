@@ -3114,6 +3114,39 @@ const growcordShipOf = (g: any): GrowcordShipConnection | null => (g && typeof g
   }
   : null);
 
+/**
+ * One box of a parcel that travels as several boxes (GS-FEAT-1 F1): its weight packed (kg) and its sides (cm), or a
+ * box of the store's list (`packageBoxId`, whose sides and own weight the server takes).
+ */
+export interface ParcelBox { packageBoxId?: string; weight: number; length?: number; breadth?: number; height?: number }
+
+/**
+ * Several boxes go as one parcel only on a provider whose own API books them (GS-BOXES-1, owner 2 Dec 2026): the
+ * server says which (`takesSeveralBoxes` on GET /shipping/providers) and refuses any other in these words (ship
+ * carriers::ONE_BOX_REASON through provider::refuse_boxes_on), so the window says the same before sending.
+ */
+export const ONE_BOX_REASON = 'Takes one box per waybill: book each box as its own parcel.';
+export const oneBoxRefusal = (providerName: string) => `${providerName}: ${ONE_BOX_REASON}`;
+
+/**
+ * Whether `provider` books several boxes as one parcel: the server's own word for it. A server from before GS-BOXES-1
+ * does not send the field; it let only Growcord Ship take boxes, so that is what its silence means.
+ */
+export const takesSeveralBoxes = (provider?: { id?: string; takesSeveralBoxes?: boolean } | null) =>
+  provider?.takesSeveralBoxes ?? provider?.id === 'growcord_ship';
+
+/** What a person should know of cash on delivery on several boxes: collected once, with box 1 (each box's label says so). */
+export const BOXES_COD_NOTE = 'On cash on delivery the courier collects the amount once, with box 1; the other boxes carry no amount.';
+
+/** The boxes as the rates query takes them: the list as JSON text, in the booking's own field names. */
+export const boxesQuery = (boxes: ParcelBox[]): string => JSON.stringify(boxes.map((b) => ({
+  ...(b.packageBoxId ? { package_box_id: b.packageBoxId } : {}),
+  weight: b.weight,
+  ...(b.length ? { length: b.length } : {}),
+  ...(b.breadth ? { breadth: b.breadth } : {}),
+  ...(b.height ? { height: b.height } : {}),
+})));
+
 export const shippingAPI = {
   /** Which carriers are actually configured, and whose account is in effect. */
   getProviderStatus: async (): Promise<ShippingProviderStatus[]> => {
@@ -3272,7 +3305,7 @@ export const shippingAPI = {
   getCourierRates: async (
     orderId: string,
     warehouseId?: string,
-    options?: { weight?: number; length?: number; breadth?: number; height?: number },
+    options?: { weight?: number; length?: number; breadth?: number; height?: number; boxes?: ParcelBox[] },
     provider: 'shiprocket' | 'growcord_ship' = 'shiprocket'
   ) => {
     const params = new URLSearchParams({ orderId });
@@ -3288,6 +3321,9 @@ export const shippingAPI = {
     if (options?.length && options.length > 0) params.append('length', String(options.length));
     if (options?.breadth && options.breadth > 0) params.append('breadth', String(options.breadth));
     if (options?.height && options.height > 0) params.append('height', String(options.height));
+    // Two boxes or more are priced together (GS-FEAT-1 F1; GS-BOXES-1: on any provider whose API books them, the
+    // server refusing the rest in words); one box stays the plain weight and sides.
+    if (options?.boxes && options.boxes.length > 1) params.append('boxes', boxesQuery(options.boxes));
     const response = await api.get(`/shipping/${provider}/rates?${params.toString()}`);
     return response.data;
   },
@@ -3295,7 +3331,7 @@ export const shippingAPI = {
     orderId: string,
     warehouseId?: string,
     serviceType?: 'express' | 'surface',
-    options?: { weight?: number; length?: number; breadth?: number; height?: number }
+    options?: { weight?: number; length?: number; breadth?: number; height?: number; boxes?: ParcelBox[] }
   ) => {
     const params = new URLSearchParams({ orderId });
     if (warehouseId) {
@@ -3311,6 +3347,8 @@ export const shippingAPI = {
     if (options?.length && options.length > 0) params.append('length', String(options.length));
     if (options?.breadth && options.breadth > 0) params.append('breadth', String(options.breadth));
     if (options?.height && options.height > 0) params.append('height', String(options.height));
+    // GS-BOXES-1: the store's own Delhivery prices several boxes box by box (its MPS), as Growcord Ship does.
+    if (options?.boxes && options.boxes.length > 1) params.append('boxes', boxesQuery(options.boxes));
     const response = await api.get(`/shipping/delhivery/rates?${params.toString()}`);
     return response.data;
   },
@@ -3377,6 +3415,8 @@ export const shipmentsAPI = {
     packageBoxId?: string;
     /** The parcel's e-way bill number (12 digits); none = the one the order holds (GS-FEAT-1 F3). */
     ewaybillNumber?: string;
+    /** Two to thirty boxes travelling as one parcel (GS-FEAT-1 F1); the single weight and sides are then not used. */
+    boxes?: ParcelBox[];
   }) => {
     // A server without the box field (before lane GS-FIX-5) refuses the whole request as an unknown field, before
     // anything is booked: the same booking is sent again without the box, as the board's search falls back. Nothing

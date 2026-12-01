@@ -19,7 +19,7 @@ import ShipmentTimeline from './ShipmentTimeline';
 import {
   chargeBasisText, chargeEditable, chargeHistory, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
   ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, ndrPhoneOf, needsNdrAnswer, nextStep, providerLabel, providerOf,
-  pickupCancelText, pickupChangeable, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentTags,
+  pickupCancelText, pickupChangeable, shipmentAwb, shipmentBoxes, shipmentCharge, shipmentCod, shipmentCourier, shipmentTags,
 } from './shipmentFacts';
 import { NdrActionButtons, NdrActionDialog, type NdrTarget } from './NdrActions';
 import PickupModal from './PickupModal';
@@ -121,6 +121,7 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
   const provider = providerOf(shipment);
   const manual = provider === 'manual';
   const awb = shipment ? shipmentAwb(shipment) : null;
+  const boxes = shipment ? shipmentBoxes(shipment) : [];
   const courier = shipment ? shipmentCourier(shipment) : null;
   const cod = shipment ? shipmentCod(shipment) : null;
   const charge = shipment ? shipmentCharge(shipment) : null;
@@ -304,6 +305,17 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
                   : <span className="font-mono">{awb}</span>)
                   : <span className="text-muted-foreground">No AWB yet</span>}
               </Fact>
+              {/* GS-BOXES-1: a parcel of several boxes lists each box and its own waybill; its status follows the master. */}
+              {boxes.length > 0 && (
+                <Fact k={`Boxes (${boxes.length})`}>
+                  {boxes.map((b) => (
+                    <span key={b.no} className="block">
+                      Box {b.no}: <span className="font-mono">{b.awb ?? awb ?? 'no waybill yet'}</span>
+                    </span>
+                  ))}
+                  <span className="block text-xs text-muted-foreground">The parcel's status follows its master waybill.</span>
+                </Fact>
+              )}
               <Fact k={orders.length > 1 ? 'Orders' : 'Order'}>
                 {orders.length ? orders.map((o) => (
                   <Link key={o._id || o.id} to={`/orders/${o._id || o.id}`} className="block text-blue-600 hover:underline">

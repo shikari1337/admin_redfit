@@ -761,6 +761,9 @@ const OrderDetail: React.FC = () => {
         if ((selectedShippingProvider as string) === 'growcord_ship' && modalData?.existingAwb) shipmentData.existingAwb = modalData.existingAwb;
         // GS-FEAT-1 F3: the e-way bill number typed for this parcel (none = the order's own).
         if (modalData?.ewaybillNumber) shipmentData.ewaybillNumber = modalData.ewaybillNumber;
+        // GS-FEAT-1 F1, GS-BOXES-1: two or more boxes travel as one parcel on a provider whose API books them (the
+        // window sends them only then; the server refuses any other in words). The single weight and sides are then not used.
+        if ((modalData?.boxes?.length ?? 0) > 1) shipmentData.boxes = modalData!.boxes;
         if (selectedShippingProvider === 'delhivery' && modalData?.selectedDelhiveryType) shipmentData.delhiveryServiceType = modalData.selectedDelhiveryType;
       }
       
