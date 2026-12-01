@@ -25,7 +25,7 @@ import DiscoverySwitches from '@/components/pricing/DiscoverySwitches';
 import PriceChanges from '@/components/pricing/PriceChanges';
 import PriceRecommendations from '@/components/pricing/PriceRecommendations';
 import DiscoveryRuns from '@/components/pricing/DiscoveryRuns';
-import { PRICING_PERMS, RUN_STATUS_WORDS, discoveryStatus, wordsOf } from '@/lib/v2/pricing';
+import { GOOGLE_READ_WORDS, PRICING_PERMS, RUN_STATUS_WORDS, discoveryStatus, wordsOf } from '@/lib/v2/pricing';
 
 type TabKey = 'discovery' | 'changes' | 'recommendations' | 'runs';
 
@@ -53,6 +53,7 @@ const Pricing: React.FC = () => {
   const status = useLoad(() => discoveryStatus(), []);
   const s = status.data;
   const last = s?.last_run ?? null;
+  const copy = s?.google_copy ?? null;
   const runId = search.get('run');
   const variationId = search.get('variation');
 
@@ -73,7 +74,7 @@ const Pricing: React.FC = () => {
               The pricing tables arrive with the next server update. Until then no run happens and nothing can be saved.
             </Notice>
           )}
-          <StatGrid cols={3}>
+          <StatGrid cols={copy ? 4 : 3}>
             <StatCard
               label="Price discovery"
               value={s.enabled ? 'On' : 'Off'}
@@ -103,6 +104,25 @@ const Pricing: React.FC = () => {
                 </span>
               ) : 'Runs once a day when discovery is on.'}
             />
+            {copy && (
+              <StatCard
+                label="Google's copy of your prices"
+                value={copy.google_has_newest ? 'Up to date' : 'Update on its way'}
+                tone={copy.last_error ? 'warn' : copy.google_has_newest ? 'good' : 'default'}
+                sub={
+                  <span>
+                    {copy.google_read_at
+                      ? `Google last read your prices ${formatDateTime(copy.google_read_at, '')}${copy.google_state ? `, ${wordsOf(copy.google_state, GOOGLE_READ_WORDS)}` : ''}.`
+                      : 'Google reads your product list once a day.'}{' '}
+                    {!copy.google_has_newest && copy.newest_change_at && (
+                      `Your change of ${formatDateTime(copy.newest_change_at, '')} reaches Google after its next read: it is asked to read again about 10 to 25 minutes after a change, then takes up to a few hours.`
+                    )}
+                    {copy.asked_at && ` Last asked ${formatDateTime(copy.asked_at, '')} (${num(copy.asks_today)} of ${num(copy.max_asks_per_day)} today).`}
+                    {copy.last_error && <span className="mt-1 block text-amber-700">{copy.last_error}</span>}
+                  </span>
+                }
+              />
+            )}
           </StatGrid>
         </div>
       )}

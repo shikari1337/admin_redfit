@@ -270,7 +270,42 @@ export interface DiscoveryStatus {
   last_run: DiscoveryRun | null;
   /** The discovery tables exist in this store's database. */
   tables_present: boolean;
+  /** Google's copy of the prices (GOOGLE-FOLLOW-1); absent on a server before it. */
+  google_copy?: GoogleCopy;
 }
+
+/**
+ * Google's copy of the store's prices (GOOGLE-FOLLOW-1). Google reads the Google Shopping feed on
+ * its own daily schedule; the server's job `google_feed_reread` asks it to read again after a
+ * pricing change (10 quiet minutes, at most hourly, at most `max_asks_per_day` a day).
+ */
+export interface GoogleCopy {
+  /** The newest pricing change: a setting saved or cleared, a price changed. */
+  newest_change_at: string | null;
+  /** Google is known to hold the newest change. */
+  google_has_newest: boolean;
+  /** When Google's latest read of the feed started, its state (SUCCEEDED, IN_PROGRESS, FAILED) and items. */
+  google_read_at: string | null;
+  google_state: string | null;
+  google_items: number | null;
+  /** The last time Google was asked to read the feed again. */
+  asked_at: string | null;
+  asks_today: number;
+  max_asks_per_day: number;
+  /** The Merchant Center data sources that read the feed. */
+  data_sources: string[];
+  last_error: string | null;
+  last_error_at: string | null;
+  /** The NAME of the server switch the job needs. */
+  deployment_switch: string;
+}
+
+/** Google's words for the state of its latest read, for people. */
+export const GOOGLE_READ_WORDS: Record<string, string> = {
+  SUCCEEDED: 'done',
+  IN_PROGRESS: 'still being processed by Google',
+  FAILED: 'failed at Google',
+};
 
 export const discoveryStatus = () => v2call<DiscoveryStatus>('GET', `${C}/pricing/discovery/status`);
 
