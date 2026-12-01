@@ -61,7 +61,7 @@ export const StatusChip: React.FC<{
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
+        'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
         TONE_CLASS[t],
         className,
       )}
@@ -77,7 +77,7 @@ export const Chip: React.FC<{ tone?: Tone; className?: string; children: React.R
 }) => (
   <span
     className={cn(
-      'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
+      'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
       TONE_CLASS[tone], className,
     )}
   >

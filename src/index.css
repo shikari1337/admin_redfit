@@ -125,10 +125,8 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 @layer base {
   table thead th {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
     color: var(--ink-soft);
     background: var(--surface-2);
     height: 40px;
@@ -150,7 +148,7 @@
   .overflow-auto > table > thead th, .overflow-x-auto > table > thead th { position: sticky; top: 0; z-index: 1; }
 
   /* Balanced page furniture: one heading scale, one card. */
-  h1 { font-size: 1.375rem; font-weight: 600; letter-spacing: -0.01em; }
+  h1 { font-size: 1.375rem; font-weight: 600; }
   h2 { font-size: 1.0625rem; font-weight: 600; }
   h3 { font-size: 0.9375rem; font-weight: 600; }
 }
@@ -166,9 +164,8 @@
 /* Plain rules after the utilities on purpose: the sidebar primitive sets its own hover and
    active utilities, and these must win over them at the same specificity. */
 [data-sidebar="sidebar"] {
-  background:
-    radial-gradient(120% 220px at 0% 0%, color-mix(in srgb, var(--b-100) 55%, transparent), transparent 70%),
-    linear-gradient(180deg, var(--surface) 0%, var(--surface) 55%, color-mix(in srgb, var(--n-100) 70%, var(--surface)) 100%);
+  /* Flat paper; the depth is the edge shadow, not a gradient (UNSLOP-1). */
+  background: var(--surface);
   box-shadow: 1px 0 0 var(--line), 10px 0 28px -18px rgb(32 24 16 / 0.28);
 }
 [data-sidebar="header"] {
@@ -179,8 +176,10 @@
   background: color-mix(in srgb, var(--n-100) 45%, transparent);
 }
 [data-sidebar="group-label"] {
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
   color: var(--ink-mute);
 }
 [data-sidebar="menu-button"],
@@ -197,7 +196,7 @@
 [data-sidebar="menu-button"]:hover > svg { color: var(--b-600); }
 /* Where the person is: the Growcord orange, lifted a little off the paper. */
 [data-sidebar="menu-button"][data-active="true"] {
-  background: linear-gradient(135deg, var(--b-500), var(--b-600));
+  background: var(--b-600);
   color: var(--accent-ink);
   font-weight: 600;
   box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--b-600) 70%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.18);
@@ -207,7 +206,6 @@
   background: var(--b-50);
   color: var(--b-700);
   font-weight: 600;
-  box-shadow: inset 2px 0 0 var(--b-500);
 }
 [data-sidebar="menu-sub"] { border-color: color-mix(in srgb, var(--b-200) 60%, var(--line)); }
 
@@ -219,9 +217,8 @@
 /* The page ground, a step darker than the theme's --bg (owner 27 Nov 2026: "background color more dark in
    container"), so white cards stand off it. Admin only: the theme file is shared with the suite and the console. */
 [data-admin-main] {
-  background:
-    radial-gradient(1200px 300px at 100% 0%, color-mix(in srgb, var(--b-100) 22%, transparent), transparent 70%),
-    color-mix(in srgb, var(--n-200) 58%, var(--n-100));
+  /* Flat: the orange glow in the top corner is gone (UNSLOP-1); the ground stays a step darker. */
+  background: color-mix(in oklch, var(--n-200) 58%, var(--n-100));
 }
 
 /* Type: headings, card titles and figures in the display face at heavier weights, text in Inter (the console's
@@ -229,13 +226,14 @@
 h1, h2, h3, .font-display {
   font-family: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, sans-serif;
 }
-h1 { font-weight: 800; letter-spacing: -0.02em; }
-h2, h3 { font-weight: 700; letter-spacing: -0.01em; }
+/* No negative tracking (UNSLOP-1): the display face is set at its own spacing. */
+h1 { font-weight: 800; letter-spacing: normal; }
+h2, h3 { font-weight: 700; letter-spacing: normal; }
 
 /* Tables: a header band with weight, row lines in the warm neutral, an orange-warm hover, and the first cell of a
    row a little stronger so a row reads from its name. */
 table thead th {
-  background: linear-gradient(180deg, var(--surface-2), color-mix(in srgb, var(--n-100) 70%, var(--surface-2)));
+  background: var(--surface-2);
   color: var(--ink-soft);
   font-weight: 700;
   border-block-end: 1px solid var(--line);
@@ -247,10 +245,66 @@ table tbody td:first-child { color: var(--ink); font-weight: 500; }
 /* Cards (ADMIN-BRAND-1): a card whose header is a strip (it has a bottom border) gets the erp kit's tint, and
    every card title the display face, so a shadcn card and an erp SectionCard read as one element. */
 [data-slot="card-header"].border-b {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 80%, transparent), var(--surface));
+  background: var(--surface-2);
 }
 [data-slot="card-title"] {
   font-family: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, sans-serif;
   font-weight: 700;
-  letter-spacing: -0.005em;
+  letter-spacing: normal;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   UNSLOP-1 (owner 2 Dec 2026, docs/UNSLOP-1.md): craft rules for every screen.
+   Plain rules after the utilities, so they set the floor everywhere.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Kerning on; running text avoids a lone last word (headings already balance). */
+html { font-kerning: normal; }
+p, li, dd { text-wrap: pretty; }
+
+/* Mono only for real code. Identifiers (AWB, SKU, GSTIN, order and payment ids) and
+   figures read in the text face with tabular, slashed-zero figures: they still line
+   up and 0 is never mistaken for O, without a typewriter face on every screen. */
+.font-mono:not(pre):not(code):not(kbd):not(samp):not(textarea) {
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "tnum" 1, "zero" 1;
+}
+pre, code, kbd, samp, textarea.font-mono {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, "Noto Sans Mono", monospace;
+}
+
+/* Small caps labels: wherever a page still asks for uppercase on a tiny label, the
+   wide spacing that came with it is dropped, so a few letters do not shout. */
+.uppercase.tracking-widest, .uppercase.tracking-wider { letter-spacing: 0.04em; }
+
+/* Origin aware menus: Radix publishes where each floating panel is anchored; the
+   panel grows from that point instead of from its own centre. */
+[data-radix-popper-content-wrapper] > * {
+  transform-origin: var(--radix-popper-transform-origin);
+}
+
+/* Touch targets: on a touch screen every button and icon button gets at least a
+   44px hit area, drawn size and layout unchanged. Zero specificity (:where), so a
+   button's own position or after: utilities always win over this floor. */
+@media (pointer: coarse) {
+  :where(button:not([data-sidebar]):not([role="checkbox"]):not([role="switch"]):not([role="radio"]), [role="button"]) {
+    position: relative;
+  }
+  :where(button:not([data-sidebar]):not([role="checkbox"]):not([role="switch"]):not([role="radio"]), [role="button"])::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Optical centre: a short dialog (no max height of its own) sits a little above the
+   middle of the window, where the eye expects the centre to be. Tall dialogs stay
+   centred so their top edge is never cut. */
+[role="dialog"].fixed.top-\[50\%\]:not([class*="max-h-"]) {
+  top: 46%;
 }

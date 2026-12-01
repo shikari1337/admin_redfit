@@ -29,13 +29,10 @@ export const SectionCard: React.FC<{
 }> = ({ title, description, action, flush, className, bodyClassName, children }) => (
   <div className={cn(CARD, 'overflow-hidden', className)}>
     {(title || action) && (
-      <div className="flex items-center justify-between gap-3 border-b border-gray-100 bg-gradient-to-b from-surface-2/80 to-surface px-5 py-3.5">
+      <div className="flex items-center justify-between gap-3 border-b border-gray-100 bg-surface-2/60 px-5 py-3.5">
         <div className="min-w-0">
           {title && (
-            <div className="flex items-center gap-2 font-display font-bold text-gray-900">
-              <span aria-hidden="true" className="h-3.5 w-[3px] shrink-0 rounded-full bg-brand-500" />
-              <span className="min-w-0">{title}</span>
-            </div>
+            <div className="min-w-0 font-display font-bold text-gray-900">{title}</div>
           )}
           {description && <div className="mt-0.5 text-xs text-gray-500">{description}</div>}
         </div>

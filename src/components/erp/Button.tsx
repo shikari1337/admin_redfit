@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * ERP button — ONE visual language across every panel, POS and the scanner.
- *   primary  → Growcord orange, lifted (the suite kit's gc-btn-primary; ADMIN-BRAND-1, owner 27 Nov 2026)
+ *   primary  → Growcord orange, flat with a soft lift (ADMIN-BRAND-1; flat since UNSLOP-1, 2 Dec 2026)
  *   success  → emerald (save / download / confirm-money)
  *   danger   → solid red (destructive)
  *   dangerOutline → quiet red (destructive, secondary weight)
@@ -21,7 +21,7 @@ export const btn = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-[0_1px_0_rgb(255_255_255/0.18)_inset,0_4px_10px_-4px_color-mix(in_srgb,var(--b-600)_60%,transparent)] hover:from-brand-600 hover:to-brand-700',
+        primary: 'bg-brand-600 text-white shadow-[0_4px_10px_-4px_color-mix(in_srgb,var(--b-600)_60%,transparent)] hover:bg-brand-700',
         success: 'bg-emerald-600 text-white shadow-sm hover:bg-emerald-700',
         danger: 'bg-red-600 text-white shadow-sm hover:bg-red-700',
         dangerOutline: 'border border-red-200 bg-white text-red-700 hover:bg-red-50',
