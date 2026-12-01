@@ -39,6 +39,10 @@ export interface LabelData {
   weight_g?: number | null;
   dimensions_cm?: { l?: number | null; b?: number | null; h?: number | null } | null;
   pieces?: number | null;
+  /** Which box of a several-box parcel this label goes on, from 1 (GS-BOXES-1); null for a parcel of one box. */
+  box_no?: number | null;
+  /** The parcel's master waybill, on every box's label of a several-box parcel; null for one box. */
+  master_awb?: string | null;
   ship_to?: LabelAddress | null;
   return_to?: LabelAddress | null;
   items?: Array<{ name?: string | null; sku?: string | null; qty?: number | null }> | null;
@@ -185,8 +189,15 @@ function labelHtml(l: LabelData, spec: SizeSpec, o: LabelOptions): string {
     ? `${l.dimensions_cm.l ?? ''} x ${l.dimensions_cm.b ?? ''} x ${l.dimensions_cm.h ?? ''} cm` : '';
   const items = Array.isArray(l.items) ? l.items : [];
   const itemCap = layout === 'full' ? 6 : 2;
+  // GS-BOXES-1: a box of a several-box parcel says which box it is and names the master waybill. Cash on delivery is
+  // collected once, with box 1: a later box says so, never a zero amount (review F-D1, work-c8).
+  const bx = l.box_no && (l.pieces ?? 0) > 1 ? { no: l.box_no, of: l.pieces as number, master: String(l.master_awb ?? '').trim() } : null;
+  const laterCod = cod && !!bx && bx.no > 1;
+  const boxLine = bx
+    ? line(`Box ${bx.no} of ${bx.of}`, bx.master && bx.master !== awb ? `Master AWB ${bx.master}` : '', laterCod ? 'COD collected once, with box 1' : '')
+    : '';
   const payBox = cod
-    ? `<div class="pay cod"><div class="pk">COD</div><div class="amt">${codAmount != null ? x(fmtMinor(codAmount)) : 'Collect'}</div></div>`
+    ? `<div class="pay cod"><div class="pk">COD</div><div class="amt">${laterCod ? 'With box 1' : codAmount != null ? x(fmtMinor(codAmount)) : 'Collect'}</div></div>`
     : '<div class="pay pre"><div class="amt">PREPAID</div></div>';
   const courier = `<div class="cour"><div><span class="cn">${x(l.courier?.name || 'Courier')}</span>`
     + `${l.mode || l.courier?.service ? ` <span class="md">${x(words(l.mode || l.courier?.service))}</span>` : ''}</div>`
@@ -199,6 +210,7 @@ function labelHtml(l: LabelData, spec: SizeSpec, o: LabelOptions): string {
     return `<div class="lab compact">`
       + `<div class="row">${courier}${payBox}</div>`
       + awbBlock
+      + (boxLine ? `<div class="sm"><strong>${x(boxLine)}</strong></div>` : '')
       + `<div class="to"><div class="h">Deliver to</div>${addressHtml(l.ship_to, { full: false })}</div>`
       + `<div class="sm">${x(line(orderNo ? `Order ${orderNo}` : '', kg(l.weight_g)))}</div>`
       + `${l.return_to ? `<div class="sm">Return: ${x(line(l.return_to.name, l.return_to.pincode))}</div>` : ''}`
@@ -232,9 +244,10 @@ function labelHtml(l: LabelData, spec: SizeSpec, o: LabelOptions): string {
     + `<div class="side">${payBox}</div></div>`
     + courier
     + awbBlock
+    + (boxLine ? `<div class="sm"><strong>${x(boxLine)}</strong></div>` : '')
     + (route ? `<div class="sm">${x(route)}</div>` : '')
     + orderBlock
-    + `<div class="sm">${x(line(kg(l.weight_g) ? `Weight ${kg(l.weight_g)}` : '', dims ? `Box ${dims}` : '', l.pieces ? `Pieces ${l.pieces}` : ''))}</div>`
+    + `<div class="sm">${x(line(kg(l.weight_g) ? `Weight ${kg(l.weight_g)}` : '', dims ? `Box ${dims}` : '', !bx && l.pieces ? `Pieces ${l.pieces}` : ''))}</div>`
     + (o.items && items.length
       ? `<div class="items"><div class="h">Items</div>${items.slice(0, itemCap).map((it) => `<div>${x(`${it.qty ?? 1} x ${it.name ?? it.sku ?? 'Item'}${it.sku && it.name ? ` (${it.sku})` : ''}`)}</div>`).join('')}`
         + `${items.length > itemCap ? `<div>and ${items.length - itemCap} more</div>` : ''}</div>`

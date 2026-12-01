@@ -30,6 +30,19 @@ export function shipmentAwb(s: any): string | null {
   return str(s?.awb) ?? str(p.awb) ?? str(p.shiprocketAWB) ?? str(p.delhiveryWaybill) ?? str(p.manualTrackingId);
 }
 
+/**
+ * A several-box parcel's boxes, in box order, each with its own waybill where the courier gave the boxes their own
+ * (GS-BOXES-1: the booking's `pieces` and `piece_awbs`); empty for a parcel of one box.
+ */
+export function shipmentBoxes(s: any): Array<{ no: number; awb: string | null }> {
+  const p = pd(s);
+  const pieces: unknown[] = Array.isArray(p.pieces) ? p.pieces : [];
+  if (pieces.length < 2) return [];
+  const raw = p.piece_awbs ?? p.pieceAwbs;
+  const awbs = (Array.isArray(raw) ? raw : []).map(str).filter((w): w is string => !!w);
+  return pieces.map((_, i) => ({ no: i + 1, awb: awbs.length === pieces.length ? awbs[i] : null }));
+}
+
 /** The courier that carries it: the booked courier, else the carrier named for a manual parcel. */
 export function shipmentCourier(s: any): string | null {
   const p = pd(s);

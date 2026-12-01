@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FaTruck, FaRupeeSign, FaSpinner, FaPlane, FaBox, FaMoneyBillWave, FaClock, FaSync, FaGlobe, FaExclamationTriangle } from 'react-icons/fa';
 import Modal from './Modal';
-import api, { shippingAPI, packagesAPI, walletAPI } from '../../services/api';
+import api, { shippingAPI, packagesAPI, walletAPI, BOXES_COD_NOTE, oneBoxRefusal, takesSeveralBoxes, type ParcelBox } from '../../services/api';
 import { boxLabel, itemUnitWeightKg, lineKeyOf } from '../../lib/bulkShip';
 import { toMoney } from '../../lib/v2/money';
 
@@ -24,6 +24,8 @@ interface Warehouse {
 interface ShippingProvider {
   id: string;
   name: string;
+  /** Whether its own API books several boxes as one parcel (GS-BOXES-1; GET /shipping/providers). */
+  takesSeveralBoxes?: boolean;
 }
 
 /** A provider whose courier offers the window lists for a person to choose from. */
@@ -157,6 +159,8 @@ interface ShipmentCreationModalProps {
     existingAwb?: string;
     /** The parcel's e-way bill number (12 digits), when typed; none = the one the order holds. */
     ewaybillNumber?: string;
+    /** Two or more boxes travelling as one parcel (GS-FEAT-1 F1): the first is the box above, then each one added. */
+    boxes?: ParcelBox[];
     selectedDelhiveryType?: 'express' | 'surface' | null;
     weight?: number;
     length?: number;
@@ -375,6 +379,11 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
   const [height, setHeight] = useState<string>('');
   const [packageBoxes, setPackageBoxes] = useState<any[]>([]);
   const [selectedPackageBoxId, setSelectedPackageBoxId] = useState<string>('');
+  /**
+   * GS-FEAT-1 F1: more boxes in the same parcel. The box above is box 1; each one added has its own box (or sides) and
+   * its own packed weight. With any added, the parcel books and is priced as several boxes.
+   */
+  const [extraBoxes, setExtraBoxes] = useState<Array<{ boxId: string; weight: string; length: string; breadth: string; height: string }>>([]);
   
   // Selected items for this shipment
   const [selectedItemIndices, setSelectedItemIndices] = useState<number[]>([]);
@@ -501,6 +510,8 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
           length: parseFloat(length) || undefined,
           breadth: parseFloat(breadth) || undefined,
           height: parseFloat(height) || undefined,
+          // Several boxes are priced together where the provider's API books them (GS-BOXES-1).
+          boxes: boxesGo(provider) ? boxesOf() : undefined,
         },
         provider
       );
@@ -569,6 +580,8 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
         length: parseFloat(length) || undefined,
         breadth: parseFloat(breadth) || undefined,
         height: parseFloat(height) || undefined,
+        // GS-BOXES-1: the store's own Delhivery prices several boxes box by box (its MPS).
+        boxes: boxesGo('delhivery') ? boxesOf() : undefined,
       };
       const [expressResult, surfaceResult] = await Promise.allSettled([
         shippingAPI.getDelhiveryRates(orderId, warehouseIdStr, 'express', dims),
@@ -746,6 +759,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
   const handleClose = () => {
     setExistingAwb('');
     setEwaybill('');
+    setExtraBoxes([]);
     onManualTrackingIdChange('');
     onManualCarrierNameChange('');
     onManualTrackingUrlChange('');
@@ -796,6 +810,24 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
   const isPartQuantity = selectedItemIndices.some((idx) => qtyFor(idx) < (Number(orderItems[idx]?.quantity) || 1));
 
   // Check if submission is disabled based on provider
+  /** The parcel as several boxes, box 1 first (the fields above), or undefined while it is one box. */
+  const boxesOf = (): ParcelBox[] | undefined => {
+    if (!extraBoxes.length) return undefined;
+    const n = (v: string) => (parseFloat(v) > 0 ? parseFloat(v) : undefined);
+    const first: ParcelBox = { ...(selectedPackageBoxId ? { packageBoxId: selectedPackageBoxId } : {}), weight: parseFloat(weight) || 0, length: n(length), breadth: n(breadth), height: n(height) };
+    return [first, ...extraBoxes.map((x) => ({ ...(x.boxId ? { packageBoxId: x.boxId } : {}), weight: parseFloat(x.weight) || 0, length: n(x.length), breadth: n(x.breadth), height: n(x.height) }))];
+  };
+  /** Whether `id` books several boxes as one parcel: the server's word for it (GS-BOXES-1). A provider not listed (manual) takes one. */
+  const boxesGo = (id?: string | null) => takesSeveralBoxes((shippingProviders ?? []).find((p) => p.id === id) ?? null);
+  /** The provider's name as the server lists it. */
+  const providerName = (id?: string | null) => (shippingProviders ?? []).find((p) => p.id === id)?.name || (id === 'manual' ? 'A parcel entered by hand' : String(id ?? 'This provider'));
+  /** A change to the boxes changes every price: the rates read so far no longer hold. */
+  const dropRates = () => { setCourierRates([]); setGsRates([]); setDelhiveryRates([]); setSelectedCourierId(null); setSelectedDelhiveryType(null); };
+  const setExtra = (i: number, patch: Partial<{ boxId: string; weight: string; length: string; breadth: string; height: string }>) => {
+    setExtraBoxes((list) => list.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+    dropRates();
+  };
+
   const getValidationError = (): string | null => {
     if (!selectedWarehouseId) return 'Please select a warehouse';
     if (selectedItemIndices.length === 0) return 'Please select at least one item for shipment';
@@ -804,6 +836,12 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
     if (!breadth || parseFloat(breadth) <= 0) return 'Please enter package breadth (cm)';
     if (!height || parseFloat(height) <= 0) return 'Please enter package height (cm)';
     if (ewaybill.trim() && !/^\d{12}$/.test(ewaybill.replace(/\s/g, ''))) return 'An e-way bill number has 12 digits';
+    for (const [i, x] of extraBoxes.entries()) {
+      if (!(parseFloat(x.weight) > 0)) return `Enter the packed weight of box ${i + 2} (kg)`;
+      if (!x.boxId && ![x.length, x.breadth, x.height].every((v) => parseFloat(v) > 0)) return `Pick box ${i + 2} from your boxes, or enter its three sides (cm)`;
+    }
+    // GS-BOXES-1: several boxes go only to a provider whose API books them, in the server's own words.
+    if (extraBoxes.length && !boxesGo(selectedShippingProvider)) return oneBoxRefusal(providerName(selectedShippingProvider));
     if (selectedShippingProvider === 'manual') {
       if (!manualTrackingId.trim() || !manualCarrierName.trim()) {
         return 'Enter the tracking ID (AWB) and the carrier name';
@@ -991,6 +1029,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
             selectedCourierId: selectedShippingProvider === 'shiprocket' || selectedShippingProvider === 'growcord_ship' ? selectedCourierId : undefined,
             existingAwb: selectedShippingProvider === 'growcord_ship' && existingAwb.trim() ? existingAwb.trim() : undefined,
             ewaybillNumber: ewaybill.replace(/\s/g, '') || undefined,
+            boxes: boxesGo(selectedShippingProvider) ? boxesOf() : undefined,
             selectedDelhiveryType: selectedShippingProvider === 'delhivery' ? selectedDelhiveryType || null : undefined,
             weight: parseFloat(weight),
             length: parseFloat(length),
@@ -1374,6 +1413,78 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                       className="w-full px-4 py-3 text-sm border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white hover:border-gray-400 transition-colors"
                     />
                   </div>
+                </div>
+                {/* GS-FEAT-1 F1: more boxes in the same parcel (the box above is box 1). */}
+                <div className="mt-5 space-y-3">
+                  {extraBoxes.length > 0 && (
+                    <p className="text-xs text-gray-600">
+                      This parcel goes as {extraBoxes.length + 1} boxes through {providerName(selectedShippingProvider)}: the box
+                      above is box 1 and its weight is box 1's packed weight. Each box is priced on its own and gets its own label;
+                      a courier that takes one box per waybill says so. {BOXES_COD_NOTE}
+                    </p>
+                  )}
+                  {extraBoxes.length > 0 && !boxesGo(selectedShippingProvider) && (
+                    <p role="alert" className="text-xs font-medium text-red-700">{oneBoxRefusal(providerName(selectedShippingProvider))}</p>
+                  )}
+                  {extraBoxes.map((x, i) => (
+                    <div key={i} className="rounded-lg border border-gray-200 p-3">
+                      <div className="mb-2 flex items-center justify-between">
+                        <span className="text-sm font-semibold text-gray-800">Box {i + 2}</span>
+                        <button type="button" className="text-xs text-red-700 hover:underline"
+                          onClick={() => { setExtraBoxes((list) => list.filter((_, j) => j !== i)); dropRates(); }}>
+                          Remove
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                        <select
+                          value={x.boxId}
+                          aria-label={`Box ${i + 2} from your boxes`}
+                          onChange={(e) => {
+                            const box = packageBoxes.find((b) => String(b._id ?? b.id) === e.target.value);
+                            const d = box ? boxDims(box) : null;
+                            setExtra(i, { boxId: e.target.value, ...(d ? { length: String(d.length || ''), breadth: String(d.breadth || ''), height: String(d.height || '') } : {}) });
+                          }}
+                          className="col-span-2 sm:col-span-1 px-2 py-2 border border-gray-300 rounded-lg text-sm bg-white"
+                        >
+                          <option value="">Custom size</option>
+                          {packageBoxes.map((box) => <option key={box._id ?? box.id} value={box._id ?? box.id}>{boxLabel(box)}</option>)}
+                        </select>
+                        {(['weight', 'length', 'breadth', 'height'] as const).map((k) => (
+                          <input
+                            key={k}
+                            type="number"
+                            step={k === 'weight' ? '0.01' : '1'}
+                            min="0"
+                            value={x[k]}
+                            onChange={(e) => setExtra(i, { [k]: e.target.value })}
+                            placeholder={k === 'weight' ? 'Weight kg' : `${k.charAt(0).toUpperCase()}${k.slice(1)} cm`}
+                            aria-label={`Box ${i + 2} ${k}`}
+                            className="px-2 py-2 border border-gray-300 rounded-lg text-sm"
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {boxesGo(selectedShippingProvider) && extraBoxes.length < 29 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const box = packageBoxes.find((b) => String(b._id ?? b.id) === selectedPackageBoxId);
+                        const d = box ? boxDims(box) : null;
+                        setExtraBoxes((list) => [...list, {
+                          boxId: selectedPackageBoxId,
+                          weight: d?.deadWeightKg ? String(d.deadWeightKg) : '',
+                          length: d ? String(d.length || '') : length,
+                          breadth: d ? String(d.breadth || '') : breadth,
+                          height: d ? String(d.height || '') : height,
+                        }]);
+                        dropRates();
+                      }}
+                      className="text-sm font-medium text-blue-700 hover:underline"
+                    >
+                      Add another box to this parcel
+                    </button>
+                  )}
                 </div>
                 <div className="mt-5 pt-5 border-t-2 border-gray-200">
                   <button
