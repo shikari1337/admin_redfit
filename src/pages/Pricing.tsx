@@ -53,7 +53,7 @@ const Pricing: React.FC = () => {
   const status = useLoad(() => discoveryStatus(), []);
   const s = status.data;
   const last = s?.last_run ?? null;
-  const copy = s?.google_copy ?? null;
+  const copy = s?.google_copy?.watching ? s.google_copy : null;
   const runId = search.get('run');
   const variationId = search.get('variation');
 
@@ -115,7 +115,7 @@ const Pricing: React.FC = () => {
                       ? `Google last read your prices ${formatDateTime(copy.google_read_at, '')}${copy.google_state ? `, ${wordsOf(copy.google_state, GOOGLE_READ_WORDS)}` : ''}.`
                       : 'Google reads your product list once a day.'}{' '}
                     {!copy.google_has_newest && copy.newest_change_at && (
-                      `Your change of ${formatDateTime(copy.newest_change_at, '')} reaches Google after its next read: it is asked to read again about 10 to 25 minutes after a change, then takes up to a few hours.`
+                      `Your change of ${formatDateTime(copy.newest_change_at, '')} reaches Google at its next read. Google is asked to read again once nothing has changed for 10 minutes (at most once an hour and ${num(copy.max_asks_per_day)} times a day), then takes up to a few hours.`
                     )}
                     {copy.asked_at && ` Last asked ${formatDateTime(copy.asked_at, '')} (${num(copy.asks_today)} of ${num(copy.max_asks_per_day)} today).`}
                     {copy.last_error && <span className="mt-1 block text-amber-700">{copy.last_error}</span>}

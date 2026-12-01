@@ -117,7 +117,7 @@ const FIELDS: Record<PolicyKey, FieldDef> = {
   },
   google_auto_discounts: {
     key: 'google_auto_discounts', kind: 'flag', label: 'Allow Google automated discounts',
-    help: 'Google may show a shopper from your Shopping ads a lower price, never below the cost plus the least margin or the Never sell below price. Google uses a change once it reads your product list again: it is asked to about 10 to 25 minutes after a save, then takes up to a few hours. Needs the Automated discounts add-on in Merchant Center.',
+    help: 'Google may show a shopper from your Shopping ads a lower price, never below the cost plus the least margin or the Never sell below price. Google uses a change once it reads your product list again. It is asked to do so 10 minutes after your last change (at most once an hour), then takes up to a few hours. Needs the Automated discounts add-on in Merchant Center.',
   },
   google_max_discount_pct: {
     key: 'google_max_discount_pct', kind: 'pct', label: 'Largest Google discount', unit: 'percent off the price',

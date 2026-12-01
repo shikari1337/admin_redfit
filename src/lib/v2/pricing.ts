@@ -277,9 +277,12 @@ export interface DiscoveryStatus {
 /**
  * Google's copy of the store's prices (GOOGLE-FOLLOW-1). Google reads the Google Shopping feed on
  * its own daily schedule; the server's job `google_feed_reread` asks it to read again after a
- * pricing change (10 quiet minutes, at most hourly, at most `max_asks_per_day` a day).
+ * pricing change (10 quiet minutes, at most hourly, at most `max_asks_per_day` a day, failed asks
+ * included).
  */
 export interface GoogleCopy {
+  /** The job has called Google for this store at least once; until then nothing below is known. */
+  watching: boolean;
   /** The newest pricing change: a setting saved or cleared, a price changed. */
   newest_change_at: string | null;
   /** Google is known to hold the newest change. */
