@@ -470,7 +470,7 @@ const MoneyModal: React.FC<{
             <Field label={action.kind === 'deposit' ? 'Category (where it came from)' : 'Category (what it was for)'}>
               <SelectInput value={contraAccountCode} onChange={(e) => setContraAccountCode(e.target.value)} className="w-full">
                 <option value="">Choose a category…</option>
-                {contraOptions.map((c) => <option key={c.code} value={c.code}>{c.code}, {c.name}</option>)}
+                {contraOptions.map((c) => <option key={c.code} value={c.code}>{c.code} {c.name}</option>)}
               </SelectInput>
             </Field>
           )}

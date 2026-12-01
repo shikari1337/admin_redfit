@@ -96,7 +96,7 @@ const GeneralLedger: React.FC = () => {
           <SelectInput value={accountCode} onChange={(e) => setAccountCode(e.target.value)}>
             {accounts.length === 0 && <option value="">Loading accounts…</option>}
             {accounts.map((a) => (
-              <option key={a.code} value={a.code}>{a.code}, {a.name}</option>
+              <option key={a.code} value={a.code}>{a.code} {a.name}</option>
             ))}
           </SelectInput>
         </Field>
@@ -136,7 +136,7 @@ const GeneralLedger: React.FC = () => {
               sub={data.account?.debitNormal ? 'Debit-normal account' : 'Credit-normal account'} />
           </StatGrid>
 
-          <SectionCard title={`${data.account.code}, ${data.account.name}`}>
+          <SectionCard title={`${data.account.code} ${data.account.name}`}>
             <TableShell>
               <table className="w-full text-sm">
                 <THead>

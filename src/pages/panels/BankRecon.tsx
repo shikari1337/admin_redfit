@@ -587,7 +587,7 @@ const BookModal: React.FC<{
           <Field label={isIn ? 'Category (where it came from)' : 'Category (what it was for)'}>
             <SelectInput value={contra} onChange={(e) => setContra(e.target.value)} className="w-full">
               <option value="">Choose a category…</option>
-              {coa.map((c) => <option key={c.code} value={c.code}>{c.code}, {c.name}</option>)}
+              {coa.map((c) => <option key={c.code} value={c.code}>{c.code} {c.name}</option>)}
             </SelectInput>
           </Field>
         </div>

@@ -142,7 +142,7 @@ const OpeningBalances: React.FC = () => {
             <div key={i} className="flex flex-wrap items-center gap-2">
               <SelectInput className="min-w-[260px]" value={r.code} onChange={(e) => setAcc(i, { code: e.target.value })}>
                 <option value="">Choose an account</option>
-                {accounts.map((a) => <option key={a.code} value={a.code}>{a.code}, {a.name} ({a.account_type})</option>)}
+                {accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name} ({a.account_type})</option>)}
               </SelectInput>
               <TextInput type="number" min="0" step="0.01" placeholder="Debit ₹" className="w-32 text-right tabular-nums"
                 value={r.debit} onChange={(e) => setAcc(i, { debit: e.target.value, credit: '' })} />
