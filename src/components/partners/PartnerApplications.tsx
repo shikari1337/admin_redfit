@@ -204,7 +204,7 @@ const PartnerApplications: React.FC<{ terms: PartnerTermsView | null }> = ({ ter
                 {(approveOff || decideOff) && open.status === 'applied' && <p className="text-xs text-gray-500">{approveOff ?? decideOff}</p>}
 
                 <section>
-                  <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Application</h3>
+                  <h3 className="mb-1 text-xs font-semibold text-gray-500">Application</h3>
                   <dl className="divide-y divide-gray-100">
                     <Line label="Kind">{open.kind}</Line>
                     <Line label="Name they share under">{open.display_name}</Line>
@@ -237,7 +237,7 @@ const PartnerApplications: React.FC<{ terms: PartnerTermsView | null }> = ({ ter
                 </section>
 
                 <section>
-                  <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Decisions</h3>
+                  <h3 className="mb-1 text-xs font-semibold text-gray-500">Decisions</h3>
                   <dl className="divide-y divide-gray-100">
                     <Line label="Code" mono>{open.code ?? 'minted on approval'}</Line>
                     <Line label="Own rate">{open.own_rate_milli != null ? rateText(open.own_rate_milli) : 'the terms\' rate'}</Line>
@@ -249,7 +249,7 @@ const PartnerApplications: React.FC<{ terms: PartnerTermsView | null }> = ({ ter
                 </section>
 
                 <section>
-                  <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Commissions by state</h3>
+                  <h3 className="mb-1 text-xs font-semibold text-gray-500">Commissions by state</h3>
                   {Array.isArray(open.totals) && open.totals.length > 0 ? (
                     <dl className="divide-y divide-gray-100">
                       {(open.totals as Array<{ state?: string; count?: number; amount_minor?: number }>).map((r) => (
@@ -260,7 +260,7 @@ const PartnerApplications: React.FC<{ terms: PartnerTermsView | null }> = ({ ter
                 </section>
 
                 <section>
-                  <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Payout account</h3>
+                  <h3 className="mb-1 text-xs font-semibold text-gray-500">Payout account</h3>
                   {open.bank ? (
                     <dl className="divide-y divide-gray-100">
                       <Line label="Holder">{String(open.bank.holder_name ?? '')}</Line>

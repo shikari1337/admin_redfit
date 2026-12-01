@@ -799,7 +799,7 @@ const PaymentDiscountSettings: React.FC = () => {
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Settings
         </Button>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Payment Methods &amp; Discounts</h1>
+        <h1 className="text-3xl font-bold text-foreground">Payment methods &amp; discounts</h1>
         <p className="text-sm text-muted-foreground mt-2">
           Prepaid discount, quantity discounts, and <strong>Payment Method Rules</strong>: switch off cash on delivery, every
           online payment, or one method such as UPI, card or bank transfer, by order value, PIN code or customer type (for
@@ -1053,8 +1053,8 @@ const PaymentDiscountSettings: React.FC = () => {
             <div className="min-w-0">
               <CardTitle>Payment Method Rules</CardTitle>
               <CardDescription>
-                Switch off a payment method under conditions: <em>cash on delivery, from order value 2000</em> hides COD for every
-                order of ₹2,000 or more; <em>UPI, only at PIN code 110001</em> hides UPI there while cards stay open. Order value is
+                Switch off a payment method under conditions: &quot;cash on delivery, from order value 2000&quot; hides COD for every
+                order of ₹2,000 or more; &quot;UPI, only at PIN code 110001&quot; hides UPI there while cards stay open. Order value is
                 the items subtotal before discounts. A switched-off method is hidden at checkout and refused at placement and at
                 payment; the first matching rule for a method decides.
               </CardDescription>

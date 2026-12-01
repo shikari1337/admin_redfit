@@ -203,7 +203,7 @@ const MarketingDashboard: React.FC = () => {
               <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
                 <span className={cn('h-2 w-2 shrink-0 rounded-full', a.tone === 'bad' ? 'bg-red-500' : a.tone === 'warn' ? 'bg-amber-500' : 'bg-blue-500')} aria-hidden />
                 <span className="min-w-0 flex-1 text-gray-800">{a.text}{a.since ? <span className="text-xs text-gray-500"> ({ago(a.since)})</span> : null}</span>
-                <Link to={a.to} className="inline-flex shrink-0 items-center gap-0.5 text-sm font-medium text-primary hover:underline">{a.label}<ChevronRight className="h-3.5 w-3.5" /></Link>
+                <Link to={a.to} className="inline-flex shrink-0 items-center gap-0.5 text-sm font-medium text-primary hover:underline">{a.label}</Link>
               </li>
             ))}
           </ul>

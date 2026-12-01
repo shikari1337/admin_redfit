@@ -155,18 +155,18 @@ const CustomerPicker: React.FC<Props> = ({
               </Badge>
               {customer.isB2b && (
                 <Badge variant="outline" className="border-info bg-info-bg text-info-ink">
-                  Wholesale{customer.b2bTier ? ` · ${customer.b2bTier}` : ''}
+                  Wholesale{customer.b2bTier ? `, ${customer.b2bTier}` : ''}
                 </Badge>
               )}
             </div>
             <p className="mt-0.5 text-xs text-ink-soft">
-              {[customer.phone, customer.email].filter(Boolean).join(' · ') || 'No contact recorded'}
+              {[customer.phone, customer.email].filter(Boolean).join(', ') || 'No contact recorded'}
             </p>
             <p className="mt-0.5 text-xs text-ink-soft tabular-nums">
               {customer.orderCount} past order{customer.orderCount === 1 ? '' : 's'}
-              {customer.totalSpent > 0 ? ` · ${money(customer.totalSpent)} lifetime` : ''}
-              {customer.gstin ? ` · GSTIN ${customer.gstin}` : ''}
-              {customer.companyName ? ` · ${customer.companyName}` : ''}
+              {customer.totalSpent > 0 ? `, ${money(customer.totalSpent)} lifetime` : ''}
+              {customer.gstin ? `, GSTIN ${customer.gstin}` : ''}
+              {customer.companyName ? `, ${customer.companyName}` : ''}
             </p>
           </div>
           <Button size="sm" variant="ghost" onClick={onClear} className="shrink-0">
@@ -180,7 +180,7 @@ const CustomerPicker: React.FC<Props> = ({
               <Button key={a.id} size="sm" variant="outline" className="h-7 text-xs"
                 onClick={() => onUseAddress(a)}>
                 {a.label || a.district || a.city || a.pincode || 'Address'}
-                {(a.is_default ?? a.isDefault) ? ' ★' : ''}
+                {(a.is_default ?? a.isDefault) ? ' (default)' : ''}
               </Button>
             ))}
           </div>
@@ -197,7 +197,7 @@ const CustomerPicker: React.FC<Props> = ({
         <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-mute" />
         <Input
           className="pl-9"
-          placeholder="Find a customer — phone, email, name or GSTIN"
+          placeholder="Find a customer by phone, email, name or GSTIN"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           aria-label="Find a customer"
@@ -215,7 +215,7 @@ const CustomerPicker: React.FC<Props> = ({
                   <User className="h-3.5 w-3.5 shrink-0 text-ink-mute" />
                   <span className="font-medium text-ink">{r.name || 'Unnamed'}</span>
                   <span className="truncate text-xs text-ink-soft">
-                    {[r.phone, r.email].filter(Boolean).join(' · ')}
+                    {[r.phone, r.email].filter(Boolean).join(', ')}
                   </span>
                   {r.isB2b && <Badge variant="outline" className="ml-auto shrink-0 border-info bg-info-bg text-info-ink">Wholesale</Badge>}
                 </button>
@@ -224,8 +224,8 @@ const CustomerPicker: React.FC<Props> = ({
             {nothingFound && (
               <div className="px-3 py-2.5 text-sm text-ink-soft">
                 {mode === 'quote'
-                  ? `Nobody here matches “${q.trim()}”. Fill the details in below and save the quotation.`
-                  : `Nobody here matches “${q.trim()}”. Fill the details in below — this is a new customer.`}
+                  ? `Nobody here matches "${q.trim()}". Fill the details in below and save the quotation.`
+                  : `Nobody here matches "${q.trim()}". Fill the details in below. This is a new customer.`}
               </div>
             )}
           </div>
@@ -236,7 +236,7 @@ const CustomerPicker: React.FC<Props> = ({
       {mode === 'order' && <div className="rounded-md border border-line bg-surface-2 p-3">
         <div className="flex items-center gap-1.5">
           <Store className="h-3.5 w-3.5 text-ink-soft" />
-          <span className="text-sm font-medium text-ink">New customer — do they get an account?</span>
+          <span className="text-sm font-medium text-ink">New customer: do they get an account?</span>
           <InfoTip text="An account is what lets this person sign in later, see this order in their history, and be priced at a wholesale tier. Without one the order still ships; it just is not attached to anybody." />
         </div>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -251,7 +251,7 @@ const CustomerPicker: React.FC<Props> = ({
             {
               code: 'guest' as AccountChoice,
               title: 'No account (one-off)',
-              body: 'The order keeps the name and address typed here and is attached to nobody. It will not appear in Customers or in anyone’s order history.',
+              body: "The order keeps the name and address typed here and is attached to nobody. It will not appear in Customers or in anyone's order history.",
             },
           ]).map((opt) => {
             const on = accountChoice === opt.code;

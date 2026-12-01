@@ -122,10 +122,10 @@ const ChannelAllocation: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="Channel Allocation"
+        title="Channel allocation"
         icon={Boxes}
-        description="Promise at most part of your stock to each sales channel — so a rush on one can't oversell the others. This is a publish cap only; your stock is never physically split."
-        actions={<Btn asChild variant="outline"><Link to="/channels">← Channels</Link></Btn>}
+        description="Promise at most part of your stock to each sales channel, so a rush on one can't oversell the others. This is a publish cap only; your stock is never physically split."
+        actions={<Btn asChild variant="outline"><Link to="/channels">Channels</Link></Btn>}
       />
 
       {/* Master switch + plain warning */}
@@ -134,12 +134,12 @@ const ChannelAllocation: React.FC = () => {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-gray-900">Per-channel caps</span>
-              <Chip tone={enabled ? 'green' : 'neutral'}>{enabled ? 'ON' : 'OFF'}</Chip>
+              <Chip tone={enabled ? 'green' : 'neutral'}>{enabled ? 'On' : 'Off'}</Chip>
             </div>
             <p className="mt-1 max-w-2xl text-sm text-gray-500">
               {enabled
                 ? 'Caps are live. Each channel publishes at most its allocated amount; if your caps add up to more than you have, they are squeezed proportionally so you can never oversell across channels.'
-                : 'Until you turn this on, every channel sees your whole stock — the same number is published to all of them, so two channels can each sell the same units.'}
+                : 'Until you turn this on, every channel sees your whole stock: the same number is published to all of them, so two channels can each sell the same units.'}
             </p>
           </div>
           <Btn variant={enabled ? 'dangerOutline' : 'success'} onClick={toggleFlag} disabled={flagBusy}>
@@ -149,7 +149,7 @@ const ChannelAllocation: React.FC = () => {
         {!enabled && (
           <div className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>You can set caps below while this is off — they take effect only once you turn caps on.</span>
+            <span>You can set caps below while this is off; they take effect only once you turn caps on.</span>
           </div>
         )}
       </SectionCard>
@@ -180,11 +180,11 @@ const ChannelAllocation: React.FC = () => {
             title="Per channel"
             description={enabled
               ? 'Set each channel a cap in units or a % of the pool. The "Publishes now" column shows exactly what the sync engine will advertise.'
-              : 'Caps are off — every channel currently publishes the whole pool. Set caps now and turn them on above.'}
+              : 'Caps are off: every channel currently publishes the whole pool. Set caps now and turn them on above.'}
           >
             {data.channels.length === 0 ? (
               <p className="p-2 text-sm text-gray-500">
-                This SKU is not mapped to any active channel yet. Add it in <Link to="/channels/mapping" className="text-primary underline">SKU Mapping</Link> first.
+                This SKU is not mapped to any active channel yet. Add it in <Link to="/channels/mapping" className="text-primary underline">SKU mapping</Link> first.
               </p>
             ) : (
               /* One <table> inside the shell, the Th straight in THead (it draws its own row), as every other page. */
@@ -258,7 +258,7 @@ const ChannelAllocation: React.FC = () => {
                   {data.unallocated > 0 && <>, and <b className="tabular-nums">{data.unallocated}</b> stay unallocated</>}.
                   {data.published_sum <= v.pool
                     ? ' Total promised never exceeds your pool.'
-                    : ' (Caps oversubscribe the pool — the sync engine squeezes them proportionally.)'}</>
+                    : ' (Caps oversubscribe the pool; the sync engine squeezes them proportionally.)'}</>
                 ) : (
                   <>With caps off, every channel publishes the full pool of <b className="tabular-nums">{v.pool}</b>.</>
                 )}

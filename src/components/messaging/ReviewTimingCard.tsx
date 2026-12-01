@@ -355,7 +355,7 @@ const IncentiveRules: React.FC<{ canWrite: boolean }> = ({ canWrite }) => {
   };
   return (
     <div className="space-y-1.5">
-      <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Reward rules</p>
+      <p className="text-xs font-semibold text-ink-soft">Reward rules</p>
       {failure ? (failure.gap ? <p className="text-xs text-ink-mute">Not available on this server yet.</p> : <ErrorNotice message={failure.message} onRetry={load} />)
         : !rows ? <BlockSkeleton lines={2} /> : rows.length === 0 ? (
           <p className="text-xs text-ink-soft">No reward rule yet, so no reward is issued even when rewards are on.</p>
@@ -397,7 +397,7 @@ const RequestRules: React.FC<{ canWrite: boolean }> = ({ canWrite }) => {
   };
   return (
     <div className="space-y-1.5">
-      <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Per-product timing</p>
+      <p className="text-xs font-semibold text-ink-soft">Per-product timing</p>
       {failure ? (failure.gap ? <p className="text-xs text-ink-mute">Not available on this server yet.</p> : <ErrorNotice message={failure.message} onRetry={load} />)
         : !rows ? <BlockSkeleton lines={2} /> : rows.length === 0 ? (
           <p className="text-xs text-ink-soft">Every product follows the timing above.</p>

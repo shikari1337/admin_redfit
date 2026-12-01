@@ -57,7 +57,7 @@ const GrowthAnalytics: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="text-xs text-gray-400"><Link to="/panel/marketing" className="hover:underline">Marketing</Link> / Growth & Funnel</div>
-          <h1 className="text-xl font-semibold tracking-tight text-gray-900">Growth & Funnel Analytics</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Growth & funnel analytics</h1>
           <p className="text-sm text-gray-500">
             Acquisition, conversion, retention and promo economics.
             Spend figures (sales per rupee, cost per customer, return on ads, pacing) are in{' '}
@@ -147,7 +147,7 @@ const GrowthAnalytics: React.FC = () => {
                 <div className="text-xs text-gray-500">Last-touch source, medium and campaign. For return on spend, add spend in Performance.</div>
               </div>
               <table className="w-full text-sm">
-                <thead className="text-left text-xs uppercase text-gray-500">
+                <thead className="text-left text-xs text-gray-500">
                   <tr>
                     <th className="px-4 py-2">Source / Medium / Campaign</th>
                     <th className="py-2 text-right">Orders</th>
@@ -233,7 +233,7 @@ const GrowthAnalytics: React.FC = () => {
                 <div className="text-xs text-gray-500">Revenue vs discount cost per code</div>
               </div>
               <table className="w-full text-sm">
-                <thead className="text-left text-xs uppercase text-gray-500">
+                <thead className="text-left text-xs text-gray-500">
                   <tr><th className="px-4 py-2">Code</th><th className="py-2 text-right">Orders</th>
                     <th className="py-2 text-right">Revenue</th><th className="px-4 py-2 text-right">Discount</th></tr>
                 </thead>
@@ -263,7 +263,7 @@ const GrowthAnalytics: React.FC = () => {
             <div className="rounded-lg border bg-white shadow-sm">
               <div className="border-b px-4 py-3 font-semibold text-gray-900">Revenue by state</div>
               <table className="w-full text-sm">
-                <thead className="text-left text-xs uppercase text-gray-500">
+                <thead className="text-left text-xs text-gray-500">
                   <tr><th className="px-4 py-2">State</th><th className="py-2 text-right">Orders</th><th className="px-4 py-2 text-right">Revenue</th></tr>
                 </thead>
                 <tbody className="divide-y">
@@ -288,7 +288,7 @@ const GrowthAnalytics: React.FC = () => {
                 </div>
               </div>
               <table className="w-full text-sm">
-                <thead className="text-left text-xs uppercase text-gray-500">
+                <thead className="text-left text-xs text-gray-500">
                   <tr><th className="px-4 py-2">Device</th><th className="py-2 text-right">Sessions</th>
                     <th className="py-2 text-right">Orders</th><th className="px-4 py-2 text-right">Revenue</th></tr>
                 </thead>

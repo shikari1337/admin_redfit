@@ -61,7 +61,7 @@ export default function B2BTiers() {
         tiers: Object.fromEntries(tiers.map((t) => [t.name.trim().toLowerCase(), { discount_pct: Number(t.discount_pct) || 0 }])),
       };
       await b2bAPI.updateSettings(payload);
-      setSuccess('B2B plans saved — pricing updates immediately.');
+      setSuccess('B2B plans saved. Pricing updates immediately.');
       setTimeout(() => setSuccess(null), 3000);
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Failed to save');
@@ -99,7 +99,7 @@ export default function B2BTiers() {
             <Switch checked={enabled} onCheckedChange={setEnabled} />
           </div>
           <div className="space-y-2">
-            <Label>Store-wide default discount (%) — P5</Label>
+            <Label>Store-wide default discount (%), P5</Label>
             <Input type="number" min="0" max="100" value={defaultPct} onChange={(e) => setDefaultPct(e.target.value)} />
             <p className="text-xs text-muted-foreground">Fallback for a B2B customer with no tier and no product slab. 0 = retail price.</p>
           </div>
@@ -116,13 +116,13 @@ export default function B2BTiers() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Tiers — P4</CardTitle>
+          <CardTitle>Tiers (P4)</CardTitle>
           <CardDescription>
             e.g. <b>doctor</b> 10%, <b>retailer</b> 15%, <b>distributor</b> 22%. Assign a tier when approving an application.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {tiers.length === 0 && <p className="text-sm text-muted-foreground">No tiers yet — add one below.</p>}
+          {tiers.length === 0 && <p className="text-sm text-muted-foreground">No tiers yet. Add one below.</p>}
           {tiers.map((t, idx) => (
             <div key={idx} className="flex items-end gap-3">
               <div className="flex-1 space-y-1.5">
@@ -149,16 +149,16 @@ export default function B2BTiers() {
       <Card>
         <CardHeader>
           <CardTitle>How a B2B price is chosen</CardTitle>
-          <CardDescription>First match wins — most specific rule stops the search.</CardDescription>
+          <CardDescription>First match wins: the most specific rule stops the search.</CardDescription>
         </CardHeader>
         <CardContent>
           <ol className="text-sm space-y-1.5 list-decimal list-inside text-muted-foreground">
-            <li><b className="text-foreground">P1 Contract</b> — negotiated price for this customer × product</li>
-            <li><b className="text-foreground">P2 Tier slab</b> — bulk slab matching their tier + quantity</li>
-            <li><b className="text-foreground">P3 Generic slab</b> — bulk slab for any tier + quantity</li>
-            <li><b className="text-foreground">P4 Tier discount</b> — the tier % set above</li>
-            <li><b className="text-foreground">P5 Store default</b> — the default % set above</li>
-            <li><b className="text-foreground">P6 Retail</b> — normal price (never above MRP)</li>
+            <li><b className="text-foreground">P1 Contract</b>: negotiated price for this customer × product</li>
+            <li><b className="text-foreground">P2 Tier slab</b>: bulk slab matching their tier + quantity</li>
+            <li><b className="text-foreground">P3 Generic slab</b>: bulk slab for any tier + quantity</li>
+            <li><b className="text-foreground">P4 Tier discount</b>: the tier % set above</li>
+            <li><b className="text-foreground">P5 Store default</b>: the default % set above</li>
+            <li><b className="text-foreground">P6 Retail</b>: normal price (never above MRP)</li>
           </ol>
         </CardContent>
       </Card>

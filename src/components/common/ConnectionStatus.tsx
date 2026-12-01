@@ -60,7 +60,7 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
         {/* 1. Credentials */}
         <div className="flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-muted-foreground shrink-0" />
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Credentials</span>
+          <span className="text-xs font-semibold text-muted-foreground">Credentials</span>
           {configured ? (
             <Badge className="bg-green-100 text-green-800 hover:bg-green-100 gap-1">
               <CheckCircle2 className="h-3 w-3" /> Saved
@@ -80,7 +80,7 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
         {/* 2. Connection */}
         <div className="flex items-center gap-2">
           <Plug className="h-4 w-4 text-muted-foreground shrink-0" />
-          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Connection</span>
+          <span className="text-xs font-semibold text-muted-foreground">Connection</span>
           {connection === 'ok' && (
             <Badge className="bg-green-100 text-green-800 hover:bg-green-100 gap-1">
               <CheckCircle2 className="h-3 w-3" /> Connected
@@ -130,7 +130,7 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {detailEntries.map(([k, v]) => (
             <span key={k}>
-              <span className="uppercase tracking-wide">{k.replace(/_/g, ' ')}:</span>{' '}
+              <span className="uppercase">{k.replace(/_/g, ' ')}:</span>{' '}
               <span className="font-mono text-foreground">{v}</span>
             </span>
           ))}

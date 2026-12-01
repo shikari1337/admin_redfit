@@ -142,7 +142,6 @@ const RealtimeAnalytics: React.FC = () => {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-900">
             <span className="relative flex size-3" aria-hidden>
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-400 opacity-75" />
               <span className="relative inline-flex size-3 rounded-full bg-red-500" />
             </span>
             Realtime
@@ -182,7 +181,7 @@ const RealtimeAnalytics: React.FC = () => {
 
       {insights.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">What to act on</h2>
+          <h2 className="mb-3 text-sm font-semibold text-gray-500">What to act on</h2>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {insights.map((i) => <InsightCard key={i.title} insight={i} />)}
           </div>
@@ -225,7 +224,7 @@ const RealtimeAnalytics: React.FC = () => {
             {visitors && visitors.length > 0 && (
               <div className="max-h-96 overflow-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="sticky top-0 bg-gray-50 text-xs uppercase text-gray-500">
+                  <thead className="sticky top-0 bg-gray-50 text-xs text-gray-500">
                     <tr>
                       <th className="px-4 py-2">Place and device</th>
                       <th className="px-4 py-2">Last seen</th>

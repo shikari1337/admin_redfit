@@ -113,7 +113,7 @@ const UomSettings: React.FC = () => {
       <PageHeader
         title="Units of Measure"
         icon={Boxes}
-        description="You buy in boxes and cases but stock and sell in single pieces. Tell us how many pieces are in each pack — we do the maths so a purchase of '5 boxes' is stocked as the right number of pieces."
+        description="You buy in boxes and cases but stock and sell in single pieces. Tell us how many pieces are in each pack and we do the maths so a purchase of '5 boxes' is stocked as the right number of pieces."
       />
 
       {msg && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</div>}
@@ -130,7 +130,7 @@ const UomSettings: React.FC = () => {
               return (
                 <button key={vid} onClick={() => loadVariation(vid)} className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-gray-50">
                   <span className="min-w-0 truncate">{r.name}</span>
-                  <span className="shrink-0 font-mono text-xs text-gray-500">{[r.sku, r.brand_name].filter(Boolean).join(' · ')} · stock {r.stock ?? '—'}</span>
+                  <span className="shrink-0 font-mono text-xs text-gray-500">{[r.sku, r.brand_name].filter(Boolean).join(', ')}, stock {r.stock ?? '—'}</span>
                 </button>
               );
             })}
@@ -205,13 +205,13 @@ const UomSettings: React.FC = () => {
             <div className="flex flex-wrap items-end gap-3">
               <Field label="Buy in (purchase unit)">
                 <SelectInput value={purchaseUom} onChange={(e) => setPurchaseUom(e.target.value)}>
-                  <option value="">— none —</option>
+                  <option value="">None</option>
                   {uoms.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.code})</option>)}
                 </SelectInput>
               </Field>
               <Field label="Sell in (sales unit)">
                 <SelectInput value={salesUom} onChange={(e) => setSalesUom(e.target.value)}>
-                  <option value="">— none —</option>
+                  <option value="">None</option>
                   {uoms.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.code})</option>)}
                 </SelectInput>
               </Field>

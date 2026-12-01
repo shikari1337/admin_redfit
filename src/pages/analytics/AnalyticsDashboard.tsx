@@ -157,7 +157,7 @@ const AnalyticsDashboard: React.FC = () => {
         <>
           {insights.length > 0 && (
             <section>
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">What to act on</h2>
+              <h2 className="mb-3 text-sm font-semibold text-gray-500">What to act on</h2>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {insights.map((i) => <InsightCard key={i.title} insight={i} />)}
               </div>
@@ -183,7 +183,7 @@ const AnalyticsDashboard: React.FC = () => {
               sub="Only an existing order or account" />
             <KpiTile label="New buyers" value={count(s.new_customers)} delta={delta(s.new_customers, p?.new_customers)} sub="First order in the period" />
           </div>
-          <p className="text-sm text-gray-500">
+          <p className="max-w-prose text-sm text-gray-500">
             A new visitor is a visit that looked at the shop, not one that only opened an existing order, tracking, the account, login, or a pay link for an order already placed. A guest counts as new, because that visit is not tied to an earlier order. A signed-in customer counts as new only when they had not ordered before this period. The conversion above still divides orders by every visit, so people checking an old order pull that rate down. New-user conversion is first orders divided by the new visits. A first order with no recorded visit still counts in that rate.
           </p>
 

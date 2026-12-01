@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft, Ban, Check, Download, FileCheck2, FilePlus2, FileText, Loader2, Mail, Receipt, Send,
+  Ban, Check, Download, FileCheck2, FilePlus2, FileText, Loader2, Mail, Receipt, Send,
 } from 'lucide-react';
 import SendDocumentDialog from '@/components/documents/SendDocumentDialog';
 import { documentsAPI, exportsAPI } from '@/services/api';
@@ -52,8 +52,8 @@ const TABS: Array<{ key: TabKey; label: React.ReactNode }> = [
 ];
 
 const TAB_BLURB: Record<TabKey, string> = {
-  proforma: 'A priced offer you send before the sale. It claims no GST, posts nothing and moves no stock — turn it into the real invoice in one click when the buyer accepts.',
-  invoice: 'Tax invoices raised outside the shopping cart — services, plans, usage, anything a catalogue order cannot describe. Once issued, an invoice cannot be edited; correct it with a credit note.',
+  proforma: 'A priced offer you send before the sale. It claims no GST, posts nothing and moves no stock. Turn it into the real invoice in one click when the buyer accepts.',
+  invoice: 'Tax invoices raised outside the shopping cart: services, plans, usage, anything a catalogue order cannot describe. Once issued, an invoice cannot be edited; correct it with a credit note.',
   credit_note: 'What you give back. A credit note is always raised against the invoice it corrects, so it is created from that invoice rather than from a blank form.',
 };
 
@@ -179,7 +179,7 @@ const ProformaInvoices: React.FC = () => {
           icon={FilePlus2}
           title={kind === 'proforma' ? 'New proforma invoice' : 'New tax invoice'}
           description={TAB_BLURB[kind]}
-          actions={<Btn variant="ghost" onClick={() => setView('list')}><ArrowLeft className="h-4 w-4" /> Back to the list</Btn>}
+          actions={<Btn variant="ghost" onClick={() => setView('list')}>Back to the list</Btn>}
         />
         <DocumentComposer
           kind={kind}
@@ -208,7 +208,7 @@ const ProformaInvoices: React.FC = () => {
       <PageHeader
         icon={FileText}
         title="Proformas & invoices"
-        description="Bills that are not orders — a priced offer before the sale, and the tax invoice it becomes."
+        description="Bills that are not orders: a priced offer before the sale, and the tax invoice it becomes."
         actions={canPost && tab !== 'credit_note' && (
           <Btn variant="primary" onClick={() => setView('create')}>
             <FilePlus2 className="h-4 w-4" /> {tab === 'invoice' ? 'New tax invoice' : 'New proforma'}
@@ -222,7 +222,7 @@ const ProformaInvoices: React.FC = () => {
         <InfoTip
           side="right"
           text="A quotation is a catalogue offer that becomes an ORDER and ships stock. A proforma is a priced document that becomes a TAX INVOICE and ships nothing by itself."
-          where="Quotations live under Orders ▸ Quotations."
+          where="Quotations live under Orders > Quotations."
         />
         <span>{TAB_BLURB[tab]}</span>
       </div>
@@ -255,7 +255,7 @@ const ProformaInvoices: React.FC = () => {
                       from: lc.from || undefined, to: lc.to || undefined,
                       search: lc.debouncedSearch || undefined,
                     });
-                    setMsg('Building your workbook — it will appear in Downloads (Inventory ▸ Downloads) when it is ready.');
+                    setMsg('Building your workbook. It will appear in Downloads (Inventory > Downloads) when it is ready.');
                   } catch (e: any) { setErr(errText(e)); }
                 }}
               >
@@ -338,7 +338,7 @@ const ProformaInvoices: React.FC = () => {
                         </Btn>
                       )}
                       {canPost && d.status === 'draft' && (
-                        <Btn variant="ghost" size="sm" title="Issue it — this takes the next number" disabled={busyId === d.id}
+                        <Btn variant="ghost" size="sm" title="Issue it. This takes the next number" disabled={busyId === d.id}
                           onClick={() => act(d.id, () => documentsAPI.issue(d.id), `${d.number ?? 'Document'} issued.`)}>
                           {busyId === d.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                         </Btn>

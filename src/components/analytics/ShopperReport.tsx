@@ -26,7 +26,7 @@ const STEP: Record<string, string> = {
   view_page: 'Landed', search: 'Searched', view_product: 'Viewed a product', add_to_cart: 'Added to cart',
   checkout: 'Checkout', payment: 'Payment', purchase: 'Bought',
 };
-const pathLabel = (path: string) => path.split(' → ').map((s) => STEP[s.trim()] ?? s.trim()).join(' → ');
+const pathLabel = (path: string) => path.split(' → ').map((s) => STEP[s.trim()] ?? s.trim()).join(' > ');
 
 interface BrandProduct { product: string; orders: number; units: number; gross_sales: number }
 interface Brand { brand: string; orders: number; units: number; gross_sales: number; products: BrandProduct[] }
@@ -40,7 +40,7 @@ const n = (v: unknown) => Number(v ?? 0) || 0;
 const Section: React.FC<{ title: string; caption: string; children: React.ReactNode }> = ({ title, caption, children }) => (
   <section className="space-y-3">
     <div>
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500">{title}</h2>
+      <h2 className="text-sm font-semibold text-gray-500">{title}</h2>
       <p className="mt-1 text-sm text-gray-500">{caption}</p>
     </div>
     {children}
@@ -51,7 +51,7 @@ const Table: React.FC<{ heads: string[]; children: React.ReactNode }> = ({ heads
   <div className="overflow-x-auto rounded-lg border bg-white">
     <table className="min-w-full text-sm">
       <thead>
-        <tr className="border-b text-left text-xs uppercase tracking-wide text-gray-500">
+        <tr className="border-b text-left text-xs text-gray-500">
           {heads.map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}
         </tr>
       </thead>
@@ -137,8 +137,8 @@ const ShopperReport: React.FC<{ range: PanelRange; orderChecks?: number | null }
   return (
     <div className="space-y-8" data-testid="shopper-report">
       <Section
-        title="Each brand’s top sellers"
-        caption="Line revenue, cancelled orders left out. Open a brand for the items that made it. A variation’s own brand wins over the product’s brand."
+        title="Each brand's top sellers"
+        caption="Line revenue, cancelled orders left out. Open a brand for the items that made it. A variation's own brand wins over the product's brand."
       >
         {brands.length === 0 ? <Unavailable>No brand sales in this period.</Unavailable> : (
           <div className="overflow-hidden rounded-lg border bg-white">
@@ -154,7 +154,7 @@ const ShopperReport: React.FC<{ range: PanelRange; orderChecks?: number | null }
                   >
                     <span className="font-medium text-gray-900">{b.brand}</span>
                     <span className="shrink-0 text-sm tabular-nums text-gray-600">
-                      {money(b.gross_sales)} · {count(b.orders)} orders · {count(b.units)} units
+                      {money(b.gross_sales)}, {count(b.orders)} orders, {count(b.units)} units
                     </span>
                   </button>
                   {open && (
@@ -200,12 +200,12 @@ const ShopperReport: React.FC<{ range: PanelRange; orderChecks?: number | null }
 
       <Section
         title="One-time checkout, and shoppers who took time"
-        caption="One-time means the order was the shopper’s only recorded visit, placed within 30 minutes of the first page. Took time means an earlier signed-in visit, or a buying visit longer than 30 minutes. Orders with no visit attached are listed apart, not guessed into either."
+        caption="One-time means the order was the shopper's only recorded visit, placed within 30 minutes of the first page. Took time means an earlier signed-in visit, or a buying visit longer than 30 minutes. Orders with no visit attached are listed apart, not guessed into either."
       >
         <div className="grid gap-3 sm:grid-cols-3">
-          <KpiTile label="One-time checkout" value={count(oneOrders)} sub={<>{money(pace.one_time_sales)} · {pct(oneOrders, paceOrders)} of timed orders</>} />
-          <KpiTile label="Took time" value={count(tookOrders)} sub={<>{money(pace.took_time_sales)} · {tookTime}</>} />
-          <KpiTile label="No visit linked" value={count(pace.unlinked_orders)} sub={<>{money(pace.unlinked_sales)} · tracking was off, or the purchase event never arrived</>} />
+          <KpiTile label="One-time checkout" value={count(oneOrders)} sub={<>{money(pace.one_time_sales)}, {pct(oneOrders, paceOrders)} of timed orders</>} />
+          <KpiTile label="Took time" value={count(tookOrders)} sub={<>{money(pace.took_time_sales)}, {tookTime}</>} />
+          <KpiTile label="No visit linked" value={count(pace.unlinked_orders)} sub={<>{money(pace.unlinked_sales)}, tracking was off, or the purchase event never arrived</>} />
         </div>
       </Section>
 
@@ -282,14 +282,14 @@ const ShopperReport: React.FC<{ range: PanelRange; orderChecks?: number | null }
         caption="A visitor who arrived through two or more channels in the period, in the order those channels first appeared. Sales are the orders they placed in the same period."
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <KpiTile label="One channel" value={count(channels.one_visitors)} sub={<>{count(channels.one_orders)} orders · {money(channels.one_sales)}</>} />
-          <KpiTile label="Several channels" value={count(channels.multi_visitors)} sub={<>{count(channels.multi_orders)} orders · {money(channels.multi_sales)}</>} />
+          <KpiTile label="One channel" value={count(channels.one_visitors)} sub={<>{count(channels.one_orders)} orders, {money(channels.one_sales)}</>} />
+          <KpiTile label="Several channels" value={count(channels.multi_visitors)} sub={<>{count(channels.multi_orders)} orders, {money(channels.multi_sales)}</>} />
         </div>
         {paths.length === 0 ? <Unavailable>No visitor came in through more than one channel in this period.</Unavailable> : (
           <Table heads={['Channels, in the order they arrived', 'Visitors', 'Orders', 'Sales']}>
             {paths.map((p) => (
               <tr key={p.path}>
-                <td className="px-3 py-2 text-gray-800">{p.path.split(' → ').map((c) => channel(c.trim())).join(' → ')}</td>
+                <td className="px-3 py-2 text-gray-800">{p.path.split(' → ').map((c) => channel(c.trim())).join(' > ')}</td>
                 <td className="px-3 py-2 tabular-nums">{count(p.visitors)}</td>
                 <td className="px-3 py-2 tabular-nums">{count(p.orders)}</td>
                 <td className="px-3 py-2 tabular-nums">{money(p.sales)}</td>

@@ -41,7 +41,7 @@ const MessageLayoutForm: React.FC<{
   const smsField = def.fields.find((f) => f.path === 'smsSignature');
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="message-layout-preview">
-      <div className="mb-1 flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-ink">
+      <div className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-ink">
         <Eye className="h-3.5 w-3.5" /> Live preview
       </div>
       <p className="mb-3 rounded-md border border-line bg-surface-2 px-2.5 py-1.5 text-xs text-ink-soft">

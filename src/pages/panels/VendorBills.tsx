@@ -125,7 +125,7 @@ const VendorBills: React.FC = () => {
     <Page>
       <PageHeader
         title="Vendor Bills (Accounts Payable)"
-        description="Approval clears GRIR into AP and assigns a PB voucher. Mismatched bills need a human decision — nothing is auto-accepted."
+        description="Approval clears GRIR into AP and assigns a PB voucher. Mismatched bills need a human decision; nothing is auto-accepted."
         actions={
           <div className="flex items-center gap-2">
             <ExportMenu filename="vendor-bills" columns={BILL_CSV_COLUMNS} rows={filtered} canExport={canRead} />
@@ -142,8 +142,8 @@ const VendorBills: React.FC = () => {
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3 text-sm">
           <div className="flex flex-wrap gap-3">
             <SelectInput className="min-w-[260px]" onChange={(e) => pickPo(e.target.value)}>
-              <option value="">— received PO —</option>
-              {pos.map((p: any) => <option key={p.id} value={p.id}>{p.po_number} · {p.vendor_name}</option>)}
+              <option value="">Choose a received PO</option>
+              {pos.map((p: any) => <option key={p.id} value={p.id}>{p.po_number}, {p.vendor_name}</option>)}
             </SelectInput>
             <TextInput placeholder="Vendor's bill number *" value={form.billNumber}
               onChange={(e) => setForm((f) => ({ ...f, billNumber: e.target.value }))} />
@@ -204,7 +204,7 @@ const VendorBills: React.FC = () => {
             {canPost && <Th num>Actions</Th>}
           </THead>
           <TBody>
-            {filtered.length === 0 && <tr><td colSpan={canPost ? 9 : 8} className="px-4 py-6 text-center text-gray-500">No vendor bills yet — record them from the Purchasing page.</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={canPost ? 9 : 8} className="px-4 py-6 text-center text-gray-500">No vendor bills yet. Record them from the Purchasing page.</td></tr>}
             {filtered.map((b: any) => (
               <Tr key={b.id} title={b.match_notes ?? ''}>
                 <Td className="font-mono">
@@ -229,8 +229,7 @@ const VendorBills: React.FC = () => {
                     {b.status === 'approved' && (
                       <span className="whitespace-nowrap">
                         <button onClick={() => pay(b.id, '1010')} className="font-medium text-gray-900 hover:underline">Pay (Bank)</button>
-                        <span className="text-gray-300"> · </span>
-                        <button onClick={() => pay(b.id, '1000')} className="font-medium text-gray-900 hover:underline">Cash</button>
+                        <button onClick={() => pay(b.id, '1000')} className="ml-3 font-medium text-gray-900 hover:underline">Cash</button>
                       </span>
                     )}
                   </Td>
@@ -247,7 +246,7 @@ const VendorBills: React.FC = () => {
         <AttachmentPanel
           entityType="vendor_bill"
           entityId={attachFor.id}
-          title={`Attachments · ${attachFor.number}`}
+          title={`Attachments for ${attachFor.number}`}
           description="Supplier invoice scans and supporting files for this bill."
         />
       )}

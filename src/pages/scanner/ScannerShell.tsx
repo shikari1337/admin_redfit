@@ -33,7 +33,7 @@ const ScannerShell: React.FC = () => {
     <div className="flex min-h-screen flex-col bg-gray-50">
       <header className="flex items-center justify-between bg-gray-900 px-4 py-3 text-white">
         <span className="flex items-center gap-2 text-base font-semibold">
-          <PackagePlus className="h-5 w-5 text-gray-300" /> Warehouse Scanner
+          <PackagePlus className="h-5 w-5 text-gray-300" /> Warehouse scanner
         </span>
         <button onClick={() => navigate('/panel/inventory')} className="rounded-lg border border-white/20 px-3 py-1.5 text-sm font-medium hover:bg-white/10">
           Exit
@@ -42,8 +42,8 @@ const ScannerShell: React.FC = () => {
       {(counts.queued > 0 || counts.rejected > 0) && (
         <button onClick={() => setShowQueue((v) => !v)}
                 className={`px-4 py-2 text-left text-sm ${counts.rejected ? 'bg-red-600 text-white' : 'bg-amber-400 text-gray-900'}`}>
-          {counts.queued > 0 && <b>{counts.queued} action(s) queued — will sync when online. </b>}
-          {counts.rejected > 0 && <b>{counts.rejected} rejected — tap to review.</b>}
+          {counts.queued > 0 && <b>{counts.queued} action(s) queued, they sync when you are back online. </b>}
+          {counts.rejected > 0 && <b>{counts.rejected} rejected, tap to review.</b>}
         </button>
       )}
       {showQueue && (

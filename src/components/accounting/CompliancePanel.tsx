@@ -60,18 +60,18 @@ const CompliancePanel: React.FC = () => {
           What you trade under
           <InfoTip
             text={`The registrations and licences printed on every invoice, proforma and credit note you issue.${warnDays ? ` A licence turns amber ${warnDays} days before it expires.` : ''}`}
-            where="Edit them, and the warning window, under Settings ▸ Invoice settings."
+            where="Edit them, and the warning window, under Settings > Invoice settings."
           />
         </span>
       }
-      action={<Link to="/settings/invoice" className="text-sm font-medium text-gray-900 hover:underline">Edit →</Link>}
+      action={<Link to="/settings/invoice" className="text-sm font-medium text-gray-900 hover:underline">Edit</Link>}
     >
       <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        <span><span className="text-gray-500">GSTIN </span><span className="font-mono">{seller.gstin || <em className="not-italic text-amber-700">not set</em>}</span></span>
-        <span><span className="text-gray-500">PAN </span><span className="font-mono">{seller.pan || <em className="not-italic text-gray-400">—</em>}</span></span>
+        <span><span className="text-gray-500">GSTIN </span><span className="font-mono">{seller.gstin || <span className="text-amber-700">not set</span>}</span></span>
+        <span><span className="text-gray-500">PAN </span><span className="font-mono">{seller.pan || <span className="text-gray-400">—</span>}</span></span>
         <span>
           <span className="text-gray-500">CIN </span>
-          <span className="font-mono">{seller.cin || <em className="not-italic text-gray-400">—</em>}</span>
+          <span className="font-mono">{seller.cin || <span className="text-gray-400">—</span>}</span>
           {!seller.cin && <InfoTip className="ml-1" text="Only a company or an LLP has one. A proprietorship or partnership leaves it blank and nothing prints." />}
         </span>
       </div>

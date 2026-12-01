@@ -98,7 +98,7 @@ const ChartOfAccounts: React.FC = () => {
   };
 
   const remove = async (a: Account) => {
-    if (!window.confirm(`Delete account ${a.code} · ${a.name}? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete account ${a.code}, ${a.name}? This cannot be undone.`)) return;
     setError('');
     try {
       await api.delete(`/accounting/coa/accounts/${encodeURIComponent(a.code)}`);
@@ -121,8 +121,8 @@ const ChartOfAccounts: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title={<span className="inline-flex items-center gap-1.5">Chart of Accounts <InfoTip text="The seeded double-entry spine is locked; add, rename or retire your own accounts. Deactivated accounts keep their history but take no new posts." /></span>}
-        description="Your accounts — add, rename or retire your own."
+        title={<span className="inline-flex items-center gap-1.5">Chart of accounts <InfoTip text="The seeded double-entry spine is locked; add, rename or retire your own accounts. Deactivated accounts keep their history but take no new posts." /></span>}
+        description="Your accounts: add, rename or retire your own."
         actions={
           <div className="flex items-center gap-2">
             <ExportMenu filename="chart-of-accounts" columns={coaCols} rows={filtered} disabled={!filtered.length} />
@@ -149,8 +149,8 @@ const ChartOfAccounts: React.FC = () => {
             </Field>
             <Field label="Parent (optional)">
               <SelectInput className="min-w-[180px]" value={parentCode} onChange={(e) => setParentCode(e.target.value)}>
-                <option value="">— none —</option>
-                {accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}
+                <option value="">None</option>
+                {accounts.map((a) => <option key={a.code} value={a.code}>{a.code}, {a.name}</option>)}
               </SelectInput>
             </Field>
             <Btn variant="success" disabled={busy || !code.trim() || !name.trim()} onClick={add}>Create</Btn>
@@ -202,7 +202,7 @@ const ChartOfAccounts: React.FC = () => {
                   <Td className="font-mono text-gray-500">{a.parent_code ?? ''}</Td>
                   <Td>
                     {a.is_system
-                      ? <StatusChip status="system" tone="blue" label="🔒 system" />
+                      ? <StatusChip status="system" tone="blue" label="System" />
                       : a.is_active
                         ? <StatusChip status="active" />
                         : <StatusChip status="inactive" />}

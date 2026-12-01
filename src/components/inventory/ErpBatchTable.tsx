@@ -62,7 +62,7 @@ const SaleCell: React.FC<{ b: ErpBatch; connectionId: string | null; canEdit: bo
       {held ? <Chip tone="red">{text}</Chip> : <span className="whitespace-nowrap text-gray-700">{text}</span>}
       <div className="text-[11px] text-gray-500">
         {typeof b.stop_days === 'number' && b.expires_on ? `${b.stop_days} days before expiry` : null}
-        {b.own_stop_days != null ? ' · this lot’s own' : b.expires_on ? ' · store setting' : null}
+        {b.own_stop_days != null ? ", this lot's own" : b.expires_on ? ', store setting' : null}
       </div>
       {editable && !open && (
         <button type="button" className="text-[11px] font-medium text-gray-700 underline" onClick={() => { setDays(b.own_stop_days != null ? String(b.own_stop_days) : ''); setErr(''); setOpen(true); }}>
@@ -104,7 +104,7 @@ const ErpBatchTable: React.FC<{
   return (
   <div className={cn('overflow-x-auto', className)}>
     <table className="w-full min-w-[760px] text-sm">
-      <thead className="bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+      <thead className="bg-gray-50 text-left text-[11px] font-semibold text-gray-500">
         <tr className="border-b border-gray-200">
           {showBranch && <th scope="col" className="px-3 py-2">Branch</th>}
           <th scope="col" className="px-3 py-2">Batch</th>

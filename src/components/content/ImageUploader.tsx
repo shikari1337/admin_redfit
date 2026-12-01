@@ -131,7 +131,7 @@ const ImageUploader = ({
               type="button"
               onClick={() => setShowModal(true)}
               className="p-2 bg-white text-gray-800 rounded-full hover:bg-gray-100"
-              title="Change Image"
+              title="Change image"
             >
               <Upload className="w-4 h-4" />
             </button>
@@ -153,7 +153,7 @@ const ImageUploader = ({
         >
           <div className="flex flex-col items-center text-gray-500">
             <Upload className={compact ? 'w-6 h-6' : 'w-8 h-8 mb-2'} />
-            {!compact && <span className="text-sm font-medium">Upload or Generate with AI</span>}
+            {!compact && <span className="text-sm font-medium">Upload or generate with AI</span>}
           </div>
         </button>
       )}
@@ -164,7 +164,7 @@ const ImageUploader = ({
             {/* Left: AI Generation */}
             <div className="w-full md:w-1/2 p-6 bg-slate-50 border-b md:border-b-0 md:border-r border-slate-200 flex flex-col">
               <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-                <span className="text-2xl">✨</span> Generate with AI
+                Generate with AI
               </h3>
               <div className="flex-1 flex flex-col gap-4">
                 <div>
@@ -175,14 +175,14 @@ const ImageUploader = ({
                     placeholder="Describe the image you want (e.g. 'Industrial factory floor with modern machinery, cinematic lighting')"
                     className="w-full h-32 p-3 border rounded-xl text-sm focus:ring-2 focus:ring-purple-500 outline-none resize-none shadow-sm"
                   />
-                  <p className="text-xs text-slate-500 mt-2">💡 Tip: Be specific about lighting, style, and subject.</p>
+                  <p className="text-xs text-slate-500 mt-2">Tip: be specific about lighting, style, and subject.</p>
                 </div>
                 <button
                   onClick={handleGenerate}
                   disabled={generating || !prompt.trim()}
-                  className="w-full py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-xl font-bold shadow-lg hover:opacity-90 disabled:opacity-50 flex items-center justify-center transition-all"
+                  className="w-full py-3 bg-purple-600 text-white rounded-xl font-bold shadow-lg hover:bg-purple-700 disabled:opacity-50 flex items-center justify-center transition-all"
                 >
-                  {generating ? <Loader className="w-5 h-5 animate-spin" /> : 'Generate Image'}
+                  {generating ? <Loader className="w-5 h-5 animate-spin" /> : 'Generate image'}
                 </button>
               </div>
             </div>
@@ -190,7 +190,7 @@ const ImageUploader = ({
             {/* Right: Preview & Upload */}
             <div className="w-full md:w-1/2 p-6 flex flex-col bg-white">
               <div className="flex justify-between items-center mb-4">
-                <h3 className="text-lg font-bold text-slate-800">Upload or Select</h3>
+                <h3 className="text-lg font-bold text-slate-800">Upload or select</h3>
                 <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-red-500">
                   <X className="w-6 h-6" />
                 </button>
@@ -202,7 +202,7 @@ const ImageUploader = ({
                     <img src={previewUrl} alt="Preview" className="w-full h-full object-contain" />
                     <div className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity gap-3">
                       <label className="cursor-pointer px-4 py-2 bg-white rounded-full font-bold hover:scale-105 transition-transform shadow-lg text-sm">
-                        Upload New
+                        Upload new
                         <input
                           type="file"
                           className="hidden"
@@ -215,7 +215,7 @@ const ImageUploader = ({
                         onClick={() => setShowLibrary(true)}
                         className="px-4 py-2 bg-blue-600 text-white rounded-full font-bold hover:bg-blue-700 transition-transform hover:scale-105 shadow-lg text-sm"
                       >
-                        Choose from Library
+                        Choose from library
                       </button>
                     </div>
                   </>
@@ -233,7 +233,7 @@ const ImageUploader = ({
                         onClick={() => setShowLibrary(true)}
                         className="inline-flex items-center px-4 py-2 bg-slate-100 border border-transparent rounded-lg hover:bg-slate-200 text-slate-700 font-medium"
                       >
-                        Choose from Library
+                        Choose from library
                       </button>
                     </div>
                   </div>

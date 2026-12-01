@@ -108,11 +108,11 @@ function Preview({ rows, records }: { rows: Array<[string, string, string]>; rec
       {rows.map(([k, a, b]) => (
         <div key={k} className="flex justify-between gap-4">
           <span className="text-muted-foreground">{k}</span>
-          <span className="tabular-nums font-medium">{a} <span className="text-muted-foreground">→</span> {b}</span>
+          <span className="tabular-nums font-medium">{a} <span className="text-muted-foreground">to</span> {b}</span>
         </div>
       ))}
       <div className="pt-1 text-xs text-muted-foreground">
-        Recorded in the stock ledger as <strong>{records}</strong> — a permanent, linked entry. A mistake
+        Recorded in the stock ledger as <strong>{records}</strong>: a permanent, linked entry. A mistake
         is corrected by another entry, never erased.
       </div>
     </div>
@@ -253,7 +253,7 @@ export default function UpdateStockDialog({
         supplierBatchRef: rcv.supplierBatchRef.trim() || undefined,
         unitCostRupees: n(rcv.unitCost) ?? undefined,
       });
-      return `Received ${rcvQty} into lot ${rcv.batchNumber.trim()} — on hand ${fmt(onHand)} → ${fmt(onHand + rcvQty)}.`;
+      return `Received ${rcvQty} into lot ${rcv.batchNumber.trim()}. On hand ${fmt(onHand)} is now ${fmt(onHand + rcvQty)}.`;
     }
     const res = await inventoryAPI.adjust({
       variation_id: variationId!, product_id: sku.product_id, qty_delta: rcvQty,
@@ -274,7 +274,7 @@ export default function UpdateStockDialog({
     const note = (rem.note || remReason.label).slice(0, 40);
     if (remLot) {
       await batchesAPI.setQuantity(remLot.id, Number(remLot.qty_on_hand) - remQty, note, remReason.lot);
-      return `Removed ${remQty} from lot ${remLot.batch_number} (${remReason.label.toLowerCase()}) — on hand ${fmt(onHand)} → ${fmt(onHand - remQty)}.`;
+      return `Removed ${remQty} from lot ${remLot.batch_number} (${remReason.label.toLowerCase()}). On hand ${fmt(onHand)} is now ${fmt(onHand - remQty)}.`;
     }
     const res = await inventoryAPI.adjust({
       variation_id: variationId!, product_id: sku.product_id, qty_delta: -remQty,
@@ -282,7 +282,7 @@ export default function UpdateStockDialog({
     });
     const held = heldText(res, -remQty);
     if (held) return held;
-    return `Removed ${remQty} loose units (${remReason.label.toLowerCase()}) — on hand ${fmt(onHand)} → ${fmt(onHand - remQty)}.`;
+    return `Removed ${remQty} loose units (${remReason.label.toLowerCase()}). On hand ${fmt(onHand)} is now ${fmt(onHand - remQty)}.`;
   });
 
   /* ── Count a lot ─────────────────────────────────────────────────────── */
@@ -292,9 +292,9 @@ export default function UpdateStockDialog({
   const submitCount = () => run(async () => {
     if (!cntLot) throw new Error('Pick the lot you counted.');
     if (cntQty == null || cntQty < 0 || Number.isNaN(cntQty)) throw new Error('Enter the counted quantity (0 or more).');
-    if (cntDelta === 0) throw new Error('The count matches what is recorded — nothing to change.');
+    if (cntDelta === 0) throw new Error('The count matches what is recorded. Nothing to change.');
     await batchesAPI.setQuantity(cntLot.id, cntQty, (cnt.note || 'physical count').slice(0, 40), 'cycle_count_correction');
-    return `Lot ${cntLot.batch_number} counted at ${cntQty} (${cntDelta > 0 ? '+' : ''}${cntDelta}) — on hand ${fmt(onHand)} → ${fmt(onHand + cntDelta)}.`;
+    return `Lot ${cntLot.batch_number} counted at ${cntQty} (${cntDelta > 0 ? '+' : ''}${cntDelta}). On hand ${fmt(onHand)} is now ${fmt(onHand + cntDelta)}.`;
   });
 
   /* ── Label loose stock as a lot ──────────────────────────────────────── */
@@ -310,7 +310,7 @@ export default function UpdateStockDialog({
       mfgDate: lbl.mfgDate || undefined, expiryDate: lbl.expiryDate || undefined,
       supplierBatchRef: lbl.supplierBatchRef.trim() || undefined,
     });
-    return `${lblQty} loose unit(s) labelled as lot ${lbl.batchNumber.trim()} — on hand unchanged at ${fmt(onHand)}.`;
+    return `${lblQty} loose unit(s) labelled as lot ${lbl.batchNumber.trim()}. On hand is unchanged at ${fmt(onHand)}.`;
   });
 
   /* ── Edit lot details ────────────────────────────────────────────────── */
@@ -357,17 +357,17 @@ export default function UpdateStockDialog({
   const totBelowLots = lots.length > 0 && totVal != null && totVal < batched;
   const submitTotal = () => run(async () => {
     if (totVal == null || totVal < 0 || Number.isNaN(totVal)) throw new Error('Enter the new total (0 or more).');
-    if (totVal === onHand) throw new Error('That is already the total — nothing to change.');
+    if (totVal === onHand) throw new Error('That is already the total. Nothing to change.');
     if (totBelowLots) throw new Error(`Lots hold ${batched} unit(s). Remove from a lot first, so the ledger knows which lot the units left.`);
     await inventoryAPI.updateStock(variationId!, {
       stock: totVal, reason_type: totReason.key, reason: (tot.note || totReason.label).slice(0, 40),
     });
-    return `Total set to ${fmt(totVal)} (${totReason.label.toLowerCase()}) — was ${fmt(onHand)}.`;
+    return `Total set to ${fmt(totVal)} (${totReason.label.toLowerCase()}). It was ${fmt(onHand)}.`;
   });
 
   /* ── Render helpers ──────────────────────────────────────────────────── */
   const lotOption = (l: any) =>
-    `${l.batch_number} · ${fmt(l.qty_on_hand)} units${l.mrp != null ? ` · MRP ${rupees(l.mrp)}` : ''}${l.expiry_date ? ` · exp ${l.expiry_date}` : ''}`;
+    `${l.batch_number}, ${fmt(l.qty_on_hand)} units${l.mrp != null ? `, MRP ${rupees(l.mrp)}` : ''}${l.expiry_date ? `, exp ${l.expiry_date}` : ''}`;
 
   // Lot work goes through /purchasing, which the Purchasing module gates.
   const needsLots = tab === 'count' || tab === 'label' || tab === 'edit'
@@ -390,17 +390,17 @@ export default function UpdateStockDialog({
           <DialogDescription>
             {sku ? (
               <span>
-                <strong className="text-foreground">{sku.name}</strong> · SKU {sku.sku ?? '—'}
+                <strong className="text-foreground">{sku.name}</strong>, SKU {sku.sku ?? '—'}
                 <br />
                 On hand <strong className="text-foreground tabular-nums">{fmt(onHand)}</strong>
-                {sku.stock_source === 'legacy' ? ' (older column — not ledgered yet)' : ''}
+                {sku.stock_source === 'legacy' ? ' (older column, not ledgered yet)' : ''}
                 {batchesOn && (
                   <>
-                    {' · '}in {lots.length} lot(s) <strong className="text-foreground tabular-nums">{fmt(batched)}</strong>
-                    {' · '}loose <strong className={`tabular-nums ${loose < 0 ? 'text-red-600' : 'text-foreground'}`}>{fmt(loose)}</strong>
+                    {', '}in {lots.length} lot(s) <strong className="text-foreground tabular-nums">{fmt(batched)}</strong>
+                    {', '}loose <strong className={`tabular-nums ${loose < 0 ? 'text-red-600' : 'text-foreground'}`}>{fmt(loose)}</strong>
                   </>
                 )}
-                {reserved > 0 ? ` · ${fmt(reserved)} reserved for orders` : ''}
+                {reserved > 0 ? `, ${fmt(reserved)} reserved for orders` : ''}
               </span>
             ) : loading ? `Loading ${name ?? 'SKU'}…` : (name ?? '')}
           </DialogDescription>
@@ -414,12 +414,12 @@ export default function UpdateStockDialog({
         )}
         {!canAdjust && sku && (
           <div className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
-            You can view stock but not change it — that needs the <strong>inventory.adjust</strong> permission.
+            You can view stock but not change it: that needs the <strong>inventory.adjust</strong> permission.
           </div>
         )}
         {loose < 0 && sku && (
           <div className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
-            Lots claim <strong>{fmt(batched)}</strong> units but only <strong>{fmt(onHand)}</strong> are on hand —
+            Lots claim <strong>{fmt(batched)}</strong> units but only <strong>{fmt(onHand)}</strong> are on hand:
             {' '}{fmt(-loose)} unit(s) in the lots do not exist. Count the lots (or remove the missing units from
             the lot they were recorded in) so the lots and the total agree again.
           </div>
@@ -452,7 +452,7 @@ export default function UpdateStockDialog({
                 {rcv.intoLot && (
                   <Field label="Batch number *" hint={rcvMatch.length
                     ? (rcvSameMrp ? `Adds to the existing lot ${rcvSameMrp.batch_number} (${fmt(rcvSameMrp.qty_on_hand)} units).`
-                                  : 'This number exists at a different MRP — it will be a separate lot.')
+                                  : 'This number exists at a different MRP, so it will be a separate lot.')
                     : 'A new lot.'}>
                     <Input list="usd-lot-numbers" value={rcv.batchNumber} onChange={(e) => setRcv({ ...rcv, batchNumber: e.target.value })} autoFocus />
                     <datalist id="usd-lot-numbers">
@@ -476,7 +476,7 @@ export default function UpdateStockDialog({
                     <Field label="Expiry date"><Input type="date" value={rcv.expiryDate} onChange={(e) => setRcv({ ...rcv, expiryDate: e.target.value })} /></Field>
                     <Field label="Purchase date"><Input type="date" value={rcv.purchaseDate} onChange={(e) => setRcv({ ...rcv, purchaseDate: e.target.value })} /></Field>
                     <Field label="Supplier's batch ref"><Input value={rcv.supplierBatchRef} onChange={(e) => setRcv({ ...rcv, supplierBatchRef: e.target.value })} /></Field>
-                    <Field label="Unit cost (₹)" hint="Given → recorded as a purchase and folded into average cost.">
+                    <Field label="Unit cost (₹)" hint="If given, it is recorded as a purchase and folded into average cost.">
                       <Input type="number" min={0} step="0.01" value={rcv.unitCost} onChange={(e) => setRcv({ ...rcv, unitCost: e.target.value })} />
                     </Field>
                   </>
@@ -507,7 +507,7 @@ export default function UpdateStockDialog({
                   <Field label="Take from">
                     <select className={selectCls} value={rem.source} onChange={(e) => setRem({ ...rem, source: e.target.value })}>
                       {lots.map((l) => <option key={l.id} value={l.id}>Lot {lotOption(l)}</option>)}
-                      {loose > 0 && <option value="loose">Loose stock · {fmt(loose)} units (no batch)</option>}
+                      {loose > 0 && <option value="loose">Loose stock, {fmt(loose)} units (no batch)</option>}
                     </select>
                   </Field>
                 )}
@@ -525,7 +525,7 @@ export default function UpdateStockDialog({
               </div>
               {reserved > 0 && onHand - remQty < reserved && (
                 <p className="text-xs text-amber-700">
-                  {fmt(reserved)} unit(s) are reserved for open orders — after this only {fmt(Math.max(0, onHand - remQty))} remain for them.
+                  {fmt(reserved)} unit(s) are reserved for open orders. After this only {fmt(Math.max(0, onHand - remQty))} remain for them.
                 </p>
               )}
               <Preview
@@ -566,7 +566,7 @@ export default function UpdateStockDialog({
             <TabsContent value="label" className="space-y-3 pt-2">
               <p className="text-sm text-muted-foreground">
                 {fmt(loose)} unit(s) are on hand but in no lot, so they carry no expiry and no printed price.
-                Labelling them moves no stock — it records which lot they are.
+                Labelling them moves no stock; it records which lot they are.
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Batch number *"><Input value={lbl.batchNumber} onChange={(e) => setLbl({ ...lbl, batchNumber: e.target.value })} autoFocus /></Field>
@@ -578,8 +578,8 @@ export default function UpdateStockDialog({
                 <Field label="Expiry date"><Input type="date" value={lbl.expiryDate} onChange={(e) => setLbl({ ...lbl, expiryDate: e.target.value })} /></Field>
               </div>
               <div className="rounded-md border bg-muted/40 p-3 text-sm">
-                On hand stays <strong className="tabular-nums">{fmt(onHand)}</strong> · loose {fmt(loose)} → {fmt(loose - lblQty)} ·
-                {' '}in lots {fmt(batched)} → {fmt(batched + lblQty)}. No ledger entry — no unit moved.
+                On hand stays <strong className="tabular-nums">{fmt(onHand)}</strong>. Loose {fmt(loose)} to {fmt(loose - lblQty)},
+                {' '}in lots {fmt(batched)} to {fmt(batched + lblQty)}. No ledger entry: no unit moved.
               </div>
             </TabsContent>
 
@@ -602,7 +602,7 @@ export default function UpdateStockDialog({
                 <Field label="Supplier's batch ref"><Input value={edt.supplierBatchRef ?? ''} maxLength={60} onChange={(e) => setEdt({ ...edt, supplierBatchRef: e.target.value })} /></Field>
               </div>
               <p className="text-xs text-muted-foreground">
-                Details only — a lot's quantity is changed by <em>Count a lot</em> or <em>Remove</em>, so the ledger records why.
+                Details only. A lot's quantity is changed by <span className="font-medium">Count a lot</span> or <span className="font-medium">Remove</span>, so the ledger records why.
               </p>
             </TabsContent>
 
@@ -611,7 +611,7 @@ export default function UpdateStockDialog({
               {lots.length > 0 && (
                 <div className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
                   This SKU is held in <strong>{lots.length} lot(s)</strong> ({fmt(batched)} units). A total cannot say
-                  which lot changed — prefer <strong>Receive</strong>, <strong>Remove</strong> or <strong>Count a lot</strong>.
+                  which lot changed, so prefer <strong>Receive</strong>, <strong>Remove</strong> or <strong>Count a lot</strong>.
                   The total here can only change the {fmt(Math.max(0, loose))} loose unit(s), so it cannot go below {fmt(batched)}.
                 </div>
               )}

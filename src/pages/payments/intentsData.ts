@@ -84,7 +84,7 @@ export const INTENT_STATUS_HELP: Record<string, string> = {
   authorised: 'The gateway holds the money; it is taken when the gateway captures it.',
   captured: 'The money was taken.',
   failed: 'No payment was taken and none can be on this request.',
-  cancelled: 'Closed without payment — see the reason.',
+  cancelled: 'Closed without payment. See the reason.',
 };
 export const INTENT_STATUS_TONE: Record<string, 'green' | 'amber' | 'red' | 'blue' | 'neutral'> = {
   created: 'neutral', requires_action: 'amber', authorised: 'blue', captured: 'green', failed: 'red', cancelled: 'neutral',
@@ -109,7 +109,7 @@ const human = (w: string) => w.replace(/[._]+/g, ' ').replace(/^\w/, (c) => c.to
 export function eventText(e: IntentEvent): string {
   if (e.to_status && e.from_status !== e.to_status) {
     const to = INTENT_STATUS_LABEL[e.to_status] ?? human(e.to_status);
-    return e.from_status ? `${INTENT_STATUS_LABEL[e.from_status] ?? human(e.from_status)} → ${to}` : to;
+    return e.from_status ? `${INTENT_STATUS_LABEL[e.from_status] ?? human(e.from_status)} to ${to}` : to;
   }
   return human(e.event || 'event');
 }

@@ -98,7 +98,7 @@ const Chip: React.FC<{ tone: 'green' | 'amber' | 'slate'; children: React.ReactN
   const c = tone === 'green' ? 'bg-emerald-100 text-emerald-700'
     : tone === 'amber' ? 'bg-amber-100 text-amber-700'
       : 'bg-slate-100 text-slate-600';
-  return <span className={`rounded-full px-3 py-1 text-xs font-semibold ${c}`}>{children}</span>;
+  return <span className={`rounded-md px-3 py-1 text-xs font-semibold ${c}`}>{children}</span>;
 };
 
 const PartnerPortal: React.FC = () => {
@@ -159,7 +159,7 @@ const PartnerPortal: React.FC = () => {
     if (!lines.length) { setMsg('Type how many you sold next to at least one product.'); return; }
     const over = shelf.find((l) => Math.round(Number(sold[l.itemId]) || 0) > l.qtyAtShop);
     if (over) {
-      setMsg(`You only have ${over.qtyAtShop} of ${over.productName || over.sku} — please check the number.`);
+      setMsg(`You only have ${over.qtyAtShop} of ${over.productName || over.sku}. Please check the number.`);
       return;
     }
     setSending(true);
@@ -169,7 +169,7 @@ const PartnerPortal: React.FC = () => {
         setMsg(res.body?.message || 'That did not go through. Please try again.');
         return;
       }
-      setOkMsg(res.body?.plain || res.body?.data?.plain || 'Thank you — we have recorded your sales.');
+      setOkMsg(res.body?.plain || res.body?.data?.plain || 'Thank you, we have recorded your sales.');
       setSold({});
       await load();
       setTab('shelf');
@@ -226,7 +226,7 @@ const PartnerPortal: React.FC = () => {
     <div className="min-h-screen bg-slate-50 pb-24">
       {/* Header */}
       <header className="bg-gray-900 px-5 pb-6 pt-7 text-white">
-        <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Your shop</p>
+        <p className="text-sm text-gray-400">Your shop</p>
         <h1 className="mt-1 text-2xl font-bold leading-tight">{partner.name || 'Your shop'}</h1>
         <p className="mt-1 text-sm text-gray-400">
           {partner.gstin ? `GSTIN ${partner.gstin}` : partner.code}
@@ -265,7 +265,7 @@ const PartnerPortal: React.FC = () => {
           <>
             <div className="rounded-2xl bg-white p-6 shadow-sm">
               <p className="text-sm font-medium text-slate-500">Stock of ours at your shop</p>
-              <p className="mt-1 text-4xl font-extrabold tracking-tight text-slate-900">
+              <p className="mt-1 text-4xl font-extrabold tabular-nums text-slate-900">
                 {Number(summary?.shelf?.qty_at_shop ?? 0).toLocaleString('en-IN')}
                 <span className="ml-2 text-lg font-semibold text-slate-400">units</span>
               </p>
@@ -277,7 +277,7 @@ const PartnerPortal: React.FC = () => {
                   onClick={() => setTab('sold')}
                   className="mt-5 w-full rounded-xl bg-gray-900 py-4 text-center text-[16px] font-semibold text-white active:bg-gray-800"
                 >
-                  ✍️  I sold some — tell the store
+                  ✍️  I sold some, tell the store
                 </button>
               )}
             </div>
@@ -300,17 +300,17 @@ const PartnerPortal: React.FC = () => {
                     {l.sku && <div className="mt-0.5 font-mono text-xs text-slate-400">{l.sku}</div>}
                     <div className="mt-3 flex items-end justify-between border-t border-slate-100 pt-3">
                       <div>
-                        <div className="text-2xl font-bold text-slate-900">{l.qtyAtShop}</div>
+                        <div className="text-2xl font-bold tabular-nums text-slate-900">{l.qtyAtShop}</div>
                         <div className="text-xs text-slate-400">still with you</div>
                       </div>
                       <div className="text-right">
-                        <div className="text-sm font-semibold text-slate-700">{rupees(l.unitPriceMinor)}</div>
+                        <div className="text-sm font-semibold tabular-nums text-slate-700">{rupees(l.unitPriceMinor)}</div>
                         <div className="text-xs text-slate-400">each</div>
                       </div>
                     </div>
                     {l.consignmentNumber && (
                       <p className="mt-3 text-xs text-slate-400">
-                        Delivery {l.consignmentNumber}{l.dispatchedOn ? ` · ${prettyDate(l.dispatchedOn)}` : ''}
+                        Delivery {l.consignmentNumber}{l.dispatchedOn ? `, ${prettyDate(l.dispatchedOn)}` : ''}
                       </p>
                     )}
                   </div>
@@ -350,8 +350,8 @@ const PartnerPortal: React.FC = () => {
                     return (
                       <div key={l.itemId} className="rounded-2xl bg-white p-5 shadow-sm">
                         <div className="font-bold text-slate-900">{l.productName || l.sku}</div>
-                        <div className="mt-0.5 text-xs text-slate-400">
-                          You have <span className="font-semibold text-slate-600">{l.qtyAtShop}</span> · {rupees(l.unitPriceMinor)} each
+                        <div className="mt-0.5 text-xs tabular-nums text-slate-400">
+                          You have <span className="font-semibold text-slate-600">{l.qtyAtShop}</span>, {rupees(l.unitPriceMinor)} each
                         </div>
                         <div className="mt-4 flex items-center gap-3">
                           <button
@@ -359,7 +359,7 @@ const PartnerPortal: React.FC = () => {
                             disabled={typed <= 0}
                             aria-label={`One less ${l.productName || l.sku}`}
                             className="h-14 w-14 shrink-0 rounded-xl bg-slate-100 text-2xl font-bold text-slate-700 active:bg-slate-200 disabled:opacity-40"
-                          >−</button>
+                          >-</button>
                           <input
                             type="number"
                             inputMode="numeric"
@@ -379,7 +379,7 @@ const PartnerPortal: React.FC = () => {
                         </div>
                         {typed > l.qtyAtShop && (
                           <p className="mt-2 text-sm font-medium text-red-600">
-                            You only have {l.qtyAtShop} — please check that number.
+                            You only have {l.qtyAtShop}. Please check that number.
                           </p>
                         )}
                       </div>
@@ -391,8 +391,8 @@ const PartnerPortal: React.FC = () => {
                 <div className="sticky bottom-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-500">You are reporting</span>
-                    <span className="font-bold text-slate-900">
-                      {typedTotal} unit{typedTotal === 1 ? '' : 's'} · {rupees(typedValueMinor)}
+                    <span className="font-bold tabular-nums text-slate-900">
+                      {typedTotal} unit{typedTotal === 1 ? '' : 's'}, {rupees(typedValueMinor)}
                     </span>
                   </div>
                   <button
@@ -400,7 +400,7 @@ const PartnerPortal: React.FC = () => {
                     disabled={sending || typedTotal === 0}
                     className="mt-3 w-full rounded-xl bg-emerald-600 py-4 text-center text-[16px] font-bold text-white active:bg-emerald-700 disabled:opacity-50"
                   >
-                    {sending ? 'Sending…' : `✅  Yes — I sold these ${typedTotal || ''}`.trim()}
+                    {sending ? 'Sending…' : `✅  Yes, I sold these ${typedTotal || ''}`.trim()}
                   </button>
                   <p className="mt-2 text-center text-xs text-slate-400">
                     The store is told straight away. Nothing else changes on your shelf.
@@ -418,8 +418,8 @@ const PartnerPortal: React.FC = () => {
               {owe > 0 ? (
                 <>
                   <p className="text-sm font-medium text-slate-500">You owe the store</p>
-                  <p className="mt-1 text-4xl font-extrabold tracking-tight text-slate-900">{rupees(owe)}</p>
-                  <div className="mt-4 space-y-1 border-t border-slate-100 pt-4 text-sm">
+                  <p className="mt-1 text-4xl font-extrabold tabular-nums text-slate-900">{rupees(owe)}</p>
+                  <div className="mt-4 space-y-1 border-t border-slate-100 pt-4 text-sm tabular-nums">
                     {Number(money.settlement_due_minor ?? 0) > 0 && (
                       <div className="flex justify-between">
                         <span className="text-slate-500">For stock you sold</span>
@@ -446,11 +446,11 @@ const PartnerPortal: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-white p-4 shadow-sm">
                 <p className="text-xs text-slate-400">Your commission earned</p>
-                <p className="mt-1 text-lg font-bold text-emerald-700">{rupees(money.margin_earned_minor)}</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700">{rupees(money.margin_earned_minor)}</p>
               </div>
               <div className="rounded-2xl bg-white p-4 shadow-sm">
                 <p className="text-xs text-slate-400">Sold, not settled yet</p>
-                <p className="mt-1 text-lg font-bold text-slate-900">{rupees(money.reported_not_settled_minor)}</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-slate-900">{rupees(money.reported_not_settled_minor)}</p>
               </div>
             </div>
 
@@ -474,16 +474,16 @@ const PartnerPortal: React.FC = () => {
                           <div className="font-bold text-slate-900">{s.settlement_number}</div>
                           <div className="mt-0.5 text-sm text-slate-500">
                             {s.period_from && s.period_to
-                              ? `${prettyDate(s.period_from)} — ${prettyDate(s.period_to)}`
+                              ? `${prettyDate(s.period_from)} to ${prettyDate(s.period_to)}`
                               : prettyDate(s.created_at)}
                           </div>
                         </div>
                         <Chip tone={s.status === 'settled' ? 'green' : 'slate'}>{s.status}</Chip>
                       </div>
-                      <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm">
+                      <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm tabular-nums">
                         <div className="flex justify-between">
                           <span className="text-slate-500">You sold</span>
-                          <span className="font-semibold text-slate-800">{s.qty_sold} units · {rupees(s.gross_minor)}</span>
+                          <span className="font-semibold text-slate-800">{s.qty_sold} units, {rupees(s.gross_minor)}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-slate-500">You keep ({s.margin_pct}%)</span>
@@ -519,14 +519,14 @@ const PartnerPortal: React.FC = () => {
                         <div>
                           <div className="font-bold text-slate-900">{inv.number}</div>
                           <div className="mt-0.5 text-sm text-slate-500">
-                            {prettyDate(inv.period_from)} — {prettyDate(inv.period_to)}
+                            {prettyDate(inv.period_from)} to {prettyDate(inv.period_to)}
                           </div>
                         </div>
                         <Chip tone={inv.status === 'paid' ? 'green' : 'amber'}>
                           {inv.status === 'paid' ? 'Paid' : 'To pay'}
                         </Chip>
                       </div>
-                      <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm">
+                      <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm tabular-nums">
                         <div className="flex justify-between">
                           <span className="text-slate-500">Royalty ({inv.royalty_pct}%)</span>
                           <span className="font-semibold text-slate-800">{rupees(inv.royalty_minor)}</span>
@@ -551,7 +551,7 @@ const PartnerPortal: React.FC = () => {
                         disabled={downloading === inv.id}
                         className="mt-4 w-full rounded-xl bg-gray-900 py-3.5 text-center text-[15px] font-semibold text-white active:bg-gray-800 disabled:opacity-60"
                       >
-                        {downloading === inv.id ? 'Preparing…' : '⬇  Download this bill (PDF)'}
+                        {downloading === inv.id ? 'Preparing…' : 'Download this bill (PDF)'}
                       </button>
                     </div>
                   ))}

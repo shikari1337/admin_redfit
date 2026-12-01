@@ -68,9 +68,9 @@ const PO_STATE: Record<string, { label: string; cls: string }> = {
 };
 
 function BillChip({ status, paid }: { status: string; paid: boolean }) {
-  if (paid) return <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">Paid</span>;
+  if (paid) return <span className="rounded-md bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">Paid</span>;
   const label = status === 'recorded' ? 'Received' : status === 'approved' ? 'Approved, payment due' : status === 'cancelled' ? 'Cancelled' : 'Unpaid';
-  return <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">{label}</span>;
+  return <span className="rounded-md bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">{label}</span>;
 }
 
 // ── screens ───────────────────────────────────────────────────────────────────
@@ -132,7 +132,7 @@ const VendorPortal: React.FC = () => {
     <div className="min-h-screen bg-slate-50 pb-16">
       {/* Header */}
       <header className="bg-gray-900 px-5 pb-6 pt-7 text-white">
-        <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Supplier portal</p>
+        <p className="text-sm text-gray-400">Supplier portal</p>
         <h1 className="mt-1 text-2xl font-bold leading-tight">{vendor?.business_name || 'Vendor'}</h1>
         {vendor?.gst_number && <p className="mt-1 text-sm text-gray-400">GSTIN {vendor.gst_number}</p>}
       </header>
@@ -173,11 +173,11 @@ const VendorPortal: React.FC = () => {
                       {po.expectedDate ? `, deliver by ${prettyDate(po.expectedDate)}` : ''}
                     </div>
                   </div>
-                  <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${st.cls}`}>{st.label}</span>
+                  <span className={`shrink-0 rounded-md px-3 py-1 text-xs font-semibold ${st.cls}`}>{st.label}</span>
                 </div>
 
                 {/* Plain-language summary */}
-                <p className="mt-3 text-[15px] text-slate-700">
+                <p className="mt-3 text-[15px] tabular-nums text-slate-700">
                   <span className="font-semibold">{po.lineCount}</span> item{po.lineCount === 1 ? '' : 's'},{' '}
                   <span className="font-semibold">{po.totalQty}</span> unit{po.totalQty === 1 ? '' : 's'},{' '}
                   worth <span className="font-semibold">{rupees(po.subtotalMinor)}</span>
@@ -185,7 +185,7 @@ const VendorPortal: React.FC = () => {
                 </p>
 
                 {/* Line items */}
-                <ul className="mt-3 space-y-1.5 border-t border-slate-100 pt-3">
+                <ul className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 tabular-nums">
                   {(po.lines || []).map((l: any, i: number) => (
                     <li key={i} className="flex items-center justify-between text-sm">
                       <span className="text-slate-700">{l.name}{l.variation && l.variation !== l.name ? `, ${l.variation}` : ''}</span>
@@ -239,7 +239,7 @@ const VendorPortal: React.FC = () => {
               </div>
               <div className="mt-3 flex items-end justify-between border-t border-slate-100 pt-3">
                 <span className="text-sm text-slate-500">Amount</span>
-                <span className="text-xl font-bold text-slate-900">{rupees(b.totalMinor)}</span>
+                <span className="text-xl font-bold tabular-nums text-slate-900">{rupees(b.totalMinor)}</span>
               </div>
             </div>
           ))

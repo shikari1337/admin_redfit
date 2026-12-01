@@ -119,7 +119,7 @@ export default function BrandProducts({
       setItems(list);
       setInitialIds(list.map((r: BrandProductRow) => r.id));
     } catch (e: any) {
-      setError(e?.message || 'Could not load this brand’s products');
+      setError(e?.message || "Could not load this brand's products");
       setItems([]);
     } finally {
       setLoading(false);
@@ -131,7 +131,7 @@ export default function BrandProducts({
   if (!brandId) {
     return (
       <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
-        Save the brand first — its product list is loaded once it exists.
+        Save the brand first. Its product list is loaded once it exists.
       </p>
     );
   }
@@ -203,7 +203,7 @@ export default function BrandProducts({
         <p className="m-0">
           This order controls the DEFAULT sequence products appear in on this brand&apos;s own storefront
           page. Drag rows here for small tweaks, or use Excel for a bulk re-rank across the whole
-          catalogue — a shopper&apos;s own sort/search still overrides it.
+          catalogue. A shopper&apos;s own sort/search still overrides it.
         </p>
       </div>
 
@@ -237,7 +237,7 @@ export default function BrandProducts({
         )}
         <span className="text-[11px] text-muted-foreground">
           Fill in <span className="font-mono">Order</span> for the few rows you want to move, or reorder
-          whole rows and leave it blank — either works.
+          whole rows and leave it blank. Either works.
         </span>
       </div>
 
@@ -303,7 +303,7 @@ export default function BrandProducts({
 
       <div className="flex items-center justify-between gap-3 pt-2 border-t">
         <p className="text-xs text-muted-foreground m-0">
-          {items.length} product{items.length === 1 ? '' : 's'} · {dirty ? 'Unsaved changes' : 'Order saved'}
+          {items.length} product{items.length === 1 ? '' : 's'}, {dirty ? 'Unsaved changes' : 'Order saved'}
         </p>
         <div className="flex gap-2">
           <Button type="button" variant="outline" size="sm" onClick={discard} disabled={!dirty || saving}>

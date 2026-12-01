@@ -50,7 +50,7 @@ const labelCls = 'block text-xs font-semibold text-gray-600 mb-1';
 
 // ── Per-type schemas ─────────────────────────────────────────────────────────
 const COLLECTION_OPTS = [
-  { value: '', label: '— none (use Sort below) —' },
+  { value: '', label: 'None (use Sort below)' },
   { value: 'trending', label: 'Trending (by recent sales)' },
   { value: 'bestsellers', label: 'Bestsellers (by all-time sales)' },
   { value: 'new-arrivals', label: 'New Arrivals (newest)' },
@@ -60,8 +60,8 @@ const SORT_OPTS = [
   { value: 'newest', label: 'Newest' },
   { value: 'rating', label: 'Top rated' },
   { value: 'popular', label: 'Most reviewed' },
-  { value: 'price-asc', label: 'Price: low → high' },
-  { value: 'price-desc', label: 'Price: high → low' },
+  { value: 'price-asc', label: 'Price: low to high' },
+  { value: 'price-desc', label: 'Price: high to low' },
 ];
 const ACCENT_OPTS = [
   { value: 'primary', label: 'Primary' },
@@ -114,7 +114,7 @@ export const HOMEPAGE_SCHEMAS: Record<string, Field[]> = {
   ],
   'health-concerns-grid': [
     ...titleSub,
-    { key: 'parentSlug', label: 'Parent category slug', type: 'text', help: 'e.g. health-concerns (children shown A→Z)' },
+    { key: 'parentSlug', label: 'Parent category slug', type: 'text', help: 'e.g. health-concerns (children shown A to Z)' },
     { key: 'limit', label: 'Max concerns', type: 'number' },
     { key: 'viewAllUrl', label: 'View-all link', type: 'url' },
   ],
@@ -171,7 +171,7 @@ export const HOMEPAGE_SCHEMAS: Record<string, Field[]> = {
     { key: 'items', label: 'Stats', type: 'list', itemLabel: 'Stat', itemFields: [
       { key: 'icon', label: 'Icon', type: 'text' },
       { key: 'source', label: 'Live source', type: 'select', options: [
-        { value: '', label: '— fixed value —' },
+        { value: '', label: 'Fixed value' },
         { value: 'products', label: 'Products count' },
         { value: 'brands', label: 'Brands count' },
         { value: 'categories', label: 'Categories count' },
@@ -188,7 +188,7 @@ export const HOMEPAGE_SCHEMAS: Record<string, Field[]> = {
     { key: 'items', label: 'Testimonials', type: 'list', itemLabel: 'Testimonial', itemFields: [
       { key: 'name', label: 'Name', type: 'text' },
       { key: 'location', label: 'Location', type: 'text' },
-      { key: 'rating', label: 'Rating (1–5)', type: 'number' },
+      { key: 'rating', label: 'Rating (1 to 5)', type: 'number' },
       { key: 'text', label: 'Quote', type: 'textarea' },
       { key: 'product', label: 'Product / context', type: 'text' },
     ] },
@@ -260,7 +260,7 @@ export function homepageBlockDefault(blockType: string): any {
     case 'newsletter': return { title: 'Stay Updated', subtitle: '', badges: ['No spam', 'Unsubscribe anytime'] };
     case 'faq-accordion': return { title: 'Frequently Asked Questions', subtitle: '', source: 'api', limit: 8 };
     case 'cta-banner': return { title: 'Start your wellness journey today', subtitle: '', buttonText: 'Shop All Products', buttonUrl: '/products', secondaryButtonText: 'Browse Categories', secondaryButtonUrl: '/categories' };
-    case 'google-reviews': return { title: 'Loved by customers on Google', subtitle: 'Real reviews from our Google Business profile' };
+    case 'google-reviews': return { title: 'Loved by customers on Google', subtitle: 'Reviews from our Google Business profile' };
     case 'instagram-feed': return { title: 'Shop our Instagram', subtitle: 'Tap a post to see the products in it', showProducts: true };
     case 'embed-post': return { title: '', subtitle: '', url: '' };
     default: return {};
@@ -318,7 +318,7 @@ function FieldInput({ field, data, onChange }: { field: Field; data: any; onChan
           {arr.map((item, i) => (
             <div key={i} className="border border-gray-200 rounded-md p-3 bg-gray-50/50 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-gray-500 uppercase">{field.itemLabel || 'Item'} {i + 1}</span>
+                <span className="text-[11px] font-bold text-gray-500">{field.itemLabel || 'Item'} {i + 1}</span>
                 <div className="flex gap-1">
                   <button type="button" className="px-1.5 text-gray-400 hover:text-gray-700" onClick={() => move(i, -1)}>↑</button>
                   <button type="button" className="px-1.5 text-gray-400 hover:text-gray-700" onClick={() => move(i, 1)}>↓</button>
@@ -415,7 +415,7 @@ const HomepageBlockEditor: React.FC<{ blockType: string; data: any; onChange: (d
     <div className="space-y-3">
       {blockType === 'google-reviews' && (
         <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
-          The reviews widget embed is configured in <strong>SEO &amp; Analytics ▸ Google Reviews</strong>. This section just sets the heading.
+          The reviews widget embed is configured in <strong>SEO &amp; Analytics &gt; Google Reviews</strong>. This section just sets the heading.
         </p>
       )}
       {blockType === 'instagram-feed' && (

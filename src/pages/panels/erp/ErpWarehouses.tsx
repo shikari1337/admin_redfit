@@ -93,7 +93,7 @@ function Branches({ c, branches, facilities, onChange }: {
       <Card>
         <EmptyState
           icon={Warehouse}
-          title="The ERP has not reported any branch yet."
+          title="The ERP has not reported any branch yet"
           description="Branches appear here once the stock feed has been fetched: each stock row the ERP sends names the branch holding it."
           action={<Btn asChild variant="outline"><Link to={erpConnUrl(c.id, 'feeds')}>Go to the feeds</Link></Btn>}
         />
@@ -196,9 +196,9 @@ function BranchCard({ c, b, facilities, facilitiesLoading, onSaved }: {
 
       <div className="flex-1 space-y-4 p-5 text-sm">
         <dl className="grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-lg bg-gray-50 px-2 py-2"><dt className="text-[11px] uppercase text-gray-500">SKUs</dt><dd className="font-semibold tabular-nums text-gray-900">{n(b.skus)}</dd></div>
-          <div className="rounded-lg bg-gray-50 px-2 py-2"><dt className="text-[11px] uppercase text-gray-500">Batches</dt><dd className="font-semibold tabular-nums text-gray-900">{n(b.batches)}</dd></div>
-          <div className="rounded-lg bg-gray-50 px-2 py-2"><dt className="text-[11px] uppercase text-gray-500">Units</dt><dd className="font-semibold tabular-nums text-gray-900">{unitsText(b.units)}</dd></div>
+          <div className="rounded-lg bg-gray-50 px-2 py-2"><dt className="text-[11px] text-gray-500">SKUs</dt><dd className="font-semibold tabular-nums text-gray-900">{n(b.skus)}</dd></div>
+          <div className="rounded-lg bg-gray-50 px-2 py-2"><dt className="text-[11px] text-gray-500">Batches</dt><dd className="font-semibold tabular-nums text-gray-900">{n(b.batches)}</dd></div>
+          <div className="rounded-lg bg-gray-50 px-2 py-2"><dt className="text-[11px] text-gray-500">Units</dt><dd className="font-semibold tabular-nums text-gray-900">{unitsText(b.units)}</dd></div>
         </dl>
         <div className="flex flex-wrap gap-1.5">
           {b.expired_batches > 0 && <Chip tone="red">{plural(b.expired_batches, 'batch', 'batches')} expired</Chip>}
@@ -207,7 +207,7 @@ function BranchCard({ c, b, facilities, facilitiesLoading, onSaved }: {
         </div>
         <p className="text-xs text-gray-500">
           Last change at the ERP: {whenText(b.last_change_us, 'not known')}
-          {!b.seen && ' · The ERP did not report this branch in its last stock fetch; its figures are what it last sent.'}
+          {!b.seen && '. The ERP did not report this branch in its last stock fetch; its figures are what it last sent.'}
         </p>
 
         <div className="space-y-1">
@@ -251,7 +251,7 @@ function BranchCard({ c, b, facilities, facilitiesLoading, onSaved }: {
             <option value="">Not mapped</option>
             {b.facility_id && !facility && <option value={b.facility_id}>A warehouse not in your list</option>}
             {(facilities ?? []).map((f) => (
-              <option key={f.id} value={f.id}>{f.name}{f.code && f.code !== f.name ? ` (${f.code})` : ''}{f.is_active ? '' : ' — inactive'}</option>
+              <option key={f.id} value={f.id}>{f.name}{f.code && f.code !== f.name ? ` (${f.code})` : ''}{f.is_active ? '' : ' (inactive)'}</option>
             ))}
           </SelectInput>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
@@ -292,7 +292,7 @@ function BranchCard({ c, b, facilities, facilitiesLoading, onSaved }: {
         }}
       >
         <p>
-          At the next stock update its {unitsText(b.units)} units across {plural(b.skus, 'SKU')} stop counting, so those SKUs’ store stock goes down by what this branch holds.
+          At the next stock update its {unitsText(b.units)} units across {plural(b.skus, 'SKU')} stop counting, so those SKUs' store stock goes down by what this branch holds.
         </p>
         <p>Every other branch keeps counting. A branch the ERP starts reporting later will count only after you switch it on here.</p>
       </ConfirmDialog>
@@ -400,7 +400,7 @@ function StockByBranch({ c, branches, facilities }: { c: ErpConnection; branches
           <Field label="Branch" className="w-full sm:w-48">
             <SelectInput value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="Branch">
               <option value="">Every branch</option>
-              {branches.filter((b) => b.code !== '').map((b) => <option key={b.code} value={b.code}>{colLabel(b.code)}{b.counted ? '' : ' — not counted'}</option>)}
+              {branches.filter((b) => b.code !== '').map((b) => <option key={b.code} value={b.code}>{colLabel(b.code)}{b.counted ? '' : ' (not counted)'}</option>)}
             </SelectInput>
           </Field>
           <Field label="Expiring within (days)" className="w-full sm:w-44">
@@ -487,7 +487,7 @@ function ItemDrawer({ c, code, onClose, facilityName }: {
         <SheetHeader>
           <SheetTitle className="break-all font-mono">{code}</SheetTitle>
           <SheetDescription>
-            {one.data && !one.loading ? `${plural(batches.length, 'batch', 'batches')} at the ERP · ${unitsText(total)} units in all branches` : 'The ERP’s batches of this item, by branch.'}
+            {one.data && !one.loading ? `${plural(batches.length, 'batch', 'batches')} at the ERP, ${unitsText(total)} units in all branches` : "The ERP's batches of this item, by branch."}
           </SheetDescription>
         </SheetHeader>
         <div className="mt-4 space-y-3">

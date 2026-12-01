@@ -390,7 +390,7 @@ const PageBuilder: React.FC = () => {
     return (
       <div className="h-screen flex flex-col items-center justify-center gap-3 text-gray-500">
         <p className="text-sm">{error}</p>
-        <Link to="/appearance/pages" className="text-sm font-semibold text-blue-600 hover:underline">← Back to Pages</Link>
+        <Link to="/appearance/pages" className="text-sm font-semibold text-blue-600 hover:underline">Back to Pages</Link>
       </div>
     );
   }
@@ -410,12 +410,12 @@ const PageBuilder: React.FC = () => {
             {pageTitle}
             {dirty && <span className="ml-2 inline-block w-1.5 h-1.5 rounded-full bg-amber-400 align-middle" title="Unsaved changes" />}
           </p>
-          <p className="text-[10.5px] text-gray-400 leading-tight">Visual builder · /{pageSlug}</p>
+          <p className="text-[10.5px] text-gray-400 leading-tight">Visual builder, /{pageSlug}</p>
         </div>
         {classicCount > 0 && (
-          <span className="hidden md:flex items-center gap-1.5 text-[10.5px] font-semibold text-sky-300 bg-sky-500/15 px-2.5 py-1 rounded-full shrink-0">
+          <span className="hidden md:flex items-center gap-1.5 text-[10.5px] font-semibold text-sky-300 bg-sky-500/15 px-2.5 py-1 rounded-md shrink-0">
             <Import size={11} />
-            {classicCount} classic block{classicCount !== 1 ? 's' : ''} shown in the canvas — editing then saving converts the page (originals kept as backup). Page &amp; SEO changes save on their own.
+            {classicCount} classic block{classicCount !== 1 ? 's' : ''} shown in the canvas. Editing then saving converts the page (originals kept as backup). Page &amp; SEO changes save on their own.
           </span>
         )}
 

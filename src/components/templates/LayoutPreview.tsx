@@ -32,17 +32,17 @@ const LayoutPreview: React.FC<{ layout: LayoutDraft; smsFixed?: boolean }> = ({ 
   const name = layout.brandName || 'Your store';
   const f = layout;
   const signature = layout.smsSignature || '-YOURSTORE';
-  const contact = [f.supportEmail, f.supportPhone].filter(Boolean).join(' · ');
+  const contact = [f.supportEmail, f.supportPhone].filter(Boolean).join(', ');
 
   return (
     <div className="grid gap-4 lg:grid-cols-2" data-testid="layout-preview">
       <div className="space-y-1.5">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Email</p>
+        <p className="text-[11px] font-semibold text-ink-soft">Email</p>
         <div className="overflow-hidden rounded-lg border" style={{ borderColor: border, background: bg }}>
           <div className="flex items-center gap-2 px-4 py-3" style={{ background: brand, color: onBrand }}>
             {layout.logoUrl
               ? <img src={layout.logoUrl} alt={name} className="h-7 max-w-[140px] object-contain" data-testid="layout-logo" />
-              : <span className="text-sm font-bold tracking-tight">{layout.wordmark || name}</span>}
+              : <span className="text-sm font-bold">{layout.wordmark || name}</span>}
           </div>
           <div className="m-3 rounded-md bg-surface p-3 text-sm text-ink" style={layout.textColor ? { color: layout.textColor } : undefined}>
             <p className="font-semibold">Your order has shipped</p>
@@ -55,21 +55,21 @@ const LayoutPreview: React.FC<{ layout: LayoutDraft; smsFixed?: boolean }> = ({ 
             {f.address && <p>{f.address}</p>}
             {f.websiteUrl && <p>{f.websiteUrl}</p>}
             {f.legalLine && <p>{f.legalLine}</p>}
-            {!!f.links?.length && <p>{f.links.map((l) => l.label).join(' · ')}</p>}
+            {!!f.links?.length && <p>{f.links.map((l) => l.label).join(', ')}</p>}
           </div>
         </div>
       </div>
       <div className="space-y-3">
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">SMS {smsFixed && <span className="font-normal normal-case">(signature fixed until your own DLT header is registered)</span>}</p>
+          <p className="text-[11px] font-semibold text-ink-soft">SMS {smsFixed && <span className="font-normal">(signature fixed until your own DLT header is registered)</span>}</p>
           <ChannelPreview channel="sms" body={`${SAMPLE} ${signature}`} />
         </div>
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">WhatsApp</p>
+          <p className="text-[11px] font-semibold text-ink-soft">WhatsApp</p>
           <ChannelPreview channel="whatsapp" body={`${SAMPLE}${layout.whatsappFooter ? `\n\n${layout.whatsappFooter}` : ''}`} />
         </div>
         <div className="space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Push</p>
+          <p className="text-[11px] font-semibold text-ink-soft">Push</p>
           <div className="flex items-start gap-2">
             {layout.pushIcon && <img src={layout.pushIcon} alt="" className="mt-1 h-8 w-8 rounded object-cover" />}
             <div className="flex-1"><ChannelPreview channel="push" storeName={name} subject="Order shipped" body="SM-9201 is on its way." /></div>

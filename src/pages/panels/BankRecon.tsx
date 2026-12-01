@@ -87,7 +87,7 @@ const BankRecon: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title={<span className="inline-flex items-center gap-1.5">Bank Reconciliation <InfoTip text="Upload the statement you downloaded from your bank. We tick off every line that matches your books automatically, then help you clear the rest." /></span>}
+        title={<span className="inline-flex items-center gap-1.5">Bank reconciliation <InfoTip text="Upload the statement you downloaded from your bank. We tick off every line that matches your books automatically, then help you clear the rest." /></span>}
         description="Upload a bank statement and match it to your books."
       />
 
@@ -140,13 +140,13 @@ const BankRecon: React.FC = () => {
                       <Td>{(s.created_at || '').slice(0, 10)}</Td>
                       <Td className="capitalize">{s.account}</Td>
                       <Td className="max-w-xs truncate" title={s.file_name ?? ''}>{s.file_name ?? '—'}</Td>
-                      <Td>{s.period_from ? `${s.period_from} → ${s.period_to}` : '—'}</Td>
+                      <Td>{s.period_from ? `${s.period_from} to ${s.period_to}` : '—'}</Td>
                       <Td num>{s.row_count}</Td>
                       <Td num className="text-emerald-700">{s.matched_count}</Td>
                       <Td num>{s.unmatched_count > 0
                         ? <StatusChip status="unmatched" label={String(s.unmatched_count)} />
                         : <StatusChip status="matched" label="0" />}</Td>
-                      <Td num><span className="font-medium text-gray-900 hover:underline">Open →</span></Td>
+                      <Td num><span className="font-medium text-gray-900 hover:underline">Open</span></Td>
                       {canPost && (
                         <Td num>
                           <button
@@ -240,7 +240,7 @@ const UploadCard: React.FC<{ onError: (m: string) => void; onDone: (id: string, 
         >
           <p className="font-medium text-gray-700">Drop the statement file here, or choose it</p>
           <p className="text-xs text-gray-500">PDF statements are supported, including downloadable Slice Payments Bank statements.</p>
-          <p className="text-xs text-gray-500">Excel (.xlsx / .xls) or CSV — up to 20 MB</p>
+          <p className="text-xs text-gray-500">Excel (.xlsx / .xls) or CSV, up to 20 MB</p>
           <label className="mt-1 cursor-pointer rounded-lg bg-gray-900 px-3 py-1.5 text-white">
             Choose file
             <input type="file" accept=".pdf,.xlsx,.xls,.csv,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden"
@@ -394,11 +394,11 @@ const StatementDetail: React.FC<{
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Btn variant="ghost" onClick={onBack}>← All statements</Btn>
+          <Btn variant="ghost" onClick={onBack}>All statements</Btn>
           {detail?.header && (
             <span className="text-sm text-gray-500">
-              {detail.header.file_name ?? 'statement'} · <span className="capitalize">{detail.header.account}</span>
-              {detail.header.period_from ? ` · ${detail.header.period_from} → ${detail.header.period_to}` : ''}
+              {detail.header.file_name ?? 'statement'}, <span className="capitalize">{detail.header.account}</span>
+              {detail.header.period_from ? `, ${detail.header.period_from} to ${detail.header.period_to}` : ''}
             </span>
           )}
         </div>
@@ -428,13 +428,13 @@ const StatementDetail: React.FC<{
             <StatCard label="Your books (closing)" value={rup(summary.book.closingMinor)}
               sub={`Opening ${rup(summary.book.openingMinor)}`} />
             <StatCard label="Bank statement (net)" value={signedRup(summary.statement.netMinor)}
-              sub={`In ${rup(summary.statement.moneyInMinor)} · Out ${rup(summary.statement.moneyOutMinor)}`} />
+              sub={`In ${rup(summary.statement.moneyInMinor)}, out ${rup(summary.statement.moneyOutMinor)}`} />
             <StatCard label="Difference (statement − books)" value={signedRup(summary.differenceMinor)}
               tone={diff === 0 ? 'good' : 'bad'}
               sub={diff === 0 ? 'Movements agree' : 'Something is missing on one side'} />
             <StatCard label="Lines to review" value={summary.statement.unmatchedCount}
               tone={summary.statement.unmatchedCount === 0 ? 'good' : 'default'}
-              sub={`${summary.statement.matchedCount} matched · ${summary.statement.ignoredCount} ignored`} />
+              sub={`${summary.statement.matchedCount} matched, ${summary.statement.ignoredCount} ignored`} />
           </StatGrid>
 
           {closing && (
@@ -442,8 +442,8 @@ const StatementDetail: React.FC<{
               <span className="font-medium">Closing-balance check: </span>
               statement says <span className="font-semibold">{rup(closing.statementClosingMinor)}</span>, your books say <span className="font-semibold">{rup(closing.bookClosingMinor)}</span>
               {closingDiff === 0
-                ? ' — they match exactly. ✓'
-                : ` — a difference of ${signedRup(closing.differenceMinor)}. Clear the unmatched lines below until it reaches zero.`}
+                ? ', they match exactly.'
+                : `, a difference of ${signedRup(closing.differenceMinor)}. Clear the unmatched lines below until it reaches zero.`}
             </div>
           )}
         </>
@@ -465,7 +465,7 @@ const StatementDetail: React.FC<{
           <div className="grid gap-4 lg:grid-cols-2">
             {/* Left: unmatched statement lines */}
             <div>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">On the bank statement ({unmatched.statementLines.length})</div>
+              <div className="mb-2 text-sm font-medium text-gray-500">On the bank statement ({unmatched.statementLines.length})</div>
               <div className="space-y-1.5">
                 {unmatched.statementLines.length === 0 && <div className="rounded-lg border border-dashed border-gray-200 px-3 py-4 text-center text-sm text-gray-400">Nothing left on the statement side.</div>}
                 {unmatched.statementLines.map((l) => (
@@ -473,7 +473,7 @@ const StatementDetail: React.FC<{
                     className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${pickLine === l.id ? 'border-gray-900 bg-gray-50 ring-1 ring-gray-900' : 'border-gray-200 hover:border-gray-300'}`}>
                     <span className="min-w-0">
                       <span className="block truncate">{l.description || '(no description)'}</span>
-                      <span className="text-xs text-gray-400">{l.line_date ?? 'no date'}{l.ref_no ? ` · ${l.ref_no}` : ''}</span>
+                      <span className="text-xs text-gray-400">{l.line_date ?? 'no date'}{l.ref_no ? `, ${l.ref_no}` : ''}</span>
                     </span>
                     <span className={`shrink-0 font-medium tabular-nums ${Number(l.credit_minor) ? 'text-emerald-700' : 'text-red-700'}`}>
                       {Number(l.credit_minor) ? `+${rup(l.credit_minor)}` : `-${rup(l.debit_minor)}`}
@@ -484,7 +484,7 @@ const StatementDetail: React.FC<{
             </div>
             {/* Right: unmatched book entries */}
             <div>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">In your books ({unmatched.bookEntries.length})</div>
+              <div className="mb-2 text-sm font-medium text-gray-500">In your books ({unmatched.bookEntries.length})</div>
               <div className="space-y-1.5">
                 {unmatched.bookEntries.length === 0 && <div className="rounded-lg border border-dashed border-gray-200 px-3 py-4 text-center text-sm text-gray-400">Nothing left on the books side.</div>}
                 {unmatched.bookEntries.map((b) => (
@@ -492,7 +492,7 @@ const StatementDetail: React.FC<{
                     className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${pickGl === b.id ? 'border-gray-900 bg-gray-50 ring-1 ring-gray-900' : 'border-gray-200 hover:border-gray-300'}`}>
                     <span className="min-w-0">
                       <span className="block truncate">{b.narration || b.document_type || '(journal)'}</span>
-                      <span className="text-xs text-gray-400">{b.date}{b.journal_number ? ` · ${b.journal_number}` : ''}</span>
+                      <span className="text-xs text-gray-400">{b.date}{b.journal_number ? `, ${b.journal_number}` : ''}</span>
                     </span>
                     <span className={`shrink-0 font-medium tabular-nums ${Number(b.debit_minor) ? 'text-emerald-700' : 'text-red-700'}`}>
                       {Number(b.debit_minor) ? `+${rup(b.debit_minor)}` : `-${rup(b.credit_minor)}`}
@@ -507,7 +507,7 @@ const StatementDetail: React.FC<{
 
       {summary && summary.statement.unmatchedCount === 0 && (summary.book.unmatchedCount ?? 0) === 0 && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          Every line on this statement is reconciled against your books. ✓
+          Every line on this statement is reconciled against your books.
         </div>
       )}
 
@@ -581,13 +581,13 @@ const BookModal: React.FC<{
         </p>
         <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
           <div className="truncate font-medium text-gray-800">{line.description || '(no description)'}</div>
-          <div className="text-xs text-gray-400">{line.line_date ?? 'no date'}{line.ref_no ? ` · ${line.ref_no}` : ''}</div>
+          <div className="text-xs text-gray-400">{line.line_date ?? 'no date'}{line.ref_no ? `, ${line.ref_no}` : ''}</div>
         </div>
         <div className="mt-3">
           <Field label={isIn ? 'Category (where it came from)' : 'Category (what it was for)'}>
             <SelectInput value={contra} onChange={(e) => setContra(e.target.value)} className="w-full">
               <option value="">Choose a category…</option>
-              {coa.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
+              {coa.map((c) => <option key={c.code} value={c.code}>{c.code}, {c.name}</option>)}
             </SelectInput>
           </Field>
         </div>

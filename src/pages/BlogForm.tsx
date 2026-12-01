@@ -212,7 +212,7 @@ const BlogForm: React.FC = () => {
           <FaArrowLeft className="mr-2 h-4 w-4" />
           Back to Blog Posts
         </Button>
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="text-2xl font-bold">
           {isEdit ? 'Edit Blog Post' : 'New Blog Post'}
         </h1>
         {liveUrl && (

@@ -46,8 +46,8 @@ const AccountCard: React.FC<{ c: CustomerSummary; picked: boolean; onPick: () =>
       {picked && <CheckCircle2 size={15} className="text-green-600 shrink-0" />}
     </div>
     <div className="text-xs text-gray-500 mt-1 space-y-0.5">
-      <div>{c.email || <span className="italic text-gray-400">no email</span>}</div>
-      <div>{c.phone_number || <span className="italic text-gray-400">no phone</span>}</div>
+      <div>{c.email || <span className="text-gray-400">No email</span>}</div>
+      <div>{c.phone_number || <span className="text-gray-400">No phone</span>}</div>
       <div className="text-gray-400">Since {fmtDate(c.created_at)}</div>
     </div>
   </button>
@@ -249,7 +249,7 @@ const CustomerDuplicates: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
+          <h1 className="text-3xl font-bold flex items-center gap-2">
             <Users2 className="h-7 w-7 text-muted-foreground" /> Duplicate Accounts
           </h1>
           <p className="text-sm text-muted-foreground mt-1">

@@ -79,7 +79,7 @@ export const ReviewImportModal: React.FC<{
       const errors: string[] = [];
       if (!data.sku) errors.push('Missing SKU');
       const rating = Number(data.rating);
-      if (!Number.isInteger(rating) || rating < 1 || rating > 5) errors.push(`Rating "${data.rating || ''}" must be 1–5`);
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) errors.push(`Rating "${data.rating || ''}" must be 1 to 5`);
       if (!data.review || data.review.length < 2) errors.push('Review text is empty');
 
       // Normalise the loose "approved" spellings people actually put in a sheet.
@@ -212,7 +212,7 @@ export const ReviewImportModal: React.FC<{
 
               <div className="overflow-hidden rounded-lg border border-gray-200">
                 <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                  <thead className="bg-gray-50 text-left text-[11px] font-semibold text-gray-500">
                     <tr>
                       <th className="px-3 py-2">Row</th>
                       <th className="px-3 py-2">SKU</th>
@@ -236,7 +236,7 @@ export const ReviewImportModal: React.FC<{
                         <td className="max-w-xs px-3 py-2">
                           <span className="block truncate text-gray-600">{r.data.review || '—'}</span>
                           {r.errors.length > 0 && (
-                            <span className="block text-xs text-red-600">{r.errors.join(' · ')}</span>
+                            <span className="block text-xs text-red-600">{r.errors.join(', ')}</span>
                           )}
                         </td>
                         <td className="px-3 py-2 text-xs capitalize text-gray-600">{r.data.status || 'approved'}</td>

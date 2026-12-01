@@ -190,7 +190,7 @@ const CancelOrderModal: React.FC<CancelOrderModalProps> = ({
     <Modal isOpen={isOpen} onClose={handleClose} title={`Cancel order ${orderNumber}`} footer={footer} maxWidth="lg">
       <div className="space-y-4">
         <p className="text-sm text-gray-600">
-          Cancelling is permanent — the order cannot be moved out of this state afterwards.
+          Cancelling is permanent: the order cannot be moved out of this state afterwards.
         </p>
 
         {loadingSnap && (
@@ -203,7 +203,7 @@ const CancelOrderModal: React.FC<CancelOrderModalProps> = ({
           <div className="text-sm border border-gray-200 rounded-md p-3 text-gray-700">
             {Number(snap.paidMinor) <= 0
               ? <>Nothing was paid on this order{paymentMethod === 'cod' ? ' (cash on delivery)' : ''}, so there is no refund to make.</>
-              : <>The {inr(snap.refundedMinor)} paid on this order is already back with the customer — nothing further to refund.</>}
+              : <>The {inr(snap.refundedMinor)} paid on this order is already back with the customer, so there is nothing further to refund.</>}
           </div>
         )}
 
@@ -215,12 +215,12 @@ const CancelOrderModal: React.FC<CancelOrderModalProps> = ({
               </div>
               <div className="text-amber-800 mt-1">
                 Paid {inr(snap!.paidMinor)}
-                {Number(snap!.refundedMinor) > 0 && <> · {inr(snap!.refundedMinor)} already refunded</>}
-                {Number(snap!.inFlightMinor) > 0 && <> · {inr(snap!.inFlightMinor)} already on its way</>}
-                {' · '}
+                {Number(snap!.refundedMinor) > 0 && <>, {inr(snap!.refundedMinor)} already refunded</>}
+                {Number(snap!.inFlightMinor) > 0 && <>, {inr(snap!.inFlightMinor)} already on its way</>}
+                {', '}
                 {canReverse
                   ? <>online payment <code className="text-xs">{snap!.gatewayPaymentId}</code> can be reversed</>
-                  : <>paid outside the gateway — there is nothing to reverse automatically</>}
+                  : <>paid outside the gateway, so there is nothing to reverse automatically</>}
               </div>
             </div>
 
@@ -233,11 +233,11 @@ const CancelOrderModal: React.FC<CancelOrderModalProps> = ({
               )}
 
               <Choice value="bank_transfer"
-                title={canReverse ? 'I already refunded it by hand' : 'Refunded by hand — enter the reference'}
+                title={canReverse ? 'I already refunded it by hand' : 'Refunded by hand: enter the reference'}
                 help="A bank transfer, UPI or cash refund you have already made. The reference is what makes it traceable." />
 
               <Choice value="adjustment" title="Adjust it against another order"
-                help="No money moves — the amount is carried onto a different order the customer is placing." />
+                help="No money moves: the amount is carried onto a different order the customer is placing." />
 
               <Choice value="store_credit" title="Keep it as store credit"
                 help="Stays with you as credit for the customer instead of cash going out." />
@@ -246,7 +246,7 @@ const CancelOrderModal: React.FC<CancelOrderModalProps> = ({
                 help="Records that this money is owed and puts it in the Refunds queue, without sending anything yet." />
 
               <Choice value="none" title="Don't record a refund"
-                help="Nothing is owed back — use this only when the money is genuinely not being returned." />
+                help="Nothing is owed back. Use this only when the money is genuinely not being returned." />
             </div>
 
             {needsReference && (
@@ -265,12 +265,12 @@ const CancelOrderModal: React.FC<CancelOrderModalProps> = ({
             {mode !== 'none' && mode !== 'record_only' && autoApproveUnderMinor !== null
               && refundable >= autoApproveUnderMinor && (
               <div className="text-sm bg-blue-50 border border-blue-200 rounded-md p-3 text-blue-900">
-                This refund will be <b>opened and held for a manager's approval</b> — no money moves
+                This refund will be <b>opened and held for a manager's approval</b>: no money moves
                 when you confirm.{' '}
                 {autoApproveUnderMinor > 0
                   ? <>Your store refunds up to {inr(autoApproveUnderMinor)} without approval.</>
                   : <>Your store currently sends <b>every</b> refund for approval.</>}
-                {' '}You can change that in Refunds → “Change”.
+                {' '}You can change that in Refunds &gt; Change.
                 {' '}Whoever raised the refund cannot also approve it.
               </div>
             )}
@@ -295,7 +295,7 @@ const CancelOrderModal: React.FC<CancelOrderModalProps> = ({
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Reason <span className="text-gray-400 font-normal">(optional — saved on the order and the refund)</span>
+            Reason <span className="text-gray-400 font-normal">(optional, saved on the order and the refund)</span>
           </label>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2}
             placeholder="e.g. Customer changed their mind"

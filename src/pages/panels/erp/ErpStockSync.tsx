@@ -88,7 +88,7 @@ const ErpStockSync: React.FC<{ c: ErpConnection; connector: ErpConnector | null;
       {!notServed && (
         <SectionCard
           title="Update history"
-          description="Every time store stock was set from the ERP — by the hourly run or by hand. Pick one to see its unmatched codes."
+          description="Every time store stock was set from the ERP, by the hourly run or by hand. Pick one to see its unmatched codes."
           action={<Btn variant="outline" size="sm" onClick={() => void applies.reload()} disabled={applies.loading}><RefreshCw /> Refresh</Btn>}
           flush
         >
@@ -99,7 +99,7 @@ const ErpStockSync: React.FC<{ c: ErpConnection; connector: ErpConnector | null;
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[960px] text-sm">
                   <THead>
-                    <Th>Started</Th><Th>How</Th><Th>Result</Th><Th num>Matched</Th><Th num>SKUs changed</Th><Th num>Units ↑ / ↓</Th><Th num>Unchanged</Th><Th num>No SKU</Th><Th num>Held for expiry</Th><Th num>ERP items</Th><Th num>Took</Th>
+                    <Th>Started</Th><Th>How</Th><Th>Result</Th><Th num>Matched</Th><Th num>SKUs changed</Th><Th num>Units up / down</Th><Th num>Unchanged</Th><Th num>No SKU</Th><Th num>Held for expiry</Th><Th num>ERP items</Th><Th num>Took</Th>
                   </THead>
                   <TBody>
                     {applies.data.items.length === 0 && <EmptyRow colSpan={11}>Store stock has not been set from this ERP yet.</EmptyRow>}
@@ -121,7 +121,7 @@ const ErpStockSync: React.FC<{ c: ErpConnection; connector: ErpConnector | null;
                           </Td>
                           <Td num>{n(a.matched)}</Td>
                           <Td num>{n(a.changed)}</Td>
-                          <Td num><span className="text-emerald-700">↑{n(a.units_up)}</span> / <span className="text-red-700">↓{n(a.units_down)}</span></Td>
+                          <Td num><span className="text-emerald-700">+{n(a.units_up)}</span> / <span className="text-red-700">-{n(a.units_down)}</span></Td>
                           <Td num>{n(a.unchanged)}</Td>
                           <Td num>{a.unmatched > 0
                             ? <button type="button" className="font-medium text-amber-700 underline" onClick={() => setPicked(a)}>{n(a.unmatched)}</button>
@@ -160,7 +160,7 @@ function LastUpdate({ c, last, onApplied }: { c: ErpConnection; last: StockApply
   const busy = running;
   const blocked = whyDisabled(canManage, [
     c.missing.length > 0 && `Fill in ${c.missing.join(', ')} on the Settings tab first.`,
-    running && 'An update is running — its progress is shown above.',
+    running && 'An update is running; its progress is shown above.',
   ]);
 
   const run = () => void runner.start(fetchFirst);
@@ -168,7 +168,7 @@ function LastUpdate({ c, last, onApplied }: { c: ErpConnection; last: StockApply
   return (
     <SectionCard
       title="Store stock from this ERP"
-      description="Every hour the ERP’s stock is fetched and each SKU whose code matches is set to the ERP’s quantity. SKUs the ERP does not list are left alone."
+      description="Every hour the ERP's stock is fetched and each SKU whose code matches is set to the ERP's quantity. SKUs the ERP does not list are left alone."
     >
       <div className="space-y-4">
         {state ? (
@@ -187,10 +187,10 @@ function LastUpdate({ c, last, onApplied }: { c: ErpConnection; last: StockApply
           <>
             <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
               <StatusChip status={last.status} tone={statusTone(last.status)} />
-              <span>Last updated {whenText(last.finished_us ?? last.started_us)} ({last.trigger === 'schedule' ? 'hourly run' : 'by hand'}) · every hour</span>
+              <span>Last updated {whenText(last.finished_us ?? last.started_us)} ({last.trigger === 'schedule' ? 'hourly run' : 'by hand'}), every hour</span>
             </div>
             <StatGrid cols={4}>
-              <StatCard label="SKUs changed" value={n(last.changed)} sub={`↑${n(last.units_up)} ↓${n(last.units_down)} units`} />
+              <StatCard label="SKUs changed" value={n(last.changed)} sub={`${n(last.units_up)} units up, ${n(last.units_down)} down`} />
               <StatCard label="Unchanged" value={n(last.unchanged)} sub={`${n(last.matched)} matched a SKU`} />
               <StatCard label="ERP codes with no SKU" value={n(last.unmatched)} tone={last.unmatched > 0 ? 'warn' : 'default'} sub={`of ${n(last.erp_items)} ERP items`} />
               <StatCard label="Part units dropped" value={n(last.fractional)} sub="Non-whole quantities are rounded down" />
@@ -198,13 +198,13 @@ function LastUpdate({ c, last, onApplied }: { c: ErpConnection; last: StockApply
             {last.held_lots !== undefined && (
               <p className="text-sm text-gray-700">
                 Held for expiry: <strong>{plural(last.held_lots, 'lot')} / {plural(last.held_units ?? 0, 'unit')}</strong>
-                <span className="text-gray-500"> — batches inside their order window are left out of the stock customers can order.</span>
+                <span className="text-gray-500">. Batches inside their order window are left out of the stock customers can order.</span>
               </p>
             )}
             {last.message && <Notice tone={last.status === 'ok' ? 'info' : 'warn'}>{last.message}</Notice>}
             {last.fetch && (
               <p className="text-xs text-gray-500">
-                ERP fetch before it: <StatusChip status={last.fetch.status} tone={statusTone(last.fetch.status)} /> {outcomeText(last.fetch)}{last.fetch.message ? ` — ${last.fetch.message}` : ''}
+                ERP fetch before it: <StatusChip status={last.fetch.status} tone={statusTone(last.fetch.status)} /> {outcomeText(last.fetch)}{last.fetch.message ? `: ${last.fetch.message}` : ''}
               </p>
             )}
           </>
@@ -233,16 +233,16 @@ const RESTART_PERM = 'inventory.delete';
 
 function RestartFigures({ p }: { p: StockRestartPreview }) {
   const rows: [string, string][] = [
-    ['Old batches to zero', `${plural(p.lots_to_zero, 'batch', 'batches')} · ${plural(p.lot_units_to_zero, 'unit')}${p.lots_to_zero !== p.lots ? ` (of ${n(p.lots)})` : ''}`],
-    ['SKUs with stock', `${n(p.skus_stocked)} · ${plural(p.sku_units, 'unit')}`],
+    ['Old batches to zero', `${plural(p.lots_to_zero, 'batch', 'batches')}, ${plural(p.lot_units_to_zero, 'unit')}${p.lots_to_zero !== p.lots ? ` (of ${n(p.lots)})` : ''}`],
+    ['SKUs with stock', `${n(p.skus_stocked)}, ${plural(p.sku_units, 'unit')}`],
     ['… the ERP lists', n(p.skus_listed)],
-    ['… the ERP does not list', `${n(p.skus_unlisted)} · ${plural(p.unlisted_units, 'unit')}${p.keep_unlisted ? ' (kept)' : ' (become 0)'}`],
+    ['… the ERP does not list', `${n(p.skus_unlisted)}, ${plural(p.unlisted_units, 'unit')}${p.keep_unlisted ? ' (kept)' : ' (become 0)'}`],
     ['SKUs set to 0 first', n(p.skus_to_zero)],
     ['Then the ERP sets', `${plural(p.erp_units, 'unit')} across ${plural(p.erp_matched, 'SKU')} (${n(p.erp_items)} ERP items)`],
-    ['Held for expiry', `${plural(p.held_lots, 'lot')} / ${plural(p.held_units, 'unit')} · ${p.stop_selling ? `stop selling ${p.stop_days} days before expiry` : 'store window off: expired only'}`],
+    ['Held for expiry', `${plural(p.held_lots, 'lot')} / ${plural(p.held_units, 'unit')}, ${p.stop_selling ? `stop selling ${p.stop_days} days before expiry` : 'store window off: expired only'}`],
   ];
   return (
-    <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
+    <dl className="grid gap-x-6 gap-y-1 text-sm tabular-nums sm:grid-cols-[max-content_1fr]">
       {rows.map(([k, v]) => (
         <React.Fragment key={k}>
           <dt className="text-gray-500">{k}</dt>
@@ -300,7 +300,7 @@ function RestartCard({ c, onDone }: { c: ErpConnection; onDone: () => void }) {
   return (
     <SectionCard
       title="Restart stock from ERP"
-      description="Seals the stock from before the ERP: every old batch and every SKU’s stock is set to 0 (recorded in the stock ledger under your name), then stock is set again from a full fetch of the ERP. Run the preview first. Nothing is deleted; it can be reversed with adjustments."
+      description="Seals the stock from before the ERP: every old batch and every SKU's stock is set to 0 (recorded in the stock ledger under your name), then stock is set again from a full fetch of the ERP. Run the preview first. Nothing is deleted; it can be reversed with adjustments."
     >
       <div className="space-y-4">
         {shown && (
@@ -340,7 +340,7 @@ function RestartCard({ c, onDone }: { c: ErpConnection; onDone: () => void }) {
         {!!err && (isNotServed(err) ? <NotServed what="Restarting stock from the ERP" /> : <Notice tone="bad">{errorText(err)}</Notice>)}
         {preview && (
           <div className="space-y-2 rounded-lg bg-gray-50 p-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Preview — nothing has changed yet</div>
+            <div className="text-sm font-medium text-gray-500">Preview: nothing has changed yet</div>
             <RestartFigures p={preview} />
             {preview.blockers.map((b) => <Notice key={b} tone="bad">{b}</Notice>)}
           </div>
@@ -353,7 +353,7 @@ function RestartCard({ c, onDone }: { c: ErpConnection; onDone: () => void }) {
             <DialogDescription asChild>
               <div className="space-y-2 text-sm text-gray-600">
                 {preview && <RestartFigures p={preview} />}
-                <p>Every SKU stands at 0 for a few minutes until the ERP’s figures are applied. Type <strong>{word}</strong> to confirm.</p>
+                <p>Every SKU stands at 0 for a few minutes until the ERP's figures are applied. Type <strong>{word}</strong> to confirm.</p>
                 <TextInput value={typed} onChange={(e) => setTyped(e.target.value)} aria-label={`Type ${word} to confirm`} autoFocus disabled={starting} />
               </div>
             </DialogDescription>
@@ -379,7 +379,7 @@ function LockCard() {
     return (
       <SectionCard title="Inventory lock">
         <p className="text-sm text-gray-600">
-          Locking manual stock changes while the ERP keeps stock is not available on this server yet, so manual changes are still accepted — and overwritten at the next hourly update.
+          Locking manual stock changes while the ERP keeps stock is not available on this server yet, so manual changes are still accepted, and overwritten at the next hourly update.
         </p>
       </SectionCard>
     );
@@ -452,7 +452,7 @@ function ApplySettings({ c, connector, connectorError, onSaved }: { c: ErpConnec
   const noPerm = canManage ? undefined : 'You need the Manage settings permission.';
 
   if (connectorError) return <ErrorNote error={connectorError} what="This ERP's settings" />;
-  if (!connector) return <Loading label="Reading this ERP’s settings…" />;
+  if (!connector) return <Loading label="Reading this ERP's settings…" />;
   if (!applyField) return <NotServed what="Switching the stock update on or off" />;
 
   const current = savedApply ?? apply.value;
@@ -520,7 +520,7 @@ function ApplySettings({ c, connector, connectorError, onSaved }: { c: ErpConnec
               <TextInput
                 value={branchText}
                 disabled={!canManage || !!busy}
-                placeholder={branches.value === null ? 'set — type to replace' : branches.value ? branches.value : 'every branch'}
+                placeholder={branches.value === null ? 'set, type to replace' : branches.value ? branches.value : 'every branch'}
                 onChange={(e) => setBranchText(e.target.value)}
                 className="max-w-md"
               />
@@ -599,7 +599,7 @@ function Unmatched({ apply, connectionId }: { apply: StockApplyView | null; conn
             <ul className="flex max-h-80 flex-wrap gap-1.5 overflow-auto" aria-label="Unmatched ERP codes">
               {filtered.map((code) => <li key={code}><Code>{code}</Code></li>)}
             </ul>
-            {filtered.length === 0 && <p className="text-sm text-gray-500">No code contains “{q}”.</p>}
+            {filtered.length === 0 && <p className="text-sm text-gray-500">No code contains "{q}".</p>}
           </div>
         )}
       </SectionCard>

@@ -311,7 +311,7 @@ const Bundles: React.FC = () => {
             .filter((v) => v && (v.id || v._id))
             .map((v) => ({
               id: String(v.id ?? v._id),
-              label: [v.name || v.title, v.sku ? `SKU ${v.sku}` : ''].filter(Boolean).join(' · ') || String(v.id ?? v._id),
+              label: [v.name || v.title, v.sku ? `SKU ${v.sku}` : ''].filter(Boolean).join(', ') || String(v.id ?? v._id),
             })));
         })
         .catch(() => setEditingVariations([]));
@@ -510,7 +510,7 @@ const Bundles: React.FC = () => {
       {viewType === 'quantity' && pickerOpen && canManageBundles && (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-4">
           <p className="text-sm text-gray-600 mb-3">
-            Find the product, then add its packs (for example Pack of 2 · Pack of 6 · Pack of 10, each with its own discount).
+            Find the product, then add its packs (for example Pack of 2, Pack of 6 and Pack of 10, each with its own discount).
           </p>
           <div className="flex gap-2">
             <input
@@ -536,9 +536,9 @@ const Bundles: React.FC = () => {
                 <li key={product._id} className="flex items-center justify-between gap-3 px-3 py-2">
                   <div className="min-w-0">
                     <div className="text-sm font-medium text-gray-900 truncate">{product.name}</div>
-                    <div className="text-xs text-gray-500">
-                      /{product.slug} · ₹{product.price}
-                      {product.bundles.length > 0 ? ` · ${product.bundles.length} offer(s) already` : ''}
+                    <div className="text-xs text-gray-500 tabular-nums">
+                      /{product.slug}, ₹{product.price}
+                      {product.bundles.length > 0 ? `, ${product.bundles.length} offer(s) already` : ''}
                     </div>
                   </div>
                   <button
@@ -637,34 +637,34 @@ const Bundles: React.FC = () => {
               <tr>
                 {viewType === 'combo' ? (
                   <>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                       Bundle
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                       Products
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                       Price
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                       Status
                     </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                       Actions
                     </th>
                   </>
                 ) : (
                   <>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                       Product
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                       Bundles
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                       Status
                     </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">
                       Actions
                     </th>
                   </>
@@ -706,7 +706,7 @@ const Bundles: React.FC = () => {
                         )}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-700">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm font-medium">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-gray-100 text-gray-700 rounded-md text-sm font-medium">
                           <FaBoxOpen className="text-gray-400" />
                           {bundle.itemCount ?? 0} {bundle.itemCount === 1 ? 'product' : 'products'}
                         </span>
@@ -721,11 +721,11 @@ const Bundles: React.FC = () => {
                       </td>
                       <td className="px-6 py-4">
                         {bundle.isActive ? (
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-green-100 text-green-800">
                             Active
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-200 text-gray-600">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-gray-200 text-gray-600">
                             Inactive
                           </span>
                         )}
@@ -773,7 +773,7 @@ const Bundles: React.FC = () => {
                         No products with quantity-based bundles found.
                       </p>
                       <p className="text-xs text-gray-400">
-                        Use “Add offers to a product” above to give a product its packs.
+                        Use "Add offers to a product" above to give a product its packs.
                       </p>
                     </div>
                   </td>
@@ -825,7 +825,7 @@ const Bundles: React.FC = () => {
                                 </>
                               )}
                               {bundle.variationId && (
-                                <span className="text-xs text-gray-500">· one variation only</span>
+                                <span className="text-xs text-gray-500">(one variation only)</span>
                               )}
                             </div>
                           </div>
@@ -834,11 +834,11 @@ const Bundles: React.FC = () => {
                     </td>
                     <td className="px-6 py-4">
                       {product.isActive ? (
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-green-100 text-green-800">
                           Active
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-200 text-gray-600">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-gray-200 text-gray-600">
                           Inactive
                         </span>
                       )}

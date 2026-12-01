@@ -104,8 +104,8 @@ const Gstr1: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title={<span className="inline-flex items-center gap-1.5">GSTR-1 Draft <InfoTip text="Outward supplies from order GST snapshots. DRAFT for review — filing goes through your CA/GSP." /></span>}
-        description="Outward supplies for the period — a draft to review."
+        title={<span className="inline-flex items-center gap-1.5">GSTR-1 draft <InfoTip text="Outward supplies from order GST snapshots. DRAFT for review; filing goes through your CA/GSP." /></span>}
+        description="Outward supplies for the period, as a draft to review."
         actions={
           <div className="flex items-end gap-2">
             <RegistrationSelect regs={regs} value={gstin} onChange={(g) => { setGstin(g); load(month, g); }} />
@@ -156,7 +156,7 @@ const Gstr1: React.FC = () => {
             <div className="border-b border-gray-100 px-4 py-3 font-semibold text-gray-900">B2B (invoice-wise, registered recipients)</div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-500">
                   <tr>
                     <th className="px-4 py-2">GSTIN</th><th className="px-4 py-2">Order</th>
                     <th className="px-4 py-2">Date</th><th className="px-4 py-2">PoS</th>
@@ -189,16 +189,16 @@ const Gstr1: React.FC = () => {
           {(draft.exp?.length ?? 0) > 0 && (
             <div className="rounded-xl border border-emerald-200 bg-white shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-100 px-4 py-3">
-                <span className="font-semibold text-gray-900">Exports — Table 6A ({draft.exp.length})</span>
+                <span className="font-semibold text-gray-900">Exports, Table 6A ({draft.exp.length})</span>
                 {draft.summary?.exportsMissingShippingBill > 0 && (
                   <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
-                    {draft.summary.exportsMissingShippingBill} without a shipping bill — enter it before filing
+                    {draft.summary.exportsMissingShippingBill} without a shipping bill; enter it before filing
                   </span>
                 )}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                  <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-500">
                     <tr>
                       <th className="px-4 py-2">Invoice</th><th className="px-4 py-2">Date</th><th className="px-4 py-2">Type</th>
                       <th className="px-4 py-2">Destination</th><th className="px-4 py-2">LUT / Shipping bill</th>
@@ -213,7 +213,7 @@ const Gstr1: React.FC = () => {
                         <td className="px-4 py-1.5">{r.documentDate}</td>
                         <td className="px-4 py-1.5">{r.exportType === 'WPAY' ? 'With IGST' : 'LUT (no IGST)'}</td>
                         <td className="px-4 py-1.5">{r.destinationCountry}</td>
-                        <td className="px-4 py-1.5 font-mono text-xs">{r.lutNumber ?? '—'}{r.shippingBillNo ? ` · SB ${r.shippingBillNo}` : ''}</td>
+                        <td className="px-4 py-1.5 font-mono text-xs">{r.lutNumber ?? '—'}{r.shippingBillNo ? `, SB ${r.shippingBillNo}` : ''}</td>
                         <td className="px-4 py-1.5 text-right font-mono">{fmtRupees(r.lines.reduce((s: number, l: any) => s + l.taxableValue, 0))}</td>
                         <td className="px-4 py-1.5 text-right font-mono">{fmtRupees(r.lines.reduce((s: number, l: any) => s + l.igst, 0))}</td>
                         <td className="px-4 py-1.5 text-right font-mono">{fmtRupees(r.invoiceValue)}</td>
@@ -230,7 +230,7 @@ const Gstr1: React.FC = () => {
             <div className="border-b border-gray-100 px-4 py-3 font-semibold text-gray-900">B2CS (unregistered, aggregated by place of supply × rate)</div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-500">
                   <tr>
                     <th className="px-4 py-2">Place of supply</th><th className="px-4 py-2 text-right">Rate %</th>
                     <th className="px-4 py-2 text-right">Taxable</th><th className="px-4 py-2 text-right">CGST</th>

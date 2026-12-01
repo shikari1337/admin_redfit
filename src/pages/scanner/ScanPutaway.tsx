@@ -30,7 +30,7 @@ const ScanPutaway: React.FC = () => {
       const res = await api.get(`/wms/scan/${encodeURIComponent(code)}`);
       if (res.data?.type !== 'variation') {
         scanFeedback(false);
-        setMsg({ kind: 'err', text: `"${code}" is a ${res.data?.type ?? 'mystery'} — scan a product` });
+        setMsg({ kind: 'err', text: `"${code}" is a ${res.data?.type ?? 'mystery'}. Scan a product.` });
         return;
       }
       setItem(res.data); setStep('qty');
@@ -53,10 +53,10 @@ const ScanPutaway: React.FC = () => {
   const confirmInto = async (binId: string, binCode: string) => {
     const r = await scanPost('/wms/putaway/confirm',
       { variationId: item.variation_id, qty: parseInt(qty) || 1, binId },
-      `Putaway ${qty} × ${item.sku} → ${binCode}`);
+      `Putaway ${qty} × ${item.sku} to ${binCode}`);
     if (r.ok) {
       scanFeedback(true);
-      setMsg({ kind: 'ok', text: r.queued ? `⏳ queued: ${qty} × ${item.sku} → ${binCode} (offline)` : `✓ ${qty} × ${item.sku} → ${binCode}` });
+      setMsg({ kind: 'ok', text: r.queued ? `Queued: ${qty} × ${item.sku} to ${binCode} (offline)` : `Put away ${qty} × ${item.sku} in ${binCode}` });
       reset();
     } else {
       scanFeedback(false);
@@ -88,13 +88,13 @@ const ScanPutaway: React.FC = () => {
       )}
       {step === 'item' && (
         <>
-          <h2 className="text-lg font-bold">1 · Scan the product</h2>
+          <h2 className="text-lg font-bold">1. Scan the product</h2>
           <ScanInput placeholder="Scan product barcode / SKU" onScan={onItemScan} />
         </>
       )}
       {step === 'qty' && item && (
         <>
-          <h2 className="text-lg font-bold">2 · Quantity</h2>
+          <h2 className="text-lg font-bold">2. Quantity</h2>
           <div className="rounded-xl border bg-white p-4 shadow-sm">
             <div className="font-bold">{item.product_name}</div>
             <div className="font-mono text-sm text-gray-600">{item.sku}</div>
@@ -111,11 +111,11 @@ const ScanPutaway: React.FC = () => {
       )}
       {step === 'bin' && (
         <>
-          <h2 className="text-lg font-bold">3 · Scan the bin to confirm</h2>
+          <h2 className="text-lg font-bold">3. Scan the bin to confirm</h2>
           <ScanInput placeholder="Scan bin barcode / code" onScan={onBinScan} />
           {(sugg?.suggestions ?? []).length === 0 && (
             <div className="rounded-lg bg-amber-50 px-4 py-3 text-amber-800">
-              No compliant bin has capacity — scan any active bin or free space first.
+              No compliant bin has capacity. Scan any active bin or free space first.
             </div>
           )}
           {(sugg?.suggestions ?? []).map((s: any) => (

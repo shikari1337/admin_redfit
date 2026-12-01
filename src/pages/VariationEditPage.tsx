@@ -431,12 +431,12 @@ const VariationEditPage: React.FC = () => {
             <div className="min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 <h1 className="text-lg font-bold text-gray-900 truncate">
-                  {v.name || v.sku || `${product?.name || 'Product'} — Variant ${resolvedIdx.current + 1}`}
+                  {v.name || v.sku || `${product?.name || 'Product'}, variant ${resolvedIdx.current + 1}`}
                 </h1>
                 {v.sku && (
-                  <span className="shrink-0 px-2 py-0.5 bg-gray-100 text-gray-500 text-xs rounded-full font-mono">{v.sku}</span>
+                  <span className="shrink-0 px-2 py-0.5 bg-gray-100 text-gray-500 text-xs rounded-md font-mono">{v.sku}</span>
                 )}
-                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold ${v.isActive !== false ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}`}>
+                <span className={`shrink-0 px-2 py-0.5 rounded-md text-[11px] font-semibold ${v.isActive !== false ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}`}>
                   {v.isActive !== false ? 'Active' : 'Draft'}
                 </span>
               </div>
@@ -447,12 +447,12 @@ const VariationEditPage: React.FC = () => {
                   <>
                     Sells at <span className="font-semibold text-gray-900">{formatINR(sellsAt)}</span>
                     {saleActive && (
-                      <span className="text-green-700"> · on sale{effSaleEndsAt ? ` until ${formatDay(effSaleEndsAt)}` : ''}</span>
+                      <span className="text-green-700">, on sale{effSaleEndsAt ? ` until ${formatDay(effSaleEndsAt)}` : ''}</span>
                     )}
-                    {showStruckMrp && <> · <s className="text-gray-400">{formatINR(effMrp as number)}</s></>}
+                    {showStruckMrp && <>, <s className="text-gray-400">{formatINR(effMrp as number)}</s></>}
                   </>
                 ) : (
-                  'No price yet — set one below or on the product.'
+                  'No price yet. Set one below or on the product.'
                 )}
               </p>
             </div>
@@ -486,7 +486,7 @@ const VariationEditPage: React.FC = () => {
             <Field
               label="Page address"
               htmlFor="vSlug"
-              help="This variant's own web address. Leave it blank and it is made from brand, product, potency, size and SKU. If you change it, the old address keeps working — it forwards to the new one."
+              help="This variant's own web address. Leave it blank and it is made from brand, product, potency, size and SKU. If you change it, the old address keeps working and forwards to the new one."
             >
               <input
                 id="vSlug" type="text"
@@ -525,7 +525,7 @@ const VariationEditPage: React.FC = () => {
       {/* ══ Pricing — empty fields INHERIT the product's values per field ═══ */}
       <FieldGroup
         title="Pricing"
-        description="Each empty field falls back to the product's value on its own — this variant only overrides what you type here."
+        description="Each empty field falls back to the product's value on its own: this variant only overrides what you type here."
       >
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
@@ -653,7 +653,7 @@ const VariationEditPage: React.FC = () => {
             </Field>
             <Field
               label="Shipping size (this variant)"
-              help="Empty boxes use the product's numbers — shown as the placeholders."
+              help="Empty boxes use the product's numbers, shown as the placeholders."
             >
               <div className="grid grid-cols-4 gap-2">
                 {([['weight', 'Wt kg'], ['length', 'L cm'], ['breadth', 'B cm'], ['height', 'H cm']] as const).map(([key, label]) => (
@@ -709,12 +709,12 @@ const VariationEditPage: React.FC = () => {
                     const key = rule._id || rule.id || '';
                     return (
                       <option key={key} value={key}>
-                        {rule.name}{rule.rate !== undefined ? ` — ${rule.rate}%` : ''}
+                        {rule.name}{rule.rate !== undefined ? ` (${rule.rate}%)` : ''}
                       </option>
                     );
                   })}
                   {taxRules.length === 0 && (
-                    <option disabled>No rules yet — add in Settings → Tax Rules</option>
+                    <option disabled>No rules yet. Add one in Settings &gt; Tax Rules</option>
                   )}
                 </select>
               </Field>
@@ -779,9 +779,9 @@ const VariationEditPage: React.FC = () => {
                   <p className="text-xs font-medium text-gray-600">Other B2B slabs on this variant</p>
                   {otherSlabs.map((s, si) => (
                     <p key={s.id || si} className="text-xs text-gray-600">
-                      {s.tierName ? `tier ${s.tierName}` : 'any tier'} · {s.minQty}{s.maxQty ? `–${s.maxQty}` : '+'} →{' '}
+                      {s.tierName ? `tier ${s.tierName}` : 'any tier'}, {s.minQty}{s.maxQty ? ` to ${s.maxQty}` : '+'}:{' '}
                       {s.priceType === 'fixed' ? `₹${s.priceValue}` : `${s.priceValue}% off`}
-                      {!s.isActive && <span className="text-gray-400"> · inactive</span>}
+                      {!s.isActive && <span className="text-gray-400">, inactive</span>}
                     </p>
                   ))}
                   <p className="text-[11px] text-gray-400">Manage tiers &amp; quantity slabs on the product's B2B tab.</p>
@@ -811,7 +811,7 @@ const VariationEditPage: React.FC = () => {
       {/* ══ Content ═════════════════════════════════════════════════════════ */}
       <FieldGroup
         title="Content"
-        description="Variant-specific copy — shown instead of the product's when this variant is selected."
+        description="Variant-specific copy, shown instead of the product's when this variant is selected."
       >
         <div className="space-y-4">
           <Field label="Short description" htmlFor="vShortDesc" help="One or two lines shown on listing cards.">
@@ -827,7 +827,7 @@ const VariationEditPage: React.FC = () => {
           {/* These three are RICH-TEXT columns (backend decodeEntities set) and
               render as HTML on the PDP — bare textareas were wrong twice over:
               ugly AND unable to author the formatting the storefront shows. */}
-          <Field label="Description" help="Full description for this variant. Overrides the product description — use the toolbar for headings, lists, bold.">
+          <Field label="Description" help="Full description for this variant. Overrides the product description. Use the toolbar for headings, lists, bold.">
             <RichTextEditor
               value={v.description || ''}
               onChange={(html: string) => handleChange('description', html)}
@@ -836,7 +836,7 @@ const VariationEditPage: React.FC = () => {
             />
           </Field>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <Field label="Dosage" help="Dosage instructions for this variant — rendered in the Dosage tab on the product page.">
+            <Field label="Dosage" help="Dosage instructions for this variant, shown in the Dosage tab on the product page.">
               <RichTextEditor
                 value={v.dosage || ''}
                 onChange={(html: string) => handleChange('dosage', html)}
@@ -844,7 +844,7 @@ const VariationEditPage: React.FC = () => {
                 minHeight={140}
               />
             </Field>
-            <Field label="Important info" help="Manufacturer info, warnings, regulatory details — rendered in its own tab.">
+            <Field label="Important info" help="Manufacturer info, warnings, regulatory details, shown in its own tab.">
               <RichTextEditor
                 value={v.importantInfo || ''}
                 onChange={(html: string) => handleChange('importantInfo', html)}
@@ -911,7 +911,7 @@ const VariationEditPage: React.FC = () => {
           {catSelection.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {catSelection.map((cat) => (
-                <span key={cat.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs bg-blue-50 text-blue-700 border border-blue-200">
+                <span key={cat.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs bg-blue-50 text-blue-700 border border-blue-200">
                   {cat.name}
                   <button
                     type="button"
@@ -923,7 +923,7 @@ const VariationEditPage: React.FC = () => {
               ))}
             </div>
           ) : (
-            <p className="text-xs text-gray-400">No own categories — this variant inherits the product's categories.</p>
+            <p className="text-xs text-gray-400">No own categories: this variant inherits the product's categories.</p>
           )}
           <div className="relative">
             <input
@@ -962,7 +962,7 @@ const VariationEditPage: React.FC = () => {
 
       {/* ══ Attributes (read-only chips) ════════════════════════════════════ */}
       {Object.keys(v.attributes || {}).length > 0 && (
-        <FieldGroup title="Attributes" description="What makes this variant this variant — edit them on the product's Variations tab.">
+        <FieldGroup title="Attributes" description="What makes this variant this variant. Edit them on the product's Variations tab.">
           <div className="flex flex-wrap gap-2">
             {Object.entries(v.attributes).map(([k, val]) => (
               <span key={k} className="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-gray-100 text-gray-700 rounded-md font-medium">

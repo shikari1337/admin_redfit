@@ -124,12 +124,12 @@ function Editor({ id, label, state, onSaved }: { id: string; label: string; stat
     <div className="space-y-4">
       <p className="text-sm text-gray-600">
         <span className="font-medium text-gray-900">{label}</span> fills our <Code>{state.entity}</Code> records.{' '}
-        {state.source === 'admin' ? 'This is your own mapping.' : 'This is the connector’s suggestion, until you save your own.'}
+        {state.source === 'admin' ? 'This is your own mapping.' : "This is the connector's suggestion, until you save your own."}
       </p>
 
       {!sample.length && (
         <Notice tone="warn" title="No rows to map against yet">
-          <p>This feed has never been fetched, so nothing is stored to show the ERP’s own field names. Read a few rows now — nothing is saved and nothing moves.</p>
+          <p>This feed has never been fetched, so nothing is stored to show the ERP's own field names. Read a few rows now; nothing is saved and nothing moves.</p>
           <Btn size="sm" disabled={!canManage || !!busy} title={noPerm} onClick={() => void fetchSample()}>
             {busy === 'sample' ? 'Reading…' : 'Read a few rows'}
           </Btn>
@@ -226,8 +226,8 @@ function Editor({ id, label, state, onSaved }: { id: string; label: string; stat
       {state.source === 'admin' && (
         <SectionCard title="Correct what is already stored">
           <p className="text-sm text-gray-700">
-            Changing a mapping only changes what later fetches make of the ERP’s rows. Every row ever fetched is still held as it arrived,
-            so the corrected mapping can be run over them again — without asking the distributor’s server for any of it.
+            Changing a mapping only changes what later fetches make of the ERP's rows. Every row ever fetched is still held as it arrived,
+            so the corrected mapping can be run over them again, without asking the distributor's server for any of it.
           </p>
           <Btn className="mt-3" variant="outline" disabled={!canManage || !!busy} title={noPerm} onClick={() => void remap()}>
             {busy === 'remap' ? 'Rebuilding…' : 'Rebuild from the rows already held'}
@@ -258,7 +258,7 @@ function MapRow({ row, canonical, transforms, sample, readOnly, onChange, onRemo
           onChange={(e) => onChange({ ...row, target: e.target.value })} />
         <div className="mt-1 text-xs">
           {field
-            ? <span className="text-gray-500">{field.label} · {field.kind}{field.required ? ' · required' : ''}</span>
+            ? <span className="text-gray-500">{field.label}, {field.kind}{field.required ? ', required' : ''}</span>
             : row.target && <span className="text-red-600">not a field this app has</span>}
         </div>
       </Td>

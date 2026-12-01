@@ -369,7 +369,7 @@ export default function B2BApplications() {
 
               <div className="mt-5 space-y-5">
                 <section>
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">Form details</h3>
+                  <h3 className="text-xs font-semibold text-muted-foreground mb-1">Form details</h3>
                   <dl className="divide-y divide-line">
                     <Field label="Company / practice">{viewing.company_name}</Field>
                     <Field label="Business type">{humanize(viewing.business_type)}</Field>
@@ -399,7 +399,7 @@ export default function B2BApplications() {
 
                 <section>
                   <div className="flex items-center justify-between mb-1">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Applicant account</h3>
+                    <h3 className="text-xs font-semibold text-muted-foreground">Applicant account</h3>
                     <Link to={`/customers/${viewing.customer_id}`} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                       Open customer <ExternalLink className="h-3 w-3" />
                     </Link>
@@ -422,7 +422,7 @@ export default function B2BApplications() {
                 <Separator />
 
                 <section>
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">Decision</h3>
+                  <h3 className="text-xs font-semibold text-muted-foreground mb-1">Decision</h3>
                   {viewing.status === 'pending' ? (
                     <p className="py-2 text-sm text-muted-foreground">Waiting for a decision.</p>
                   ) : (
@@ -444,7 +444,7 @@ export default function B2BApplications() {
                 <Separator />
 
                 <section>
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">B2B standing now</h3>
+                  <h3 className="text-xs font-semibold text-muted-foreground mb-1">B2B standing now</h3>
                   <dl className="divide-y divide-line">
                     <Field label="B2B pricing">{viewing.is_b2b ? 'Active' : 'Not active'}</Field>
                     <Field label="Current tier">{viewing.current_tier || '-'}</Field>

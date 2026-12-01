@@ -102,11 +102,11 @@ const ReturnPhotos: React.FC<Props> = ({ photos, size = 'md', label }) => {
               alt={`Return evidence ${openAt + 1}`}
               className="max-h-[78vh] max-w-full object-contain rounded-lg mx-auto"
             />
-            <figcaption className="text-white/70 text-xs mt-3">
+            <figcaption className="text-white/70 text-xs tabular-nums mt-3">
               {openAt + 1} of {list.length}
               {list[openAt].uploaded_at
-                ? ` · sent ${String(list[openAt].uploaded_at).slice(0, 10)}` : ''}
-              {' · '}
+                ? `, sent ${String(list[openAt].uploaded_at).slice(0, 10)}` : ''}
+              {', '}
               <a href={list[openAt].url} target="_blank" rel="noreferrer"
                  className="underline hover:text-white">open full size</a>
             </figcaption>

@@ -56,11 +56,11 @@ export const FailureNotice: React.FC<{ failure: LoadFailure; what: string; onRet
     return (
       <div role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
         <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        <span>You don’t have access to this. Ask the store owner for the “view orders” permission.</span>
+        <span>You don't have access to this. Ask the store owner for the "view orders" permission.</span>
       </div>
     );
   }
-  return <ErrorNotice message={`Couldn’t load this: ${failure.message}`} onRetry={onRetry} />;
+  return <ErrorNotice message={`Couldn't load this: ${failure.message}`} onRetry={onRetry} />;
 };
 
 /** A heading/label with its plain-words meaning on hover and keyboard focus. */
@@ -71,10 +71,10 @@ export const Hint: React.FC<{ children: React.ReactNode; tip: React.ReactNode; c
 export const TIPS = {
   amount: 'What the customer paid.',
   fee: 'Fee (incl. GST): what the payment gateway kept for this payment, GST on the fee included.',
-  tax: 'GST on fee: the GST part of the gateway’s fee (already inside the fee, not charged again).',
-  net: 'Net = amount − fee. What the gateway pays into your bank for this payment.',
+  tax: 'GST on fee: the GST part of the gateway\'s fee (already inside the fee, not charged again).',
+  net: 'Net = amount - fee. What the gateway pays into your bank for this payment.',
   effective: 'Effective fee % = fee (incl. GST) ÷ amount paid.',
-  settlement: 'The gateway’s payout that carried this payment to your bank, with its bank reference (UTR).',
+  settlement: 'The gateway\'s payout that carried this payment to your bank, with its bank reference (UTR).',
   recon: 'Whether this payment has reached your bank and agrees with its order.',
   unknownFee: 'The gateway has not told us the fee yet; it fills in after the settlement report is read.',
 };
@@ -121,7 +121,7 @@ export const RangeFields: React.FC<{ from: string; to: string; onChange: (r: { f
       <div className="flex items-end gap-1 pb-0.5" role="group" aria-label="Quick date ranges">
         {quick.map((q) => (
           <button key={q.k} type="button" onClick={() => onChange({ from: q.from, to: todayIso() })}
-            className={cn('h-8 rounded-full border px-3 text-xs font-medium',
+            className={cn('h-8 rounded-md border px-3 text-xs font-medium',
               from === q.from && to === todayIso() ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:text-gray-900')}>
             {q.label}
           </button>
@@ -144,7 +144,7 @@ export const StatusBadge: React.FC<{ status: string }> = ({ status }) => (
 );
 
 export const methodText = (t: Pick<Transaction, 'method' | 'instrument' | 'international'>): string =>
-  [label(METHOD_LABEL, t.method), t.instrument, t.international ? 'international' : null].filter(Boolean).join(' · ');
+  [label(METHOD_LABEL, t.method), t.instrument, t.international ? 'international' : null].filter(Boolean).join(', ');
 
 /** A fee figure, or the plain "not known yet" when the gateway has not told us. */
 export const FeeCell: React.FC<{ minor: number | null; currency: string }> = ({ minor, currency }) =>
@@ -274,7 +274,7 @@ export const TxnDrawer: React.FC<{ id: string | null; onClose: () => void }> = (
           <SheetDescription>Where this payment came from, what the gateway kept and when it reached your bank.</SheetDescription>
         </SheetHeader>
         <div className="mt-4 space-y-4">
-          {fail && <FailureNotice failure={fail} what="This server does not keep the store’s payment ledger yet." onRetry={load} />}
+          {fail && <FailureNotice failure={fail} what="This server does not keep the store's payment ledger yet." onRetry={load} />}
           {!t && !fail && <div className="space-y-2" aria-busy="true">{[0, 1, 2, 3, 4].map((i) => <span key={i} className="block h-3 animate-pulse rounded bg-gray-100" />)}</div>}
           {t && (
             <>
@@ -295,7 +295,7 @@ export const TxnDrawer: React.FC<{ id: string | null; onClose: () => void }> = (
                   <p className="text-xs">Paste these into the form: gateway order id <code className="rounded bg-white px-1 font-mono">{t.intent_ref ?? '—'}</code> and payment id <code className="rounded bg-white px-1 font-mono">{t.payment_ref}</code>.</p>
                   {canRecover ? (
                     <Btn size="sm" variant="outline" onClick={() => { setRecovering(true); onClose(); }}>Recover payment</Btn>
-                  ) : <p className="text-xs">Recovering needs the “manage orders” permission.</p>}
+                  ) : <p className="text-xs">Recovering needs the "manage orders" permission.</p>}
                 </div>
               )}
 
@@ -303,7 +303,7 @@ export const TxnDrawer: React.FC<{ id: string | null; onClose: () => void }> = (
                 <dl className="divide-y divide-gray-100">
                   <Row k={<Hint tip={TIPS.amount}>Customer paid</Hint>}><strong>{money(t.amount_minor, t.currency)}</strong></Row>
                   <Row k={<Hint tip={TIPS.fee}>Fee (incl. GST)</Hint>}>
-                    {t.fee_minor === null ? <span className="text-gray-500">{TIPS.unknownFee}</span> : <>− {money(t.fee_minor, t.currency)} <span className="text-xs text-gray-500">({feePct(t.fee_minor, t.amount_minor)})</span></>}
+                    {t.fee_minor === null ? <span className="text-gray-500">{TIPS.unknownFee}</span> : <>-{money(t.fee_minor, t.currency)} <span className="text-xs text-gray-500">({feePct(t.fee_minor, t.amount_minor)})</span></>}
                   </Row>
                   <Row k={<Hint tip={TIPS.tax}>of which GST on fee</Hint>}>{t.fee_minor === null ? '—' : money(t.tax_minor, t.currency)}</Row>
                   <Row k={<Hint tip={TIPS.net}>Net to bank</Hint>}><strong>{t.net_minor === null ? '—' : money(t.net_minor, t.currency)}</strong></Row>
@@ -319,12 +319,12 @@ export const TxnDrawer: React.FC<{ id: string | null; onClose: () => void }> = (
                     <Link to={LINK.order(t.links.order_id)} className="inline-flex items-center gap-1 font-medium text-gray-900 underline decoration-dotted underline-offset-2">
                       {t.links.order_number ?? 'Open order'} <ExternalLink className="h-3 w-3" aria-hidden />
                     </Link>
-                  ) : (t.links.order_number ?? t.source_number ?? <span className="text-gray-500">No order — {t.source === 'unknown' ? 'this payment did not come through the store’s checkout' : 'not linked'}</span>)}
+                  ) : (t.links.order_number ?? t.source_number ?? <span className="text-gray-500">No order: {t.source === 'unknown' ? 'this payment did not come through the store\'s checkout' : 'not linked'}</span>)}
                 </Row>
                 {t.customer_name && <Row k="Customer">{t.customer_name}</Row>}
                 <Row k="Method">{methodText(t)}</Row>
                 <Row k="Paid at">{formatDateTime(t.captured_at ?? t.created_at)}</Row>
-                <Row k="Gateway">{t.provider || '—'}{t.mode ? ` · ${t.mode}` : ''}{t.account_ref ? ` · ${t.account_ref}` : ''}</Row>
+                <Row k="Gateway">{t.provider || '—'}{t.mode ? `, ${t.mode}` : ''}{t.account_ref ? `, ${t.account_ref}` : ''}</Row>
                 <Row k="Payment id" mono>{t.payment_ref}</Row>
                 {t.intent_ref && <Row k="Gateway order id" mono>{t.intent_ref}</Row>}
                 <Row k={<Hint tip={TIPS.settlement}>Settlement</Hint>}>
@@ -355,7 +355,7 @@ export const TxnDrawer: React.FC<{ id: string | null; onClose: () => void }> = (
                       : 'No refund on this payment.'}
                   </p>
                 ) : (
-                  <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm">
+                  <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 text-sm tabular-nums">
                     {t.refunds.map((r, i) => (
                       <li key={r.id ?? i} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                         <span className="min-w-0">

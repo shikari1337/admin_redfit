@@ -358,7 +358,7 @@ export const SplitBar: React.FC<{
         {hover !== null && rows[hover] && (
           <div role="tooltip" className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg border border-gray-200 bg-surface-raised px-3 py-1.5 text-xs shadow-md">
             <span className="font-semibold tabular-nums text-gray-900">{format(rows[hover].value)}</span>
-            <span className="ml-2 text-gray-500">{rows[hover].name} · {fmtShare(rows[hover].value)}</span>
+            <span className="ml-2 text-gray-500">{rows[hover].name}, {fmtShare(rows[hover].value)}</span>
           </div>
         )}
       </div>

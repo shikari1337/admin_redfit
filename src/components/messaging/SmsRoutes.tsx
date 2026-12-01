@@ -46,7 +46,7 @@ const SmsRoutes: React.FC = () => {
             <>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[480px] text-sm">
-                  <thead className="border-b border-line text-left text-xs font-semibold uppercase tracking-wide text-ink-soft">
+                  <thead className="border-b border-line text-left text-xs font-semibold text-ink-soft">
                     <tr><th scope="col" className="py-1.5 pr-3">Country</th><th scope="col" className="py-1.5 pr-3">Provider</th><th scope="col" className="py-1.5 pr-3">Sender</th><th scope="col" className="py-1.5 pr-3">Account</th><th scope="col" className="py-1.5">Reachable</th></tr>
                   </thead>
                   <tbody>

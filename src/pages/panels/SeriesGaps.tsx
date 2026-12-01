@@ -200,7 +200,7 @@ const SeriesGaps: React.FC = () => {
       const bits = [`${res.recorded} gap(s) answered`];
       if (res.alreadyRegistered) bits.push(`${res.alreadyRegistered} already had an answer`);
       if (res.rejected?.length) bits.push(`${res.rejected.length} refused: ${res.rejected[0].why}`);
-      setNotice(bits.join(' · '));
+      setNotice(bits.join(', '));
       setSelected([]); setReason('');
       await loadLedger(openSeries, onlyOpen);
       await loadSummary();
@@ -215,7 +215,7 @@ const SeriesGaps: React.FC = () => {
       const res = payload<any>(await api.post('/accounting/series-gaps/adjudicate-all', {
         reason: bulkReason,
       }));
-      setNotice(`${res.recorded} gap(s) answered across ${res.seriesTouched} series · `
+      setNotice(`${res.recorded} gap(s) answered across ${res.seriesTouched} series, `
         + `${res.remainingUnregistered} still unanswered`);
       setBulkOpen(false); setBulkReason('');
       await loadSummary();
@@ -231,7 +231,7 @@ const SeriesGaps: React.FC = () => {
     <Page>
       <PageHeader
         title="Number Series & Gaps"
-        description="The GST officer will ask about every missing number — write the answer down now. Invoice, receipt and journal numbers must run without holes; where a hole exists, this is the register of why."
+        description="The GST officer will ask about every missing number, so write the answer down now. Invoice, receipt and journal numbers must run without holes; where a hole exists, this is the register of why."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ExportMenu filename="number-series-gaps" columns={seriesCols} rows={filteredSeries} disabled={!filteredSeries.length} />
@@ -247,7 +247,7 @@ const SeriesGaps: React.FC = () => {
 
       <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-xs text-gray-600">
         A number is allocated in the same breath as the document, so cancelling an entry hands its
-        number straight back — nothing is lost. A hole therefore means a numbered document was
+        number straight back, and nothing is lost. A hole therefore means a numbered document was
         <span className="font-medium"> deleted after it was saved</span>. Writing the reason down here
         does not fill the hole and never re-issues the number: the total never falls. What changes is
         that the hole stops being unexplained.
@@ -283,7 +283,7 @@ const SeriesGaps: React.FC = () => {
       {bulkOpen && canPost && (
         <SectionCard
           title="Answer every unexplained gap with one reason"
-          description="Use this only when one sentence honestly covers all of them — for example a data migration or a development back-fill. The same words are stored against every hole and marked as a bulk entry, so an auditor can see it was not decided hole by hole."
+          description="Use this only when one sentence honestly covers all of them, for example a data migration or a development back-fill. The same words are stored against every hole and marked as a bulk entry, so an auditor can see it was not decided hole by hole."
         >
           <div className="space-y-3 px-4 pb-4">
             <textarea
@@ -323,7 +323,7 @@ const SeriesGaps: React.FC = () => {
 
       <SectionCard
         title="Your number series"
-        description="One row per series. “Next number” is what the next document will carry; “Issued” is how many documents are actually in the books behind it."
+        description="One row per series. 'Next number' is what the next document will carry; 'Issued' is how many documents are actually in the books behind it."
         flush
       >
         <TableShell>
@@ -378,7 +378,7 @@ const SeriesGaps: React.FC = () => {
 
       {openSeries && (
         <SectionCard
-          title={`${human(openSeries.docType)} · ${openSeries.seriesCode} · ${openSeries.fy}`}
+          title={`${human(openSeries.docType)}, ${openSeries.seriesCode}, ${openSeries.fy}`}
           description={openSeries.consumer
             ? `Checked against ${openSeries.consumer}. Every number below was handed out but has no document behind it.`
             : 'Every number below was handed out but has no document behind it.'}
@@ -418,7 +418,7 @@ const SeriesGaps: React.FC = () => {
                   <Chip tone={ledger.counts.unadjudicated > 0 ? 'red' : 'green'}>
                     {ledger.counts.unadjudicated} unexplained
                   </Chip>
-                  {ledger.truncated && <Chip tone="amber">list shortened — narrow the filter</Chip>}
+                  {ledger.truncated && <Chip tone="amber">list shortened, narrow the filter</Chip>}
                   <ExportMenu
                     className="ml-auto"
                     filename={`gaps-${openSeries.docType}-${openSeries.seriesCode}-${openSeries.fy}`}
@@ -524,10 +524,10 @@ const SeriesGaps: React.FC = () => {
           <ul className="list-disc space-y-1 px-8 py-4 text-sm text-gray-600">
             {summary.rows.filter((r) => !r.verifiable).map((r) => (
               <li key={r.key}>
-                <span className="font-medium">{human(r.docType)} · {r.fy}</span> — {r.unverifiableReason}.
+                <span className="font-medium">{human(r.docType)}, {r.fy}</span>: {r.unverifiableReason}.
                 {r.unverifiableReason === 'no consumer table'
                   ? ' This document type does not store its numbers anywhere this check can read yet.'
-                  : ' Two series share a year and produce numbers that look identical, so a hole cannot be told from a sibling series’ number.'}
+                  : ' Two series share a year and produce numbers that look identical, so a hole cannot be told from a number in a sibling series.'}
               </li>
             ))}
           </ul>

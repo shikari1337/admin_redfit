@@ -52,7 +52,7 @@ function sentenceFor(rule: Pick<Rule, 'trigger_event' | 'condition' | 'actions'>
     if (a.type === 'webhook') { try { return `call ${new URL(a.params?.url).host}`; } catch { return 'call a webhook'; } }
     return a.type;
   });
-  return `${when} → ${then.length ? then.join(' and ') : 'do nothing yet'}.`;
+  return `${when}, ${then.length ? then.join(' and ') : 'do nothing yet'}.`;
 }
 
 const WorkflowRules: React.FC = () => {
@@ -87,11 +87,11 @@ const WorkflowRules: React.FC = () => {
     <Page>
       <PageHeader
         title="Automation Rules"
-        description="Write the little automations you keep in your head: “when an order over ₹5,000 is placed, send me a WhatsApp”, “when stock drops below 10, draft a purchase order”, “when an order sits unshipped for 48 hours, flag it”."
+        description="Write the little automations you keep in your head: 'when an order over ₹5,000 is placed, send me a WhatsApp', 'when stock drops below 10, draft a purchase order', 'when an order sits unshipped for 48 hours, flag it'."
       />
 
       <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
-        Rules can <b>notify you</b>, <b>flag a document</b>, <b>draft a purchase order</b> or <b>request an approval</b> —
+        Rules can <b>notify you</b>, <b>flag a document</b>, <b>draft a purchase order</b> or <b>request an approval</b>;
         they never move money or stock by themselves. Every rule also has an hourly limit, and each event is acted on
         only once.
       </div>
@@ -131,7 +131,7 @@ const WorkflowRules: React.FC = () => {
           {loading && <div className="text-sm text-gray-500">Loading…</div>}
           {!loading && rules.length === 0 && !editing && (
             <EmptyState title="No rules yet"
-              description="Start with something simple: “when an order over ₹5,000 is placed, send me a WhatsApp”." />
+              description="Start with something simple: 'when an order over ₹5,000 is placed, send me a WhatsApp'." />
           )}
 
           <div className="space-y-3">
@@ -163,14 +163,14 @@ const RuleCard: React.FC<{
     setBusy(true);
     try {
       await api.patch(`/workflow-rules/${rule.id}/active`, { active: !rule.active });
-      onChanged(rule.active ? `“${rule.name}” switched off.` : `“${rule.name}” switched on.`);
+      onChanged(rule.active ? `"${rule.name}" switched off.` : `"${rule.name}" switched on.`);
     } catch (e) { onError(e); } finally { setBusy(false); }
   };
 
   const remove = async () => {
-    if (!window.confirm(`Delete the rule “${rule.name}”? Its history stays in the activity log.`)) return;
+    if (!window.confirm(`Delete the rule "${rule.name}"? Its history stays in the activity log.`)) return;
     setBusy(true);
-    try { await api.delete(`/workflow-rules/${rule.id}`); onChanged(`“${rule.name}” deleted.`); }
+    try { await api.delete(`/workflow-rules/${rule.id}`); onChanged(`"${rule.name}" deleted.`); }
     catch (e) { onError(e); } finally { setBusy(false); }
   };
 
@@ -197,7 +197,7 @@ const RuleCard: React.FC<{
           </div>
           <p className="mt-1 text-sm text-gray-700">{sentenceFor(rule, triggers)}</p>
           <p className="mt-1 text-xs text-gray-500">
-            Fired {rule.hit_count} time(s){rule.last_hit_at ? ` · last ${rule.last_hit_at.slice(0, 16).replace('T', ' ')}` : ''} ·
+            Fired {rule.hit_count} time(s){rule.last_hit_at ? `, last ${rule.last_hit_at.slice(0, 16).replace('T', ' ')}` : ''},
             at most {rule.rate_cap_per_hour} action(s) an hour
           </p>
         </div>
@@ -212,7 +212,7 @@ const RuleCard: React.FC<{
       {preview && (
         <div className="mt-3 rounded-lg border border-gray-100 bg-gray-50/70 p-3">
           <div className="text-sm font-medium text-gray-800">
-            {preview.matched} match(es) in your data right now — nothing was sent or changed by this test.
+            {preview.matched} match(es) in your data right now. Nothing was sent or changed by this test.
           </div>
           <div className="mt-1 text-xs text-gray-500">{preview.note}</div>
           <ul className="mt-2 space-y-1 text-sm">
@@ -280,8 +280,8 @@ const RuleBuilder: React.FC<{
   const save = async () => {
     setSaving(true);
     try {
-      if (rule) { await api.put(`/workflow-rules/${rule.id}`, body()); onSaved(`“${name}” saved.`); }
-      else { await api.post('/workflow-rules', body()); onSaved(`“${name}” created.`); }
+      if (rule) { await api.put(`/workflow-rules/${rule.id}`, body()); onSaved(`"${name}" saved.`); }
+      else { await api.post('/workflow-rules', body()); onSaved(`"${name}" created.`); }
     } catch (e) { onError(e); } finally { setSaving(false); }
   };
 
@@ -342,7 +342,7 @@ const RuleBuilder: React.FC<{
         </div>
         {skuLabel && <p className="mt-1 text-xs text-gray-600">Watching: {skuLabel}</p>}
         {meta?.kind === 'scheduled' && (
-          <p className="mt-2 text-xs text-gray-500">This one is checked in the background every 10 minutes — nothing happens “at” the exact hour.</p>
+          <p className="mt-2 text-xs text-gray-500">This one is checked in the background every 10 minutes, so nothing happens "at" the exact hour.</p>
         )}
       </div>
 
@@ -396,7 +396,7 @@ const RuleBuilder: React.FC<{
             {a.type === 'create_draft_po' && (
               <p className="pb-2 text-xs text-gray-500">
                 Uses your reorder settings: preferred vendor, reorder point and suggested quantity. The purchase order is a
-                <b> draft</b> — no number, no stock, no accounting entry until you issue it.
+                <b> draft</b>: no number, no stock, no accounting entry until you issue it.
               </p>
             )}
 
@@ -430,7 +430,7 @@ const RuleBuilder: React.FC<{
 
       {preview && (
         <div className="mt-3 rounded-lg border border-gray-100 bg-gray-50/70 p-3 text-sm">
-          <div className="font-medium text-gray-800">{preview.matched} match(es) — this test changed nothing.</div>
+          <div className="font-medium text-gray-800">{preview.matched} match(es). This test changed nothing.</div>
           <div className="text-xs text-gray-500">{preview.note}</div>
           <ul className="mt-2 space-y-1">
             {(preview.sample ?? []).map((s: any) => <li key={s.occurrence_key} className="text-gray-700">{s.label}</li>)}
@@ -476,7 +476,7 @@ const ActivityLog: React.FC<{ rules: Rule[]; onError: (e: any) => void }> = ({ r
       {rows.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
           <table className="w-full text-sm">
-            <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+            <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold text-gray-500">
               <tr>
                 <th className="px-4 py-2">When</th>
                 <th className="px-4 py-2">Rule</th>
@@ -541,7 +541,7 @@ const WebhookHosts: React.FC<{ onError: (e: any) => void; onFlash: (m: string) =
         : (
           <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
             <table className="w-full text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+              <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold text-gray-500">
                 <tr><th className="px-4 py-2">Host</th><th className="px-4 py-2">Note</th><th className="px-4 py-2"></th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100">

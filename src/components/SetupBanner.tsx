@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ChevronRight, X } from 'lucide-react';
+import { AlertTriangle, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSetupStatus } from '../hooks/useSetupStatus';
 
@@ -45,7 +45,7 @@ export const SetupBanner: React.FC = () => {
               <div className="w-32 h-1.5 bg-amber-200 rounded-full overflow-hidden">
                 <div className="h-full bg-amber-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
               </div>
-              <span className="text-xs text-amber-700">{completedCount}/{totalCount}</span>
+              <span className="text-xs tabular-nums text-amber-700">{completedCount}/{totalCount}</span>
             </div>
           </div>
 
@@ -59,8 +59,7 @@ export const SetupBanner: React.FC = () => {
           onClick={() => navigate('/setup')}
           className="flex-shrink-0 bg-amber-600 hover:bg-amber-700 text-white text-xs h-8"
         >
-          Complete Setup
-          <ChevronRight className="h-3.5 w-3.5 ml-1" />
+          Complete setup
         </Button>
 
         <button

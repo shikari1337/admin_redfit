@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BookOpen, CheckCircle2, ChevronRight, Circle, CreditCard, HelpCircle, Landmark, Loader2, Package2, Plug,
+  BookOpen, CheckCircle2, Circle, CreditCard, HelpCircle, Landmark, Loader2, Package2, Plug,
   ShieldCheck, Store, Truck, Warehouse, type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -260,7 +260,7 @@ const SetupGuide: React.FC = () => {
         </div>
         {next && canOpen(next.to) && (
           <Link to={next.to} className="inline-flex items-center gap-1 rounded-lg bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-800">
-            {next.action}<ChevronRight aria-hidden className="size-4" />
+            {next.action}
           </Link>
         )}
       </section>
@@ -281,7 +281,7 @@ const SetupGuide: React.FC = () => {
                       <span className="mr-1.5 tabular-nums text-gray-400">{i + 1}.</span>{s.title}
                       {s.optional && <span className="ml-1.5 text-xs font-normal text-gray-500">(optional)</span>}
                     </h2>
-                    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', st.chip)}>
+                    <span className={cn('inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium', st.chip)}>
                       <st.icon aria-hidden className={cn('size-3.5', st.tone)} />{st.word}
                     </span>
                   </div>
@@ -289,7 +289,7 @@ const SetupGuide: React.FC = () => {
                   {r.detail && <p className={cn('mt-1 text-sm', r.state === 'todo' ? 'font-medium text-gray-900' : 'text-gray-600')}>{r.detail}</p>}
                   {canOpen(s.to) && (
                     <div className="mt-3">
-                      <Link to={s.to} className={linkCls}>{s.action}<ChevronRight aria-hidden className="size-4 text-gray-400" /></Link>
+                      <Link to={s.to} className={linkCls}>{s.action}</Link>
                     </div>
                   )}
                 </div>
@@ -317,7 +317,7 @@ const SetupGuide: React.FC = () => {
                 <p className="mt-2 text-sm text-gray-600">{m.what}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {m.links.map((l) => (
-                    <Link key={l.to} to={l.to} className={linkCls}>{l.label}<ChevronRight aria-hidden className="size-4 text-gray-400" /></Link>
+                    <Link key={l.to} to={l.to} className={linkCls}>{l.label}</Link>
                   ))}
                 </div>
               </div>

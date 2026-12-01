@@ -33,7 +33,7 @@ interface Line {
 }
 
 const ManualBadge: React.FC = () => (
-  <span className="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-500">manual</span>
+  <span className="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500">Manual</span>
 );
 
 /** A GSTR-9 amount table (Table 4 / 5 / 6 / 7). Manual rows are muted. */
@@ -128,15 +128,15 @@ const Gstr9: React.FC = () => {
   };
 
   const tabs = [
-    { key: 'return', label: 'Annual Return (GSTR-9)' },
+    { key: 'return', label: 'Annual return (GSTR-9)' },
     { key: '9c', label: 'Reconciliation (GSTR-9C)' },
   ] as const;
 
   return (
     <Page>
       <PageHeader
-        title={<span className="inline-flex items-center gap-1.5">GSTR-9 (Annual Return) & GSTR-9C <InfoTip text="Your once-a-year GST summary — total sales, tax paid and input credit for the whole financial year — plus a reconciliation against your books. This is a DRAFT to review with your CA, not a filing." /></span>}
-        description="The yearly GST summary and its reconciliation — a draft."
+        title={<span className="inline-flex items-center gap-1.5">GSTR-9 (annual return) & GSTR-9C <InfoTip text="Your once-a-year GST summary (total sales, tax paid and input credit for the whole financial year) plus a reconciliation against your books. This is a DRAFT to review with your CA, not a filing." /></span>}
+        description="The yearly GST summary and its reconciliation, as a draft."
         actions={
           <div className="flex items-end gap-2">
             <RegistrationSelect regs={regs} value={gstin} onChange={(g) => { setGstin(g); load(fy, g); }} />
@@ -170,7 +170,7 @@ const Gstr9: React.FC = () => {
       <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         <strong>Before you rely on these figures:</strong> GST rates come from the same order records as your GSTR-1
         draft. If this store's pending 5%-vs-18% medicine-rate question is unresolved, it flows into this annual return
-        too. Resolve it with your CA — and get GSTR-9C certified — before anything is filed on the portal.
+        too. Resolve it with your CA (and get GSTR-9C certified) before anything is filed on the portal.
       </div>
 
       {saveMsg && <div className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm text-gray-700">{saveMsg}</div>}
@@ -183,7 +183,7 @@ const Gstr9: React.FC = () => {
             <StatCard label="Output tax (Part II)" value={inr(g9.summary.totalOutwardTax)} tone="warn" />
             <StatCard label="Input tax credit (Part III)" value={inr(g9.summary.totalItc)} tone="good" />
             <StatCard label="Sales documents" value={g9.summary.documentCount}
-              sub={g9.summary.excludedNoGstSnapshot ? `${g9.summary.excludedNoGstSnapshot} excluded (no GST snapshot)` : `${g9.summary.months} months · ${g9.summary.vendorBills} vendor bills`} />
+              sub={g9.summary.excludedNoGstSnapshot ? `${g9.summary.excludedNoGstSnapshot} excluded (no GST snapshot)` : `${g9.summary.months} months, ${g9.summary.vendorBills} vendor bills`} />
           </StatGrid>
 
           <TabBar tabs={tabs} active={tab} onChange={(k) => setTab(k as 'return' | '9c')} />
@@ -229,7 +229,7 @@ const Gstr9: React.FC = () => {
                       {g9.partIV.table9.heads.map((h: any) => (
                         <Tr key={h.head} className={h.auto ? '' : 'text-gray-400'}>
                           <Td>{h.head}</Td><Td num>{inr(h.payable)}</Td>
-                          <Td>{h.auto ? 'auto' : <>manual{h.note && <span className="text-[11px] text-gray-400"> — {h.note}</span>}</>}</Td>
+                          <Td>{h.auto ? 'auto' : <>manual{h.note && <span className="text-[11px] text-gray-400">: {h.note}</span>}</>}</Td>
                         </Tr>
                       ))}
                     </TBody>
@@ -245,7 +245,7 @@ const Gstr9: React.FC = () => {
                 <p className="text-sm text-gray-500"><strong>{g9.partVI.table15.title}:</strong> {g9.partVI.table15.note}</p>
                 <p className="text-sm text-gray-500"><strong>{g9.partVI.table16.title}:</strong> {g9.partVI.table16.note}</p>
                 <p className="text-sm text-gray-500"><strong>{g9.partVI.table18.title}:</strong> {g9.partVI.table18.note}</p>
-                <div className="text-sm font-medium text-gray-700">Table 17 — HSN-wise summary of outward supplies</div>
+                <div className="text-sm font-medium text-gray-700">Table 17: HSN-wise summary of outward supplies</div>
                 <TableShell>
                   <table className="w-full text-sm">
                     <THead>
@@ -278,11 +278,11 @@ const Gstr9: React.FC = () => {
               <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
                 <strong>How to read this:</strong> each row compares a number from the annual return against the same
                 number in your books. Rows that differ are highlighted in amber with a plain "where to look" note. The
-                point of GSTR-9C is to explain every difference — differences are never forced to zero.
+                point of GSTR-9C is to explain every difference; differences are never forced to zero.
               </div>
               {gstin && (
                 <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                  A registration is selected, but this reconciliation is shown <strong>org-wide</strong> — the general
+                  A registration is selected, but this reconciliation is shown <strong>org-wide</strong>: the general
                   ledger is not split by GST registration. The annual-return tab above is scoped to {gstin}.
                 </div>
               )}

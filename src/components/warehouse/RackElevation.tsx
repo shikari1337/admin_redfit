@@ -52,8 +52,8 @@ export const RackElevation: React.FC<{
           {rack.name && <span className="ml-2 truncate text-xs text-slate-500">{rack.name}</span>}
         </span>
         <span className="shrink-0 text-[11px] tabular-nums text-slate-500">
-          {rows}×{cols} · {used}/{cells.length} in use · {units.toLocaleString('en-IN')} units
-          {cap > 0 && <> · {litres(cap, 0)}</>}
+          {rows}×{cols}, {used}/{cells.length} in use, {units.toLocaleString('en-IN')} units
+          {cap > 0 && <>, {litres(cap, 0)}</>}
         </span>
       </button>
 
@@ -83,7 +83,7 @@ export const RackElevation: React.FC<{
                     const ratio = tone === 'open' ? 0.5 : tone === 'empty' ? 0 : Math.min(1, fillRatio(slot) ?? 0);
                     const title = [
                       slot.code,
-                      `${num(slot.current_units)}${slot.max_units != null ? ` / ${slot.max_units}` : ''} units · ${slot.sku_count} SKU`,
+                      `${num(slot.current_units)}${slot.max_units != null ? ` / ${slot.max_units}` : ''} units, ${slot.sku_count} SKU`,
                       slot.max_volume_ml != null ? `volume ${litres(slot.used_volume_ml)} of ${litres(slot.max_volume_ml)}` : 'no volume limit',
                       sizeLabel(slot) ? `inside ${sizeLabel(slot)}` : 'size not measured',
                       slot.status !== 'active' ? `status: ${slot.status}` : null,
@@ -136,7 +136,7 @@ export const FillLegend: React.FC = () => (
     {[
       ['bg-slate-50 border border-slate-300', 'empty'],
       ['bg-emerald-400', 'under 60%'],
-      ['bg-amber-400', '60–90%'],
+      ['bg-amber-400', '60 to 90%'],
       ['bg-rose-500', 'full'],
       ['bg-sky-300', 'has stock, no limit set'],
       ['bg-slate-700', 'blocked'],

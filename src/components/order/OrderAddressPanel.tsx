@@ -173,7 +173,7 @@ const OrderAddressPanel: React.FC<OrderAddressPanelProps> = ({
   return (
     <Card className="shadow-sm">
       <CardHeader className="border-b border-line px-4 py-2.5">
-        <CardTitle className="text-sm font-semibold uppercase tracking-wide text-slate-700">
+        <CardTitle className="text-sm font-semibold text-slate-700">
           Addresses
         </CardTitle>
       </CardHeader>
@@ -182,7 +182,7 @@ const OrderAddressPanel: React.FC<OrderAddressPanelProps> = ({
           {/* ── Ship to ── */}
           <div className="p-4">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
                 <FaMapMarkerAlt className="h-3 w-3 text-slate-400" /> Ship to
               </h3>
               <div className="flex items-center gap-1">
@@ -198,11 +198,11 @@ const OrderAddressPanel: React.FC<OrderAddressPanelProps> = ({
           {/* ── Bill to ── */}
           <div className="p-4">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
                 <FaFileInvoiceDollar className="h-3 w-3 text-slate-400" /> Bill to
                 {billingIsFallback && (
-                  <Badge variant="outline" className="ml-1 border-slate-200 text-[9px] font-bold uppercase text-slate-500">
-                    same as shipping
+                  <Badge variant="outline" className="ml-1 border-slate-200 text-[10px] font-bold text-slate-500">
+                    Same as shipping
                   </Badge>
                 )}
               </h3>
@@ -216,8 +216,8 @@ const OrderAddressPanel: React.FC<OrderAddressPanelProps> = ({
               : <p className="text-sm font-semibold text-slate-400">No billing address on this order.</p>}
             {(customerGstin || customerCompany) && (
               <div className="mt-2 rounded border border-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700">
-                {customerCompany && <p>Billed to · {customerCompany}</p>}
-                {customerGstin && <p className="font-mono">Invoice GSTIN · {customerGstin}</p>}
+                {customerCompany && <p>Billed to: {customerCompany}</p>}
+                {customerGstin && <p className="font-mono">Invoice GSTIN: {customerGstin}</p>}
               </div>
             )}
           </div>
@@ -228,7 +228,7 @@ const OrderAddressPanel: React.FC<OrderAddressPanelProps> = ({
           <div className="grid grid-cols-1 gap-4 border-t border-slate-100 p-4 text-xs md:grid-cols-2">
             {warehouse && (
               <div>
-                <h3 className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                <h3 className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
                   <FaWarehouse className="h-3 w-3" /> Ships from
                 </h3>
                 <p className="font-semibold text-slate-900">{warehouse.name || 'N/A'}</p>

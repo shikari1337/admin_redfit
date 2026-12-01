@@ -10,7 +10,7 @@ import {
 import InfoTip from '../../components/common/InfoTip';
 import type { Tone } from '../../components/erp';
 import { todayIso, isoDaysFromToday } from '../../utils/date';
-import { FileText, Plus, ArrowLeft, Download, Trash2, ShoppingCart, Send, Clock, CheckCircle2, PenLine, Upload } from 'lucide-react';
+import { FileText, Plus, Download, Trash2, ShoppingCart, Send, Clock, CheckCircle2, PenLine, Upload } from 'lucide-react';
 import CustomerPicker, { type PickedCustomer, type AccountChoice } from '../../components/sales/CustomerPicker';
 
 /**
@@ -396,7 +396,7 @@ const Quotations: React.FC = () => {
         }
         return next;
       });
-      if (problems.length) setErr(problems.slice(0, 6).join(' · '));
+      if (problems.length) setErr(problems.slice(0, 6).join('; '));
       else if (added.length) setMsg(`Added ${added.length} line${added.length === 1 ? '' : 's'} from the sheet.`);
       else setErr('That sheet has no lines.');
     } catch (e: any) { setErr(e?.response?.data?.message ?? e.message); }
@@ -412,7 +412,7 @@ const Quotations: React.FC = () => {
       <Page>
         <PageHeader icon={FileText} title={editingId ? 'Edit quotation' : 'New quotation'}
           description="Build a price quote with the customer's real pricing. Prices are calculated on the server (B2B pricing applies when you attach a known customer)."
-          actions={<Btn variant="ghost" onClick={() => { const back = editingId ? 'detail' : 'list'; resetForm(); setView(back); }}><ArrowLeft className="h-4 w-4" /> Back</Btn>} />
+          actions={<Btn variant="ghost" onClick={() => { const back = editingId ? 'detail' : 'list'; resetForm(); setView(back); }}>Back</Btn>} />
         {err && <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{err}</div>}
 
         <SectionCard title="Customer" description="Search for an existing customer first. A match fills their name, phone, email, GSTIN and state. If nobody matches, fill the details in and save the quotation anyway.">
@@ -433,7 +433,7 @@ const Quotations: React.FC = () => {
             <Field label="GSTIN"><TextInput className="w-44" value={cust.gstin} onChange={(e) => setCust({ ...cust, gstin: e.target.value })} /></Field>
             <Field label="State (for GST)"><TextInput className="w-44" placeholder="e.g. Karnataka" value={cust.state} onChange={(e) => setCust({ ...cust, state: e.target.value })} /></Field>
           </FilterBar>
-          {customerId && <div className="mt-2 text-xs text-emerald-700">Known customer attached — their B2B pricing will be applied automatically.</div>}
+          {customerId && <div className="mt-2 text-xs text-emerald-700">Known customer attached. Their B2B pricing will be applied automatically.</div>}
         </SectionCard>
 
         <SectionCard title="Products" description="Search by name, brand or SKU, or upload a sheet with SKU and quantity. MRP and the sale rate are kept apart. A blank sale rate is priced for this customer when you save; a rate, MRP or discount % filled in the sheet is the rate you offered.">
@@ -453,7 +453,7 @@ const Quotations: React.FC = () => {
                       className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50">
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-gray-900">{r.name ?? r.product_name}</span>
-                        <span className="block truncate font-mono text-xs text-gray-400">{[r.sku, r.brand_name].filter(Boolean).join('  ·  ')}</span>
+                        <span className="block truncate font-mono text-xs text-gray-400">{[r.sku, r.brand_name].filter(Boolean).join(', ')}</span>
                       </span>
                       <span className="shrink-0 text-right">
                         {mrp != null && <span className="block text-xs text-gray-500">MRP {inr(mrp)}</span>}
@@ -483,7 +483,7 @@ const Quotations: React.FC = () => {
                   <Th>Product</Th><Th>SKU</Th><Th num>Qty</Th><Th num>MRP</Th><Th num>Discount %</Th><Th num>Sale rate</Th><Th num>Line total</Th><Th></Th>
                 </THead>
                 <TBody>
-                  {lines.length === 0 && <EmptyRow colSpan={8}>No products yet — search above, or upload a sheet.</EmptyRow>}
+                  {lines.length === 0 && <EmptyRow colSpan={8}>No products yet. Search above, or upload a sheet.</EmptyRow>}
                   {lines.map((l) => {
                     const off = l.mrp != null && l.price != null && l.mrp > l.price
                       ? Math.round((1 - l.price / l.mrp) * 1000) / 10 : null;
@@ -543,7 +543,7 @@ const Quotations: React.FC = () => {
           description={q.customer_name ? `For ${q.customer_name}` : 'Walk-in quotation'}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <Btn variant="ghost" onClick={() => setView('list')}><ArrowLeft className="h-4 w-4" /> All quotations</Btn>
+              <Btn variant="ghost" onClick={() => setView('list')}>All quotations</Btn>
               <Btn variant="outline" onClick={() => downloadPdf(q)}><Download className="h-4 w-4" /> Download PDF</Btn>
             </div>
           } />
@@ -579,7 +579,7 @@ const Quotations: React.FC = () => {
         </SectionCard>
 
         {canConvert && (
-          <SectionCard title="Ready to order?" description="The customer accepted this quote. Turn it into a real order with the quoted prices — one click.">
+          <SectionCard title="Ready to order?" description="The customer accepted this quote. Turn it into a real order with the quoted prices, in one click.">
             <Btn variant="success" size="lg" onClick={() => act('convert', 'Order created from quotation')} disabled={busy}>
               <ShoppingCart className="h-5 w-5" /> {busy ? 'Converting…' : 'Convert to order'}
             </Btn>

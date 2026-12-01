@@ -61,7 +61,7 @@ export type LayerKey = 'growcord' | 'store' | 'store_registered' | 'not_register
 export const LAYER_FILTER_LABEL: Record<LayerKey, string> = {
   growcord: 'Growcord default',
   store: 'Store override',
-  store_registered: 'Store override · registered',
+  store_registered: 'Store override, registered',
   not_registered: 'Not registered (DLT)',
   none: 'No text',
 };

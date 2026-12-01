@@ -65,12 +65,12 @@ export const ProtectedModuleRoute: React.FC<Props> = ({ children, module }) => {
       <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mb-4">
         <ShieldX className="h-8 w-8 text-red-500" />
       </div>
-      <h2 className="text-lg font-semibold text-gray-900 mb-1">Access Denied</h2>
+      <h2 className="text-lg font-semibold text-gray-900 mb-1">Access denied</h2>
       <p className="text-sm text-muted-foreground mb-4 max-w-sm">
         You don't have permission to access this module. Contact your store administrator to request access.
       </p>
       <Link to="/dashboard" className="text-sm text-primary hover:underline font-medium">
-        ← Return to Dashboard
+        Return to dashboard
       </Link>
     </div>
   );

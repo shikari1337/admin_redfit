@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, Loader2, X, Check, ChevronRight, ChevronLeft, Upload, LayoutGrid, Wand2, Settings2, Trash2, ImageIcon } from 'lucide-react';
+import { Loader2, X, Check, ChevronRight, ChevronLeft, Upload, LayoutGrid, PenLine, ImagePlus, Settings2, Trash2, ImageIcon } from 'lucide-react';
 import { uploadAPI } from '../../../services/api';
 import MediaPicker from '../../common/MediaPicker';
 import { aiStudioAPI, useAiStatus, aiErrorMessage, type PlannerQuestion } from '../../../lib/ai';
@@ -180,10 +180,9 @@ const AiPageWizard: React.FC<AiPageWizardProps> = ({ open, onClose, productId, d
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-5xl h-[92vh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="inline-flex items-center justify-center w-8 h-8 rounded-md bg-brand-50 text-brand-700"><Wand2 size={16} /></span>
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-gray-900">Generate the product page with AI</h3>
-              <p className="text-[11px] text-gray-500">{ai.status?.text ? `${ai.status.providers.find((p) => p.id === ai.status!.text!.provider)?.label} · ${ai.status.text.model}` : 'AI'} · nothing is saved until you click Save on the form</p>
+              <p className="text-[11px] text-gray-500">{ai.status?.text ? `${ai.status.providers.find((p) => p.id === ai.status!.text!.provider)?.label}, ${ai.status.text.model}` : 'AI'}. Nothing is saved until you click Save on the form.</p>
             </div>
           </div>
           <div className="flex items-center gap-4">
@@ -220,7 +219,7 @@ const AiPageWizard: React.FC<AiPageWizardProps> = ({ open, onClose, productId, d
                         <img src={a.url} alt="" className="w-full aspect-square object-cover" />
                         <button type="button" onClick={() => setAssets((p) => p.filter((x) => x.url !== a.url))} className="absolute top-1 right-1 bg-white/90 rounded-full p-0.5 text-gray-600 hover:text-red-600 opacity-0 group-hover:opacity-100"><Trash2 size={11} /></button>
                         <input value={a.note} onChange={(e) => setAssets((p) => p.map((x) => (x.url === a.url ? { ...x, note: e.target.value } : x)))} placeholder="what is it?" className="w-full text-[10px] px-1.5 py-1 border-t border-gray-200 focus:outline-none" />
-                        <button type="button" onClick={() => describe(a.url)} disabled={describing === a.url} className="absolute bottom-6 right-1 text-[10px] bg-white/90 border border-gray-200 rounded px-1 opacity-0 group-hover:opacity-100">{describing === a.url ? '…' : '✨ describe'}</button>
+                        <button type="button" onClick={() => describe(a.url)} disabled={describing === a.url} className="absolute bottom-6 right-1 text-[10px] bg-white/90 border border-gray-200 rounded px-1 opacity-0 group-hover:opacity-100">{describing === a.url ? '…' : 'Describe'}</button>
                       </div>
                     ))}
                     <label className="flex flex-col items-center justify-center aspect-square rounded-md border-2 border-dashed border-gray-300 text-gray-400 hover:border-brand-400 cursor-pointer text-[11px]">
@@ -254,7 +253,7 @@ const AiPageWizard: React.FC<AiPageWizardProps> = ({ open, onClose, productId, d
 
           {step === 2 && (
             <div className="max-w-2xl space-y-4">
-              {understood && <div className="rounded-lg border border-brand-100 bg-brand-50/60 p-3 text-sm text-gray-800"><p className="text-[11px] uppercase tracking-wider text-brand-700 mb-1">What the AI understood</p>{understood}</div>}
+              {understood && <div className="rounded-lg border border-brand-100 bg-brand-50/60 p-3 text-sm text-gray-800"><p className="text-[11px] font-medium text-brand-700 mb-1">What the AI understood</p>{understood}</div>}
               <p className="text-sm text-gray-700">A few questions to get the page right (skip any you do not know):</p>
               {questions.map((q) => (
                 <div key={q.id} className="rounded-md border border-gray-200 p-3">
@@ -275,7 +274,7 @@ const AiPageWizard: React.FC<AiPageWizardProps> = ({ open, onClose, productId, d
 
           {step === 3 && page && (
             <div className="space-y-5">
-              {page.rationale && <p className="text-xs text-gray-500 italic">{page.rationale}</p>}
+              {page.rationale && <p className="text-xs text-gray-500">{page.rationale}</p>}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <section className="rounded-lg border border-gray-200 p-3 space-y-2">
                   <div className="flex flex-wrap gap-3"><Tick k="name" label="Name" /><Tick k="title" label="Storefront title" /><Tick k="shortDescription" label="Short description" /><Tick k="description" label="Full description" /></div>
@@ -285,9 +284,9 @@ const AiPageWizard: React.FC<AiPageWizardProps> = ({ open, onClose, productId, d
                   <div className="prose prose-sm max-w-none text-gray-800 border-t border-gray-100 pt-2 max-h-60 overflow-auto" dangerouslySetInnerHTML={{ __html: page.description }} />
                 </section>
                 <section className="rounded-lg border border-gray-200 p-3 space-y-3">
-                  {page.seo && <div><Tick k="seo" label="SEO" /><p className="text-sm text-gray-800 mt-1">{page.seo.metaTitle}</p><p className="text-xs text-gray-600">{page.seo.metaDescription}</p><p className="text-[11px] text-gray-400 mt-1">{(page.seo.keywords || []).join(' · ')}</p></div>}
+                  {page.seo && <div><Tick k="seo" label="SEO" /><p className="text-sm text-gray-800 mt-1">{page.seo.metaTitle}</p><p className="text-xs text-gray-600">{page.seo.metaDescription}</p><p className="text-[11px] text-gray-400 mt-1">{(page.seo.keywords || []).join(', ')}</p></div>}
                   {page.tags?.length > 0 && <div><Tick k="tags" label="Tags" count={page.tags.length} /><p className="text-xs text-gray-600 mt-1">{page.tags.join(', ')} <span className="text-gray-400">(added as suggestions in the Tags panel)</span></p></div>}
-                  {page.specifications?.length > 0 && <div><Tick k="specifications" label="Specifications" count={page.specifications.reduce((n: number, s: any) => n + s.items.length, 0)} /><ul className="text-xs text-gray-600 mt-1 space-y-0.5">{page.specifications.map((s: any) => <li key={s.heading}><b>{s.heading}:</b> {s.items.map((i: any) => `${i.key} — ${i.value}`).join('; ')}</li>)}</ul></div>}
+                  {page.specifications?.length > 0 && <div><Tick k="specifications" label="Specifications" count={page.specifications.reduce((n: number, s: any) => n + s.items.length, 0)} /><ul className="text-xs text-gray-600 mt-1 space-y-0.5">{page.specifications.map((s: any) => <li key={s.heading}><b>{s.heading}:</b> {s.items.map((i: any) => `${i.key}: ${i.value}`).join('; ')}</li>)}</ul></div>}
                   {page.faqs?.length > 0 && <div><Tick k="faqs" label="FAQs" count={page.faqs.length} /><ul className="text-xs text-gray-600 mt-1 space-y-1">{page.faqs.map((f: any) => <li key={f.question}><b>{f.question}</b> {f.answer}</li>)}</ul></div>}
                   {page.dosage && <div><Tick k="dosage" label="Dosage" /><div className="prose prose-xs max-w-none text-gray-600 mt-1" dangerouslySetInnerHTML={{ __html: page.dosage }} /></div>}
                   {page.importantInfo && <div><Tick k="importantInfo" label="Important information" /><div className="prose prose-xs max-w-none text-gray-600 mt-1" dangerouslySetInnerHTML={{ __html: page.importantInfo }} /></div>}
@@ -295,7 +294,7 @@ const AiPageWizard: React.FC<AiPageWizardProps> = ({ open, onClose, productId, d
               </div>
               {page.aplusContent?.length > 0 && (
                 <section className="rounded-lg border border-gray-200 p-3">
-                  <div className="flex items-center justify-between mb-2"><Tick k="aplus" label="Highlights (A+ blocks)" count={page.aplusContent.length} /><span className="text-[11px] text-gray-400">Images: generate now at the exact slot size, or pick from your photos. Blocks without an image still apply — add one later.</span></div>
+                  <div className="flex items-center justify-between mb-2"><Tick k="aplus" label="Highlights (A+ blocks)" count={page.aplusContent.length} /><span className="text-[11px] text-gray-400">Images: generate now at the exact slot size, or pick from your photos. Blocks without an image still apply; add one later.</span></div>
                   <div className="space-y-2">
                     {page.aplusContent.map((b: any, i: number) => (
                       <div key={i} className="flex gap-3 rounded-md border border-gray-100 bg-gray-50/60 p-2">
@@ -304,17 +303,17 @@ const AiPageWizard: React.FC<AiPageWizardProps> = ({ open, onClose, productId, d
                             {b.image.url ? <img src={b.image.url} alt="" className="w-full rounded border border-gray-200 object-cover" style={{ aspectRatio: b.type === 'image' ? '8 / 3' : '4 / 3' }} />
                               : <div className="w-full rounded border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-300" style={{ aspectRatio: b.type === 'image' ? '8 / 3' : '4 / 3' }}><ImageIcon size={18} /></div>}
                             <div className="flex gap-1 mt-1">
-                              <button type="button" disabled={!ai.canImage || generating[i]} onClick={() => generateImageFor(i)} className="flex-1 inline-flex items-center justify-center gap-1 h-6 text-[11px] rounded border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 disabled:opacity-40" title={ai.canImage ? b.image.generatePrompt : (ai.imageReason || '')}>{generating[i] ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />} {b.image.url ? 'Redo' : 'Generate'}</button>
+                              <button type="button" disabled={!ai.canImage || generating[i]} onClick={() => generateImageFor(i)} className="flex-1 inline-flex items-center justify-center gap-1 h-6 text-[11px] rounded border border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100 disabled:opacity-40" title={ai.canImage ? b.image.generatePrompt : (ai.imageReason || '')}>{generating[i] ? <Loader2 size={11} className="animate-spin" /> : <ImagePlus size={11} />} {b.image.url ? 'Redo' : 'Generate'}</button>
                               <button type="button" onClick={() => setPickerFor(i)} className="h-6 px-1.5 text-[11px] rounded border border-gray-300 bg-white hover:bg-gray-50"><LayoutGrid size={11} /></button>
                             </div>
                           </div>
                         )}
                         <div className="min-w-0 flex-1 text-xs">
-                          <p className="text-[10px] uppercase tracking-wider text-gray-400">{b.type.replace('_', ' ')}</p>
+                          <p className="text-[10px] uppercase text-gray-400">{b.type.replace('_', ' ')}</p>
                           {b.heading && <p className="text-sm font-medium text-gray-900">{b.heading}</p>}
                           {b.body && <div className="prose prose-xs max-w-none text-gray-600" dangerouslySetInnerHTML={{ __html: b.body }} />}
                           {b.items && <ul className="text-gray-600 space-y-0.5">{b.items.map((it: any, j: number) => <li key={j}>{it.title || it.q ? <b>{it.title || it.q}</b> : null} {it.text || it.a}</li>)}</ul>}
-                          {b.headers && <p className="text-gray-500">{b.headers.join(' | ')} · {b.rows?.length} rows</p>}
+                          {b.headers && <p className="text-gray-500">{b.headers.join(' | ')}, {b.rows?.length} rows</p>}
                           {b.image?.generatePrompt && !b.image.url && <p className="text-[11px] text-gray-400 mt-1 line-clamp-2">Prompt: {b.image.generatePrompt}</p>}
                         </div>
                       </div>
@@ -331,8 +330,8 @@ const AiPageWizard: React.FC<AiPageWizardProps> = ({ open, onClose, productId, d
           <div className="flex items-center gap-2">
             {step > 1 && <button type="button" onClick={() => setStep((s) => (s === 3 ? (questions.length ? 2 : 1) : 1))} className="inline-flex items-center gap-1 px-3 h-8 text-sm border border-gray-300 rounded-md bg-white hover:bg-gray-50"><ChevronLeft size={14} /> Back</button>}
             <button type="button" onClick={onClose} className="px-3 h-8 text-sm border border-gray-300 rounded-md bg-white hover:bg-gray-50">Cancel</button>
-            {step === 1 && <button type="button" disabled={!ai.canText || busy} onClick={askQuestions} className="inline-flex items-center gap-1.5 px-4 h-8 text-sm rounded-md bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {busy ? 'Reading…' : 'Continue'}</button>}
-            {step === 2 && <button type="button" disabled={busy} onClick={generate} className="inline-flex items-center gap-1.5 px-4 h-8 text-sm rounded-md bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <Wand2 size={14} />} {busy ? 'Writing the page…' : 'Write the page'}</button>}
+            {step === 1 && <button type="button" disabled={!ai.canText || busy} onClick={askQuestions} className="inline-flex items-center gap-1.5 px-4 h-8 text-sm rounded-md bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : null} {busy ? 'Reading…' : 'Continue'}</button>}
+            {step === 2 && <button type="button" disabled={busy} onClick={generate} className="inline-flex items-center gap-1.5 px-4 h-8 text-sm rounded-md bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <PenLine size={14} />} {busy ? 'Writing the page…' : 'Write the page'}</button>}
             {step === 3 && <button type="button" onClick={doApply} className="inline-flex items-center gap-1.5 px-4 h-8 text-sm rounded-md bg-gray-900 text-white hover:bg-gray-800"><Check size={14} /> Apply to the form</button>}
           </div>
         </div>

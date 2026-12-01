@@ -73,7 +73,7 @@ interface PaymentInformationProps {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const MANUAL_METHOD_LABELS: Record<string, string> = {
-  bank_transfer: 'Bank Transfer / NEFT / IMPS',
+  bank_transfer: 'Bank transfer, NEFT or IMPS',
   upi: 'UPI (outside the store link)',
   cash: 'Cash',
   cheque: 'Cheque',
@@ -153,37 +153,37 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
       case 'verified':
         return 'Verified';
       case 'pending':
-        return 'Pending Verification';
+        return 'Pending verification';
       case 'rejected':
         return 'Rejected';
       default:
-        return 'Pending Verification';
+        return 'Pending verification';
     }
   };
 
   return (
     <div className="p-4">
-      <h2 className="mb-2.5 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-700">
+      <h2 className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-slate-700">
         <FaCreditCard />
-        Payment Information
+        Payment information
       </h2>
       <div className="space-y-2">
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <p className="text-sm text-gray-500">Payment Method</p>
+            <p className="text-sm text-gray-500">Payment method</p>
             <p className="font-medium">
-              {paymentMethod === 'cod' ? 'Cash on Delivery (COD)' : 'Prepaid'}
+              {paymentMethod === 'cod' ? 'Cash on delivery (COD)' : 'Prepaid'}
             </p>
           </div>
           <div>
-            <p className="text-sm text-gray-500">Payment Status</p>
+            <p className="text-sm text-gray-500">Payment status</p>
             <StatusBadge status={paymentStatus} type="payment" />
           </div>
         </div>
 
         {effectiveGateway && (
           <div className="border-t pt-3">
-            <p className="text-sm text-gray-500 mb-1.5">Payment Gateway</p>
+            <p className="text-sm text-gray-500 mb-1.5">Payment gateway</p>
             <p className="font-semibold text-base mb-2.5">
               {effectiveGateway === 'razorpay' ? 'Razorpay' : effectiveGateway === 'upi' ? 'UPI' : effectiveGateway === 'manual' ? 'Manual' : effectiveGateway === 'paypal' ? 'PayPal' : String(effectiveGateway).replace(/^\w/, (c) => c.toUpperCase())}
               {!paymentGateway && (
@@ -210,16 +210,16 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
             {effectiveGateway === 'razorpay' && (
               <div className="space-y-2 bg-blue-50 p-3 rounded">
                 <div>
-                  <p className="text-sm text-gray-600">Razorpay Order ID</p>
+                  <p className="text-sm text-gray-600">Razorpay order ID</p>
                   <p className="font-mono text-sm">{razorpayOrderId || 'N/A'}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-600">Razorpay Payment ID</p>
+                  <p className="text-sm text-gray-600">Razorpay payment ID</p>
                   <p className="font-mono text-sm">{razorpayPaymentId || 'N/A'}</p>
                 </div>
                 {razorpaySignature && (
                   <div>
-                    <p className="text-sm text-gray-600">Payment Signature</p>
+                    <p className="text-sm text-gray-600">Payment signature</p>
                     <p className="font-mono text-xs break-all">{razorpaySignature}</p>
                   </div>
                 )}
@@ -274,12 +274,12 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
             {effectiveGateway === 'upi' && (
               <div className="space-y-2 bg-purple-50 p-3 rounded">
                 <div>
-                  <p className="text-sm text-gray-600">UPI Transaction ID</p>
+                  <p className="text-sm text-gray-600">UPI transaction ID</p>
                   <p className="font-mono text-sm">{upiPaymentId || 'Not provided'}</p>
                 </div>
                 {upiPaymentLink && (
                   <div>
-                    <p className="text-sm text-gray-600">UPI Payment Link</p>
+                    <p className="text-sm text-gray-600">UPI payment link</p>
                     <a
                       href={upiPaymentLink}
                       target="_blank"
@@ -291,7 +291,7 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
                   </div>
                 )}
                 <div>
-                  <p className="text-sm text-gray-600 mb-2">Verification Status</p>
+                  <p className="text-sm text-gray-600 mb-2">Verification status</p>
                   <div className="flex items-center gap-2">
                     {getVerificationStatusIcon(upiVerificationStatus)}
                     <span className="font-medium">{getVerificationStatusText(upiVerificationStatus)}</span>
@@ -299,7 +299,7 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
                 </div>
                 {upiPaymentScreenshot && (
                   <div>
-                    <p className="text-sm text-gray-600 mb-2">Payment Screenshot</p>
+                    <p className="text-sm text-gray-600 mb-2">Payment screenshot</p>
                     <a
                       href={upiPaymentScreenshot}
                       target="_blank"
@@ -307,7 +307,7 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
                       className="inline-flex items-center gap-2 text-blue-600 hover:underline"
                     >
                       <FaImage />
-                      View Screenshot
+                      View screenshot
                     </a>
                     <div className="mt-2">
                       <img
@@ -320,7 +320,7 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
                 )}
                 {upiVerificationNotes && (
                   <div>
-                    <p className="text-sm text-gray-600">Verification Notes</p>
+                    <p className="text-sm text-gray-600">Verification notes</p>
                     <p className="text-sm text-gray-700 bg-white p-2 rounded border">
                       {upiVerificationNotes}
                     </p>
@@ -339,7 +339,7 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
           <div className="border-t pt-3">
             <p className="text-sm text-gray-500 mb-2 flex items-center gap-2">
               <FaMoneyCheckAlt className="text-emerald-600" />
-              Marked Paid Manually
+              Marked paid manually
             </p>
             <div className="space-y-2 bg-emerald-50 p-3 rounded">
               <div>
@@ -349,7 +349,7 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
                 </p>
               </div>
               <div>
-                <p className="text-sm text-gray-600">Transaction / Reference ID</p>
+                <p className="text-sm text-gray-600">Transaction or reference ID</p>
                 <p className="font-mono text-sm">{manualPaymentReference || 'Not provided'}</p>
               </div>
               {manualPaymentNotes && (
@@ -363,7 +363,7 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
                   <p className="text-sm text-gray-600">Marked paid by</p>
                   <p className="text-sm">
                     {manualPaymentMarkedBy || 'Staff'}
-                    {manualPaymentMarkedAt && ` — ${formatDate(manualPaymentMarkedAt)}`}
+                    {manualPaymentMarkedAt && `, ${formatDate(manualPaymentMarkedAt)}`}
                   </p>
                 </div>
               )}
@@ -379,7 +379,7 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
           <div className="border-t pt-3">
             <p className="text-sm text-gray-500 mb-2 flex items-center gap-2">
               <FaMoneyCheckAlt className="text-gray-400" />
-              Payment Notes
+              Payment notes
             </p>
             <p className="text-sm text-gray-700 p-3 rounded border">{legacyNotes}</p>
           </div>

@@ -301,7 +301,7 @@ const ReturnPolicies: React.FC = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-start gap-3 flex-wrap">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Return Policies</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Return policies</h1>
           <p className="text-muted-foreground mt-1 text-sm">
             How long a customer has to send something back, and what they can get for it. The policy marked
             <strong> Store default</strong> sets your store's return window.

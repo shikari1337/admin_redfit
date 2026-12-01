@@ -158,7 +158,7 @@ const CatalogAdvanced: React.FC<{ ctx: MetaCtx; summary: CatalogSummary | null }
                     {attributes.length ? (
                       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         {picked.map((slug) => (
-                          <span key={slug} className="inline-flex items-center gap-1 rounded-full border bg-white px-2 py-0.5 text-xs">
+                          <span key={slug} className="inline-flex items-center gap-1 rounded-md border bg-white px-2 py-0.5 text-xs">
                             {attrLabel(slug)}
                             {!disabled && <button type="button" aria-label={`Remove ${attrLabel(slug)} from ${f}`} onClick={() => setSlugs(f, picked.filter((x) => x !== slug))} className="text-gray-400 hover:text-gray-800"><Trash2 className="h-3 w-3" /></button>}
                           </span>

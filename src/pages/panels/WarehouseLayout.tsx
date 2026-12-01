@@ -7,7 +7,7 @@ import {
 } from '../../components/erp';
 import {
   Warehouse, Boxes, Layers, Ruler, AlertTriangle, Grid3x3, ChevronRight, Building2, Printer, Settings2,
-  Plus, Search, Package, Info, ArrowRight,
+  Plus, Search, Package, Info,
 } from 'lucide-react';
 import {
   type Loc, type LayoutMeta, type LevelTemplate, CLASSIC_TEMPLATE, indexTree, racksUnder, asRack, rackRoot, isStorage,
@@ -336,7 +336,7 @@ const WarehouseLayout: React.FC = () => {
             <MapLegend mode={mapMode} />
             {mapData && (
               <span className="text-[11px] text-slate-500">
-                {mapData.totals.placed} of {mapData.totals.nodes} placed · {mapData.totals.storage} storage slots ·{' '}
+                {mapData.totals.placed} of {mapData.totals.nodes} placed, {mapData.totals.storage} storage slots,{' '}
                 {mapData.totals.units.toLocaleString('en-IN')} units
               </span>
             )}
@@ -406,7 +406,7 @@ const WarehouseLayout: React.FC = () => {
             {isOpen ? '▾' : '▸'}
           </button>
           <button className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => setSelectedId(l.id)}>
-            <span className={`shrink-0 rounded px-1 text-[9px] font-semibold uppercase tracking-wide ${selectedId === l.id ? 'bg-white/15 text-slate-200' : storage ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+            <span className={`shrink-0 rounded px-1 text-[9px] font-semibold uppercase ${selectedId === l.id ? 'bg-white/15 text-slate-200' : storage ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
               {levelLabel(template, levelOf(l))}
             </span>
             <span className="truncate font-mono text-[12px]">{l.code}</span>
@@ -463,7 +463,7 @@ const WarehouseLayout: React.FC = () => {
               <React.Fragment key={p.id}>
                 <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
                 <button className={p.id === root?.id ? 'font-semibold text-slate-900' : 'text-slate-500 hover:text-slate-900'} onClick={() => setSelectedId(p.id)}>
-                  <span className="text-[10px] uppercase tracking-wide text-slate-400">{levelLabel(template, levelOf(p))} </span>
+                  <span className="text-[10px] uppercase text-slate-400">{levelLabel(template, levelOf(p))} </span>
                   <span className="font-mono">{p.code}</span>
                 </button>
               </React.Fragment>
@@ -478,8 +478,8 @@ const WarehouseLayout: React.FC = () => {
               <Warehouse className="mx-auto h-10 w-10 text-slate-300" />
               <h3 className="mt-3 text-base font-semibold text-slate-900">Draw your warehouse</h3>
               <ol className="mx-auto mt-3 max-w-md space-y-1.5 text-left text-sm text-slate-600">
-                <li><strong>1.</strong> Choose its <strong>structure</strong> — how many levels it has and what you call them (building, floor, zone, aisle, rack, shelf, bin…).</li>
-                <li><strong>2.</strong> Add the big areas top-down — a building, its floors, the zones on each floor.</li>
+                <li><strong>1.</strong> Choose its <strong>structure</strong>: how many levels it has and what you call them (building, floor, zone, aisle, rack, shelf, bin…).</li>
+                <li><strong>2.</strong> Add the big areas top-down: a building, its floors, the zones on each floor.</li>
                 <li><strong>3.</strong> <strong>Build racks</strong> in each aisle: rows × columns, with the inside size of a slot, so the volume works itself out.</li>
                 <li><strong>4.</strong> Put stock away. Incoming goods are then offered the slots they fit.</li>
               </ol>
@@ -496,7 +496,7 @@ const WarehouseLayout: React.FC = () => {
 
           {childAreas.length > 0 && (
             <div>
-              <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+              <div className="mb-2 text-sm font-medium text-slate-500">
                 {root ? `Inside ${root.code}` : 'Areas'}
               </div>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
@@ -505,9 +505,9 @@ const WarehouseLayout: React.FC = () => {
                   const ratio = r.volume ? r.usedVolume / r.volume : r.slots ? r.inUse / r.slots : null;
                   return (
                     <button key={a.id} onClick={() => setSelectedId(a.id)}
-                      className="group rounded-lg border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3 text-left shadow-sm transition hover:border-slate-400 hover:shadow">
+                      className="group rounded-lg border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:border-slate-400 hover:shadow">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{levelLabel(template, levelOf(a))}</span>
+                        <span className="text-[10px] font-semibold uppercase text-slate-400">{levelLabel(template, levelOf(a))}</span>
                         {a.status !== 'active' && <span className="rounded bg-rose-100 px-1 text-[9px] text-rose-700">{a.status}</span>}
                       </div>
                       <div className="mt-0.5 font-mono text-sm font-semibold text-slate-900">{a.code}</div>
@@ -531,7 +531,7 @@ const WarehouseLayout: React.FC = () => {
             <div key={g.parent?.id ?? 'top'}>
               {/* the aisle: racks stand along it */}
               <div className="mb-2 flex items-center gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                <span className="text-xs font-semibold uppercase text-slate-400">
                   {g.parent ? <>{levelLabel(template, levelOf(g.parent))} <span className="font-mono normal-case text-slate-600">{g.parent.code}</span></> : 'Racks'}
                 </span>
                 <span className="h-px flex-1 bg-slate-200" />
@@ -547,7 +547,7 @@ const WarehouseLayout: React.FC = () => {
           ))}
           {rackCount > 30 && (
             <p className="rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600">
-              {rackCount} racks here — open a {levelLabel(template, template.levels[1]?.level_code ?? 'zone').toLowerCase()} to see its racks drawn.
+              {rackCount} racks here. Open a {levelLabel(template, template.levels[1]?.level_code ?? 'zone').toLowerCase()} to see its racks drawn.
             </p>
           )}
           {(selfRack || shownGroups.length > 0) && <FillLegend />}
@@ -563,9 +563,9 @@ const WarehouseLayout: React.FC = () => {
     if (!selected) {
       return (
         <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Facility</div>
+          <div className="text-sm text-slate-500">Facility</div>
           <div className="text-base font-semibold text-slate-900">{facility?.name ?? '—'} <span className="font-mono text-xs text-slate-400">{facility?.code}</span></div>
-          {facility && <div className="text-xs text-slate-500">{[facility.city, facility.state].filter(Boolean).join(', ')}{facility.gstin ? ` · GSTIN ${facility.gstin}` : ''}</div>}
+          {facility && <div className="text-xs text-slate-500">{[facility.city, facility.state].filter(Boolean).join(', ')}{facility.gstin ? `, GSTIN ${facility.gstin}` : ''}</div>}
           <dl className="grid grid-cols-2 gap-2">
             <div className="rounded-md bg-slate-50 p-2"><dt className="text-[11px] text-slate-500">Storage slots</dt><dd className="font-semibold">{stats.slots}</dd></div>
             <div className="rounded-md bg-slate-50 p-2"><dt className="text-[11px] text-slate-500">In use</dt><dd className="font-semibold">{stats.inUse}</dd></div>
@@ -596,7 +596,7 @@ const WarehouseLayout: React.FC = () => {
     return (
       <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
         <div>
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{levelLabel(template, levelOf(selected))}{storage ? ' · storage slot' : ''}</div>
+          <div className="text-[10px] font-semibold uppercase text-slate-400">{levelLabel(template, levelOf(selected))}{storage ? ', storage slot' : ''}</div>
           <div className="flex items-center gap-2">
             <span className="font-mono text-lg font-semibold text-slate-900">{selected.code}</span>
             {selected.status !== 'active' && <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] text-rose-700">{selected.status}</span>}
@@ -610,8 +610,8 @@ const WarehouseLayout: React.FC = () => {
           <div><dt className="text-slate-400">Inside size</dt><dd className="text-slate-800">{sizeLabel(selected) ?? <span className="text-amber-700">not measured</span>}</dd></div>
           <div><dt className="text-slate-400">Volume</dt><dd className="text-slate-800">{selected.max_volume_ml != null ? <>{litres(selected.max_volume_ml)} <span className="text-slate-400">{selected.volume_from_dims ? `from size × ${selected.usable_pct ?? 100}%` : 'typed'}</span></> : '—'}</dd></div>
           {storage
-            ? <div><dt className="text-slate-400">Position</dt><dd className="text-slate-800">{selected.grid_row ? `row ${selected.grid_row}, col ${selected.grid_col}` : '—'}{selected.pick_sequence ? ` · pick #${selected.pick_sequence}` : ''}</dd></div>
-            : <div><dt className="text-slate-400">Holds</dt><dd className="text-slate-800">{r.slots} slots · {r.units.toLocaleString('en-IN')} units</dd></div>}
+            ? <div><dt className="text-slate-400">Position</dt><dd className="text-slate-800">{selected.grid_row ? `row ${selected.grid_row}, col ${selected.grid_col}` : '—'}{selected.pick_sequence ? `, pick #${selected.pick_sequence}` : ''}</dd></div>
+            : <div><dt className="text-slate-400">Holds</dt><dd className="text-slate-800">{r.slots} slots, {r.units.toLocaleString('en-IN')} units</dd></div>}
         </dl>
 
         {storage && (
@@ -620,7 +620,7 @@ const WarehouseLayout: React.FC = () => {
             <Meter label="Volume" used={num(selected.used_volume_ml)} max={selected.max_volume_ml} fmt={(n) => litres(n)} />
             <Meter label="Weight" used={num(selected.used_weight_g)} max={selected.max_weight_g} fmt={(n) => kg(n)} />
             {selected.max_units == null && selected.max_volume_ml == null && selected.max_weight_g == null && (
-              <div className="text-[11px] text-slate-400">No limit set — putaway will place anything here.</div>
+              <div className="text-[11px] text-slate-400">No limit set, so putaway will place anything here.</div>
             )}
             {num(selected.unsized_units) > 0 && (
               <div className="rounded bg-amber-50 px-2 py-1 text-[11px] text-amber-800">{selected.unsized_units} unit(s) here have no measured pack size, so the volume shown is a floor, not a total.</div>
@@ -642,7 +642,7 @@ const WarehouseLayout: React.FC = () => {
                     <span className="truncate"><span className="font-mono">{row.sku}</span> <span className="text-slate-500">{row.product_name ?? ''}</span></span>
                     <span className="shrink-0 font-semibold tabular-nums">×{row.qty}</span>
                   </div>
-                  {row.batch_number && <div className="text-[11px] text-slate-500">lot {row.batch_number}{row.expiry_date ? ` · exp ${String(row.expiry_date).slice(0, 10)}` : ''}</div>}
+                  {row.batch_number && <div className="text-[11px] text-slate-500">lot {row.batch_number}{row.expiry_date ? `, exp ${String(row.expiry_date).slice(0, 10)}` : ''}</div>}
                   {canEdit && (
                     <div className="mt-1 flex gap-1">
                       <select className="min-w-0 flex-1 rounded border border-slate-300 px-1 py-0.5 text-[11px]" value={moveTo[k] ?? ''}
@@ -674,7 +674,7 @@ const WarehouseLayout: React.FC = () => {
       <PageHeader
         icon={Warehouse}
         title="Warehouse layout"
-        description="Your warehouse as you walk it — areas you step into, racks drawn face-on, and every slot sized so putaway knows what fits."
+        description="Your warehouse as you walk it: areas you step into, racks drawn face-on, and every slot sized so putaway knows what fits."
         actions={
           <SelectInput value={whId} onChange={(e) => setWhId(e.target.value)} className="min-w-[14rem]">
             {warehouses.map((w: any) => <option key={w.id ?? w._id} value={w.id ?? w._id}>{w.name} ({w.code})</option>)}
@@ -698,7 +698,7 @@ const WarehouseLayout: React.FC = () => {
           <span className="flex flex-wrap items-center gap-1 text-xs text-slate-500">
             {template.levels.map((l, i) => (
               <React.Fragment key={l.level_code}>
-                {i > 0 && <ArrowRight className="h-3 w-3 text-slate-300" />}
+                {i > 0 && <ChevronRight className="h-3 w-3 text-slate-300" />}
                 <span className={`rounded px-1.5 py-0.5 ${l.default_node_role === 'storage' ? 'bg-emerald-50 font-medium text-emerald-700' : 'bg-slate-100'}`}>{l.label}</span>
               </React.Fragment>
             ))}
@@ -710,14 +710,14 @@ const WarehouseLayout: React.FC = () => {
       </div>
 
       <StatGrid>
-        <StatCard label="Storage slots" value={stats.slots} icon={Layers} sub={`${stats.inUse} in use · ${locs.length - stats.slots} areas`} />
+        <StatCard label="Storage slots" value={stats.slots} icon={Layers} sub={`${stats.inUse} in use, ${locs.length - stats.slots} areas`} />
         <StatCard label="Usable volume" value={stats.volume ? litres(stats.volume, 0) : '—'} icon={Ruler}
           sub={!stats.volume ? `${stats.measured} of ${stats.slots} slots measured`
-            : stats.unsized ? `${Math.round((stats.usedVolume / stats.volume) * 100)}%+ in use — ${stats.unsized} units have no size, so this is a floor`
+            : stats.unsized ? `${Math.round((stats.usedVolume / stats.volume) * 100)}%+ in use; ${stats.unsized} units have no size, so this is a floor`
             : `${Math.round((stats.usedVolume / stats.volume) * 100)}% in use`}
           tone={stats.slots && stats.measured < stats.slots ? 'warn' : 'default'} />
         <StatCard label="Units on shelves" value={stats.units.toLocaleString('en-IN')} icon={Boxes}
-          sub={stats.unsized ? `${stats.unsized} not measured yet — sizes go in the inventory sheet` : 'every unit measured'} tone={stats.unsized ? 'warn' : 'default'} />
+          sub={stats.unsized ? `${stats.unsized} not measured yet; sizes go in the inventory sheet` : 'every unit measured'} tone={stats.unsized ? 'warn' : 'default'} />
         <StatCard label="Full slots" value={stats.full} icon={AlertTriangle} tone={stats.full ? 'bad' : 'default'} sub="at or over a limit" />
         <StatCard label="Blocked" value={stats.blocked} tone={stats.blocked ? 'warn' : 'default'} sub="not used for putaway" />
       </StatGrid>
@@ -757,7 +757,7 @@ const WarehouseLayout: React.FC = () => {
               {(tree.kids.get(null) ?? []).map((l) => <TreeRow key={l.id} l={l} depth={0} />)}
               {visible && visible.size === 0 && (
                 <div className="px-2 py-6 text-center text-xs text-slate-500">
-                  {filter ? <>Nothing matches “{filter}”.</> : 'No place matches that filter.'}
+                  {filter ? <>Nothing matches "{filter}".</> : 'No place matches that filter.'}
                 </div>
               )}
             </div>
@@ -771,7 +771,7 @@ const WarehouseLayout: React.FC = () => {
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-4">
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <h2 className="mb-1 text-sm font-semibold text-slate-800">Putaway — where should it go?</h2>
+              <h2 className="mb-1 text-sm font-semibold text-slate-800">Putaway: where should it go?</h2>
               <p className="mb-2 text-xs text-slate-500">Scores every slot that is allowed and has room; capacity is checked again the moment you confirm.</p>
               <div className="flex gap-2">
                 <input placeholder="SKU" value={pa.sku} onChange={(e) => setPa({ ...pa, sku: e.target.value })} className="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1.5 font-mono text-sm" />
@@ -780,7 +780,7 @@ const WarehouseLayout: React.FC = () => {
               </div>
               {paSugg && (
                 <div className="mt-3 space-y-2">
-                  {(paSugg.suggestions ?? []).length === 0 && <div className="text-sm text-slate-500">No allowed slot has room — add slots or free space.</div>}
+                  {(paSugg.suggestions ?? []).length === 0 && <div className="text-sm text-slate-500">No allowed slot has room. Add slots or free space.</div>}
                   {(paSugg.suggestions ?? []).map((s: any) => (
                     <div key={s.locationId} className="rounded-md border border-slate-200 px-3 py-2">
                       <div className="flex items-center justify-between">
@@ -806,7 +806,7 @@ const WarehouseLayout: React.FC = () => {
                   {findRows.map((r: any, i: number) => (
                     <button key={i} onClick={() => { setTab('layout'); setSelectedId(r.location_id); }} className="flex w-full justify-between border-b border-slate-100 py-1.5 text-left hover:bg-slate-50">
                       <span className="font-mono">{r.bin_code}</span>
-                      <span>{r.sku} ×{r.qty}{r.batch_number ? ` · ${r.batch_number}` : ''}</span>
+                      <span>{r.sku} ×{r.qty}{r.batch_number ? `, ${r.batch_number}` : ''}</span>
                     </button>
                   ))}
                 </div>
@@ -820,7 +820,7 @@ const WarehouseLayout: React.FC = () => {
               {replen?.length === 0 && <div className="rounded bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">Every pick face is above its minimum.</div>}
               {replen?.map((r: any, i: number) => (
                 <div key={i} className="flex items-center justify-between border-b border-slate-100 py-1.5 text-xs">
-                  <span><span className="font-mono">{r.sku}</span>: {r.from_bin_code} → {r.to_bin_code} <span className="text-slate-500">({r.total}/{r.min_units} min) ×{r.suggested_qty}</span></span>
+                  <span><span className="font-mono">{r.sku}</span>: {r.from_bin_code} to {r.to_bin_code} <span className="text-slate-500">({r.total}/{r.min_units} min) ×{r.suggested_qty}</span></span>
                   {canEdit && <Btn size="sm" onClick={() => applyMove(r, 'replenishment')}>Apply</Btn>}
                 </div>
               ))}
@@ -831,7 +831,7 @@ const WarehouseLayout: React.FC = () => {
                 <span className="text-[11px] text-slate-400">fast movers near the front, slow movers to bulk</span>
               </div>
               {reslot == null && <div className="text-xs text-slate-400">Not available.</div>}
-              {reslot?.length === 0 && <div className="rounded bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">Nothing to improve — fast movers are already well placed.</div>}
+              {reslot?.length === 0 && <div className="rounded bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">Nothing to improve: fast movers are already well placed.</div>}
               {reslot?.map((r: any, i: number) => (
                 <div key={i} className="border-b border-slate-100 py-2 last:border-0">
                   <div className="flex items-start gap-2">
@@ -839,7 +839,7 @@ const WarehouseLayout: React.FC = () => {
                     <p className="flex-1 text-sm text-slate-700">{r.reason}</p>
                   </div>
                   <div className="mt-1 flex items-center justify-between text-xs">
-                    <span className="text-slate-500"><span className="font-mono">{r.sku}</span>: {r.from_bin} → {r.to_bin} ×{r.qty} · picked {r.picks_90d}× in 90d</span>
+                    <span className="text-slate-500"><span className="font-mono">{r.sku}</span>: {r.from_bin} to {r.to_bin} ×{r.qty}, picked {r.picks_90d}× in 90d</span>
                     {canEdit && <Btn size="sm" onClick={() => applyMove(r, 'reslotting')}>Apply</Btn>}
                   </div>
                 </div>
@@ -847,7 +847,7 @@ const WarehouseLayout: React.FC = () => {
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600 shadow-sm">
               <Package className="mb-1 h-4 w-4 text-slate-400" />
-              Receiving, picking, packing and counting are done on the floor in the <strong>Growcord WMS</strong> app (wms.gc.mw) — on a phone or a scanner. This page is where the warehouse is drawn and managed.
+              Receiving, picking, packing and counting are done on the floor in the <strong>Growcord WMS</strong> app (wms.gc.mw), on a phone or a scanner. This page is where the warehouse is drawn and managed.
             </div>
           </div>
         </div>

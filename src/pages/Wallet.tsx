@@ -172,7 +172,7 @@ const WalletPage: React.FC = () => {
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Settings
         </Button>
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Wallet</h1>
+        <h1 className="text-3xl font-bold text-foreground">Wallet</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Your prepaid balance for metered services: SMS, WhatsApp, email, shipping labels and AI generation.
         </p>
@@ -209,7 +209,7 @@ const WalletPage: React.FC = () => {
               <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">
                 <WalletIcon className="h-4 w-4" /> Current balance
               </div>
-              <div className="text-4xl font-bold tracking-tight">{fmtMoney(wallet?.balance, wallet?.currency)}</div>
+              <div className="text-4xl font-bold tabular-nums">{fmtMoney(wallet?.balance, wallet?.currency)}</div>
               <div className="flex items-center gap-2 mt-2">
                 {wallet?.is_low && (
                   <Badge variant="destructive" className="gap-1"><AlertTriangle className="h-3 w-3" /> Low balance</Badge>

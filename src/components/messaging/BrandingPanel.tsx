@@ -34,7 +34,7 @@ const PACK_PATH = 'templatePack';
 /** The packs the contract names (§3); the registry's own options win when it declares them. */
 const PACK_FALLBACK = [
   { value: 'growcord', label: 'Growcord (default)', hint: 'Plain, brand-neutral wording that suits any store and any product.' },
-  { value: 'homeomed', label: 'Homeomed', hint: 'Homeomed’s own wording (remedies, potency) in place of the default where it has one.' },
+  { value: 'homeomed', label: 'Homeomed', hint: "Homeomed's own wording (remedies, potency) in place of the default where it has one." },
 ];
 
 const getPath = (obj: any, path: string): any =>
@@ -203,7 +203,7 @@ const ServerLayoutPreview: React.FC<{
   return (
     <div className="rounded-lg border border-line bg-surface p-4" data-testid="server-layout-preview">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <p className="mr-auto text-sm font-semibold uppercase tracking-wide text-ink">As the server sends it</p>
+        <p className="mr-auto text-sm font-semibold text-ink">As the server sends it</p>
         {busy && <Loader2 className="h-3.5 w-3.5 animate-spin text-ink-mute" aria-label="Rendering" />}
         <select aria-label="Preview channel" value={channel} onChange={(e) => setChannel(e.target.value as any)}
           className="h-8 rounded-md border border-input bg-surface px-2 text-xs">

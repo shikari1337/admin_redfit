@@ -216,11 +216,11 @@ const CodReconciliation: React.FC = () => {
     try {
       const head = csvHeader(await file.slice(0, 64 * 1024).text());
       setImpHeaders(head); setImpMap(guessMapping(head));
-    } catch { setMsg('That file could not be read. Save the courier’s report as CSV and try again.'); }
+    } catch { setMsg("That file could not be read. Save the courier's report as CSV and try again."); }
   };
 
   const runImport = async () => {
-    if (!impFile) { setMsg('Choose the courier’s remittance file (CSV or Excel) first.'); return; }
+    if (!impFile) { setMsg("Choose the courier's remittance file (CSV or Excel) first."); return; }
     if (!impCourier.trim()) { setMsg('Name the courier whose report this is.'); return; }
     const amountMinor = impAmount.trim() ? majorToMinor(impAmount, 'INR') : null;
     if (impAmount.trim() && amountMinor === null) { setMsg('The amount paid must be a number, e.g. 12450.50.'); return; }
@@ -374,7 +374,7 @@ const CodReconciliation: React.FC = () => {
           <StatCard label={<span className="inline-flex items-center gap-1">Remitted <InfoTip text="What the couriers actually paid into your bank, after their deductions." /></span>} value={s ? money(s.remitted_minor, sc) : '…'} tone="good" />
           <StatCard label={<span className="inline-flex items-center gap-1">Pending <InfoTip text="Collected or due but not paid to you yet." /></span>} value={s ? money(s.pending_minor, sc) : '…'} tone={(s?.pending_minor ?? 0) > 0 ? 'warn' : 'default'}
             sub={s && s.mismatched_count > 0 ? `${s.mismatched_count} line${s.mismatched_count === 1 ? '' : 's'} do not match` : undefined} />
-          <StatCard label={<span className="inline-flex items-center gap-1">Courier charges <InfoTip text="The courier’s COD charges. Freight and other amounts it deducted from the payout are listed under it." /></span>}
+          <StatCard label={<span className="inline-flex items-center gap-1">Courier charges <InfoTip text="The courier's COD charges. Freight and other amounts it deducted from the payout are listed under it." /></span>}
             value={s ? money(s.courier_cod_charges_minor, sc) : '…'}
             sub={s && (s.freight_deducted_minor || s.other_deductions_minor) ? `+ ${money(s.freight_deducted_minor ?? 0, sc)} freight, ${money(s.other_deductions_minor ?? 0, sc)} other deducted` : undefined} />
           <StatCard label={<span className="inline-flex items-center gap-1">{COD_FEE_LABEL} collected <InfoTip text={`The ${COD_FEE_LABEL} your shoppers paid, without its GST.`} /></span>} value={s ? money(s.cod_fee_from_shoppers_minor, sc) : '…'} sub="excl. GST" />
@@ -392,7 +392,7 @@ const CodReconciliation: React.FC = () => {
       {/* IMPORT */}
       {importing && (
         <div className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <h3 className="text-sm font-semibold text-gray-800">Import a courier’s COD remittance report</h3>
+          <h3 className="text-sm font-semibold text-gray-800">Import a courier's COD remittance report</h3>
           <p className="text-xs text-gray-500">Download the COD remittance report from your courier's panel (CSV or Excel). Name the courier, choose the file, and check which column holds what; for a CSV the columns are guessed from their names.</p>
           <FilterBar>
             <Field label="Courier *">
@@ -488,7 +488,7 @@ const CodReconciliation: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-4 text-sm">
+          <div className="flex flex-wrap gap-4 text-sm tabular-nums">
             <div><span className="text-gray-500">Courier paid: </span><strong>{money(remitted, cur)}</strong></div>
             <div><span className="text-gray-500">Matched to orders: </span><strong className={matchedAmt === remitted ? 'text-emerald-700' : 'text-amber-700'}>{money(matchedAmt, cur)}</strong></div>
             {showDeductions && (
@@ -500,7 +500,7 @@ const CodReconciliation: React.FC = () => {
 
           {deductionsOff && (
             <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              The courier’s figures do not add up: collected − its deductions differs from the net it paid{deductionsBy ? ` by ${money(Math.abs(deductionsBy), cur)}` : ''}. Ask the courier for the breakdown.
+              The courier's figures do not add up: collected − its deductions differs from the net it paid{deductionsBy ? ` by ${money(Math.abs(deductionsBy), cur)}` : ''}. Ask the courier for the breakdown.
             </p>
           )}
           {skipped.length > 0 && (
@@ -534,7 +534,7 @@ const CodReconciliation: React.FC = () => {
                 {showDeductions && <Th num>Courier COD charge</Th>}
                 {showDeductions && <Th num>Freight deducted</Th>}
                 {showDeductions && <Th num>Other deductions</Th>}
-                {showDeductions && <Th num><span className="inline-flex items-center gap-1">Net remitted <InfoTip text="Collected − the courier’s deductions: what reached your bank for this parcel." /></span></Th>}
+                {showDeductions && <Th num><span className="inline-flex items-center gap-1">Net remitted <InfoTip text="Collected − the courier's deductions: what reached your bank for this parcel." /></span></Th>}
                 {showShip && <Th num><span className="inline-flex items-center gap-1">Shipping charge <InfoTip text="What the order's parcels cost to ship (their courier quotes, or the amount entered for your own carrier), beside what the courier kept." /></span></Th>}
                 <Th>Result</Th><Th>Why</Th>
               </THead>

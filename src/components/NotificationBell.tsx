@@ -90,7 +90,7 @@ const NotificationBell: React.FC = () => {
         id: o._id ?? o.id,
         orderId: o.orderId ?? o.order_id,
         title: `Order ${o.orderId ?? o.order_id}`,
-        detail: `₹${Number(o.total ?? 0).toLocaleString('en-IN')} · ${o.paymentMethod === 'cod' ? 'COD' : 'Prepaid'} · ${(o.shippingAddress?.fullName ?? 'Customer')}`,
+        detail: `₹${Number(o.total ?? 0).toLocaleString('en-IN')}, ${o.paymentMethod === 'cod' ? 'COD' : 'Prepaid'}, ${(o.shippingAddress?.fullName ?? 'Customer')}`,
         at: o.createdAt ?? o.created_at,
         seen: !!lastSeenRef.current && String(o.createdAt ?? o.created_at) <= lastSeenRef.current,
       }));
@@ -104,7 +104,7 @@ const NotificationBell: React.FC = () => {
       if (!firstPollRef.current && announced) {
         for (const n of items) {
           if (!n.seen && String(n.at) > announced && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-            new Notification(`🛒 New order ${n.orderId}`, { body: n.detail, tag: n.id });
+            new Notification(`New order ${n.orderId}`, { body: n.detail, tag: n.id });
           }
         }
       }

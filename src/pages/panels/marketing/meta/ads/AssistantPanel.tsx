@@ -139,7 +139,7 @@ export const AssistantPanel: React.FC<{
               <div className="flex flex-wrap gap-2">
                 {SUGGESTIONS.map((q) => (
                   <button key={q} type="button" onClick={() => ask(q)} disabled={asking}
-                    className="max-w-full rounded-full border bg-white px-3 py-1 text-left text-sm text-gray-800 hover:border-gray-400 disabled:opacity-60">
+                    className="max-w-full rounded-md border bg-white px-3 py-1 text-left text-sm text-gray-800 hover:border-gray-400 disabled:opacity-60">
                     {q}
                   </button>
                 ))}

@@ -78,7 +78,7 @@ const ReturnsRto: React.FC = () => {
       const result = res?.data?.result ?? res?.result;
       setReceiveMode(false);
       setOk(result?.refundDue
-        ? `Received. Good stock is back on sale. This was a prepaid order — you owe the customer a refund of ${inr(result.refundAmountMinor)}.`
+        ? `Received. Good stock is back on sale. This was a prepaid order: you owe the customer a refund of ${inr(result.refundAmountMinor)}.`
         : 'Received. Good stock is back on sale; any damaged units were set aside.');
       await openDetail(detail.id); loadList();
     } catch (e: any) { setMsg(e?.response?.data?.message ?? e.message); }
@@ -96,7 +96,7 @@ const ReturnsRto: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="Returns (RTO) → stock"
+        title="Returns (RTO) to stock"
         icon={PackageX}
         description="A parcel came back undelivered? Put the good stock back on the shelf. Damaged units are set aside, and prepaid orders show a refund reminder."
         actions={<Btn variant={creating ? 'outline' : 'primary'} onClick={() => { setCreating((v) => !v); setDetail(null); setMsg(''); setOk(''); }}><Plus className="h-4 w-4" />{creating ? 'Cancel' : 'New RTO'}</Btn>}
@@ -109,7 +109,7 @@ const ReturnsRto: React.FC = () => {
       {creating && (
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
           <h3 className="text-sm font-semibold text-gray-800">Open a return-to-origin</h3>
-          <p className="text-xs text-gray-500">Enter the order number — we'll load its items as the expected list, and remember if it was prepaid.</p>
+          <p className="text-xs text-gray-500">Enter the order number and we'll load its items as the expected list, and remember if it was prepaid.</p>
           <FilterBar>
             <Field label="Order number"><TextInput value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} placeholder="e.g. ORD-00003" /></Field>
             <Field label="Tracking / AWB (optional)"><TextInput value={awb} onChange={(e) => setAwb(e.target.value)} placeholder="courier AWB" /></Field>
@@ -130,8 +130,8 @@ const ReturnsRto: React.FC = () => {
                 {detail.is_prepaid && <Chip tone="blue">Prepaid</Chip>}
               </div>
               <div className="mt-0.5 text-xs text-gray-500">
-                {detail.courier ? `${detail.courier} · ` : ''}{detail.awb ? `AWB ${detail.awb} · ` : ''}
-                {detail.item_count ?? detail.items?.length ?? 0} line(s){detail.reason ? ` · ${detail.reason}` : ''}
+                {detail.courier ? `${detail.courier}, ` : ''}{detail.awb ? `AWB ${detail.awb}, ` : ''}
+                {detail.item_count ?? detail.items?.length ?? 0} line(s){detail.reason ? `, ${detail.reason}` : ''}
               </div>
             </div>
             <Btn variant="ghost" onClick={() => setDetail(null)}><X className="h-4 w-4" />Close</Btn>
@@ -141,7 +141,7 @@ const ReturnsRto: React.FC = () => {
           {detail.refund_due && detail.status !== 'cancelled' && (
             <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
               <IndianRupee className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>This was a prepaid order — the customer already paid <strong>{inr(detail.refund_amount_minor)}</strong>. You owe them a refund. (Issue it from the order / payments screen — it is not done automatically.)</span>
+              <span>This was a prepaid order: the customer already paid <strong>{inr(detail.refund_amount_minor)}</strong>. You owe them a refund. (Issue it from the order / payments screen; it is not done automatically.)</span>
             </div>
           )}
 
@@ -186,7 +186,7 @@ const ReturnsRto: React.FC = () => {
           </TableShell>
           {receiveMode && (
             <div className="flex flex-wrap items-center gap-2">
-              <Btn variant="success" disabled={busy} onClick={confirmReceive}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />}Confirm — put good stock back</Btn>
+              <Btn variant="success" disabled={busy} onClick={confirmReceive}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />}Confirm: put good stock back</Btn>
               <Btn variant="ghost" onClick={() => setReceiveMode(false)}>Cancel</Btn>
               <span className="flex items-center gap-1 text-xs text-gray-500"><AlertTriangle className="h-3.5 w-3.5" />Good units go back on sale; damaged units are set aside (not sellable).</span>
             </div>
@@ -208,7 +208,7 @@ const ReturnsRto: React.FC = () => {
             ) : list.map((r) => (
               <Tr key={r.id} className="cursor-pointer" onClick={() => openDetail(r.id)}>
                 <Td className="font-mono text-xs">{r.order_number || '—'}</Td>
-                <Td muted className="text-xs">{[r.courier, r.awb].filter(Boolean).join(' · ') || '—'}</Td>
+                <Td muted className="text-xs">{[r.courier, r.awb].filter(Boolean).join(', ') || '—'}</Td>
                 <Td num>{num(r.item_count)}</Td>
                 <Td num className="text-emerald-700">{r.status === 'received' ? num(r.total_good) : '—'}</Td>
                 <Td num className={r.total_damaged > 0 ? 'text-red-600' : ''}>{r.status === 'received' ? num(r.total_damaged) : '—'}</Td>

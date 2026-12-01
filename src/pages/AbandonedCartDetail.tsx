@@ -287,7 +287,7 @@ const AbandonedCartDetail: React.FC = () => {
           .catch((err: any) => {
             setJourney([]);
             setJourneyError(err?.response?.status === 403
-              ? 'Your account cannot read shopper activity — ask an admin for the Customers permission.'
+              ? 'Your account cannot read shopper activity. Ask an admin for the Customers permission.'
               : (err?.response?.data?.message || err?.message || 'Could not load the shopper journey.'));
           });
       } else {
@@ -353,9 +353,9 @@ const AbandonedCartDetail: React.FC = () => {
     const n = cart.items?.length ?? 0;
     const ok = window.confirm(
       `Empty this cart?\n\n`
-      + `• ${n} line${n === 1 ? '' : 's'} will be removed from the saved cart.\n`
-      + `• The shopper starts a new, empty cart on their next visit.\n`
-      + `• No more recovery messages for this cart — they resume only if the shopper adds something themselves.\n\n`
+      + `${n} line${n === 1 ? '' : 's'} will be removed from the saved cart.\n`
+      + `The shopper starts a new, empty cart on their next visit.\n`
+      + `No more recovery messages for this cart. They resume only if the shopper adds something themselves.\n\n`
       + `The cart record is kept, so the recovery history stays.`
     );
     if (!ok) return;
@@ -511,7 +511,7 @@ const AbandonedCartDetail: React.FC = () => {
     const parts = Object.entries(attrs)
       .filter(([, v]) => v != null && v !== '')
       .map(([k, v]) => `${k}: ${v}`);
-    return parts.length ? parts.join(' · ') : null;
+    return parts.length ? parts.join(', ') : null;
   };
 
   const activeCoupons = coupons.filter((c: any) => c.isActive ?? c.is_active);
@@ -529,7 +529,7 @@ const AbandonedCartDetail: React.FC = () => {
   /** One fact per cell, same reading order as Order Detail's command band. */
   const Stat = ({ label, value, tone }: { label: string; value: React.ReactNode; tone?: string }) => (
     <div className="flex flex-col justify-center px-4 py-2 border-l border-slate-200 first:border-l-0">
-      <span className="text-[10px] uppercase tracking-wider text-slate-400">{label}</span>
+      <span className="text-[11px] text-slate-500">{label}</span>
       <span className={`text-sm font-semibold tabular-nums ${tone ?? 'text-slate-800'}`}>{value}</span>
     </div>
   );
@@ -566,7 +566,7 @@ const AbandonedCartDetail: React.FC = () => {
                   className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
                   title={cart.orderedAt ? `Ordered ${formatDate(cart.orderedAt)}` : undefined}
                 >
-                  {cart.orderId} →
+                  {cart.orderId}
                 </Link>
               )}
             </div>
@@ -638,7 +638,7 @@ const AbandonedCartDetail: React.FC = () => {
             <h2 className="text-lg font-semibold text-gray-900">Items ({cart.itemCount ?? cart.items?.length ?? 0})</h2>
             <div className="flex items-center gap-3">
               {(cart.items?.length ?? 0) > ITEMS_SCROLL_THRESHOLD && (
-                <span className="text-xs text-slate-400">Scroll for the rest · header stays put</span>
+                <span className="text-xs text-slate-400">Scroll for the rest, the header stays put</span>
               )}
               {cart.status !== 'converted' && (cart.items?.length ?? 0) > 0 && (
                 <button
@@ -663,13 +663,13 @@ const AbandonedCartDetail: React.FC = () => {
             <table className="min-w-full divide-y divide-gray-100">
               <thead className="bg-gray-50 sticky top-0 z-10">
                 <tr>
-                  <th className="px-3 py-2 text-right text-[11px] font-medium text-slate-500 uppercase tracking-wider w-10">#</th>
-                  <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500 uppercase tracking-wider">Product</th>
-                  <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500 uppercase tracking-wider w-28">SKU</th>
-                  <th className="px-3 py-2 text-right text-[11px] font-medium text-slate-500 uppercase tracking-wider w-24">Rate</th>
-                  <th className="px-3 py-2 text-center text-[11px] font-medium text-slate-500 uppercase tracking-wider w-14">Qty</th>
-                  <th className="px-3 py-2 text-right text-[11px] font-medium text-slate-500 uppercase tracking-wider w-28">Total</th>
-                  <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500 uppercase tracking-wider w-40 hidden lg:table-cell">Added</th>
+                  <th className="px-3 py-2 text-right text-[11px] font-medium text-slate-500 w-10">#</th>
+                  <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500">Product</th>
+                  <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500 w-28">SKU</th>
+                  <th className="px-3 py-2 text-right text-[11px] font-medium text-slate-500 w-24">Rate</th>
+                  <th className="px-3 py-2 text-center text-[11px] font-medium text-slate-500 w-14">Qty</th>
+                  <th className="px-3 py-2 text-right text-[11px] font-medium text-slate-500 w-28">Total</th>
+                  <th className="px-3 py-2 text-left text-[11px] font-medium text-slate-500 w-40 hidden lg:table-cell">Added</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -696,7 +696,7 @@ const AbandonedCartDetail: React.FC = () => {
                         <span
                           className={item.skuInferred ? 'text-amber-700' : 'text-slate-600'}
                           title={item.skuInferred
-                            ? 'Matched from the item name — this line never recorded which variation was chosen'
+                            ? 'Matched from the item name: this line never recorded which variation was chosen'
                             : undefined}
                         >
                           {item.sku}{item.skuInferred && <span className="ml-1 text-[10px]">≈</span>}
@@ -736,7 +736,7 @@ const AbandonedCartDetail: React.FC = () => {
             {cart.appliedCouponCode && (
               <div className="flex justify-between text-gray-600">
                 <span>Discount ({cart.appliedCouponCode})</span>
-                <span>−{formatMoney(cart.charges?.discount ?? 0)}</span>
+                <span>-{formatMoney(cart.charges?.discount ?? 0)}</span>
               </div>
             )}
             {cart.charges && (
@@ -786,14 +786,14 @@ const AbandonedCartDetail: React.FC = () => {
                 <span>
                   Incl. GST{cart.charges.gst?.taxType ? ` (${cart.charges.gst.taxType})` : ''}
                   {cart.charges.gst?.taxType === 'IGST'
-                    ? '' : cart.charges.gst?.cgst != null ? ' — CGST + SGST' : ''}
+                    ? '' : cart.charges.gst?.cgst != null ? ', CGST + SGST' : ''}
                 </span>
                 <span>{formatMoney(cart.charges.tax)}</span>
               </div>
             ) : null}
             {cart.charges && cart.charges.addressKnown === false && (
               <p className="text-[11px] text-gray-400">
-                No delivery address on this cart yet — GST is split into IGST or CGST+SGST once
+                No delivery address on this cart yet. GST is split into IGST or CGST+SGST once
                 the shopper enters one at checkout.
               </p>
             )}
@@ -815,27 +815,27 @@ const AbandonedCartDetail: React.FC = () => {
               Working an abandoned cart IS selling, so this mirrors Order
               Detail's team card rather than inventing a second vocabulary. */}
           <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
-            <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">Worked by</h2>
+            <h2 className="text-sm font-semibold text-gray-900 mb-3">Worked by</h2>
             {team === null ? (
               <div className="text-sm text-slate-400">Loading…</div>
             ) : (
               <div className="space-y-3">
                 {team.wouldCredit ? (
                   <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2">
-                    <div className="text-[11px] uppercase tracking-wide text-emerald-700">Assisted credit would go to</div>
+                    <div className="text-xs text-emerald-700">Assisted credit would go to</div>
                     <div className="text-sm font-semibold text-emerald-900">
                       {team.wouldCredit.agentName || 'Unnamed staff'}
                     </div>
                     <div className="text-[11px] text-emerald-800 mt-0.5">
                       {team.wouldCredit.basis === 'auto_recovery'
                         ? `Sent the recovery message (${team.wouldCredit.detail})`
-                        : `Worked the cart — ${actionLabel(team.wouldCredit.detail)}`}
+                        : `Worked the cart: ${actionLabel(team.wouldCredit.detail)}`}
                     </div>
 
                   </div>
                 ) : (
                   <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                    Not worked yet — a sale would be unassisted.
+                    Not worked yet, so a sale would be unassisted.
                   </div>
                 )}
 
@@ -861,7 +861,7 @@ const AbandonedCartDetail: React.FC = () => {
 
           {/* Customer */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">Customer</h2>
+            <h2 className="text-sm font-semibold text-gray-900 mb-3">Customer</h2>
             {cart.user ? (
               <div className="space-y-1.5 text-sm text-gray-700">
                 <div className="font-medium text-gray-900">{cart.user.name || 'Unnamed user'}</div>
@@ -869,17 +869,17 @@ const AbandonedCartDetail: React.FC = () => {
                 {cart.user.phoneNumber ? (
                   <div className="text-gray-600">{cart.user.phoneNumber}</div>
                 ) : (
-                  <div className="text-amber-600 text-xs">No phone number on file — SMS recovery unavailable</div>
+                  <div className="text-amber-600 text-xs">No phone number on file, so SMS recovery is unavailable</div>
                 )}
               </div>
             ) : (
-              <div className="text-sm text-gray-500">Anonymous cart — no customer attached.</div>
+              <div className="text-sm text-gray-500">Anonymous cart, no customer attached.</div>
             )}
           </div>
 
           {/* Recovery */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">Recovery</h2>
+            <h2 className="text-sm font-semibold text-gray-900 mb-3">Recovery</h2>
 
             {recoveryResult && (
               <div
@@ -943,7 +943,7 @@ const AbandonedCartDetail: React.FC = () => {
 
           {/* Apply Discount — attach an existing coupon or mint a one-off code to win this cart back */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">Apply Discount</h2>
+            <h2 className="text-sm font-semibold text-gray-900 mb-3">Apply discount</h2>
 
             {cart.appliedCouponCode && (
               <div className="flex items-center justify-between mb-3 px-3 py-2 bg-green-50 border border-green-200 rounded-md text-sm">
@@ -989,7 +989,7 @@ const AbandonedCartDetail: React.FC = () => {
                   <option value="">Select an active coupon…</option>
                   {activeCoupons.map((c: any) => (
                     <option key={c._id ?? c.id} value={c.code}>
-                      {c.code} — {c.type === 'percentage' ? `${c.value}% off` : c.type === 'fixed' ? `₹${c.value} off` : c.type}
+                      {c.code}: {c.type === 'percentage' ? `${c.value}% off` : c.type === 'fixed' ? `₹${c.value} off` : c.type}
                     </option>
                   ))}
                 </select>
@@ -1057,7 +1057,7 @@ const AbandonedCartDetail: React.FC = () => {
         <div className="space-y-4 lg:col-span-2 lg:order-1 min-w-0">
           {/* Staff notes — follow-up outcomes, call summaries */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">Notes</h2>
+            <h2 className="text-sm font-semibold text-gray-900 mb-3">Notes</h2>
             <div className="space-y-2 mb-3 max-h-48 overflow-y-auto pr-1">
               {(cart.metadata?.admin_notes ?? []).length === 0 ? (
                 <p className="text-sm text-gray-400">No notes yet.</p>
@@ -1065,7 +1065,7 @@ const AbandonedCartDetail: React.FC = () => {
                 [...(cart.metadata?.admin_notes ?? [])].reverse().map((n, i) => (
                   <div key={i} className="text-sm border-l-2 border-gray-200 pl-2.5">
                     <p className="text-gray-800">{n.text}</p>
-                    <p className="text-[11px] text-gray-400">{n.by} · {formatDate(n.at)}</p>
+                    <p className="text-[11px] text-gray-400 tabular-nums">{n.by}, {formatDate(n.at)}</p>
                   </div>
                 ))
               )}
@@ -1091,7 +1091,7 @@ const AbandonedCartDetail: React.FC = () => {
 
           {/* Shopper journey — this store's slice of the central footprint */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">Shopper Journey</h2>
+            <h2 className="text-sm font-semibold text-gray-900 mb-3">Shopper journey</h2>
             {/* This cart's own recovery-link click, pinned above the shopper's
                 general activity. `carts.last_recovered_at` records ONLY that the
                 link was opened — it is not the same fact as "Recovered" (which
@@ -1105,8 +1105,8 @@ const AbandonedCartDetail: React.FC = () => {
                   <div className="text-[11px] text-blue-700">
                     {formatDate(cart.lastRecoveredAt)}
                     {cart.orderId
-                      ? ` · then ordered (${cart.orderId})`
-                      : ' · has not ordered from it yet'}
+                      ? `, then ordered (${cart.orderId})`
+                      : ', has not ordered from it yet'}
                   </div>
                 </div>
               </div>
@@ -1121,7 +1121,7 @@ const AbandonedCartDetail: React.FC = () => {
               <div className="text-sm text-gray-500">
                 {cart.customerId
                   ? 'No activity recorded yet for this shopper.'
-                  : 'Guest cart — journeys are only recorded for signed-in shoppers.'}
+                  : 'Guest cart. Journeys are only recorded for signed-in shoppers.'}
               </div>
             ) : (
               <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
@@ -1132,7 +1132,7 @@ const AbandonedCartDetail: React.FC = () => {
                     : ev.type === 'page_view' && meta.name ? `Viewed ${meta.name}`
                     : ev.type === 'add_to_cart' && meta.name ? `Added ${meta.name}`
                     : ev.type === 'checkout' ? `Checkout${meta.attempt ? ` (attempt ${meta.attempt})` : ''}`
-                    : ev.type === 'order' && meta.order_id ? `Placed order ${meta.order_id}${meta.total ? ` — ₹${meta.total}` : ''}`
+                    : ev.type === 'order' && meta.order_id ? `Placed order ${meta.order_id}${meta.total ? ` (₹${meta.total})` : ''}`
                     : null;
                   return (
                     <div key={i} className="flex items-start gap-2 text-sm">
@@ -1145,7 +1145,7 @@ const AbandonedCartDetail: React.FC = () => {
                         <div className="text-gray-900 capitalize">{detail || label}</div>
                         <div className="text-xs text-gray-400">
                           {formatDate(ev.createdAt ?? ev.created_at)}
-                          {ev.ipAddress ? ` · ${ev.ipAddress}` : ''}
+                          {ev.ipAddress ? `, ${ev.ipAddress}` : ''}
                         </div>
                       </div>
                     </div>
@@ -1157,10 +1157,10 @@ const AbandonedCartDetail: React.FC = () => {
 
           {/* Checkout Attempts — every "Place Order" submission logged before a real order exists (migration 126) */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">Payment Attempts &amp; Failure Reasons</h2>
+            <h2 className="text-sm font-semibold text-gray-900">Payment attempts &amp; failure reasons</h2>
             <p className="text-xs text-gray-500 mb-3">Every payment method this shopper tried on this cart, and why it didn't go through.</p>
             {(cart.checkoutAttempts ?? []).length === 0 ? (
-              <div className="text-sm text-gray-500">No payment attempts yet — this shopper added items but never reached checkout.</div>
+              <div className="text-sm text-gray-500">No payment attempts yet: this shopper added items but never reached checkout.</div>
             ) : (
               <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
                 {(cart.checkoutAttempts ?? []).map((a) => {
@@ -1178,11 +1178,11 @@ const AbandonedCartDetail: React.FC = () => {
                           {a.status.replace(/_/g, ' ')}
                         </span>
                         <span className="text-gray-800">
-                          {method === 'cod' ? 'Cash on Delivery' : 'Prepaid'}{gateway ? ` · ${gateway}` : ''}
+                          {method === 'cod' ? 'Cash on Delivery' : 'Prepaid'}{gateway ? `, ${gateway}` : ''}
                         </span>
                         {orderId && (
                           <Link to={`/orders/${orderId}`} className="text-xs text-blue-600 hover:underline font-medium">
-                            → Order {orderNumber ?? ''} (remove shipping/COD charge here)
+                            Order {orderNumber ?? ''} (remove shipping/COD charge here)
                           </Link>
                         )}
                       </div>
@@ -1194,8 +1194,8 @@ const AbandonedCartDetail: React.FC = () => {
                           Coupon: <span className="font-medium text-gray-700">{couponCode}</span>
                         </p>
                       )}
-                      <p className="text-xs text-gray-400 mt-1">
-                        {formatMoney(a.total)} · {formatDate(createdAt)}
+                      <p className="text-xs text-gray-400 mt-1 tabular-nums">
+                        {formatMoney(a.total)}, {formatDate(createdAt)}
                       </p>
                     </div>
                   );
@@ -1211,9 +1211,9 @@ const AbandonedCartDetail: React.FC = () => {
               confirmation past that point is never known; labelled honestly
               rather than claiming "Delivered". */}
           <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6 mb-4">
-            <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">Recovery flow</h2>
+            <h2 className="text-sm font-semibold text-gray-900">Recovery flow</h2>
             <p className="text-xs text-slate-500 mt-1">
-              What has gone out and what is queued next. Times are the sweep&apos;s own — this
+              What has gone out and what is queued next. Times are the sweep&apos;s own: this
               cannot predict a different moment from the one it will act on.
             </p>
             {schedule === null ? (
@@ -1222,7 +1222,7 @@ const AbandonedCartDetail: React.FC = () => {
               <div className="mt-3 space-y-3">
                 {schedule.blockers.length > 0 && (
                   <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">
+                    <div className="text-xs font-semibold text-amber-800">
                       Nothing will send automatically
                     </div>
                     <ul className="mt-1 space-y-0.5 text-xs text-amber-900 list-disc list-inside">
@@ -1253,7 +1253,7 @@ const AbandonedCartDetail: React.FC = () => {
                       </span>
                     </div>
                     <div className="mt-1 text-[11px] text-slate-500">
-                      Channels: {step.channels.length ? step.channels.join(' · ') : 'none enabled'}
+                      Channels: {step.channels.length ? step.channels.join(', ') : 'none enabled'}
                     </div>
                     {step.content.email && (step.content.email.subject || step.content.email.message) && (
                       <div className="mt-2 rounded bg-slate-50 border border-slate-200 px-2 py-1.5">
@@ -1269,9 +1269,9 @@ const AbandonedCartDetail: React.FC = () => {
                       <ul className="mt-2 space-y-0.5">
                         {step.sent.map((x, i) => (
                           <li key={i} className="text-[11px] text-slate-500">
-                            <span className="uppercase">{x.channel}</span> · {x.status}
-                            {x.error && <span className="text-red-600"> — {x.error}</span>}
-                            <span className="text-slate-400"> · {formatDate(x.at)}</span>
+                            <span className="uppercase">{x.channel}</span>, {x.status}
+                            {x.error && <span className="text-red-600"> ({x.error})</span>}
+                            <span className="text-slate-400">, {formatDate(x.at)}</span>
                           </li>
                         ))}
                       </ul>
@@ -1279,17 +1279,17 @@ const AbandonedCartDetail: React.FC = () => {
                   </div>
                 ))}
                 <Link to="/settings/cart-recovery-automation" className="inline-block text-xs text-blue-600 hover:underline">
-                  Edit the flow, timing and wording →
+                  Edit the flow, timing and wording
                 </Link>
               </div>
             )}
           </div>
 
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">Communication Log</h2>
+            <h2 className="text-sm font-semibold text-gray-900">Communication log</h2>
             <p className="text-xs text-gray-500 mb-3">
               Every recovery message attempted for this cart. &quot;Sent&quot; means the provider accepted
-              it — not a delivery confirmation (WhatsApp/SMS don&apos;t report that back to us).
+              it, not a delivery confirmation (WhatsApp/SMS don&apos;t report that back to us).
             </p>
             {recoveryLog === null ? (
               <div className="text-sm text-gray-400">Loading…</div>
@@ -1342,11 +1342,11 @@ const AbandonedCartDetail: React.FC = () => {
             append-only history. A cart with no origin pre-dates the recording.
           */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">How this cart started</h2>
+            <h2 className="text-sm font-semibold text-gray-900 mb-3">How this cart started</h2>
             {(() => {
               const meta: any = cart.metadata ?? {};
               const ORIGINS: Record<string, { label: string; detail: string; tone: string }> = {
-                first_sync:    { label: 'A new basket',            detail: 'The browser had no cart — the shopper started this one.', tone: 'text-gray-700' },
+                first_sync:    { label: 'A new basket',            detail: 'The browser had no cart, so the shopper started this one.', tone: 'text-gray-700' },
                 after_order:   { label: "The previous basket came back", detail: 'Minted because the browser was still holding a cart that had already become an order. Not fresh demand.', tone: 'text-amber-700' },
                 foreign_ref:   { label: 'Issued after a mismatched cart id', detail: "The browser sent a cart id belonging to someone else, so a clean cart was issued.", tone: 'text-amber-700' },
                 recovery_link: { label: 'Opened from a recovery message', detail: 'The shopper came back through a "you left items behind" link.', tone: 'text-gray-700' },
@@ -1380,7 +1380,7 @@ const AbandonedCartDetail: React.FC = () => {
                           <span className="text-gray-400 shrink-0 tabular-nums">{e.at ? formatDate(e.at) : ''}</span>
                           <span className="text-gray-700">
                             {String(e.event ?? '').replace(/_/g, ' ')}
-                            {e.order ? ` — ${String(e.order)}` : ''}
+                            {e.order ? `: ${String(e.order)}` : ''}
                             {e.carts ? ` (${e.carts})` : ''}
                           </span>
                         </div>
@@ -1394,7 +1394,7 @@ const AbandonedCartDetail: React.FC = () => {
 
           {/* Timeline */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-            <h2 className="text-sm font-semibold text-gray-900 uppercase tracking-wide mb-3">Timeline</h2>
+            <h2 className="text-sm font-semibold text-gray-900 mb-3">Timeline</h2>
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-3">
                 <dt className="text-gray-500">Created</dt>

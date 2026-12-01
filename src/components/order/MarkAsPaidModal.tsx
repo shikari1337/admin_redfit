@@ -81,8 +81,8 @@ const MarkAsPaidModal: React.FC<MarkAsPaidModalProps> = ({
     <Modal isOpen={isOpen} onClose={handleClose} title="Mark as Paid" footer={footer} maxWidth="md">
       <div className="space-y-4">
         <p className="text-sm text-gray-600">
-          Use this when the customer paid you directly — a bank transfer, UPI outside the store's
-          own link, cash, or a cheque — instead of through the payment gateway. There is nothing
+          Use this when the customer paid you directly (a bank transfer, UPI outside the store's
+          own link, cash, or a cheque) instead of through the payment gateway. There is nothing
           to verify automatically here; entering this records that <b>you</b> confirmed the money
           arrived. Order total: <b>₹{Number(total || 0).toFixed(2)}</b>.
         </p>
@@ -95,7 +95,7 @@ const MarkAsPaidModal: React.FC<MarkAsPaidModalProps> = ({
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
-            Transaction / Reference ID <span className="text-gray-400 font-normal">(bank UTR, UPI ref, cheque no. — optional)</span>
+            Transaction / Reference ID <span className="text-gray-400 font-normal">(optional: bank UTR, UPI ref, cheque no.)</span>
           </label>
           <input type="text" value={transactionId} onChange={(e) => setTransactionId(e.target.value)}
             placeholder="e.g. UTR1234567890"
@@ -107,7 +107,7 @@ const MarkAsPaidModal: React.FC<MarkAsPaidModalProps> = ({
             placeholder="e.g. Received via bank transfer, confirmed with customer over call"
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500" />
           <p className="text-xs text-gray-500 mt-1">
-            A reference ID or a description is required — at least one, ideally both.
+            A reference ID or a description is required: at least one, ideally both.
           </p>
         </div>
         {error && <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md p-3">{error}</div>}

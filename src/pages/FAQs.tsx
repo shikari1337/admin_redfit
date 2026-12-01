@@ -381,7 +381,7 @@ const FAQs: React.FC = () => {
   if (loadError) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">FAQs</h1>
+        <h1 className="text-2xl font-bold text-foreground sm:text-3xl">FAQs</h1>
         <div className="flex flex-col gap-3 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between">
           <span>{loadError}</span>
           <Button size="sm" variant="outline" onClick={load}>Try again</Button>
@@ -392,11 +392,11 @@ const FAQs: React.FC = () => {
 
   const chip = (key: string, label: string, n: number, off = false) => (
     <button key={key} type="button" onClick={() => setView(key)}
-      className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors ${
+      className={`flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1 text-xs transition-colors ${
         view === key ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:bg-muted'
       }`}>
       <span className={off && view !== key ? 'text-muted-foreground line-through' : ''}>{label}</span>
-      <span className={view === key ? 'opacity-80' : 'text-muted-foreground'}>{n}</span>
+      <span className={`tabular-nums ${view === key ? 'opacity-80' : 'text-muted-foreground'}`}>{n}</span>
     </button>
   );
 
@@ -404,7 +404,7 @@ const FAQs: React.FC = () => {
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">FAQs</h1>
+          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">FAQs</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Questions and answers for the shop's FAQ page, the home page block and product pages that use a group.
           </p>

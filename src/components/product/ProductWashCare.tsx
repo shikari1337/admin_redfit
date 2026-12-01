@@ -56,7 +56,7 @@ const ProductWashCare: React.FC<ProductWashCareProps> = ({
 
   return (
     <FieldGroup title="Wash care instructions"
-      description="Care steps shown on the product page — each one gets a small icon."
+      description="Care steps shown on the product page. Each one gets a small icon."
       actions={
         <button
           type="button"
@@ -82,7 +82,7 @@ const ProductWashCare: React.FC<ProductWashCareProps> = ({
               </button>
 
               <Field label="Instruction" htmlFor={`washCareText${index}`}
-                help="One short care step, e.g. “Machine wash cold”.">
+                help='One short care step, e.g. "Machine wash cold".'>
                 <input
                   id={`washCareText${index}`}
                   type="text"
@@ -128,7 +128,7 @@ const ProductWashCare: React.FC<ProductWashCareProps> = ({
                     className="text-xs"
                   />
                 )}
-                <p className="text-xs text-gray-400 mt-1">Choosing one clears the other — an instruction shows a single icon.</p>
+                <p className="text-xs text-gray-400 mt-1">Choosing one clears the other: an instruction shows a single icon.</p>
               </div>
             </div>
           );

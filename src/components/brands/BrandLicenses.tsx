@@ -76,7 +76,7 @@ export default function BrandLicenses({
   if (!brandId) {
     return (
       <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
-        Save the brand first — a licence is granted on a brand that exists.
+        Save the brand first: a licence is granted on a brand that exists.
       </p>
     );
   }
@@ -171,11 +171,11 @@ export default function BrandLicenses({
               <div className="mt-1 text-[11px] text-muted-foreground">
                 {[
                   l.territory,
-                  l.starts_on || l.ends_on ? `${l.starts_on || '—'} → ${l.ends_on || 'open'}` : null,
+                  l.starts_on || l.ends_on ? `${l.starts_on || '—'} to ${l.ends_on || 'open'}` : null,
                   l.royalty_pct != null ? `${Number(l.royalty_pct)}% royalty` : null,
                   l.agreement_ref,
                   l.licensor_name ? `granted by ${l.licensor_name}` : null,
-                ].filter(Boolean).join(' · ') || 'No terms recorded'}
+                ].filter(Boolean).join(', ') || 'No terms recorded'}
               </div>
             </div>
           ))}

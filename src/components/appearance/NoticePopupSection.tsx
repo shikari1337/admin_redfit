@@ -133,13 +133,13 @@ const NoticePopupSection: React.FC<Props> = ({ value, onChange, today, savedStat
         </div>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold text-gray-900">Notice Popup</h2>
-            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${chip.cls}`}>
+            <h2 className="text-lg font-semibold text-gray-900">Notice popup</h2>
+            <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${chip.cls}`}>
               {chip.label}
             </span>
           </div>
           <p className="text-sm text-gray-600">
-            A message box that opens over the website for a set number of days — holiday and closure
+            A message box that opens over the website for a set number of days: holiday and closure
             notices, dispatch delays, announcements. Shown on both the main website and the
             single-product site.
           </p>
@@ -180,7 +180,7 @@ const NoticePopupSection: React.FC<Props> = ({ value, onChange, today, savedStat
             className={inputCls}
           />
           <p className="text-xs text-gray-500 mt-1">
-            Press Enter for a new line — line breaks appear exactly as you type them. Emoji are fine.
+            Press Enter for a new line. Line breaks appear exactly as you type them. Emoji are fine.
             Styling tags are not supported.
           </p>
           <StoreFiguresHint className="mt-1" />
@@ -216,11 +216,11 @@ const NoticePopupSection: React.FC<Props> = ({ value, onChange, today, savedStat
         <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700">
           {days != null ? (
             <>
-              Runs for <strong>{days} day{days === 1 ? '' : 's'}</strong> — {value.startDate} to{' '}
-              {value.endDate} inclusive, in your store&rsquo;s own dates.
+              Runs for <strong>{days} day{days === 1 ? '' : 's'}</strong>, {value.startDate} to{' '}
+              {value.endDate} inclusive, in your store's own dates.
             </>
           ) : status === 'backwards' ? (
-            <>The last day is before the first day — the notice would never appear.</>
+            <>The last day is before the first day, so the notice would never appear.</>
           ) : (
             <>Set both dates to run the notice for a fixed number of days.</>
           )}

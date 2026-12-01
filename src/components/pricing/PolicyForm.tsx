@@ -393,7 +393,7 @@ const PolicyForm: React.FC<PolicyFormProps> = ({ scope, id, canManage, heading, 
         if (!rows.length) return null;
         return (
           <fieldset key={g.title} className="rounded-lg border border-gray-200 bg-white">
-            <legend className="ml-3 px-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{g.title}</legend>
+            <legend className="ml-3 px-1 text-xs font-semibold text-gray-500">{g.title}</legend>
             <div className="divide-y divide-gray-100">
               {rows.map((k) => (
                 <PolicyRow

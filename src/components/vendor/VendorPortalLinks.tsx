@@ -146,7 +146,7 @@ const VendorPortalLinks: React.FC<{ vendorId: string; vendorName: string; canMan
       )}
 
       <div>
-        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-ink-soft">
+        <p className="mb-2 text-xs font-medium text-ink-soft">
           Links handed out{links.length ? `: ${live} live of ${links.length}` : ''}
         </p>
         {loading ? (
@@ -160,7 +160,7 @@ const VendorPortalLinks: React.FC<{ vendorId: string; vendorName: string; canMan
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium text-ink">{l.label || 'Unnamed link'}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${STATE_STYLE[l.state || ''] || 'bg-muted text-ink-soft'}`}>
+                    <span className={`rounded-md px-2 py-0.5 text-[11px] font-medium capitalize ${STATE_STYLE[l.state || ''] || 'bg-muted text-ink-soft'}`}>
                       {l.state || (l.revoked ? 'revoked' : 'live')}
                     </span>
                   </div>

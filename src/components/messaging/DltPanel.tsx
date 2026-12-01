@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Loader2, RefreshCw, Send, ShieldAlert, Wand2 } from 'lucide-react';
+import { CheckCircle2, Loader2, PenLine, RefreshCw, Send, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Chip, BlockSkeleton, type Tone } from '@/components/erp';
 import PhoneInput, { DEFAULT_DIAL } from '@/components/PhoneInput';
@@ -104,11 +104,11 @@ const TextDiff: React.FC<{ stored: string; registered: string }> = ({ stored, re
   return (
     <div className="mt-2 grid gap-2 md:grid-cols-2">
       <div className="min-w-0 rounded-md border border-line bg-surface-2 p-2">
-        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Your text</p>
+        <p className="mb-1 text-[11px] font-semibold text-ink-soft">Your text</p>
         <Marked toks={a} head={head} tail={tail} tone="bad" />
       </div>
       <div className="min-w-0 rounded-md border border-line bg-surface-2 p-2">
-        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Registered on DLT</p>
+        <p className="mb-1 text-[11px] font-semibold text-ink-soft">Registered on DLT</p>
         <Marked toks={b} head={head} tail={tail} tone="good" />
       </div>
     </div>
@@ -162,7 +162,7 @@ const CheckRow: React.FC<{
           {blocked && c.fix_template_id && (
             <Button size="sm" onClick={() => onFix(c)} disabled={!canWrite || !!applying}
               title={canWrite ? 'Save the registered words as this message\'s SMS text' : 'Needs the settings.manage permission'}>
-              {applying === c.event ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Wand2 className="mr-1.5 h-3.5 w-3.5" />} Use registered text
+              {applying === c.event ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <PenLine className="mr-1.5 h-3.5 w-3.5" />} Use registered text
             </Button>
           )}
           {canTest && c.state !== 'off' && c.state !== 'no_sender' && (
@@ -179,7 +179,7 @@ const CheckRow: React.FC<{
       )}
       {blocked && c.fix_text && (
         <div className="mt-2 rounded-md border border-good bg-good-bg p-2">
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-good-ink">
+          <p className="mb-1 text-[11px] font-semibold text-good-ink">
             The fix: registered text {c.fix_template_id ? `(DLT ${c.fix_template_id})` : ''} with your variables
           </p>
           <p className="whitespace-pre-wrap break-words font-mono text-xs text-ink">{c.fix_text}</p>
@@ -343,7 +343,7 @@ const DltPanel: React.FC<{ canWrite: boolean; rows: NotificationRow[] | null; on
           {proposals && proposals.some((p) => !inPlace(p)) && (
             <Button size="sm" onClick={() => apply()} disabled={!canWrite || !!applying}
               title={canWrite ? 'Use the registered wording for every suggestion' : 'Needs the settings.manage permission'}>
-              {applying === '*' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Wand2 className="mr-1.5 h-3.5 w-3.5" />} Apply all
+              {applying === '*' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <PenLine className="mr-1.5 h-3.5 w-3.5" />} Apply all
             </Button>
           )}
         </div>

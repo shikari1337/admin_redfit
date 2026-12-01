@@ -138,7 +138,7 @@ const StockTransfers: React.FC = () => {
     } catch (e: any) { setMsg(e?.response?.data?.message ?? 'Could not build the PDF'); }
   };
 
-  const genEway = () => act('eway', {}, 'E-way bill draft created — open the E-way Bills screen to upload it on the NIC portal.');
+  const genEway = () => act('eway', {}, 'E-way bill draft created. Open the E-way Bills screen to upload it on the NIC portal.');
 
   const cur = detail ? (ORDER[detail.status] ?? -1) : -1;
   const cancelled = detail?.status === 'cancelled';
@@ -148,7 +148,7 @@ const StockTransfers: React.FC = () => {
       <PageHeader
         title="Stock Transfers"
         icon={ArrowLeftRight}
-        description="Move stock from your warehouse to a branch. It stays 'in transit' until the branch confirms it arrived — short or damaged units are handled on receipt."
+        description="Move stock from your warehouse to a branch. It stays 'in transit' until the branch confirms it arrived; short or damaged units are handled on receipt."
         actions={<Btn variant={creating ? 'outline' : 'primary'} onClick={() => { setCreating((v) => !v); setDetail(null); setMsg(''); setOk(''); }}><Plus className="h-4 w-4" />{creating ? 'Cancel' : 'New transfer'}</Btn>}
       />
 
@@ -184,7 +184,7 @@ const StockTransfers: React.FC = () => {
                   return (
                     <button key={vid} onClick={() => addLine(r)} className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-gray-50">
                       <span className="min-w-0 truncate">{r.name}</span>
-                      <span className="shrink-0 font-mono text-xs text-gray-500">{[r.sku, r.brand_name].filter(Boolean).join(' · ')} · stock {r.stock ?? '—'}</span>
+                      <span className="shrink-0 font-mono text-xs text-gray-500">{[r.sku, r.brand_name].filter(Boolean).join(', ')}, stock {r.stock ?? '—'}</span>
                     </button>
                   );
                 })}
@@ -219,12 +219,12 @@ const StockTransfers: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
-                {detail.transfer_number || '(draft — no number until dispatch)'}
+                {detail.transfer_number || '(draft, no number until dispatch)'}
                 <Chip tone={STATUS_TONE[detail.status] ?? 'default'}>{STATUS_LABEL[detail.status] ?? detail.status}</Chip>
               </div>
               <div className="mt-0.5 text-xs text-gray-500">
-                {detail.from_name} → {detail.to_name} · {detail.item_count ?? detail.items?.length ?? 0} line(s) · value {inr(detail.total_value_minor)}
-                {detail.note ? ` · ${detail.note}` : ''}
+                {detail.from_name} to {detail.to_name}, {detail.item_count ?? detail.items?.length ?? 0} line(s), value {inr(detail.total_value_minor)}
+                {detail.note ? `, ${detail.note}` : ''}
               </div>
             </div>
             <Btn variant="ghost" onClick={() => setDetail(null)}><X className="h-4 w-4" />Close</Btn>
@@ -238,7 +238,7 @@ const StockTransfers: React.FC = () => {
                 return (
                   <React.Fragment key={m.label}>
                     {i > 0 && <div className={`h-0.5 w-8 shrink-0 ${cur >= m.at ? 'bg-emerald-400' : 'bg-gray-200'}`} />}
-                    <div className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs ${done ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-50 text-gray-400'}`}>
+                    <div className={`flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1 text-xs ${done ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-50 text-gray-400'}`}>
                       {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : <span className="inline-block h-3.5 w-3.5 rounded-full border border-current" />}
                       {m.label}
                     </div>
@@ -247,13 +247,13 @@ const StockTransfers: React.FC = () => {
               })}
             </div>
           ) : (
-            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">This transfer was cancelled before dispatch — no stock moved.</div>
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">This transfer was cancelled before dispatch. No stock moved.</div>
           )}
 
           {/* Current-step action */}
           <div className="flex flex-wrap gap-2">
             {detail.status === 'draft' && <Btn variant="primary" disabled={busy} onClick={() => act('approve', {}, 'Approved. You can dispatch it now.')}><CheckCircle2 className="h-4 w-4" />Approve</Btn>}
-            {detail.status === 'approved' && <Btn variant="primary" disabled={busy} onClick={() => act('dispatch', {}, 'Dispatched — the stock is now in transit.')}><Send className="h-4 w-4" />Dispatch (send)</Btn>}
+            {detail.status === 'approved' && <Btn variant="primary" disabled={busy} onClick={() => act('dispatch', {}, 'Dispatched. The stock is now in transit.')}><Send className="h-4 w-4" />Dispatch (send)</Btn>}
             {detail.status === 'in_transit' && !receiveMode && <Btn variant="success" disabled={busy} onClick={() => setReceiveMode(true)}><PackageCheck className="h-4 w-4" />Receive at branch</Btn>}
             {(detail.status === 'draft' || detail.status === 'approved') && <Btn variant="danger" disabled={busy} onClick={() => act('cancel', { reason: 'cancelled by staff' }, 'Transfer cancelled.')}><X className="h-4 w-4" />Cancel</Btn>}
             {detail.transfer_number && <Btn variant="outline" onClick={downloadPdf}><FileText className="h-4 w-4" />Transfer note (PDF)</Btn>}
@@ -275,7 +275,7 @@ const StockTransfers: React.FC = () => {
                 ) : (detail.items ?? []).map((it) => (
                   <Tr key={it.id}>
                     <Td>{it.product_name}</Td>
-                    <Td muted className="font-mono text-xs">{it.sku}{it.batch_number ? ` · ${it.batch_number}` : ''}</Td>
+                    <Td muted className="font-mono text-xs">{it.sku}{it.batch_number ? `, ${it.batch_number}` : ''}</Td>
                     <Td num>{num(it.qty_requested)}</Td>
                     <Td num>{num(it.qty_dispatched)}</Td>
                     {receiveMode ? (
@@ -318,7 +318,7 @@ const StockTransfers: React.FC = () => {
             ) : list.map((t) => (
               <Tr key={t.id} className="cursor-pointer" onClick={() => openDetail(t.id)}>
                 <Td className="font-mono text-xs">{t.transfer_number || '(draft)'}</Td>
-                <Td>{t.from_name} → {t.to_name}</Td>
+                <Td>{t.from_name} to {t.to_name}</Td>
                 <Td num>{num(t.item_count)}</Td>
                 <Td num>{inr(t.total_value_minor)}</Td>
                 <Td><Chip tone={STATUS_TONE[t.status] ?? 'default'}>{STATUS_LABEL[t.status] ?? t.status}</Chip></Td>

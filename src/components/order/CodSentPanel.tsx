@@ -134,7 +134,7 @@ const CodSentPanel: React.FC<{
         <div className="space-y-1.5 rounded-md border border-line bg-surface-2 p-2.5 text-sm">
           <Amount label="COD sent to courier" value={Number(cod.sent) || 0}>
             <span title={onlyParcel ? String(onlyParcel.cod_sent_note ?? onlyParcel.codSentNote ?? '') : undefined}
-              className={`rounded border px-1 text-[10px] font-semibold uppercase tracking-wide ${basisClass(basis)}`}>
+              className={`rounded border px-1 text-[10px] font-semibold uppercase ${basisClass(basis)}`}>
               {BASIS_WORD[basis] ?? basis}
             </span>
           </Amount>
@@ -245,7 +245,7 @@ const CodSentPanel: React.FC<{
             )}
             {!!answer.reprint?.length && (
               <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Print again</p>
+                <p className="mb-1 text-xs font-semibold text-slate-500">Print again</p>
                 <ul className="list-disc space-y-1 pl-4 text-xs">
                   {answer.reprint.map((line) => <li key={line}>{line}</li>)}
                 </ul>

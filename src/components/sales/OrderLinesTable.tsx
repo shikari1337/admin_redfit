@@ -78,7 +78,7 @@ const OrderLinesTable: React.FC<Props> = ({ lines, priced, stale, onChange, onRe
 
   // Titles sit on the header cell itself. A dark bar on the row, with white type on the
   // cell, disappears: the base stylesheet paints each th with the light surface colour.
-  const th = 'border-b border-line bg-surface-2 px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-ink whitespace-nowrap';
+  const th = 'border-b border-line bg-surface-2 px-2 py-2 text-[11px] font-semibold text-ink whitespace-nowrap';
   const td = 'px-2 py-2 align-top text-sm';
   const num = `${td} text-right tabular-nums whitespace-nowrap`;
   const mute = () => <span className="text-ink-mute">{dash}</span>;
@@ -88,19 +88,19 @@ const OrderLinesTable: React.FC<Props> = ({ lines, priced, stale, onChange, onRe
       <table className="w-full min-w-[88rem] border-collapse">
         <thead className="sticky top-0 z-10">
           <tr>
-            <th className={`${th} text-left`}>SL No</th>
+            <th className={`${th} text-left`}>Sl no</th>
             <th className={`${th} text-left`}>SKU</th>
-            <th className={`${th} text-left`}>Mfac Name</th>
-            <th className={`${th} text-left`}>Item Description</th>
+            <th className={`${th} text-left`}>Mfac name</th>
+            <th className={`${th} text-left`}>Item description</th>
             <th className={`${th} text-left`}>Potency</th>
-            <th className={`${th} text-left`}>Pack/Size</th>
+            <th className={`${th} text-left`}>Pack/size</th>
             <th className={`${th} text-left`}>Batch</th>
-            <th className={`${th} text-left`}>Exp Date</th>
+            <th className={`${th} text-left`}>Exp date</th>
             <th className={`${th} text-left`}>HSN</th>
-            <th className={`${th} text-right`}>QTY</th>
+            <th className={`${th} text-right`}>Qty</th>
             <th className={`${th} text-right`}>MRP</th>
             <th className={`${th} text-right`}>Discount %</th>
-            <th className={`${th} text-right`}>Free/Scheme Disc</th>
+            <th className={`${th} text-right`}>Free/scheme disc</th>
             <th className={`${th} text-right`}>Sale rate</th>
             <th className={`${th} text-right`}>GST</th>
             <th className={`${th} text-right`}>Total value</th>
@@ -152,7 +152,7 @@ const OrderLinesTable: React.FC<Props> = ({ lines, priced, stale, onChange, onRe
                   {batch || mute()}
                   {batchShort && (
                     <span className="block font-sans text-[11px] text-warn-ink">
-                      {p?.fefo_qty_on_hand} in this lot — the rest ships from the next
+                      {p?.fefo_qty_on_hand} in this lot, the rest ships from the next
                     </span>
                   )}
                 </td>
@@ -214,7 +214,7 @@ const OrderLinesTable: React.FC<Props> = ({ lines, priced, stale, onChange, onRe
         <tfoot>
           <tr className="border-t-2 border-line-strong bg-surface-2">
             <td className={`${td} text-xs font-medium text-ink-soft`} colSpan={9}>
-              {lines.length} line{lines.length === 1 ? '' : 's'} ·{' '}
+              {lines.length} line{lines.length === 1 ? '' : 's'},{' '}
               {lines.reduce((s, l) => s + l.quantity, 0)} unit
               {lines.reduce((s, l) => s + l.quantity, 0) === 1 ? '' : 's'}
               {stale && <span className="ml-2 text-warn-ink">re-pricing…</span>}

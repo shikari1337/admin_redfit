@@ -754,8 +754,8 @@ const Warehouses: React.FC = () => {
                       onChange={(code) => handleChange('shippingProviders.delhivery.warehouseCode', code)}
                     />
                     <p className="text-xs text-gray-500">
-                      Delhivery identifies pickups by warehouse <em>name</em>, so this must match their record exactly —
-                      selecting from the list above guarantees that.
+                      Delhivery identifies pickups by warehouse name, so this must match their record exactly.
+                      Selecting from the list above guarantees that.
                     </p>
                   </div>
                 )}

@@ -94,8 +94,8 @@ const MarketPricesBulkBar: React.FC<{ onImported?: () => void }> = ({ onImported
       <div className="space-y-3 text-sm">
         <p className="text-gray-600">
           Prices for shoppers outside India are normally worked out from the rupee price at the day&apos;s
-          rate. Use this sheet to <strong>state</strong> a price instead — per SKU, in the market&apos;s currency,
-          with a retail and a B2B figure — for the whole market or for one country. A country row wins
+          rate. Use this sheet to <strong>state</strong> a price instead (per SKU, in the market&apos;s currency,
+          with a retail and a B2B figure) for the whole market or for one country. A country row wins
           over the market row. Blank cells leave the stored value unchanged; type <code>clear</code> to remove one.
         </p>
         <div className="flex flex-wrap items-end gap-3">

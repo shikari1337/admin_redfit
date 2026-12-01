@@ -313,7 +313,7 @@ export const CATALOG_ROUTES: V2Route[] = [
   { m: 'PUT', from: '/specifications/:id', row: 'commerce specifications.ts:40', method: 'PATCH', to: '/api/v2/commerce/specifications/{id}', body: specBody, reply: specRow },
   { m: 'DELETE', from: '/specifications/:id', row: 'commerce specifications.ts:56', to: '/api/v2/commerce/specifications/{id}' },
   { m: 'POST', from: '/specifications/:p1/assign-to-product', row: 'commerce — not in this binary', gap: 'assigning a specification set to a product has no v2 route (commerce ROUTE_MAP: no row; specifications are a Resource)' },
-  { m: 'GET', from: '/specifications/product/:p1', row: 'commerce — not in this binary', gap: 'a product’s specification sets have no v2 route (commerce ROUTE_MAP: no row)' },
+  { m: 'GET', from: '/specifications/product/:p1', row: 'commerce — not in this binary', gap: 'a product\'s specification sets have no v2 route (commerce ROUTE_MAP: no row)' },
   { m: 'POST', from: '/tags', row: 'commerce tags.ts:31', to: '/api/v2/commerce/tags', bs: {'description':'j','is_active':'b','name':'s','slug':'s'} },
   { m: 'GET', from: '/tags/:id', row: 'commerce tags.ts:23 (staff read by id, any state)', to: staffOrPublic('tags') },
   { m: 'PUT', from: '/tags/:id', row: 'commerce tags.ts:66', method: 'PATCH', to: '/api/v2/commerce/tags/{id}', bs: {'description':'j','is_active':'b','name':'s','slug':'s'} },

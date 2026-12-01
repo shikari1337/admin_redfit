@@ -27,9 +27,9 @@ const AnalyticsCard: React.FC<AnalyticsCardProps> = ({ title, value, icon: Icon,
         <div className="bg-white rounded-lg shadow p-6 hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
                 <div>
-                    <p className="text-gray-500 text-sm font-medium uppercase tracking-wider">{title}</p>
+                    <p className="text-gray-500 text-sm font-medium">{title}</p>
                     <div className="flex items-end gap-2 mt-1">
-                        <p className="text-2xl font-bold text-gray-900">{value}</p>
+                        <p className="text-2xl font-bold tabular-nums text-gray-900">{value}</p>
                         {trend && (
                             <span className={`text-xs font-medium mb-1 ${trend.isPositive ? 'text-green-600' : 'text-red-600'}`}>
                                 {trend.isPositive ? '+' : ''}{trend.value}%

@@ -375,8 +375,8 @@ const PageForm: React.FC = () => {
         </button>
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">
-              {id ? 'Edit Page' : 'Create Page'}
+            <h1 className="text-3xl font-bold">
+              {id ? 'Edit page' : 'Create page'}
             </h1>
             <p className="text-muted-foreground text-sm mt-1">Configure your page with content blocks</p>
           </div>
@@ -387,7 +387,7 @@ const PageForm: React.FC = () => {
               className="flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold rounded-lg transition-colors"
               title="Open the full-screen drag & drop visual builder (replaces classic blocks on save; they are kept as a backup)"
             >
-              ✨ Visual Builder
+              Visual builder
             </button>
           )}
         </div>
@@ -594,11 +594,11 @@ const PageForm: React.FC = () => {
                         <div className="flex items-center justify-between p-4 bg-muted/50 border-b border-border">
                           <div className="flex items-center gap-3">
                             <span className="text-sm font-semibold text-foreground">Block #{sortedIndex + 1}</span>
-                            <span className="px-2.5 py-0.5 text-[10px] font-semibold tracking-wide rounded-full bg-blue-100 text-blue-800 uppercase">
+                            <span className="px-2.5 py-0.5 text-[10px] font-semibold rounded-md bg-blue-100 text-blue-800 uppercase">
                               {safeBlock.blockType}
                             </span>
                             {!safeBlock.enabled && (
-                              <span className="px-2.5 py-0.5 text-[10px] font-semibold tracking-wide rounded-full bg-secondary text-secondary-foreground uppercase">
+                              <span className="px-2.5 py-0.5 text-[11px] font-semibold rounded-md bg-secondary text-secondary-foreground">
                                 Disabled
                               </span>
                             )}
@@ -652,8 +652,8 @@ const PageForm: React.FC = () => {
                         <div className="p-4 space-y-4">
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                                Block Type
+                              <label className="text-xs font-medium text-muted-foreground">
+                                Block type
                               </label>
                               <select
                                 value={safeBlock.blockType}
@@ -670,7 +670,7 @@ const PageForm: React.FC = () => {
                             </div>
 
                             <div className="space-y-1.5">
-                              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                              <label className="text-xs font-medium text-muted-foreground">
                                 Block ID
                               </label>
                               <Input

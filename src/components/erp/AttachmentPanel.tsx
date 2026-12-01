@@ -158,7 +158,7 @@ export const AttachmentPanel: React.FC<{
               <FileText className="h-5 w-5 shrink-0 text-gray-400" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-gray-900" title={r.fileName}>{r.fileName}</div>
-                <div className="text-xs text-gray-500">{fmtBytes(r.sizeBytes)} · {fmtWhen(r.createdAt)}</div>
+                <div className="text-xs tabular-nums text-gray-500">{fmtBytes(r.sizeBytes)}, {fmtWhen(r.createdAt)}</div>
               </div>
               <button onClick={() => download(r.id)} title="Download"
                 className="rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900">

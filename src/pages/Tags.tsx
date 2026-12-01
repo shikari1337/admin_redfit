@@ -229,7 +229,7 @@ const Tags: React.FC = () => {
                   key={a.label}
                   type="button"
                   onClick={a.apply}
-                  className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs text-amber-800 hover:bg-amber-100"
+                  className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs text-amber-800 hover:bg-amber-100"
                 >
                   {a.n} {a.label}
                 </button>

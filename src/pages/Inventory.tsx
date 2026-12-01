@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, Fragment } from 'react';
 import { Link } from 'react-router-dom';
+import { ExternalLink } from 'lucide-react';
 import { api, inventoryAPI, exportsAPI, blobErrorMessage, type InventoryHealth, type ImportResponse } from '../services/api';
 import { payload } from '../lib/unwrap';
 import { fmtRupees } from '../lib/money';
@@ -238,7 +239,7 @@ export default function Inventory() {
       setError(null);
       await exportsAPI.request('inventory', search ? { search } : {});
       setDownloadsToken((n) => n + 1);
-      setSuccess('Building your export — it will appear under Downloads when it is ready. You can carry on working.');
+      setSuccess('Building your export. It will appear under Downloads when it is ready. You can carry on working.');
       setTimeout(() => setSuccess(null), 6000);
     } catch (err: any) {
       // The download queue arrives with a migration, and a store it has not
@@ -267,7 +268,7 @@ export default function Inventory() {
       setError(null);
       await exportsAPI.request('inventory_template');
       setDownloadsToken((n) => n + 1);
-      setSuccess('Preparing the template — it will appear under Downloads in a moment.');
+      setSuccess('Preparing the template. It will appear under Downloads in a moment.');
       setTimeout(() => setSuccess(null), 6000);
     } catch (err: any) {
       if (err?.response?.status === 503 || err?.response?.data?.code === 'queue_unavailable') {
@@ -301,7 +302,7 @@ export default function Inventory() {
         // Nothing has been applied yet, so there are no counts to report — say
         // where they will appear instead of inventing a number.
         setDownloadsToken((n) => n + 1);
-        setSuccess(r.message ?? `${what} accepted — it is being applied in the background.`);
+        setSuccess(r.message ?? `${what} accepted. It is being applied in the background.`);
         return;
       }
 
@@ -319,7 +320,7 @@ export default function Inventory() {
         if (r.batches_created) bits.push(`${r.batches_created} lot(s) created`);
         if (r.batches_updated) bits.push(`${r.batches_updated} updated`);
         if (r.units_added) bits.push(`+${r.units_added} units`);
-        if (r.units_removed) bits.push(`−${r.units_removed} units`);
+        if (r.units_removed) bits.push(`-${r.units_removed} units`);
         setSuccess(`${what}: ${bits.join(', ') || 'nothing changed'}${failed ? `, ${failed} not applied` : ''}.`);
       } else if (r?.updated !== undefined) {
         if (r?.price_updated) bits.push(`${r.price_updated} price${r.price_updated > 1 ? 's' : ''}`);
@@ -334,7 +335,7 @@ export default function Inventory() {
       // Every run is a job row, so a failure has a line number waiting under
       // Downloads — say so rather than leaving "12 skipped" as the whole story.
       if (failed) {
-        setSuccess((prev) => `${prev ?? ''} Open “Line by line” under Downloads & imports`
+        setSuccess((prev) => `${prev ?? ''} Open "Line by line" under Downloads & imports`
           + ' to see which rows, and why.');
       }
       setTimeout(() => setSuccess(null), 10000);
@@ -345,7 +346,7 @@ export default function Inventory() {
       const ignored = Array.isArray(r?.stock_ignored) ? r.stock_ignored : [];
       if (ignored.length) {
         setError(
-          `${ignored.length} row(s) tried to set Stock, which this sheet no longer changes — `
+          `${ignored.length} row(s) tried to set Stock, which this sheet no longer changes: `
           + `quantity belongs to a batch. Use the Batches sheet. First: ${ignored[0].ref}.`
         );
       }
@@ -418,7 +419,7 @@ export default function Inventory() {
   const stockChips: ChipGroup[] = [{
     key: 'stock', label: 'Show', value: filter === 'all' ? '' : filter,
     onChange: (v: string) => { setFilter((v || 'all') as any); setPage(1); },
-    help: 'One at a time — the server answers one of these questions per page.',
+    help: 'One at a time: the server answers one of these questions per page.',
     options: [
       { value: 'low', label: 'Low stock' },
       { value: 'out', label: 'Out of stock' },
@@ -433,14 +434,14 @@ export default function Inventory() {
       <div className="page-header">
         <div>
           <h1>Inventory</h1>
-          <p className="subtitle">Every SKU you stock — what is on hand, what it costs and what it sells for.</p>
+          <p className="subtitle">Every SKU you stock: what is on hand, what it costs and what it sells for.</p>
 
         </div>
         <div className="header-actions">
           {siteUrl && (
             <a className="btn btn-secondary" href={siteUrl} target="_blank" rel="noopener noreferrer"
                title="Open this store's website in a new tab" data-testid="inv-view-website">
-              View website ↗
+              View website
             </a>
           )}
           <button className="btn btn-secondary" onClick={verifyChain} disabled={chainBusy} data-testid="inv-verify-chain"
@@ -455,7 +456,7 @@ export default function Inventory() {
             {exporting ? 'Requesting…' : '⬇ Export to Excel'}
           </button>
           <button className="btn btn-primary" onClick={() => fileInputRef.current?.click()} disabled={importing || stockLock.locked}
-            title={stockLock.why ?? 'Send back a filled-in sheet. Either sheet — it is routed to the right importer.'}
+            title={stockLock.why ?? 'Send back a filled-in sheet. Either sheet works; it is routed to the right importer.'}
             data-testid="inv-import">
             {importing ? 'Sending…' : '⬆ Import Excel'}
           </button>
@@ -527,7 +528,7 @@ export default function Inventory() {
             Units on hand
             <InfoTip
               className="ml-1"
-              text="The stock ledger's figure — every movement that has ever been recorded, added up."
+              text="The stock ledger's figure: every movement that has ever been recorded, added up."
               where="Three figures exist for a SKU: the ledger, the sum of its lots, and the older per-product column. This tile states the ledger."
             />
           </span>
@@ -545,7 +546,7 @@ export default function Inventory() {
               <InfoTip
                 className="ml-1"
                 text={`${health.not_ledgered.toLocaleString('en-IN')} of these have never moved through the stock ledger, so their quantity still comes from the older per-product column.`}
-                where="Those rows are marked “older column” instead of “ledger”. It is not an error."
+                where="Those rows are marked 'older column' instead of 'ledger'. It is not an error."
               />
             )}
           </span>
@@ -585,7 +586,7 @@ export default function Inventory() {
               : chainCheck.present === false
                 ? (chainCheck.reason || 'The stock ledger is not chained on this store yet.')
                 : chainCheck.ok
-                  ? <>⛓ <strong>Ledger intact.</strong> {Number(chainCheck.entries).toLocaleString('en-IN')} stock movements across {Number(chainCheck.skus).toLocaleString('en-IN')} SKUs verified — each unchanged since it was recorded and linked to the one before it ({chainCheck.ms} ms).</>
+                  ? <>⛓ <strong>Ledger intact.</strong> {Number(chainCheck.entries).toLocaleString('en-IN')} stock movements across {Number(chainCheck.skus).toLocaleString('en-IN')} SKUs verified, each unchanged since it was recorded and linked to the one before it ({chainCheck.ms} ms).</>
                   : <>⚠ <strong>The ledger does not verify.</strong>{' '}
                       {[
                         chainCheck.bad_hash ? `${chainCheck.bad_hash} movement(s) changed after they were recorded` : '',
@@ -594,7 +595,7 @@ export default function Inventory() {
                         chainCheck.bad_head ? `${chainCheck.bad_head} SKU(s) whose latest movements were removed` : '',
                         chainCheck.unchained ? `${chainCheck.unchained} movement(s) written with the safeguards off` : '',
                         chainCheck.headless ? `${chainCheck.headless} SKU(s) with no chain anchor` : '',
-                      ].filter(Boolean).join(' · ')}. Open an affected SKU to see where.</>}
+                      ].filter(Boolean).join(', ')}. Open an affected SKU to see where.</>}
           </span>
           <button onClick={() => setChainCheck(null)} aria-label="Dismiss">×</button>
         </div>
@@ -645,7 +646,7 @@ export default function Inventory() {
                   <th>Category</th>
                   <th className="num">On hand <InfoTip text="Everything you hold of this SKU. Taken from the stock ledger where there is one." /></th>
                   {lotsOn && <th className="num">In batches <InfoTip text="How much of it is recorded against a specific lot, with its own MRP and expiry." /></th>}
-                  {lotsOn && <th className="num">Loose <InfoTip text="On hand minus what is in lots — stock that is not attached to a batch yet." /></th>}
+                  {lotsOn && <th className="num">Loose <InfoTip text="On hand minus what is in lots: stock that is not attached to a batch yet." /></th>}
                   <th className="num">Avail. <InfoTip text="On hand minus what is reserved for orders already placed." /></th>
                   {lotsOn && <th>Lots</th>}
                   {lotsOn && <th>Nearest expiry</th>}
@@ -697,7 +698,7 @@ export default function Inventory() {
                               <a className="product-name-main site-link" href={siteHref} target="_blank" rel="noopener noreferrer"
                                  onClick={(e) => e.stopPropagation()} data-testid="inv-site-link"
                                  title={item.productUrl ? 'Open this product on your website' : 'Open your website'}>
-                                {item.productName ?? item.name} <span className="ext">↗</span>
+                                {item.productName ?? item.name} <ExternalLink className="ext inline h-3 w-3 align-baseline" aria-hidden />
                               </a>
                             ) : (
                               <span className="product-name-main">{item.productName ?? item.name}</span>
@@ -717,7 +718,7 @@ export default function Inventory() {
                       <td className="num">
                         <strong>{onHand.toLocaleString('en-IN')}</strong>
                         {item.stockSource === 'legacy' && (
-                          <span className="src-tag" title="No stock-ledger record for this SKU — this is the older per-product column.">older</span>
+                          <span className="src-tag" title="No stock-ledger record for this SKU. This is the older per-product column.">older</span>
                         )}
                         {item.stockMismatch && (
                           <span className="src-tag warn" title="The stock figures for this SKU disagree. Open it to see all three.">⚠</span>
@@ -815,7 +816,7 @@ export default function Inventory() {
                                     </td>
                                     <td>
                                       {l.purchase_date ?? <span className="dim">—</span>}
-                                      {l.purchase_ref && <span className="days"> · {l.purchase_ref}</span>}
+                                      {l.purchase_ref && <span className="days">, {l.purchase_ref}</span>}
                                     </td>
                                     <td className="num">
                                       {Number(l.placed_qty || 0).toLocaleString('en-IN')}
@@ -835,7 +836,7 @@ export default function Inventory() {
                                   <td className={`num ${loose < 0 ? 'neg' : ''}`}>{loose.toLocaleString('en-IN')}</td>
                                   <td colSpan={6} className="dim">
                                     {loose < 0
-                                      ? 'The lots claim more units than are on hand — count the lots to correct it.'
+                                      ? 'The lots claim more units than are on hand. Count the lots to correct it.'
                                       : 'No expiry and no printed price of their own.'}
                                   </td>
                                   <td className="lot-actions" onClick={(e) => e.stopPropagation()}>
@@ -864,7 +865,7 @@ export default function Inventory() {
           first screen entirely. */}
       <div style={{ marginTop: 20 }}>
         <button className="btn btn-secondary" onClick={() => setBulkOpen((o) => !o)}>
-          {bulkOpen ? '▾' : '▸'} More bulk tools — market prices &amp; availability
+          {bulkOpen ? '▾' : '▸'} More bulk tools: market prices &amp; availability
         </button>
         {bulkOpen && (
           <div style={{ marginTop: 12, display: 'grid', gap: 16 }}>
@@ -919,11 +920,11 @@ export default function Inventory() {
         .lot-table { width: 100%; border-collapse: collapse; font-size: 12.5px; background: var(--surface);
                      border: 1px solid var(--n-200); border-radius: 8px; overflow: hidden; }
         .lot-table th { background: var(--n-100); padding: 6px 10px; font-size: 11px; font-weight: 600; color: var(--n-600);
-                        border-bottom: 1px solid var(--n-200); text-transform: uppercase; letter-spacing: .2px; }
+                        border-bottom: 1px solid var(--n-200); }
         .lot-table td { padding: 6px 10px; border-bottom: 1px solid var(--n-100); }
         .lot-table tr:last-child td { border-bottom: none; }
         .lot-table .days { font-size: 11px; color: var(--n-400); }
-        .lot-table .loose-line td { background: var(--n-50); font-style: italic; }
+        .lot-table .loose-line td { background: var(--n-50); }
         .lot-actions { white-space: nowrap; text-align: right; }
         .lot-actions button { border: 1px solid var(--n-200); background: var(--surface); border-radius: 6px; padding: 2px 8px;
                               font-size: 11.5px; color: var(--n-700); cursor: pointer; margin-left: 4px; }
@@ -949,7 +950,7 @@ export default function Inventory() {
         .stat-btn:hover { border-color: var(--n-400); background: var(--n-50); }
         .stat-btn.active { border-color: var(--accent); background: var(--g-50); }
         .stat-btn.warn .stat-value { color: var(--w-700); }
-        .stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: .3px; color: var(--n-500); }
+        .stat-label { font-size: 12px; color: var(--n-500); }
         .stat-value { font-size: 22px; font-weight: 700; color: var(--n-900); font-variant-numeric: tabular-nums; }
         .stat-sub { font-size: 11px; color: var(--n-400); }
         .notice { border: 1px solid var(--n-200); background: var(--n-50); color: var(--n-600); border-radius: 10px;
@@ -962,7 +963,7 @@ export default function Inventory() {
         .dim { color: var(--n-300); }
         .neg { color: var(--d-700); font-weight: 600; }
         .warnText { color: var(--w-700); }
-        .src-tag { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 999px;
+        .src-tag { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 6px;
                    background: var(--n-100); color: var(--n-500); font-size: 10px; vertical-align: middle; }
         .src-tag.warn { background: var(--w-100); color: var(--w-800); }
         .table-wrap .status-pill { white-space: nowrap; }
@@ -974,7 +975,7 @@ export default function Inventory() {
         .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
         .summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
         .summary-card { background: var(--surface); border: 1px solid var(--n-200); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
-        .summary-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--n-500); font-weight: 600; }
+        .summary-label { font-size: 0.75rem; color: var(--n-500); font-weight: 600; }
         .summary-value { font-size: 1.35rem; font-weight: 700; color: var(--n-900); }
         .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
         .search-form { display: flex; gap: 8px; flex: 1; min-width: 200px; max-width: 400px; }

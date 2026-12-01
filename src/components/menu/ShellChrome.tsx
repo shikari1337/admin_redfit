@@ -74,7 +74,7 @@ export const ThemeToggle: React.FC = () => {
       type="button"
       onClick={() => setPref(next[pref])}
       className="rounded-md p-2 text-ink-mute hover:bg-surface-2 hover:text-ink"
-      title={`Theme: ${name} — click to change`}
+      title={`Theme: ${name}. Click to change`}
       aria-label={`Theme: ${name}`}
       data-theme-toggle={pref}
     >
@@ -172,7 +172,7 @@ export function useDocumentTitle(product: string, trail: Array<{ label: string }
   const last = trail[trail.length - 1]?.label;
   useEffect(() => {
     const page = last ? last.charAt(0).toUpperCase() + last.slice(1) : 'Home';
-    document.title = `${product} · ${page}`;
+    document.title = `${product}, ${page}`;
   }, [product, last]);
 }
 
@@ -351,7 +351,7 @@ export const HOTKEYS: Array<{ keys: string; does: string }> = [
   { keys: 'n', does: 'New order' },
   { keys: '?', does: 'This list' },
   { keys: 'Esc', does: 'Close a dialog or the palette' },
-  { keys: 'Ctrl+S', does: 'Save — on forms that have a Save button' },
+  { keys: 'Ctrl+S', does: 'Save, on forms that have a Save button' },
 ];
 
 /** Is the person typing? Then a single-letter key is a letter, not a command. */

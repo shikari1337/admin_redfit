@@ -116,7 +116,7 @@ export const OrderAddressEditor: React.FC<Props> = ({
               Edit {kind === 'shipping' ? 'shipping' : 'billing'} address
             </DialogTitle>
             <DialogDescription>
-              Changes apply to this order only — the customer’s saved address book is not touched.
+              Changes apply to this order only. The customer's saved address book is not touched.
             </DialogDescription>
           </DialogHeader>
 
@@ -125,7 +125,7 @@ export const OrderAddressEditor: React.FC<Props> = ({
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 This order is already <strong>{orderStatus}</strong>. The courier has the original
-                address, so editing it here will not redirect the parcel — arrange that with the
+                address, so editing it here will not redirect the parcel; arrange that with the
                 carrier. Update it only to correct your records or a re-ship.
               </span>
             </div>

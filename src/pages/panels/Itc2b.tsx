@@ -32,10 +32,10 @@ interface WorklistRow {
 }
 
 const BUCKETS: Array<{ key: string; title: string; blurb: string; tone: string }> = [
-  { key: 'matched', title: 'Matched — accept on the portal', blurb: 'These supplier invoices match your bills. Accept them in IMS to claim the ITC.', tone: 'emerald' },
-  { key: 'amount_mismatch', title: 'Mismatch — check with the supplier', blurb: 'The invoice is in both places but the tax amount differs. Sort it out before accepting.', tone: 'amber' },
+  { key: 'matched', title: 'Matched: accept on the portal', blurb: 'These supplier invoices match your bills. Accept them in IMS to claim the ITC.', tone: 'emerald' },
+  { key: 'amount_mismatch', title: 'Mismatch: check with the supplier', blurb: 'The invoice is in both places but the tax amount differs. Sort it out before accepting.', tone: 'amber' },
   { key: 'missing_in_books', title: 'In GSTR-2B but not in your books', blurb: 'The supplier reported an invoice you have not entered. Enter the purchase bill first.', tone: 'blue' },
-  { key: 'missing_in_2b', title: 'In your books but not in 2B — ITC at risk', blurb: 'Your bill is not in GSTR-2B — the supplier has not filed it. You cannot claim this ITC until it appears.', tone: 'red' },
+  { key: 'missing_in_2b', title: 'In your books but not in 2B: ITC at risk', blurb: 'Your bill is not in GSTR-2B: the supplier has not filed it. You cannot claim this ITC until it appears.', tone: 'red' },
 ];
 const TONE_HEAD: Record<string, string> = {
   emerald: 'text-emerald-800', amber: 'text-amber-800', blue: 'text-blue-800', red: 'text-red-800',
@@ -174,8 +174,8 @@ const Itc2b: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="ITC / GSTR-2B — IMS workbench"
-        description="GSTR-3B is locked, so your inward GST work happens in the portal's Invoice Management System. Import your GSTR-2B, match it to your bills, and this tells you exactly what to Accept, Reject or keep Pending — plus the ITC that's at risk because a supplier hasn't filed."
+        title="ITC / GSTR-2B: IMS workbench"
+        description="GSTR-3B is locked, so your inward GST work happens in the portal's Invoice Management System. Import your GSTR-2B, match it to your bills, and this tells you exactly what to Accept, Reject or keep Pending, plus the ITC that's at risk because a supplier hasn't filed."
         actions={
           <div className="flex items-end gap-2">
             <RegistrationSelect regs={regs} value={gstin}
@@ -252,8 +252,8 @@ const Itc2b: React.FC = () => {
                 {risk.suppliers.map((s: any, i: number) => (
                   <li key={i} className="flex flex-wrap items-baseline gap-x-2">
                     <span className="font-medium">{s.vendorName ?? 'Unknown supplier'}</span>
-                    <span className="font-mono text-xs">{s.gstin ?? 'no GSTIN'}</span>
-                    <span>— {fmtRupees(s.itcAtRisk)} across {s.billCount} bill{s.billCount === 1 ? '' : 's'}</span>
+                    <span className="font-mono text-xs">{s.gstin ?? 'no GSTIN'},</span>
+                    <span>{fmtRupees(s.itcAtRisk)} across {s.billCount} bill{s.billCount === 1 ? '' : 's'}</span>
                     <span className="text-red-500">({s.bills.join(', ')})</span>
                   </li>
                 ))}
@@ -267,7 +267,7 @@ const Itc2b: React.FC = () => {
               No GSTR-2B imported for {month} yet. Paste it above to build your worklist.
               {worklist.summary.missingIn2b > 0 && (
                 <div className="mt-2 text-red-600">
-                  {worklist.summary.missingIn2b} of your bills carry ITC — once you import 2B you&apos;ll see which are confirmed and which are at risk.
+                  {worklist.summary.missingIn2b} of your bills carry ITC. Once you import 2B you&apos;ll see which are confirmed and which are at risk.
                 </div>
               )}
             </div>
@@ -360,7 +360,7 @@ const Itc2b: React.FC = () => {
                 ['Matched', worklist.summary.matched],
                 ['Mismatch', worklist.summary.amountMismatch],
                 ['Not in books', worklist.summary.missingInBooks],
-                ['Decided', `${worklist.summary.decided} · ${worklist.summary.portalDone} on portal`],
+                ['Decided', `${worklist.summary.decided}, ${worklist.summary.portalDone} on portal`],
               ].map(([k, v]) => (
                 <StatCard key={String(k)} label={k} value={v} />
               ))}
@@ -430,7 +430,7 @@ const Itc2b: React.FC = () => {
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
             <div className="font-semibold text-gray-900">Quick 2B reconciliation (report only)</div>
             <p className="text-sm text-gray-500">
-              A one-off check that never persists — for the persistent worklist with Accept/Reject/Pending, use the IMS tab.
+              A one-off check that never persists. For the persistent worklist with Accept/Reject/Pending, use the IMS tab.
             </p>
             <textarea value={twoBJson} onChange={(e) => setTwoBJson(e.target.value)} rows={4}
               placeholder='{"data":{"docdata":{"b2b":[…]}}}'
@@ -442,7 +442,7 @@ const Itc2b: React.FC = () => {
                   ['Parsed', recon.entriesParsed, ''],
                   ['Matched', recon.summary.matched, 'text-emerald-700'],
                   ['Amount mismatch', recon.summary.amountMismatch, 'text-amber-700'],
-                  ['Missing in 2B', `${recon.summary.missingIn2b} · ${fmtRupees(recon.summary.itcAtRisk)}`, 'text-red-700'],
+                  ['Missing in 2B', `${recon.summary.missingIn2b}, ${fmtRupees(recon.summary.itcAtRisk)}`, 'text-red-700'],
                   ['In 2B, not in books', recon.summary.missingInBooks, 'text-amber-700'],
                 ].map(([k, v, cls]) => (
                   <div key={String(k)} className="rounded-xl border border-gray-200 p-3">

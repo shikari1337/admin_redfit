@@ -493,7 +493,7 @@ export async function completeSignIn(opts: CompleteSignInOptions = {}): Promise<
     throw new GrowcordIdError('state_missing', 'This sign-in link has already been used, or it was opened in a different tab. Start again.');
   }
   if (!params.state || params.state !== request.state) {
-    throw new GrowcordIdError('state_mismatch', 'That sign-in did not come from this tab. For safety it was refused — start again.');
+    throw new GrowcordIdError('state_mismatch', 'That sign-in did not come from this tab. For safety it was refused. Start again.');
   }
   if (!params.code) {
     throw new GrowcordIdError('no_code', 'Growcord ID came back without an authorization code.');
@@ -652,7 +652,7 @@ export async function verifyIdToken(idToken: string, opts: VerifyIdTokenOptions)
     throw new GrowcordIdError('expired', 'That sign-in has expired. Please sign in again.');
   }
   if (typeof claims.iat === 'number' && claims.iat - skew > now) {
-    throw new GrowcordIdError('not_yet_valid', 'That token is dated in the future — check this device clock.');
+    throw new GrowcordIdError('not_yet_valid', 'That token is dated in the future. Check this device clock.');
   }
   if (opts.nonce && claims.nonce !== opts.nonce) {
     throw new GrowcordIdError('nonce_mismatch', 'That token belongs to a different sign-in attempt.');

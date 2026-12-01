@@ -17,11 +17,11 @@ const StatsCard: React.FC<StatsCardProps> = ({ title, value, icon: Icon, color =
         <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-100 flex items-center justify-between">
             <div>
                 <h3 className="text-gray-500 text-sm font-medium">{title}</h3>
-                <p className="text-2xl font-bold text-gray-900 mt-2">{value}</p>
+                <p className="text-2xl font-bold tabular-nums text-gray-900 mt-2">{value}</p>
 
                 {trend && (
                     <div className={`flex items-center mt-2 text-sm ${trend.isPositive ? 'text-green-600' : 'text-red-600'}`}>
-                        <span>{trend.isPositive ? '↑' : '↓'} {Math.abs(trend.value)}%</span>
+                        <span className="tabular-nums">{trend.isPositive ? 'Up' : 'Down'} {Math.abs(trend.value)}%</span>
                         <span className="text-gray-400 ml-1">vs last period</span>
                     </div>
                 )}

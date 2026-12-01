@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, Loader2, Check, X, Settings2, Wand2, RefreshCw, ImageIcon } from 'lucide-react';
+import { ImagePlus, Loader2, Check, X, Settings2, Pencil, RefreshCw, ImageIcon } from 'lucide-react';
 import { aiStudioAPI, useAiStatus, aiErrorMessage, STYLE_LABELS, type AiEntity, type AiImageStyle, type AiImageResult } from '../../lib/ai';
 import { useImageSpec, specHint } from '../../lib/imageSpecs';
 
@@ -98,13 +98,12 @@ const AiImageDialog: React.FC<AiImageDialogProps> = ({
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-brand-50 text-brand-700"><Wand2 size={15} /></span>
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-gray-900 truncate">{title || `Generate ${spec.label.toLowerCase()}`}</h3>
               <p className="text-[11px] text-gray-500 truncate">
                 Output <span className="font-medium text-gray-700">{spec.width} × {spec.height} px ({spec.aspect})</span>
-                {spec.uses ? ` · ${spec.uses}` : ''}
-                {imageProvider ? ` · ${ai.status?.providers.find((p) => p.id === imageProvider.provider)?.label} ${imageProvider.model}` : ''}
+                {spec.uses ? `, ${spec.uses}` : ''}
+                {imageProvider ? `, ${ai.status?.providers.find((p) => p.id === imageProvider.provider)?.label} ${imageProvider.model}` : ''}
               </p>
             </div>
           </div>
@@ -128,7 +127,7 @@ const AiImageDialog: React.FC<AiImageDialogProps> = ({
             {/* Controls */}
             <div className="overflow-auto p-5 space-y-4 border-b md:border-b-0 md:border-r border-gray-200">
               <label className="block">
-                <span className="text-xs font-medium text-gray-600">Describe the image (optional — the product, section and store are already known)</span>
+                <span className="text-xs font-medium text-gray-600">Describe the image (optional; the product, section and store are already known)</span>
                 <textarea rows={4} className={`${inputCls} mt-1`} value={prompt} onChange={(e) => setPrompt(e.target.value)}
                   placeholder="e.g. the bottle on a wooden table with fresh arnica flowers, morning light" />
               </label>
@@ -177,7 +176,7 @@ const AiImageDialog: React.FC<AiImageDialogProps> = ({
               {error && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">{error}</p>}
               <button type="button" onClick={() => run()} disabled={busy}
                 className="w-full inline-flex items-center justify-center gap-1.5 h-9 text-sm rounded-md border border-brand-600 bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50">
-                {busy ? <Loader2 size={15} className="animate-spin" /> : results.length ? <RefreshCw size={15} /> : <Sparkles size={15} />}
+                {busy ? <Loader2 size={15} className="animate-spin" /> : results.length ? <RefreshCw size={15} /> : <ImagePlus size={15} />}
                 {busy ? 'Generating…' : results.length ? 'Generate again' : 'Generate'}
               </button>
             </div>
@@ -188,7 +187,7 @@ const AiImageDialog: React.FC<AiImageDialogProps> = ({
                 <div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center text-gray-400 border-2 border-dashed border-gray-200 rounded-lg">
                   <ImageIcon size={34} className="mb-2" />
                   <p className="text-sm">Your generated images appear here.</p>
-                  <p className="text-xs mt-1">Shape: {spec.aspect} · {spec.fit === 'cover' ? 'edges may be cropped on the page' : 'shown whole'}</p>
+                  <p className="text-xs mt-1">Shape: {spec.aspect}, {spec.fit === 'cover' ? 'edges may be cropped on the page' : 'shown whole'}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -197,7 +196,7 @@ const AiImageDialog: React.FC<AiImageDialogProps> = ({
                       <button key={img.url} type="button" onClick={() => setPicked(img.url)}
                         className={`relative rounded-lg overflow-hidden border-2 text-left ${picked === img.url ? 'border-brand-500 ring-2 ring-brand-200' : 'border-gray-200 hover:border-gray-400'}`}>
                         <img src={img.url} alt="" className="w-full h-auto block bg-gray-50" style={{ aspectRatio: `${img.width} / ${img.height}` }} />
-                        <span className="absolute bottom-1 left-1 text-[10px] bg-black/60 text-white px-1.5 py-0.5 rounded">{img.width}×{img.height} · {Math.round(img.bytes / 1024)} KB</span>
+                        <span className="absolute bottom-1 left-1 text-[10px] bg-black/60 text-white px-1.5 py-0.5 rounded">{img.width}×{img.height}, {Math.round(img.bytes / 1024)} KB</span>
                         {picked === img.url && <span className="absolute top-1 right-1 bg-brand-600 text-white rounded-full p-1"><Check size={12} /></span>}
                       </button>
                     ))}
@@ -212,16 +211,16 @@ const AiImageDialog: React.FC<AiImageDialogProps> = ({
                           <div className="flex gap-2">
                             <button type="button" disabled={busy || !modifyText.trim()} onClick={() => run({ instruction: modifyText, referenceImages: [picked] })}
                               className="inline-flex items-center gap-1 px-3 h-8 text-xs rounded-md bg-gray-900 text-white hover:bg-gray-800 disabled:opacity-50">
-                              {busy ? <Loader2 size={12} className="animate-spin" /> : <Wand2 size={12} />} Apply change
+                              {busy ? <Loader2 size={12} className="animate-spin" /> : <Pencil size={12} />} Apply change
                             </button>
                             <button type="button" onClick={() => setModifyOf('')} className="px-3 h-8 text-xs border border-gray-300 rounded-md">Cancel</button>
                           </div>
                         </div>
                       ) : (
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs text-gray-500 truncate">Selected — use it, or ask for a change to this exact image.</p>
+                          <p className="text-xs text-gray-500 truncate">Selected. Use it, or ask for a change to this exact image.</p>
                           <button type="button" onClick={() => setModifyOf(picked)} className="inline-flex items-center gap-1 px-2.5 h-7 text-xs border border-gray-300 rounded-md hover:bg-gray-50 whitespace-nowrap">
-                            <Wand2 size={12} /> Modify this
+                            <Pencil size={12} /> Modify this
                           </button>
                         </div>
                       )}

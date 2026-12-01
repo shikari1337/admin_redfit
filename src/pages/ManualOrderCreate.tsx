@@ -397,7 +397,7 @@ const ManualOrderCreate: React.FC = () => {
           <Button variant="ghost" className="-ml-3 mb-1 h-7 text-ink-soft" asChild>
             <Link to="/orders"><ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Orders</Link>
           </Button>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-ink">
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-ink">
             <Receipt className="h-5 w-5 text-ink-soft" /> New order
           </h1>
           <p className="mt-0.5 text-sm text-ink-soft">
@@ -675,7 +675,7 @@ const ManualOrderCreate: React.FC = () => {
               ) : (
                 <dl className="space-y-1.5">
                   <Row label="Items value" value={money(preview.subtotal)} />
-                  {preview.discount > 0 && <Row label="Order discount" value={`− ${money(preview.discount)}`} good />}
+                  {preview.discount > 0 && <Row label="Order discount" value={`- ${money(preview.discount)}`} good />}
                   {preview.shipping_cost > 0 && <Row label="Delivery" value={money(preview.shipping_cost)} />}
                   {preview.cod_fee > 0 && <Row label={COD_FEE_LABEL} value={money(preview.cod_fee)} />}
                   {gstRows.map((g) => <Row key={g.label} label={g.label} value={money(g.amount)} />)}

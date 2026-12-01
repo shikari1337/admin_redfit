@@ -112,7 +112,7 @@ export const ProductPicker: React.FC<{
             <p className="truncate text-sm font-medium text-gray-900">{value.name}</p>
             <p className="truncate text-xs text-gray-500">
               {value.sku ? `SKU ${value.sku}` : 'No SKU'}
-              {value.variation_id ? ' · specific pack' : ' · product level'}
+              {value.variation_id ? ', specific pack' : ', product level'}
             </p>
           </div>
           <button
@@ -151,7 +151,7 @@ export const ProductPicker: React.FC<{
               )}
               {!loading && !results.length && (
                 <p className="px-3 py-6 text-center text-sm text-gray-500">
-                  No product matches “{q.trim()}”.
+                  No product matches "{q.trim()}".
                 </p>
               )}
               {results.map((r, i) => (
@@ -187,7 +187,7 @@ export const ProductPicker: React.FC<{
       {error && <p className="text-xs text-red-600">{error}</p>}
       {!value && !error && (
         <p className="text-xs text-gray-400">
-          Type at least 3 characters. Results are specific packs, so the review carries the store’s own SKU.
+          Type at least 3 characters. Results are specific packs, so the review carries the store's own SKU.
         </p>
       )}
     </div>

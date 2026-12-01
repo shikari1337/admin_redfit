@@ -208,7 +208,7 @@ const CancelItemsModal: React.FC<Props> = ({
       <div className="space-y-4">
         <p className="text-xs text-gray-500">
           Choose how many units of each line to cancel. The units go back into stock, the order is
-          repriced, and any money owed is refunded — all shown below before you commit.
+          repriced, and any money owed is refunded. All of it is shown below before you commit.
         </p>
 
         {/* Said UP FRONT, not only once a line has been picked: an operator on an
@@ -219,7 +219,7 @@ const CancelItemsModal: React.FC<Props> = ({
             <FaFileInvoiceDollar className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
               Tax invoice <strong>{invoiceNumber}</strong> has been issued for this order. It will
-              not be changed — cancelling raises a <strong>credit note</strong> against it, which is
+              not be changed: cancelling raises a <strong>credit note</strong> against it, which is
               how the GST on those units is reversed.
             </span>
           </div>
@@ -230,7 +230,7 @@ const CancelItemsModal: React.FC<Props> = ({
         {/* ── the lines ───────────────────────────────────────────────────── */}
         <div className="overflow-hidden rounded-lg border">
           <table className="w-full text-sm">
-            <thead className="border-b border-line text-[11px] uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-line text-[11px] text-slate-500">
               <tr>
                 <th className="px-3 py-2 text-left font-semibold">Item</th>
                 <th className="px-3 py-2 text-right font-semibold">Rate</th>
@@ -247,7 +247,7 @@ const CancelItemsModal: React.FC<Props> = ({
                     <p className="font-medium text-slate-900">{r.name}</p>
                     <p className="text-[11px] text-slate-500">
                       {r.it.sku ? `SKU ${r.it.sku}` : 'No SKU'}
-                      {r.alreadyCancelled > 0 && ` · ${r.alreadyCancelled} already cancelled`}
+                      {r.alreadyCancelled > 0 && `, ${r.alreadyCancelled} already cancelled`}
                     </p>
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">{inr(r.it.price)}</td>
@@ -258,11 +258,11 @@ const CancelItemsModal: React.FC<Props> = ({
                     {r.max === 0 ? (
                       /* Named rather than assumed: shipped goods have left, but a
                          line cancelled earlier simply has nothing left to cancel. */
-                      <span className="text-[11px] italic">{r.blockedReason}</span>
+                      <span className="text-[11px]">{r.blockedReason}</span>
                     ) : (
                       <div className="flex items-center justify-center gap-1">
                         <button type="button" onClick={() => setLine(r.key, (qty[r.key] ?? 0) - 1, r.max)}
-                          className="h-6 w-6 rounded border text-slate-600 hover:bg-slate-100">−</button>
+                          className="h-6 w-6 rounded border text-slate-600 hover:bg-slate-100">-</button>
                         <input type="number" min={0} max={r.max} value={qty[r.key] ?? 0}
                           onChange={(e) => setLine(r.key, parseInt(e.target.value, 10), r.max)}
                           className="w-14 rounded border border-gray-300 px-1 py-1 text-center text-sm" />
@@ -289,7 +289,7 @@ const CancelItemsModal: React.FC<Props> = ({
           <div className="space-y-3 rounded-lg border p-3">
             {everything && (
               <p className="rounded bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
-                This cancels every remaining unit, so the whole order will be cancelled — not just these lines.
+                This cancels every remaining unit, so the whole order will be cancelled, not just these lines.
               </p>
             )}
 
@@ -311,7 +311,7 @@ const CancelItemsModal: React.FC<Props> = ({
             {!preview.money_back_owed && preview.refund_amount > 0 && (
               <div className="flex gap-2 rounded-md bg-white px-3 py-2 text-xs text-slate-600">
                 <FaUndo className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>Nothing has been collected on this order yet, so the total simply drops — there is no money to send back.</span>
+                <span>Nothing has been collected on this order yet, so the total simply drops. There is no money to send back.</span>
               </div>
             )}
 
@@ -341,14 +341,14 @@ const CancelItemsModal: React.FC<Props> = ({
                           Send the {inr(preview.refund_amount)} back now
                           {preview.refund_rail.needs_approval && (
                             <span className="ml-1 font-medium text-amber-700">
-                              — it will still need a manager&rsquo;s approval before the money leaves.
+                              (it will still need a manager&apos;s approval before the money leaves)
                             </span>
                           )}
                         </span>
                       </label>
                     ) : (
                       <p className="mt-1 text-slate-500">
-                        The refund will be opened and wait on the Refunds screen — this order has no
+                        The refund will be opened and wait on the Refunds screen, because this order has no
                         online payment that can be reversed automatically.
                       </p>
                     )}
@@ -368,7 +368,7 @@ const CancelItemsModal: React.FC<Props> = ({
         )}
 
         <div>
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <label className="mb-1 block text-xs font-semibold text-slate-500">
             Why (recorded on the order and on the credit note)
           </label>
           <input value={reason} onChange={(e) => setReason(e.target.value)}
@@ -382,7 +382,7 @@ const CancelItemsModal: React.FC<Props> = ({
 
 const Fact: React.FC<{ label: string; value: string; strong?: boolean; tone?: 'money' }> = ({ label, value, strong, tone }) => (
   <div>
-    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+    <p className="text-[11px] font-semibold text-slate-500">{label}</p>
     <p className={`tabular-nums ${strong ? 'text-base font-bold text-slate-900' : 'text-sm font-semibold'} ${
       tone === 'money' ? 'text-emerald-700' : 'text-slate-800'}`}>{value}</p>
   </div>

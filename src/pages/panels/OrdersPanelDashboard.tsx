@@ -70,8 +70,8 @@ const OrdersPanelDashboard: React.FC = () => {
               ['Shipped', by.shipped?.orders ?? 0, '/shipments'],
             ] as const).map(([label, n, to]) => (
               <Link key={label} to={to} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md">
-                <div className="text-2xl font-bold text-gray-900">{loading ? '…' : Number(n).toLocaleString('en-IN')}</div>
-                <div className="text-sm text-gray-500">{label} (in range) →</div>
+                <div className="text-2xl font-bold tabular-nums text-gray-900">{loading ? '…' : Number(n).toLocaleString('en-IN')}</div>
+                <div className="text-sm text-gray-500">{label} (in range)</div>
               </Link>
             ))}
           </div>
@@ -120,7 +120,7 @@ const OrdersPanelDashboard: React.FC = () => {
           <div className="font-semibold text-gray-900">Sales channels & manual fulfilment</div>
           <p className="text-sm text-gray-500">
             API channels sync automatically. Channels without an API (shop counter, WhatsApp,
-            offline resellers) are fulfilled manually: record the order, adjust stock — everything
+            offline resellers) are fulfilled manually: record the order, adjust stock, and everything
             stays attributed and ledgered.
           </p>
         </div>
@@ -132,12 +132,12 @@ const OrdersPanelDashboard: React.FC = () => {
               )}
               {channels.map((c: any) => (
                 <span key={c.id ?? c._id}
-                  className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
+                  className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
                     (c.platform_code ?? c.platformCode) === 'offline'
                       ? 'border-amber-300 bg-amber-50 text-amber-800'
                       : 'border-emerald-300 bg-emerald-50 text-emerald-800'}`}>
                   {c.display_name ?? c.displayName ?? c.platform_code ?? c.platformCode}
-                  {(c.platform_code ?? c.platformCode) === 'offline' ? ' · manual' : ' · synced'}
+                  {(c.platform_code ?? c.platformCode) === 'offline' ? ', manual' : ', synced'}
                 </span>
               ))}
             </div>

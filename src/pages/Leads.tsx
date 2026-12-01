@@ -21,7 +21,7 @@ import {
   MapPin, Monitor, Smartphone, Tablet, BadgeCheck, Megaphone, X, Trash2,
   Send, UserPlus, Download, Plus, Clock, CircleDot, CheckCircle2, Package,
   ExternalLink, MessageCircle, Calendar, Mail, MessageSquare, Workflow,
-  Plug, ArrowUpRight, ShoppingCart, AlertTriangle, LayoutGrid, ListChecks, Contact, CalendarCheck,
+  Plug, ShoppingCart, AlertTriangle, LayoutGrid, ListChecks, Contact, CalendarCheck,
 } from 'lucide-react';
 import { api, contactsAPI, leadsAPI, cartsAPI, smsConfigAPI, errorText } from '../services/api';
 import { downloadCsv } from '../lib/csv';
@@ -156,7 +156,7 @@ function RowBadges({ row }: { row: Dict }) {
   return (
     <div className="flex gap-1 mt-2 flex-wrap items-center">
       {row.source && (
-        <Badge variant="secondary" className="text-[10px] uppercase font-bold tracking-wide px-1.5 py-0 h-4 rounded-sm">
+        <Badge variant="secondary" className="text-[10px] uppercase font-bold px-1.5 py-0 h-4 rounded-sm">
           {row.source}
         </Badge>
       )}
@@ -212,7 +212,7 @@ function ContactCell({ row }: { row: Dict }) {
           </div>
         </div>
       ) : (
-        <span className="text-xs text-muted-foreground italic">No phone</span>
+        <span className="text-xs text-muted-foreground">No phone</span>
       )}
       {row.email && (
         <div className="flex items-center gap-1">
@@ -243,22 +243,22 @@ function ActionQueue({ followUps, unread, fresh, carts, loading, onDue, onUnread
     <section aria-label="To do now" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <button onClick={onDue} className={`${tile} ${followUps ? 'border-amber-200 bg-amber-50 hover:border-amber-300' : 'bg-background hover:bg-muted/50'}`}>
         <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-900"><Clock className="h-3.5 w-3.5" /> Follow-ups due</span>
-        <span className="mt-1 text-2xl font-black tracking-tight">{shown(followUps, FOLLOW_UP_CAP)}</span>
+        <span className="mt-1 text-2xl font-black tabular-nums">{shown(followUps, FOLLOW_UP_CAP)}</span>
         <span className="text-[11px] text-muted-foreground">Open leads whose date has come</span>
       </button>
       <button onClick={onUnread} className={`${tile} ${unread ? 'border-blue-200 bg-blue-50 hover:border-blue-300' : 'bg-background hover:bg-muted/50'}`}>
         <span className="flex items-center gap-1.5 text-xs font-semibold text-blue-900"><Inbox className="h-3.5 w-3.5" /> Unread messages</span>
-        <span className="mt-1 text-2xl font-black tracking-tight">{shown(unread)}</span>
+        <span className="mt-1 text-2xl font-black tabular-nums">{shown(unread)}</span>
         <span className="text-[11px] text-muted-foreground">From the contact and enquiry forms</span>
       </button>
       <button onClick={onFresh} className={`${tile} ${fresh ? 'border-sky-200 bg-sky-50 hover:border-sky-300' : 'bg-background hover:bg-muted/50'}`}>
         <span className="flex items-center gap-1.5 text-xs font-semibold text-sky-900"><UserPlus className="h-3.5 w-3.5" /> New, not contacted</span>
-        <span className="mt-1 text-2xl font-black tracking-tight">{shown(fresh)}</span>
+        <span className="mt-1 text-2xl font-black tabular-nums">{shown(fresh)}</span>
         <span className="text-[11px] text-muted-foreground">Leads still at the first stage</span>
       </button>
       <Link to="/orders/abandoned-carts" className={`${tile} ${carts ? 'border-emerald-200 bg-emerald-50 hover:border-emerald-300' : 'bg-background hover:bg-muted/50'}`}>
         <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-900"><ShoppingCart className="h-3.5 w-3.5" /> Abandoned carts</span>
-        <span className="mt-1 text-2xl font-black tracking-tight">{carts === null ? '-' : carts}</span>
+        <span className="mt-1 text-2xl font-black tabular-nums">{carts === null ? '-' : carts}</span>
         <span className="text-[11px] text-muted-foreground">Filled carts with contact details</span>
       </Link>
     </section>
@@ -294,14 +294,13 @@ function PipelineNumbers({ stats, loading, integration }: { stats: Dict | null; 
         <CardContent className="p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Pipeline</p>
-              <h2 className="mt-1 text-lg font-bold">Leads by stage</h2>
+              <h2 className="text-lg font-bold">Leads by stage</h2>
             </div>
             <Link to="/panel/marketing/automation" className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">
               <Workflow className="h-3.5 w-3.5" /> Automate follow-ups
             </Link>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-3 text-center sm:max-w-md">
+          <div className="mt-4 grid grid-cols-3 gap-3 text-center tabular-nums sm:max-w-md">
             <div className="rounded-lg bg-muted/50 px-2 py-2"><div className="text-lg font-black">{loading ? '...' : Number(stats?.total ?? 0)}</div><div className="text-[11px] text-muted-foreground">All leads</div></div>
             <div className="rounded-lg bg-muted/50 px-2 py-2"><div className="text-lg font-black">{loading ? '...' : Number(stats?.last7d ?? 0)}</div><div className="text-[11px] text-muted-foreground">This week</div></div>
             <div className="rounded-lg bg-muted/50 px-2 py-2"><div className="text-lg font-black">{loading ? '...' : winRate}</div><div className="text-[11px] text-muted-foreground">Won of closed</div></div>
@@ -311,7 +310,7 @@ function PipelineNumbers({ stats, loading, integration }: { stats: Dict | null; 
               const value = count(stage);
               return (
                 <div key={stage} className="min-w-0">
-                  <div className="flex items-baseline justify-between gap-2"><span className="text-xs font-bold">{label(stage)}</span><span className="text-sm font-black">{loading ? '' : value}</span></div>
+                  <div className="flex items-baseline justify-between gap-2"><span className="text-xs font-bold">{label(stage)}</span><span className="text-sm font-black tabular-nums">{loading ? '' : value}</span></div>
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${palette[stage]}`} style={{ width: `${Math.max(4, Math.round((value / max) * 100))}%` }} /></div>
                 </div>
               );
@@ -319,11 +318,11 @@ function PipelineNumbers({ stats, loading, integration }: { stats: Dict | null; 
           </div>
           {bySource.length > 0 && (
             <div className="mt-4">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Top sources</p>
+              <p className="text-sm font-bold text-muted-foreground">Top sources</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {bySource.map((s) => (
-                  <span key={String(s.source)} className="rounded-full border bg-background px-2 py-0.5 text-xs">
-                    {s.source || 'unknown'} <span className="font-bold">{Number(s.count ?? 0)}</span>
+                  <span key={String(s.source)} className="rounded-md border bg-background px-2 py-0.5 text-xs">
+                    {s.source || 'unknown'} <span className="font-bold tabular-nums">{Number(s.count ?? 0)}</span>
                   </span>
                 ))}
               </div>
@@ -335,7 +334,7 @@ function PipelineNumbers({ stats, loading, integration }: { stats: Dict | null; 
       <div className="grid gap-4">
         <Card className="border-emerald-100 bg-emerald-50/35">
           <CardContent className="p-4 sm:p-5">
-            <div className="flex items-center gap-2"><Plug className="h-4 w-4 text-emerald-700" /><p className="text-xs font-bold uppercase tracking-wide text-emerald-800">Channels for replies</p></div>
+            <div className="flex items-center gap-2"><Plug className="h-4 w-4 text-emerald-700" /><p className="text-sm font-bold text-emerald-800">Channels for replies</p></div>
             <div className="mt-3 grid gap-2">
               {channelCards.map(({ label: l, detail, ready, icon: Icon, to }) => (
                 <Link key={l} to={to} className="flex items-center justify-between rounded-lg border border-emerald-100 bg-background/80 px-3 py-2 transition-colors hover:border-emerald-300">
@@ -345,13 +344,13 @@ function PipelineNumbers({ stats, loading, integration }: { stats: Dict | null; 
               ))}
             </div>
             <Link to="/panel/marketing/connections" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-emerald-800 hover:underline">
-              {integration.connectedServices} connected analytics and ads services <ArrowUpRight className="h-3 w-3" />
+              {integration.connectedServices} connected analytics and ads services
             </Link>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 sm:p-5">
-            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">CRM app</p>
+            <p className="text-sm font-bold text-muted-foreground">CRM app</p>
             <p className="mt-1 text-sm text-muted-foreground">Deals, tasks and the contact book, one row per person.</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {crmLinks.map(({ label: l, icon: Icon, href }) => (
@@ -386,7 +385,7 @@ function AttributionPanel({ row }: { row: Dict }) {
   const clickId = ['gclid', 'fbclid', 'msclkid', 'ttclid', 'gbraid', 'wbraid'].find((k) => a[k]);
   return (
     <div className="border rounded-lg p-3 bg-muted/40">
-      <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mb-2">Tracking and source</p>
+      <p className="text-xs font-bold text-muted-foreground mb-2">Tracking and source</p>
       <div className="flex flex-wrap gap-1 mb-2">
         {row.source && <Badge variant="secondary" className="text-[10px]">{String(row.source)}</Badge>}
         {clickId && <Badge variant="outline" className="text-[10px] bg-violet-50 text-violet-700 border-violet-200">Paid click: {clickId}</Badge>}
@@ -419,7 +418,7 @@ function ProductEnquiryCard({ row }: { row: Dict }) {
   if (!p.name && !p.sku) return null;
   return (
     <div className="border border-teal-200 rounded-lg p-3 bg-teal-50/50">
-      <p className="text-[11px] font-bold text-teal-700 uppercase tracking-wide mb-1.5 flex items-center gap-1">
+      <p className="text-xs font-bold text-teal-700 mb-1.5 flex items-center gap-1">
         <Package size={12} /> Product enquiry
       </p>
       <div className="flex items-start justify-between gap-2">
@@ -573,7 +572,7 @@ function MessageDrawer({ msg, onClose, onPatched, onDeleted, onAddLead }: {
       <div className="border rounded-lg p-4">
         {row.subject && <p className="text-sm font-bold mb-1.5">{row.subject}</p>}
         <p className="text-sm leading-relaxed whitespace-pre-wrap">
-          {row.message || (full || loadError ? <span className="text-muted-foreground italic">No message body</span> : <span className="text-muted-foreground">Loading the message...</span>)}
+          {row.message || (full || loadError ? <span className="text-muted-foreground">No message body</span> : <span className="text-muted-foreground">Loading the message...</span>)}
         </p>
       </div>
 
@@ -581,7 +580,7 @@ function MessageDrawer({ msg, onClose, onPatched, onDeleted, onAddLead }: {
       {full && <AttributionPanel row={full} />}
 
       <div>
-        <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Reply (recorded on the message)</p>
+        <p className="text-xs font-bold text-muted-foreground mb-1.5">Reply (recorded on the message)</p>
         {row.replied_at && <p className="text-xs text-green-600 mb-1.5">Replied {fmtDateTime(row.replied_at)}</p>}
         <textarea
           value={reply}
@@ -706,7 +705,7 @@ function LeadDrawer({ lead, staff, meId, onClose, onPatched, onDeleted }: {
       {!ready && !loadError && <p className="text-xs text-muted-foreground">Loading the lead...</p>}
 
       <div>
-        <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Stage</p>
+        <p className="text-xs font-bold text-muted-foreground mb-1.5">Stage</p>
         <div className="flex gap-1.5 flex-wrap">
           {LEAD_STAGES.map((s) => (
             <Button
@@ -724,7 +723,7 @@ function LeadDrawer({ lead, staff, meId, onClose, onPatched, onDeleted }: {
       </div>
 
       <div>
-        <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Handled by</p>
+        <p className="text-xs font-bold text-muted-foreground mb-1.5">Handled by</p>
         {staff.length > 0 ? (
           <div className="flex items-center gap-2 flex-wrap">
             <Select value={row.assigned_to || UNASSIGNED} onValueChange={setOwner} disabled={!ready || busy !== ''}>
@@ -754,7 +753,7 @@ function LeadDrawer({ lead, staff, meId, onClose, onPatched, onDeleted }: {
       {full && <AttributionPanel row={full} />}
 
       <div>
-        <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Message and notes</p>
+        <p className="text-xs font-bold text-muted-foreground mb-1.5">Message and notes</p>
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
@@ -768,7 +767,7 @@ function LeadDrawer({ lead, staff, meId, onClose, onPatched, onDeleted }: {
       </div>
 
       <div>
-        <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Follow up on</p>
+        <p className="text-xs font-bold text-muted-foreground mb-1.5">Follow up on</p>
         <div className="flex items-center gap-2 flex-wrap">
           <input
             type="date"
@@ -789,7 +788,7 @@ function LeadDrawer({ lead, staff, meId, onClose, onPatched, onDeleted }: {
 
       {row.status !== 'converted' ? (
         <div className="rounded-lg border p-3">
-          <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mb-1.5">Won</p>
+          <p className="text-xs font-bold text-muted-foreground mb-1.5">Won</p>
           <Input
             placeholder="Customer ID (optional)"
             value={customerId}
@@ -1151,7 +1150,7 @@ const Leads: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">CRM</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold">CRM</h1>
           <p className="text-muted-foreground text-sm mt-1">
             {statsLoading ? 'Loading the numbers...' : (
               <>
@@ -1205,7 +1204,7 @@ const Leads: React.FC = () => {
                 >
                   <Inbox className="w-4 h-4" /> Messages
                   {unread > 0 && (
-                    <span className={`text-[10px] font-black px-1.5 py-px rounded-full ${tab === 'messages' ? 'bg-white/25 text-white' : 'bg-blue-600 text-white'}`}>{unread}</span>
+                    <span className={`text-[10px] font-black px-1.5 py-px rounded-md tabular-nums ${tab === 'messages' ? 'bg-white/25 text-white' : 'bg-blue-600 text-white'}`}>{unread}</span>
                   )}
                 </button>
               </div>
@@ -1236,7 +1235,7 @@ const Leads: React.FC = () => {
 
               {tab === 'leads' ? (
                 leadView === 'due' ? (
-                  <button onClick={() => setLeadView('all')} className="inline-flex items-center gap-1.5 self-start rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">
+                  <button onClick={() => setLeadView('all')} className="inline-flex items-center gap-1.5 self-start rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">
                     <Clock className="h-3.5 w-3.5" /> Follow-ups due ({dueRows.length}) <X className="h-3.5 w-3.5" />
                   </button>
                 ) : (
@@ -1345,7 +1344,7 @@ const Leads: React.FC = () => {
                       <TableCell><ContactCell row={lead} /></TableCell>
                       <TableCell>
                         <Select value={lead.status} onValueChange={(val) => handleStageChange(lead, val)}>
-                          <SelectTrigger className={`h-8 text-xs font-bold uppercase tracking-wide w-[140px] ${stageSelectClass(lead.status)}`}>
+                          <SelectTrigger className={`h-8 text-xs font-bold uppercase w-[140px] ${stageSelectClass(lead.status)}`}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1366,7 +1365,7 @@ const Leads: React.FC = () => {
                             <Clock className="w-3 h-3" /> {isOverdue(lead) ? 'Due ' : ''}{fmtDate(lead.follow_up_date)}
                           </div>
                         ) : (
-                          <span className="text-xs text-muted-foreground italic">Not set</span>
+                          <span className="text-xs text-muted-foreground">Not set</span>
                         )}
                       </TableCell>
                       <TableCell className="text-right">
@@ -1421,7 +1420,7 @@ const Leads: React.FC = () => {
                             <span className={`text-sm truncate ${m.is_read ? 'font-medium' : 'font-bold'}`}>{m.name || m.email || 'Anonymous'}</span>
                             <span className="text-xs text-muted-foreground truncate mt-0.5">
                               {m.subject ? <span className="font-semibold text-foreground/70">{m.subject}: </span> : null}
-                              {m.message || <span className="italic">No message body</span>}
+                              {m.message || <span>No message body</span>}
                             </span>
                             <RowBadges row={m} />
                           </span>
@@ -1430,7 +1429,7 @@ const Leads: React.FC = () => {
                       <TableCell><ContactCell row={m} /></TableCell>
                       <TableCell>
                         <Select value={m.status} onValueChange={(val) => handleMsgStatusChange(m.id, val)}>
-                          <SelectTrigger className={`h-8 text-xs font-bold uppercase tracking-wide w-[120px] ${stageSelectClass(m.status)}`}>
+                          <SelectTrigger className={`h-8 text-xs font-bold uppercase w-[120px] ${stageSelectClass(m.status)}`}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>

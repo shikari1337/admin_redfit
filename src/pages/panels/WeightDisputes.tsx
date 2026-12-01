@@ -73,7 +73,7 @@ const STATUS_LABEL: Record<string, string> = {
   won: 'Courier refunded',
   lost: 'Courier said no',
   accepted: 'Charge accepted',
-  expired: 'Too late — window closed',
+  expired: 'Too late, window closed',
 };
 
 const STATUS_FILTERS = [
@@ -220,7 +220,7 @@ const WeightDisputes: React.FC = () => {
       setOkMsg(
         to === 'disputing' && isGsDispute(detail) ? 'Dispute sent to Growcord Ship with your reason and evidence. Its answer and any refund show here.'
         : to === 'disputing' ? 'Dispute filed. Keep the courier reference handy and record their answer here.'
-        : to === 'accepted' ? 'Charge accepted — this one is closed.'
+        : to === 'accepted' ? 'Charge accepted. This one is closed.'
         : to === 'won' ? 'Recorded. The refund you expect is shown on the dispute.'
         : 'Recorded.');
       setActionNote(''); setPhotoUrl('');
@@ -252,9 +252,9 @@ const WeightDisputes: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="Courier weight disputes — are you being over-billed?"
+        title="Courier weight disputes: are you being over-billed?"
         icon={Scale}
-        description={`Couriers re-weigh parcels after pickup and quietly charge the difference. We compare what they billed against what you declared (including the volumetric weight they are fairly allowed to charge) and flag anything more than ${config?.thresholdPercent ?? 10}% over — so you can fight it before the ${config?.windowDays ?? 7}-day objection window closes.`}
+        description={`Couriers re-weigh parcels after pickup and quietly charge the difference. We compare what they billed against what you declared (including the volumetric weight they are fairly allowed to charge) and flag anything more than ${config?.thresholdPercent ?? 10}% over, so you can fight it before the ${config?.windowDays ?? 7}-day objection window closes.`}
         actions={
           <Btn variant={creating ? 'outline' : 'primary'} onClick={() => { setCreating((v) => !v); setDetail(null); setMsg(''); setOkMsg(''); }}>
             <Plus className="h-4 w-4" />{creating ? 'Cancel' : 'Record a charge'}
@@ -270,25 +270,25 @@ const WeightDisputes: React.FC = () => {
         <StatCard
           label="Money still winnable"
           value={inr(t?.atStakeMinor ?? 0)}
-          sub={`${t?.open ?? 0} awaiting your decision · ${t?.disputing ?? 0} being fought`}
+          sub={`${t?.open ?? 0} awaiting your decision, ${t?.disputing ?? 0} being fought`}
           tone={Number(t?.atStakeMinor ?? 0) > 0 ? 'warn' : 'default'}
         />
         <StatCard
           label="Deadline in 3 days or less"
           value={t?.closingSoon ?? 0}
-          sub="Act on these first — after the window the charge is final"
+          sub="Act on these first: after the window the charge is final"
           tone={(t?.closingSoon ?? 0) > 0 ? 'bad' : 'good'}
         />
         <StatCard
           label="Win rate"
           value={t?.winRatePct == null ? '—' : `${t.winRatePct}%`}
-          sub={`${t?.won ?? 0} won · ${t?.lost ?? 0} rejected · ${inr(t?.recoveredMinor ?? 0)} recovered`}
+          sub={`${t?.won ?? 0} won, ${t?.lost ?? 0} rejected, ${inr(t?.recoveredMinor ?? 0)} recovered`}
           tone={(t?.winRatePct ?? 0) >= 50 ? 'good' : 'default'}
         />
         <StatCard
           label="Paid without a fight"
           value={inr(t?.writtenOffMinor ?? 0)}
-          sub={`${t?.accepted ?? 0} accepted · ${t?.lost ?? 0} lost · ${t?.expired ?? 0} expired without action`}
+          sub={`${t?.accepted ?? 0} accepted, ${t?.lost ?? 0} lost, ${t?.expired ?? 0} expired without action`}
           tone={(t?.expired ?? 0) > 0 ? 'bad' : 'default'}
         />
       </StatGrid>
@@ -299,7 +299,7 @@ const WeightDisputes: React.FC = () => {
         <p className="text-xs text-gray-500">
           Download the weight-reconciliation / freight report from your courier panel and drop the CSV or Excel file here.
           We read the tracking number and the charged weight, match each parcel to your shipment, and flag the unfair ones.
-          Parcels we cannot find are listed back to you — nothing is silently ignored.
+          Parcels we cannot find are listed back to you; nothing is silently ignored.
         </p>
         <FilterBar>
           <Field label="Courier (used when the file has no courier column)">
@@ -317,7 +317,7 @@ const WeightDisputes: React.FC = () => {
 
         {importResult && (
           <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700 space-y-1">
-            <div><strong>{importResult.rows}</strong> parcel(s) in the file · <strong>{importResult.opened}</strong> flagged · <strong>{importResult.refreshed}</strong> updated · <strong>{importResult.clean}</strong> fair · <strong>{importResult.unmatched?.length ?? 0}</strong> not found</div>
+            <div><strong>{importResult.rows}</strong> parcel(s) in the file, <strong>{importResult.opened}</strong> flagged, <strong>{importResult.refreshed}</strong> updated, <strong>{importResult.clean}</strong> fair, <strong>{importResult.unmatched?.length ?? 0}</strong> not found</div>
             {(importResult.unmatched ?? []).length > 0 && (
               <div>Not found: {(importResult.unmatched ?? []).map((u: any) => u.awb || u.orderNumber).join(', ')}</div>
             )}
@@ -371,9 +371,9 @@ const WeightDisputes: React.FC = () => {
                 <Countdown d={detail} />
               </div>
               <div className="mt-0.5 text-xs text-gray-500">
-                {detail.courier ? `${detail.courier} · ` : ''}
-                {detail.order_number ? `order ${detail.order_number} · ` : ''}
-                {detail.billed_on ? `billed ${detail.billed_on} · ` : ''}
+                {detail.courier ? `${detail.courier}, ` : ''}
+                {detail.order_number ? `order ${detail.order_number}, ` : ''}
+                {detail.billed_on ? `billed ${detail.billed_on}, ` : ''}
                 came from {detail.source === 'csv_import' ? 'their report' : detail.source === 'webhook' ? 'a courier update' : detail.source === 'api' ? 'a courier invoice line' : 'manual entry'}
               </div>
             </div>
@@ -384,9 +384,9 @@ const WeightDisputes: React.FC = () => {
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             You declared <strong>{grams(detail.declared_weight_g)}</strong>
             {Number(detail.volumetric_weight_g) > 0 && <> in a box that works out to <strong>{grams(detail.volumetric_weight_g)}</strong> by volume</>}
-            {' '}— so <strong>{grams(detail.chargeable_declared_g)}</strong> was fair. The courier billed{' '}
+            , so <strong>{grams(detail.chargeable_declared_g)}</strong> was fair. The courier billed{' '}
             <strong>{grams(detail.billed_weight_g)}</strong> ({pct(detail.excess_pct_milli)} over) and charged{' '}
-            <strong>{inr(detail.billed_cost_minor)}</strong> instead of <strong>{inr(detail.declared_cost_minor)}</strong> —{' '}
+            <strong>{inr(detail.billed_cost_minor)}</strong> instead of <strong>{inr(detail.declared_cost_minor)}</strong>,{' '}
             <strong>{inr(detail.excess_minor)}</strong> extra.
             {Number(detail.refund_expected_minor) > 0 && <> Refund expected: <strong>{inr(detail.refund_expected_minor)}</strong>.</>}
           </div>
@@ -424,7 +424,7 @@ const WeightDisputes: React.FC = () => {
                 </p>
               ) : (
               <p className="text-xs text-gray-500">
-                "Fight it" records your objection and the evidence you attached — file it in the courier's panel too and put their
+                "Fight it" records your objection and the evidence you attached. File it in the courier's panel too and put their
                 ticket number in the note. Winning records the refund you expect; the money landing in your courier wallet is not
                 posted to your books automatically.
               </p>
@@ -446,7 +446,7 @@ const WeightDisputes: React.FC = () => {
 
           {(detail.evidence ?? []).length > 0 && (
             <div>
-              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Evidence pack</div>
+              <div className="mb-1 text-sm font-medium text-gray-500">Evidence pack</div>
               <ul className="space-y-1 text-xs text-gray-700">
                 {(detail.evidence ?? []).map((e: any, i: number) => (
                   <li key={i} className="flex items-start gap-2">
@@ -460,10 +460,10 @@ const WeightDisputes: React.FC = () => {
 
           {(detail.timeline ?? []).length > 0 && (
             <div>
-              <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">What happened</div>
-              <ul className="space-y-1 text-xs text-gray-600">
+              <div className="mb-1 text-sm font-medium text-gray-500">What happened</div>
+              <ul className="list-disc space-y-1 pl-4 text-xs text-gray-600">
                 {(detail.timeline ?? []).map((e: any, i: number) => (
-                  <li key={i}>• {e.event}{e.note ? ` — ${e.note}` : ''}</li>
+                  <li key={i}>{e.event}{e.note ? `: ${e.note}` : ''}</li>
                 ))}
               </ul>
             </div>

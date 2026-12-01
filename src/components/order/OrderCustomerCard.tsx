@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FaWhatsapp, FaEnvelope, FaPhone, FaExternalLinkAlt } from 'react-icons/fa';
+import { FaWhatsapp, FaEnvelope, FaPhone } from 'react-icons/fa';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { customersAPI } from '../../services/api';
@@ -60,7 +60,7 @@ const Stat: React.FC<{ label: string; value: React.ReactNode; hint?: string; ton
   /* A row, not a tile: three tiles side by side are ~65px wide in the 20% rail
      and clipped every figure. */
   <div className="flex items-baseline justify-between gap-2 border-b border-slate-100 py-1.5 last:border-0">
-    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{label}</span>
+    <span className="text-[11px] font-semibold text-slate-500">{label}</span>
     <span className="flex items-baseline gap-1.5 text-right">
       {hint && <span className="text-[10px] font-medium text-slate-400">{hint}</span>}
       <span className={`text-base font-bold tabular-nums leading-tight ${tone === 'accent' ? 'text-emerald-700' : 'text-slate-900'}`}>
@@ -111,18 +111,18 @@ const OrderCustomerCard: React.FC<OrderCustomerCardProps> = ({
   return (
     <Card className="shadow-sm">
       <CardHeader className="border-b border-line px-4 py-2.5">
-        <CardTitle className="flex items-center justify-between gap-2 text-sm font-semibold uppercase tracking-wide text-slate-700">
+        <CardTitle className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-700">
           <span>Customer</span>
           <div className="flex items-center gap-1.5">
             {profile?.b2b?.is_b2b && (
               <Badge className="border-purple-200 bg-purple-100 text-[10px] font-semibold uppercase text-purple-800 hover:bg-purple-100">
-                B2B{profile.b2b.b2b_tier ? ` · ${profile.b2b.b2b_tier}` : ''}
+                B2B{profile.b2b.b2b_tier ? `, ${profile.b2b.b2b_tier}` : ''}
               </Badge>
             )}
             {!loading && customerId && !failed && (
               <Badge
                 variant="outline"
-                className={`text-[10px] font-semibold uppercase ${
+                className={`text-[10px] font-semibold ${
                   isRepeat ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-blue-300 bg-blue-50 text-blue-700'
                 }`}
               >
@@ -182,7 +182,7 @@ const OrderCustomerCard: React.FC<OrderCustomerCardProps> = ({
         {/* ── Standing with this store ── */}
         {!customerId ? (
           <p className="rounded-md border border-amber-100 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
-            Guest checkout — this order is not linked to a customer account, so there is no
+            Guest checkout: this order is not linked to a customer account, so there is no
             order history to show.
           </p>
         ) : loading ? (
@@ -211,7 +211,7 @@ const OrderCustomerCard: React.FC<OrderCustomerCardProps> = ({
                 label="Avg order"
                 value={fmtRupees(aov)}
                 hint={orderTotal != null && aov > 0
-                  ? `this one ${orderTotal >= aov ? '+' : '−'}${Math.round(Math.abs(orderTotal - aov) / aov * 100)}%`
+                  ? `this one ${orderTotal >= aov ? '+' : '-'}${Math.round(Math.abs(orderTotal - aov) / aov * 100)}%`
                   : undefined}
               />
             </div>
@@ -220,7 +220,7 @@ const OrderCustomerCard: React.FC<OrderCustomerCardProps> = ({
               to={`/customers/${customerId}`}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline"
             >
-              Full customer profile <FaExternalLinkAlt className="h-2.5 w-2.5" />
+              Full customer profile
             </Link>
           </>
         )}

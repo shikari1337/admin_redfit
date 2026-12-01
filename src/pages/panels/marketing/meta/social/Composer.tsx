@@ -354,7 +354,7 @@ const Preview: React.FC<{ channel: SocialChannel; kind: string; text: string; me
         {media.length > 1 ? (
           <div className="grid grid-cols-2 gap-0.5">{media.slice(0, 4).map((m) => (m.url ? <img key={m.key} src={m.url} alt="" className="aspect-square w-full object-cover" /> : <div key={m.key} className="aspect-square bg-gray-100" />))}</div>
         ) : media.length === 1 ? pic('aspect-[4/3]') : null}
-        {link && !media.length && <div className="border-t bg-gray-50 px-3 py-2 text-[11px] uppercase tracking-wide text-gray-500">{link.replace(/^https?:\/\//, '').split('/')[0]}</div>}
+        {link && !media.length && <div className="border-t bg-gray-50 px-3 py-2 text-[11px] uppercase text-gray-500">{link.replace(/^https?:\/\//, '').split('/')[0]}</div>}
       </div>
     </figure>
   );

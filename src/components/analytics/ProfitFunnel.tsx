@@ -269,7 +269,7 @@ export const ProfitFunnel: React.FC<{ range: PanelRange; allowed: boolean }> = (
     <section ref={ref} data-profit-funnel>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-500">Profitability</h2>
+          <h2 className="text-sm font-semibold text-gray-500">Profitability</h2>
           <p className="text-sm text-gray-500">
             Orders placed in the period, cancelled ones aside: from MRP to what is left after shipping, gateway and COD charges. Product cost is not in it.
           </p>

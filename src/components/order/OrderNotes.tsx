@@ -33,7 +33,7 @@ const OrderNotes: React.FC<OrderNotesProps> = ({ notes, onAdd, saving }) => {
 
   return (
     <div className="p-4">
-      <h2 className="mb-2.5 text-sm font-semibold uppercase tracking-wide text-slate-700">Order notes</h2>
+      <h2 className="mb-2.5 text-sm font-semibold text-slate-700">Order notes</h2>
 
       <div className="mb-3 space-y-2">
         <textarea
@@ -60,8 +60,8 @@ const OrderNotes: React.FC<OrderNotesProps> = ({ notes, onAdd, saving }) => {
           {sorted.map((n, i) => (
             <div key={i} className="border-l-2 border-gray-200 pl-3 py-0.5">
               <p className="text-sm text-gray-700 whitespace-pre-wrap">{n.text}</p>
-              <p className="text-xs text-gray-400 mt-0.5">
-                {n.author_email || n.authorEmail || 'System'} · {formatDate(n.created_at ?? n.createdAt, 'MMM dd, yyyy HH:mm', '')}
+              <p className="text-xs text-gray-400 mt-0.5 tabular-nums">
+                {n.author_email || n.authorEmail || 'System'}, {formatDate(n.created_at ?? n.createdAt, 'MMM dd, yyyy HH:mm', '')}
               </p>
             </div>
           ))}

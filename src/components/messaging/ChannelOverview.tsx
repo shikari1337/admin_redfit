@@ -83,7 +83,7 @@ const ChannelOverview: React.FC<{ channel: MsgCh }> = ({ channel }) => {
               Receipts appear once the WhatsApp Platform reports them.
             </p>
           )}
-          {data.note && <p className="text-[11px] text-ink-soft">{data.note}{data.timezone ? ` · Days in ${data.timezone}.` : ''}</p>}
+          {data.note && <p className="text-[11px] text-ink-soft">{data.note}{data.timezone ? ` Days in ${data.timezone}.` : ''}</p>}
 
           {t.sent === 0 && !data.series.some((p) => p.sent > 0) ? (
             <div className="rounded-xl border border-line bg-surface">

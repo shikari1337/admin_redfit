@@ -137,7 +137,7 @@ function Step({ no, title, state, children, bar }: {
             <Icon className={cn('h-4 w-4', look.ring)} aria-hidden /> {look.word}
           </span>
         </div>
-        {children && <div className="text-xs text-gray-600">{children}</div>}
+        {children && <div className="text-xs text-gray-600 tabular-nums">{children}</div>}
         {typeof bar === 'number' && (
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(bar)}>
             <div className="h-full rounded-full bg-blue-600 transition-[width] duration-500" style={{ width: `${Math.min(100, Math.max(0, bar))}%` }} />
@@ -157,29 +157,29 @@ function statusLine(s: ErpStockRunState, now: number): string {
       // A current server answers the start at once; still waiting = an older server that
       // replies only when all three steps are over.
       return secs !== null && secs > 10
-        ? `Started ${started} · ${durationText(secs)} so far — waiting for the server to finish`
-        : 'Starting — asking the server to begin…';
+        ? `Started ${started}, ${durationText(secs)} so far, waiting for the server to finish`
+        : 'Starting: asking the server to begin…';
     case 'downloading':
     case 'saving':
     case 'applying': {
       const heard = secsSince(s.apply?.heartbeat_us, now);
-      const so = `Started ${started} · ${durationText(secs)} so far${heard !== null ? ` · last heard ${heard} s ago` : ''}`;
-      if (s.how === 'already_running') return `Already running — showing its progress. ${so}`;
+      const so = `Started ${started}, ${durationText(secs)} so far${heard !== null ? `, last heard ${heard} s ago` : ''}`;
+      if (s.how === 'already_running') return `Already running, showing its progress. ${so}`;
       if (s.how === 'resumed') return `${so} (it was already running when this page opened)`;
       return so;
     }
     case 'done': {
       const fin = s.apply?.finished_us ? clock(new Date(s.apply.finished_us / 1000)) : null;
-      return `Finished${fin ? ` ${fin}` : ''}${secs !== null ? ` · took ${durationText(secs)}` : ''}${s.legacy ? '' : ` · started ${started}`}`;
+      return `Finished${fin ? ` ${fin}` : ''}${secs !== null ? `, took ${durationText(secs)}` : ''}${s.legacy ? '' : `, started ${started}`}`;
     }
     case 'failed':
-      if (refused(s)) return s.errorKind === 'already_running' ? 'Not started — another update is already running' : 'Not started';
-      return `Stopped with an error${secs !== null ? ` after ${durationText(secs)}` : ''} · started ${started}`;
-    case 'unknown': return `Outcome not known yet · started ${started}`;
-    case 'stopped': return `${stoppedSentence(s).split(' — ')[0]} · started ${started}`;
+      if (refused(s)) return s.errorKind === 'already_running' ? 'Not started: another update is already running' : 'Not started';
+      return `Stopped with an error${secs !== null ? ` after ${durationText(secs)}` : ''}, started ${started}`;
+    case 'unknown': return `Outcome not known yet, started ${started}`;
+    case 'stopped': return `${stoppedSentence(s).split(' — ')[0]}, started ${started}`;
     case 'interrupted': {
       const heard = lastHeardUs(s);
-      return `Stopped before finishing${heard !== null ? ` · last heard ${clock(new Date(heard / 1000))}` : ''} · started ${started}`;
+      return `Stopped before finishing${heard !== null ? `, last heard ${clock(new Date(heard / 1000))}` : ''}, started ${started}`;
     }
     default: return 'Nothing is running.';
   }
@@ -237,11 +237,11 @@ export function ErpStockRunPanel({ run, now, label, connectionId, onRetry, onSto
 
       <ol className="space-y-2" aria-label="Steps">
         <Step no={1} title={`Download from ${label}`} state={s1}>
-          {s1 === 'skipped' && 'Skipped — stock is set from the ERP copy already held.'}
+          {s1 === 'skipped' && 'Skipped: stock is set from the ERP copy already held.'}
           {s1 === 'active' && (f && f.bytes_received > 0
             ? `Downloading: ${downloadText(f.bytes_received, f.expected_bytes)}…`
             : `Asking the ERP for its stock list. A full list can take a few minutes${f && typeof f.expected_bytes === 'number' && f.expected_bytes > 0 ? ` (the last one was ~${bytesText(f.expected_bytes)})` : ''}.`)}
-          {s1 === 'done' && f && `${bytesText(f.bytes_received)} received · ${plural(f.rows_fetched, 'row')}`}
+          {s1 === 'done' && f && `${bytesText(f.bytes_received)} received, ${plural(f.rows_fetched, 'row')}`}
           {(s1 === 'failed' || s1 === 'unknown' || s1 === 'stopped') && (f?.message || (f ? `${bytesText(f.bytes_received)} received before it stopped.` : null))}
         </Step>
         <Step no={2} title="Save the ERP copy" state={s2} bar={s2 === 'active' ? savePct : null}>
@@ -251,8 +251,8 @@ export function ErpStockRunPanel({ run, now, label, connectionId, onRetry, onSto
             : 'Saving…')}
           {s2 === 'done' && f && (
             <>
-              {plural(f.records_written, 'row')} saved · {n(f.records_changed)} different from last time
-              {f.rows_unkeyed > 0 && <> · {plural(f.rows_unkeyed, 'row')} had no item code and were skipped</>}
+              {plural(f.records_written, 'row')} saved, {n(f.records_changed)} different from last time
+              {f.rows_unkeyed > 0 && <>, {plural(f.rows_unkeyed, 'row')} had no item code and were skipped</>}
             </>
           )}
           {(s2 === 'failed' || s2 === 'unknown' || s2 === 'stopped') && f && `${n(f.records_written)} of ${plural(f.rows_fetched, 'row')} were saved before it stopped.${f.message ? ` ${f.message}` : ''}`}
@@ -260,15 +260,15 @@ export function ErpStockRunPanel({ run, now, label, connectionId, onRetry, onSto
         <Step no={3} title="Match SKUs and update stock" state={s3} bar={s3 === 'active' && a && a.erp_items > 0 ? (codesDone(a).done / a.erp_items) * 100 : null}>
           {(s3 === 'active' || s3 === 'stopped') && a && a.erp_items > 0 && (
             <>
-              {n(codesDone(a).done)} of {n(a.erp_items)} codes · {n(a.matched)} matched · {n(a.changed)} changed
-              {' '}(<span className="text-emerald-700">+{n(a.units_up)}</span>/<span className="text-red-700">−{n(a.units_down)}</span> units) · {n(a.unmatched)} not found
+              {n(codesDone(a).done)} of {n(a.erp_items)} codes, {n(a.matched)} matched, {n(a.changed)} changed
+              {' '}(<span className="text-emerald-700">+{n(a.units_up)}</span>/<span className="text-red-700">-{n(a.units_down)}</span> units), {n(a.unmatched)} not found
               {s3 === 'active' && ' so far…'}
             </>
           )}
           {(s3 === 'done' || s3 === 'failed' || s3 === 'unknown') && a && (a.matched > 0 || a.erp_items > 0 || s3 === 'done') && (
             <>
-              {n(a.matched)} matched · {n(a.changed)} changed · {n(a.unchanged)} unchanged · {n(a.unmatched)} no SKU
-              {(a.units_up > 0 || a.units_down > 0) && <> · <span className="text-emerald-700">+{n(a.units_up)}</span> / <span className="text-red-700">−{n(a.units_down)}</span> units</>}
+              {n(a.matched)} matched, {n(a.changed)} changed, {n(a.unchanged)} unchanged, {n(a.unmatched)} no SKU
+              {(a.units_up > 0 || a.units_down > 0) && <>, <span className="text-emerald-700">+{n(a.units_up)}</span> / <span className="text-red-700">-{n(a.units_down)}</span> units</>}
             </>
           )}
           {s3 === 'active' && (!a || (a.matched === 0 && a.erp_items === 0)) && 'Matching ERP item codes to your SKUs…'}
@@ -277,7 +277,7 @@ export function ErpStockRunPanel({ run, now, label, connectionId, onRetry, onSto
 
       {run.phase === 'starting' && (elapsedOf(run, now) ?? 0) > 10 && (
         <p className="text-xs text-gray-600">
-          This server does not report each step: it answers once all three are finished. A full stock list can take several minutes — keep this page open.
+          This server does not report each step: it answers once all three are finished. A full stock list can take several minutes. Keep this page open.
         </p>
       )}
       {run.pollTrouble && working && <p className="text-xs text-amber-700">{run.pollTrouble}</p>}
@@ -319,7 +319,7 @@ export function ErpStockRunPanel({ run, now, label, connectionId, onRetry, onSto
           {!refused(run) && (!a || a.changed === 0) && <p>No store stock was changed.</p>}
           <p className="text-red-700">
             {run.errorKind === 'already_running'
-              ? 'Another update of this ERP is running. Wait for it to finish — the history shows when it has — then try again.'
+              ? 'Another update of this ERP is running. Wait for it to finish (the history shows when it has), then try again.'
               : run.errorKind === 'not_served'
                 ? 'This server cannot do this yet.'
                 : 'You can try again. If it keeps failing, check the connection on the ERP Settings tab (the address, login and that the ERP is reachable).'}
@@ -427,21 +427,21 @@ export function ApplyResult({ a, label, connectionId }: { a: StockApplyView; lab
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-gray-800" data-testid="erp-stock-result">
+      <p className="text-sm text-gray-800 tabular-nums" data-testid="erp-stock-result">
         <span className="font-medium">{plural(a.matched, 'SKU')} matched</span>
-        {' · '}{n(a.changed)} stock {a.changed === 1 ? 'level' : 'levels'} changed (<span className="text-emerald-700">+{n(a.units_up)}</span> / <span className="text-red-700">−{n(a.units_down)}</span> units)
-        {' · '}{n(a.unchanged)} already right
-        {' · '}{a.unmatched > 0
+        {', '}{n(a.changed)} stock {a.changed === 1 ? 'level' : 'levels'} changed (<span className="text-emerald-700">+{n(a.units_up)}</span> / <span className="text-red-700">-{n(a.units_down)}</span> units)
+        {', '}{n(a.unchanged)} already right
+        {', '}{a.unmatched > 0
           ? <span className="text-amber-700">{plural(a.unmatched, 'ERP code')} {a.unmatched === 1 ? 'has' : 'have'} no matching SKU</span>
           : 'every ERP code matched a SKU'}
-        {a.fractional > 0 && <> · {plural(a.fractional, 'part quantity', 'part quantities')} rounded down</>}
+        {a.fractional > 0 && <>, {plural(a.fractional, 'part quantity', 'part quantities')} rounded down</>}
       </p>
       {a.status === 'partial' && a.message && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-800">Not everything went through: {a.message}</p>
       )}
       <StatGrid cols={4}>
         <StatCard label="SKUs matched" value={n(a.matched)} sub={`of ${n(a.erp_items)} ERP items`} />
-        <StatCard label="Stock changed" value={n(a.changed)} sub={`+${n(a.units_up)} / −${n(a.units_down)} units`} tone={a.changed > 0 ? 'good' : 'default'} />
+        <StatCard label="Stock changed" value={n(a.changed)} sub={`+${n(a.units_up)} / -${n(a.units_down)} units`} tone={a.changed > 0 ? 'good' : 'default'} />
         <StatCard label="Already right" value={n(a.unchanged)} />
         <StatCard label="No matching SKU" value={n(a.unmatched)} tone={a.unmatched > 0 ? 'warn' : 'default'} />
       </StatGrid>

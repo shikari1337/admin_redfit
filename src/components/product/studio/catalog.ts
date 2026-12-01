@@ -50,24 +50,24 @@ const RICH_DISPLAY: DisplayOption[] = ['heading', 'width', 'background', 'hideOn
  * store-wide switch lives in Appearance ▸ Product page).
  */
 export const STOREFRONT_SECTIONS: SectionDef[] = [
-  { id: 'short-description', name: 'Short description', description: 'Overrides the product’s short description at the top of the page.', frontends: ['storefront'], group: 'storefront', editor: 'html', defaults: () => ({ content: '' }), display: ['frontends'] },
+  { id: 'short-description', name: 'Short description', description: "Overrides the product's short description at the top of the page.", frontends: ['storefront'], group: 'storefront', editor: 'html', defaults: () => ({ content: '' }), display: ['frontends'] },
   { id: 'description', name: 'Description', description: 'Rich description shown in the Description tab.', frontends: ['storefront'], group: 'storefront', editor: 'html', defaults: () => ({ content: '' }), display: TEXT_DISPLAY },
   { id: 'specifications', name: 'Specifications', description: 'The specification tables (edited under Product data below).', frontends: ['storefront', 'ecom'], group: 'storefront', editor: 'toggle', toggleOnly: true, editedIn: 'product', display: ['heading', 'frontends'] },
-  { id: 'dosage', name: 'Dosage', description: 'Dosage tab — how to take it.', frontends: ['storefront'], group: 'storefront', editor: 'html', defaults: () => ({ content: '' }), display: TEXT_DISPLAY },
+  { id: 'dosage', name: 'Dosage', description: 'Dosage tab: how to take it.', frontends: ['storefront'], group: 'storefront', editor: 'html', defaults: () => ({ content: '' }), display: TEXT_DISPLAY },
   { id: 'important-info', name: 'Important information', description: 'Safety, storage and usage notes tab.', frontends: ['storefront'], group: 'storefront', editor: 'html', defaults: () => ({ content: '' }), display: TEXT_DISPLAY },
-  { id: 'form-content', name: 'Per-form content', description: 'Different description / dosage per product form (Dilution, Mother Tincture…) — the page shows the block matching the chosen variant.', frontends: ['storefront'], group: 'storefront', editor: 'formContent', defaults: () => ({ forms: {} }), display: ['frontends'] },
+  { id: 'form-content', name: 'Per-form content', description: 'Different description / dosage per product form (Dilution, Mother Tincture…). The page shows the block matching the chosen variant.', frontends: ['storefront'], group: 'storefront', editor: 'formContent', defaults: () => ({ forms: {} }), display: ['frontends'] },
   { id: 'faqs', name: 'FAQs', description: 'Question & answer list under the highlights.', frontends: ['storefront'], group: 'storefront', editor: 'faqItems', defaults: () => ({ items: [] }), display: SHELF_DISPLAY },
   { id: 'reviews', name: 'Customer reviews', description: 'Ratings, reviews and the write-a-review form.', frontends: ['storefront'], group: 'storefront', editor: 'toggle', toggleOnly: true, editedIn: 'Reviews', display: SHELF_DISPLAY },
   { id: 'qa', name: 'Questions & answers', description: 'Shopper questions answered by the store.', frontends: ['storefront'], group: 'storefront', editor: 'toggle', toggleOnly: true, editedIn: 'Product Q&A', display: BARE_SHELF_DISPLAY },
   { id: 'related-products', name: 'Related products', description: 'The similar-products carousel.', frontends: ['storefront'], group: 'storefront', editor: 'toggle', toggleOnly: true, editedIn: 'Related tab', display: SHELF_DISPLAY },
-  { id: 'recently-viewed', name: 'Recently viewed', description: 'The shopper’s recently viewed row.', frontends: ['storefront'], group: 'storefront', editor: 'toggle', toggleOnly: true, display: BARE_SHELF_DISPLAY },
+  { id: 'recently-viewed', name: 'Recently viewed', description: "The shopper's recently viewed row.", frontends: ['storefront'], group: 'storefront', editor: 'toggle', toggleOnly: true, display: BARE_SHELF_DISPLAY },
 ];
 
 /** Sections only the single-product template (ecom) renders. */
 export const TEMPLATE_SECTIONS: SectionDef[] = [
   { id: 'features', name: 'Features box', description: 'Three-up trust features (Top quality, Easy exchange, Free shipping).', frontends: ['ecom'], group: 'template', editor: 'features', defaults: () => ({ items: [{ title: '', description: '', iconType: 'check' }] }), display: TEMPLATE_DISPLAY },
   { id: 'whySpeedster', name: 'Why choose this', description: 'Heading, subtitle, one image and three benefit items.', frontends: ['ecom'], group: 'template', editor: 'whySpeedster', defaults: () => ({ heading: '', subtitle: '', imageUrl: '', items: [{ title: '', description: '', iconType: 'shield' }, { title: '', description: '', iconType: 'star' }, { title: '', description: '', iconType: 'bolt' }] }), display: TEMPLATE_DISPLAY },
-  { id: 'videos', name: 'Product videos', description: 'Video feed — uses the videos on the Media tab.', frontends: ['ecom'], group: 'template', editor: 'videos', defaults: () => ({ heading: 'See it in action', subtitle: '' }), display: TEMPLATE_DISPLAY },
+  { id: 'videos', name: 'Product videos', description: 'Video feed. Uses the videos on the Media tab.', frontends: ['ecom'], group: 'template', editor: 'videos', defaults: () => ({ heading: 'See it in action', subtitle: '' }), display: TEMPLATE_DISPLAY },
   { id: 'testimonials', name: 'Testimonials', description: 'Review highlights with rating filters.', frontends: ['ecom'], group: 'template', editor: 'testimonials', defaults: () => ({ heading: '', subtitle: '', showRatingFilters: true }), display: TEMPLATE_DISPLAY },
   { id: 'washCare', name: 'Care instructions', description: 'Care / usage instructions with icons (edited under Product data).', frontends: ['ecom'], group: 'template', editor: 'washCare', defaults: () => ({ heading: 'Care instructions' }), display: TEMPLATE_DISPLAY },
   { id: 'customerOrderGallery', name: 'Customer order gallery', description: 'Customer photos (from the Media tab).', frontends: ['ecom'], group: 'template', editor: 'gallery', defaults: () => ({ heading: 'Customer orders', subtitle: '' }), display: TEMPLATE_DISPLAY },
@@ -81,7 +81,7 @@ export const TEMPLATE_SECTIONS: SectionDef[] = [
 
 export const APLUS_DEF: SectionDef = {
   id: 'aplusContent', name: 'Product highlights (A+ content)',
-  description: 'Rich content blocks — banners, image + text, feature grids, FAQ, tables, video. Reorder the blocks inside; this row sets where the whole group sits.',
+  description: 'Rich content blocks: banners, image + text, feature grids, FAQ, tables, video. Reorder the blocks inside; this row sets where the whole group sits.',
   frontends: ['storefront', 'ecom'], group: 'storefront', editor: 'toggle', display: RICH_DISPLAY,
 };
 
@@ -113,9 +113,9 @@ export interface BlockDef {
 
 export const BLOCK_DEFS: BlockDef[] = [
   { type: 'image', label: 'Full-width banner', description: 'One wide lifestyle or ingredient image with an optional heading.', imageSlot: 'product.aplus.banner', display: ['width', 'imageFit', 'hideOn', 'spacing', 'background', 'frontends', 'anchor'], make: () => ({ type: 'image', data: { heading: '', imageUrl: '', alt: '' } }) },
-  { type: 'image_text', label: 'Image + text', description: 'A picture beside a paragraph — one benefit per block.', imageSlot: 'product.aplus.image_text', display: ['width', 'background', 'imageFit', 'hideOn', 'spacing', 'frontends', 'anchor'], make: () => ({ type: 'image_text', data: { heading: '', body: '', imageUrl: '', imagePosition: 'left' } }) },
+  { type: 'image_text', label: 'Image + text', description: 'A picture beside a paragraph, one benefit per block.', imageSlot: 'product.aplus.image_text', display: ['width', 'background', 'imageFit', 'hideOn', 'spacing', 'frontends', 'anchor'], make: () => ({ type: 'image_text', data: { heading: '', body: '', imageUrl: '', imagePosition: 'left' } }) },
   { type: 'text', label: 'Text block', description: 'A heading and rich text.', display: ['width', 'background', 'align', 'headingSize', 'hideOn', 'spacing', 'frontends', 'anchor'], make: () => ({ type: 'text', data: { heading: '', body: '' } }) },
-  { type: 'highlight_strip', label: 'Highlight strip', description: 'Four short highlights with icons — Water-resistant, 100% genuine…', display: ['columns', 'background', 'hideOn', 'spacing', 'frontends'], make: () => ({ type: 'highlight_strip', items: [{ icon: 'lucide:Star', title: '', text: '' }] }) },
+  { type: 'highlight_strip', label: 'Highlight strip', description: 'Four short highlights with icons, e.g. Water-resistant, 100% genuine…', display: ['columns', 'background', 'hideOn', 'spacing', 'frontends'], make: () => ({ type: 'highlight_strip', items: [{ icon: 'lucide:Star', title: '', text: '' }] }) },
   { type: 'icon_box', label: 'Feature boxes', description: 'Icon + title + one line, in a grid.', display: ['columns', 'background', 'hideOn', 'spacing', 'frontends'], make: () => ({ type: 'icon_box', items: [{ icon: 'lucide:Check', title: '', desc: '' }] }) },
   { type: 'comparison_table', label: 'Comparison table', description: 'Compare pack sizes, potencies or rivals.', display: ['width', 'background', 'hideOn', 'spacing', 'frontends', 'anchor'], make: () => ({ type: 'comparison_table', data: { heading: '', headers: ['', ''], rows: [['', '']] } }) },
   { type: 'faq', label: 'FAQ accordion', description: 'Questions and answers inside the highlights.', display: ['background', 'hideOn', 'spacing', 'frontends', 'anchor'], make: () => ({ type: 'faq', items: [{ q: '', a: '' }] }) },

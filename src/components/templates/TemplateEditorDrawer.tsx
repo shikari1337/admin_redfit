@@ -161,7 +161,7 @@ const TemplateEditorDrawer: React.FC<{
         subject: channel === 'email' || channel === 'push' ? (subject.trim() || null) : null,
         body, variables: used, providerRef: providerRef.trim() || null, activate: true,
       });
-      toast({ title: 'Saved as a new version', description: `${def.title} · ${CHANNEL_LABEL[channel]} now sends the store's text.` });
+      toast({ title: 'Saved as a new version', description: `${def.title}, ${CHANNEL_LABEL[channel]} now sends the store's text.` });
       setNonce((n) => n + 1); setRowNonce((n) => n + 1);
       onChanged();
     } catch (e: any) {
@@ -175,9 +175,9 @@ const TemplateEditorDrawer: React.FC<{
       const r = await messageTemplatesAPI.revert(def.key, channel);
       const nowSource = r?.now?.source;
       if (nowSource && nowSource !== 'growcord_default') {
-        toast({ title: 'Your versioned text is off', description: `${def.title} · ${CHANNEL_LABEL[channel]} still sends the older per-event text from the SMS/WhatsApp gateway mapping.` });
+        toast({ title: 'Your versioned text is off', description: `${def.title}, ${CHANNEL_LABEL[channel]} still sends the older per-event text from the SMS/WhatsApp gateway mapping.` });
       } else {
-        toast({ title: 'Back on Growcord’s default', description: `${def.title} · ${CHANNEL_LABEL[channel]}` });
+        toast({ title: "Back on Growcord's default", description: `${def.title}, ${CHANNEL_LABEL[channel]}` });
       }
       setConfirmRevert(false);
       setNonce((n) => n + 1); setRowNonce((n) => n + 1);
@@ -207,7 +207,7 @@ const TemplateEditorDrawer: React.FC<{
       const r: any = await messageTemplatesAPI.syncApproval(channel);
       toast({
         title: r?.reachable ? 'Asked the provider' : 'Provider not reachable',
-        description: r?.reachable ? `${r.templates?.length ?? 0} reported · ${r.updated ?? 0} updated.` : (r?.blockers?.join(' · ') || r?.error || 'Nothing was updated.'),
+        description: r?.reachable ? `${r.templates?.length ?? 0} reported, ${r.updated ?? 0} updated.` : (r?.blockers?.join(', ') || r?.error || 'Nothing was updated.'),
       });
       setNonce((n) => n + 1); onChanged();
     } catch (e: any) {
@@ -230,7 +230,7 @@ const TemplateEditorDrawer: React.FC<{
               <Chip tone={KIND_TONE[def.kind]}>{KIND_LABEL[def.kind]}</Chip>
             </SheetTitle>
             <SheetDescription>{def.description}</SheetDescription>
-            <p className="font-mono text-[11px] text-ink-mute">{def.key}{def.trigger ? ` · ${def.trigger}` : ''}</p>
+            <p className="font-mono text-[11px] text-ink-mute">{def.key}{def.trigger ? `, ${def.trigger}` : ''}</p>
           </SheetHeader>
 
           <div role="tablist" aria-label="Channel" className="mt-4 flex gap-1 border-b border-line">
@@ -262,7 +262,7 @@ const TemplateEditorDrawer: React.FC<{
             {/* Growcord default — read-only */}
             <section className="rounded-lg border border-line bg-surface-2 p-3">
               <div className="mb-2 flex items-center gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Growcord default</p>
+                <p className="text-xs font-semibold text-ink-soft">Growcord default</p>
                 <InfoTip text="What every store sends until it writes its own. Kept in Growcord's catalogue; it cannot be edited here." />
                 {canWrite && (
                   <Button type="button" size="sm" variant="ghost" className="ml-auto h-7" onClick={useAsBase}>
@@ -278,20 +278,20 @@ const TemplateEditorDrawer: React.FC<{
               )}
               {channel === 'sms' && def.sms && (
                 <p className="mt-1.5 text-[11px] text-ink-soft">
-                  DLT header {def.sms.dlt.header} · {def.sms.dlt.registered ? `registered${def.sms.dlt.templateId ? ` (${def.sms.dlt.templateId})` : ''}` : 'not registered yet — until it is, this event goes out on the next channel'}
+                  DLT header {def.sms.dlt.header}, {def.sms.dlt.registered ? `registered${def.sms.dlt.templateId ? ` (${def.sms.dlt.templateId})` : ''}` : 'not registered yet; until it is, this event goes out on the next channel'}
                 </p>
               )}
               {channel === 'whatsapp' && def.whatsapp && (
-                <p className="mt-1.5 text-[11px] text-ink-soft">Meta template <span className="font-mono">{def.whatsapp.name}</span> · {def.whatsapp.category.toLowerCase()}</p>
+                <p className="mt-1.5 text-[11px] text-ink-soft">Meta template <span className="font-mono">{def.whatsapp.name}</span>, {def.whatsapp.category.toLowerCase()}</p>
               )}
             </section>
 
             {/* Store override */}
             <section className="space-y-3">
               <div className="flex items-center gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Your text</p>
+                <p className="text-xs font-semibold text-ink-soft">Your text</p>
                 <InfoTip text="Saving makes a new version and sends it from now on. Messages already on their way keep the version they started with." />
-                {!storeLayer && !dirty && <span className="text-xs text-ink-soft">None yet — the Growcord default is sending.</span>}
+                {!storeLayer && !dirty && <span className="text-xs text-ink-soft">None yet. The Growcord default is sending.</span>}
                 {layer?.source === 'store_sms' && (
                   <span className="text-xs text-ink-soft">From the older per-event gateway mapping. Saving here makes a versioned text that replaces it.</span>
                 )}
@@ -317,25 +317,25 @@ const TemplateEditorDrawer: React.FC<{
                         setProviderRef(e.target.value);
                         if (t) setBody(toEditable(t.template, def.variables.map((v) => v.key)));
                       }}>
-                      <option value="">— registered text —</option>
-                      {dlt.map((d) => <option key={d.id} value={d.id}>{d.id} — {d.template.slice(0, 60)}</option>)}
+                      <option value="">Registered text</option>
+                      {dlt.map((d) => <option key={d.id} value={d.id}>{d.id}: {d.template.slice(0, 60)}</option>)}
                     </select>
                   )}
                 </div>
               )}
 
               <Textarea ref={bodyRef} rows={channel === 'email' ? 8 : 5} className="font-mono text-sm" value={body} disabled={!canWrite}
-                placeholder={channel === 'email' ? 'Write the email text. Leave empty to keep Growcord’s designed email.' : 'Write your own text, or use the default as a base.'}
+                placeholder={channel === 'email' ? "Write the email text. Leave empty to keep Growcord's designed email." : 'Write your own text, or use the default as a base.'}
                 onChange={(e) => setBody(e.target.value)} />
 
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-soft">
                 {meter ? (
                   <span className={meter.parts > 1 || meter.unicode ? 'text-warn-ink' : ''}>
-                    {fillExamples(body || growcord.body, def).length} chars · {meter.parts} part{meter.parts > 1 ? 's' : ''} ({meter.per}/part, {meter.unicode ? 'UCS-2' : 'GSM-7'})
+                    {fillExamples(body || growcord.body, def).length} chars, {meter.parts} part{meter.parts > 1 ? 's' : ''} ({meter.per}/part, {meter.unicode ? 'UCS-2' : 'GSM-7'})
                   </span>
                 ) : limit ? <span className={body.length > limit ? 'text-bad-ink' : ''}>{body.length} / {limit} chars</span> : <span>{body.length} chars</span>}
                 {channel === 'sms' && (
-                  <span>· Signature <span className="font-mono">{smsOwnHeader ? 'your registered one' : '-GROWCORD'}</span>{signatureLocked ? ' (fixed until your own DLT header is registered)' : ''}</span>
+                  <span>Signature <span className="font-mono">{smsOwnHeader ? 'your registered one' : '-GROWCORD'}</span>{signatureLocked ? ' (fixed until your own DLT header is registered)' : ''}</span>
                 )}
               </div>
 
@@ -343,8 +343,8 @@ const TemplateEditorDrawer: React.FC<{
                 <div className="flex flex-wrap gap-1.5">
                   {def.variables.map((v) => (
                     <button key={v.key} type="button" disabled={!canWrite} onClick={() => insertVar(v.key)}
-                      title={`${v.description}${v.example ? ` — e.g. ${v.example}` : ''}`}
-                      className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2 py-0.5 font-mono text-[11px] text-ink hover:border-brand disabled:opacity-60">
+                      title={`${v.description}${v.example ? `, e.g. ${v.example}` : ''}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-0.5 font-mono text-[11px] text-ink hover:border-brand disabled:opacity-60">
                       {`{{${v.key}}}`}{v.example && <span className="font-sans text-ink-mute">{v.example}</span>}
                     </button>
                   ))}
@@ -353,12 +353,12 @@ const TemplateEditorDrawer: React.FC<{
 
               {undeclared.length > 0 && (
                 <p className="rounded-md border border-warn bg-warn-bg px-2.5 py-1.5 text-xs text-warn-ink">
-                  Not a variable of this message: {undeclared.map((u) => `{{${u}}}`).join(', ')} — it would go out as written.
+                  Not a variable of this message: {undeclared.map((u) => `{{${u}}}`).join(', ')}. It would go out as written.
                 </p>
               )}
               {otpMissing && (
                 <p className="rounded-md border border-bad bg-bad-bg px-2.5 py-1.5 text-xs text-bad-ink">
-                  A sign-in message must contain {'{{otp}}'} — without it the person is told to enter a code the message does not carry.
+                  A sign-in message must contain {'{{otp}}'}. Without it the person is told to enter a code the message does not carry.
                 </p>
               )}
               {err && <p className="rounded-md border border-bad bg-bad-bg px-2.5 py-1.5 text-xs text-bad-ink">{err}</p>}
@@ -380,14 +380,14 @@ const TemplateEditorDrawer: React.FC<{
 
             {/* Preview */}
             <section className="space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Preview</p>
+              <p className="text-xs font-semibold text-ink-soft">Preview</p>
               {channel !== 'email' && <ChannelPreview channel={channel} subject={subject || growcord.subject} body={quickText} />}
               <ServerPreview templateKey={def.key} channel={channel} draft={draft} layout={layout} onLayout={setLayout} nonce={nonce} />
             </section>
 
             {/* Versions */}
             <section className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Versions</p>
+              <p className="text-xs font-semibold text-ink-soft">Versions</p>
               {versions === null ? <Loader2 className="h-4 w-4 animate-spin text-ink-mute" /> : versions.length === 0 ? (
                 <p className="text-xs text-ink-soft">No store versions yet. The first save makes v1.</p>
               ) : (
@@ -416,9 +416,9 @@ const TemplateEditorDrawer: React.FC<{
       <Dialog open={confirmRevert} onOpenChange={setConfirmRevert}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Revert to Growcord’s default?</DialogTitle>
+            <DialogTitle>Revert to Growcord's default?</DialogTitle>
             <DialogDescription>
-              {def.title} on {CHANNEL_LABEL[channel]} stops sending the store’s text and sends Growcord’s default from the next message. Your versions stay in the history.
+              {def.title} on {CHANNEL_LABEL[channel]} stops sending the store's text and sends Growcord's default from the next message. Your versions stay in the history.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

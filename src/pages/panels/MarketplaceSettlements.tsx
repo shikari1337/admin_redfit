@@ -134,9 +134,9 @@ const MarketplaceSettlements: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="Marketplace payouts — did they pay us right?"
+        title="Marketplace payouts: did they pay us right?"
         icon={Store}
-        description="A marketplace sells your stock and pays you a lump sum after keeping its commission, fees and the GST TCS. Enter the payout and we match every order — flagging anything paid short, over, or with no matching order."
+        description="A marketplace sells your stock and pays you a lump sum after keeping its commission, fees and the GST TCS. Enter the payout and we match every order, flagging anything paid short, over, or with no matching order."
         actions={
           <div className="flex items-end gap-2">
             <ExportMenu filename="marketplace-payouts" columns={settlementCsvCols} rows={list ?? []} canExport={canRead} />
@@ -153,7 +153,7 @@ const MarketplaceSettlements: React.FC = () => {
           <div>
             <span className="text-gray-500">GST TCS (s.52) collected by marketplaces on your behalf: </span>
             <strong>{inr(tcs.tcsMinor)}</strong>
-            <span className="text-gray-400"> across {tcs.settlementCount} payout(s) — claimable in your GST return.</span>
+            <span className="text-gray-400"> across {tcs.settlementCount} payout(s), claimable in your GST return.</span>
           </div>
           {Array.isArray(tcs.byChannel) && tcs.byChannel.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -212,7 +212,7 @@ const MarketplaceSettlements: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
-                {detail.channel || 'Marketplace'} payout {detail.settlement_ref ? `· ${detail.settlement_ref}` : ''}
+                {detail.channel || 'Marketplace'} payout{detail.settlement_ref ? `, ${detail.settlement_ref}` : ''}
                 <Chip tone={STATUS_TONE[detail.status] ?? 'default'}>{detail.status}</Chip>
               </div>
               <div className="mt-0.5 text-xs text-gray-500">{detail.line_count ?? detail.lines?.length ?? 0} order(s)</div>
@@ -230,9 +230,9 @@ const MarketplaceSettlements: React.FC = () => {
           {detail.status === 'open' && canPost && (
             <div className="flex flex-wrap gap-2">
               <Btn variant="outline" disabled={busy} onClick={() => doAct('match', 'Re-checked against your latest orders.')}><RefreshCw className="h-4 w-4" />Re-check matches</Btn>
-              <Btn variant="success" disabled={busy || !ties} onClick={() => doAct('reconcile', 'Reconciled — this payout ties out.')}><CheckCircle2 className="h-4 w-4" />Mark reconciled</Btn>
+              <Btn variant="success" disabled={busy || !ties} onClick={() => doAct('reconcile', 'Reconciled. This payout ties out.')}><CheckCircle2 className="h-4 w-4" />Mark reconciled</Btn>
               <Btn variant="danger" disabled={busy} onClick={() => doAct('cancel', 'Payout cancelled.')}><Trash2 className="h-4 w-4" />Cancel</Btn>
-              {!ties && <span className="self-center text-xs text-amber-700">Can't reconcile yet — every order must match its expected net.</span>}
+              {!ties && <span className="self-center text-xs text-amber-700">Can't reconcile yet: every order must match its expected net.</span>}
             </div>
           )}
 

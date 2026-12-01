@@ -187,7 +187,7 @@ const AdsManager: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-gray-900">Ad accounts</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Ad accounts</h1>
           <p className="text-sm text-gray-600">
             Google, Meta and Snapchat accounts, Google Ads tracking and campaigns. Meta campaigns are run from{' '}
             <Link className={linkCls} to="/panel/marketing/ads/manager">Ads Manager</Link>; customer lists live in{' '}

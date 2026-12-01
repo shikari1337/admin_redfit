@@ -162,7 +162,7 @@ const NotesCard: React.FC<{
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {suggestions.map((s) => (
                     <button key={s} type="button" onClick={() => addTag(s)}
-                      className="rounded-full border border-dashed border-line px-2 py-0.5 text-[11px] text-ink-soft hover:border-line-strong">+ {s}</button>
+                      className="rounded-md border border-dashed border-line px-2 py-0.5 text-[11px] text-ink-soft hover:border-line-strong">+ {s}</button>
                   ))}
                 </div>
               )}

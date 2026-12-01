@@ -25,7 +25,7 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   GripVertical, Plus, Trash2, ChevronDown, ChevronUp, Pencil, X, Link2, Tag,
   FileText, Star, SlidersHorizontal, Eye, EyeOff, Columns3, List, Ban, Search,
-  ArrowRight, Image as ImageIcon, Check, Settings2,
+  Image as ImageIcon, Check, Settings2,
 } from 'lucide-react';
 import IconPicker, { getIconComponent } from '../IconPicker';
 import ImageInputWithActions from '../common/ImageInputWithActions';
@@ -287,7 +287,7 @@ export function AddContentPanel({
                 className="w-full flex items-center justify-between px-2 py-1.5 text-xs text-gray-700 hover:bg-blue-50"
               >
                 <span className="truncate">{attr.name}</span>
-                <span className="text-gray-400 text-[10px]">({attr.values.length}) →</span>
+                <span className="text-gray-400 text-[10px] tabular-nums">({attr.values.length})</span>
               </button>
             ))}
           </div>
@@ -296,7 +296,7 @@ export function AddContentPanel({
         <div>
           {type === 'attribute' && attrOpen && (
             <div className="flex items-center gap-1.5 mb-1.5">
-              <button type="button" onClick={() => setAttrOpen(null)} className="text-[11px] text-blue-600 hover:underline">← Back</button>
+              <button type="button" onClick={() => setAttrOpen(null)} className="text-[11px] text-blue-600 hover:underline">Back</button>
               <span className="text-[11px] font-semibold text-gray-700">{attrOpen.name}</span>
             </div>
           )}
@@ -494,7 +494,7 @@ function SortableLinkCard({
         <LinkGlyph link={link} size={30} />
         <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setEditing((e) => !e)}>
           <p className="text-xs font-semibold text-gray-800 truncate leading-tight">
-            {link.label || <span className="text-gray-400 italic font-normal">Untitled</span>}
+            {link.label || <span className="text-gray-400 font-normal">Untitled</span>}
           </p>
           <span className="flex items-center gap-1 mt-0.5">
             <span className={`inline-block text-[9.5px] font-bold px-1 py-px rounded ${meta.tone}`}>{meta.label}</span>
@@ -505,7 +505,7 @@ function SortableLinkCard({
           type="button"
           onClick={() => onChange({ ...link, isVisible: hidden ? undefined : false })}
           className={`p-1 shrink-0 rounded ${hidden ? 'text-orange-500 bg-orange-50' : 'text-gray-300 hover:text-gray-500'}`}
-          title={hidden ? 'Hidden on storefront — click to show' : 'Visible — click to hide'}
+          title={hidden ? 'Hidden on storefront. Click to show' : 'Visible. Click to hide'}
         >
           {hidden ? <EyeOff size={11} /> : <Eye size={11} />}
         </button>
@@ -573,7 +573,7 @@ function SortableColumn({
           value={column.title}
           onChange={(e) => onTitle(e.target.value)}
           placeholder="Column headline"
-          className="flex-1 min-w-0 text-xs font-bold uppercase tracking-wide border border-transparent hover:border-gray-300 focus:border-blue-400 rounded px-1.5 py-1 bg-transparent focus:bg-white focus:outline-none text-gray-700 placeholder:font-medium placeholder:normal-case placeholder:tracking-normal"
+          className="flex-1 min-w-0 text-xs font-bold uppercase border border-transparent hover:border-gray-300 focus:border-blue-400 rounded px-1.5 py-1 bg-transparent focus:bg-white focus:outline-none text-gray-700 placeholder:font-medium placeholder:normal-case placeholder:tracking-normal"
         />
         <span className="text-[10px] text-gray-400 font-semibold shrink-0">{column.links.length}</span>
         <button
@@ -625,15 +625,15 @@ function SortableColumn({
               placeholder="all"
               className="w-14 text-xs border border-gray-300 rounded px-1.5 py-1 focus:outline-none focus:border-blue-400"
             />
-            <span className="text-gray-500 font-normal">items on desktop; rest behind “View all”</span>
+            <span className="text-gray-500 font-normal">items on desktop; rest behind "View all"</span>
           </div>
           {cap > 0 && (
             <div>
-              <label className="block text-[11px] font-medium text-gray-600 mb-0.5">“View all” link</label>
+              <label className="block text-[11px] font-medium text-gray-600 mb-0.5">"View all" link</label>
               <input
                 value={column.viewAllUrl || ''}
                 onChange={(e) => onSettings({ viewAllUrl: e.target.value || undefined })}
-                placeholder="Default: this menu item’s link"
+                placeholder="Default: this menu item's link"
                 className="w-full text-xs border border-gray-300 rounded px-2 py-1.5 focus:outline-none focus:border-blue-400"
               />
             </div>
@@ -739,7 +739,7 @@ function SimpleLinksBoard({
       </DndContext>
       {links.length === 0 && (
         <p className="text-xs text-gray-400 text-center py-5 border border-dashed border-gray-200 rounded-lg">
-          No links yet — add categories, brands, pages or custom links below
+          No links yet. Add categories, brands, pages or custom links below
         </p>
       )}
       <div className="mt-2 max-w-md">
@@ -823,19 +823,19 @@ function MegaPreview({
               <p className="text-[10px] text-gray-400 mt-1">Explore the {(itemLabel || 'item').toLowerCase()} range</p>
             </div>
           </div>
-          <span className="text-[11px] font-bold text-blue-600 flex items-center gap-0.5">View all <ArrowRight size={11} /></span>
+          <span className="text-[11px] font-bold text-blue-600">View all</span>
         </div>
         <div className="flex gap-5 items-stretch">
           <div className="flex-1 grid gap-x-4 gap-y-0.5" style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(cols.length, 1), 4)}, minmax(0, 1fr))` }}>
             {cols.map((col) => (
               <div key={col._uid}>
                 {col.title && (
-                  <p className="text-[9.5px] font-black text-blue-600/80 uppercase tracking-widest mb-1.5 pb-1.5 border-b border-gray-100">{col.title}</p>
+                  <p className="text-[9.5px] font-black text-blue-600/80 uppercase mb-1.5 pb-1.5 border-b border-gray-100">{col.title}</p>
                 )}
                 {col.links.map((link) => (
                   link._viewAll ? (
                     <p key={link._uid} className="flex items-center gap-1 py-1.5 text-[11.5px] font-bold text-blue-600">
-                      {link.label} <ArrowRight size={11} />
+                      {link.label}
                     </p>
                   ) : (
                     <div key={link._uid} className="flex items-center gap-2 py-1">
@@ -854,7 +854,7 @@ function MegaPreview({
                 <img src={featured.image} alt={featured.alt || ''} className="absolute inset-0 w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
                 <div className="absolute inset-0 p-3 flex flex-col justify-end">
-                  <p className="text-[8px] font-black uppercase tracking-widest text-amber-300 mb-0.5">{featured.kicker || 'Featured'}</p>
+                  <p className="text-[8px] font-black uppercase text-amber-300 mb-0.5">{featured.kicker || 'Featured'}</p>
                   <p className="text-white font-black text-[12px] leading-tight">{featured.title || 'Promo headline'}</p>
                   <span className="mt-1.5 text-[9px] font-bold text-black bg-amber-300 px-2 py-1 rounded-full self-start">{featured.cta || 'Shop now'}</span>
                 </div>
@@ -862,7 +862,7 @@ function MegaPreview({
             ) : (
               <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-400 gap-1 p-3 text-center">
                 <ImageIcon size={18} />
-                <p className="text-[10px] leading-tight">No featured card set — the storefront shows an automatic promo</p>
+                <p className="text-[10px] leading-tight">No featured card set. The storefront shows an automatic promo</p>
               </div>
             )}
           </div>
@@ -1069,7 +1069,7 @@ const MegaMenuEditor: React.FC<MegaMenuEditorProps> = ({
     <div className="mt-2 pt-3 border-t border-gray-200">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1.5">Dropdown content</p>
+          <p className="text-[11px] font-bold text-gray-500 mb-1.5">Dropdown content</p>
           <div className="inline-flex rounded-lg border border-gray-200 overflow-hidden">
             {MODES.map((m) => (
               <button
@@ -1088,7 +1088,7 @@ const MegaMenuEditor: React.FC<MegaMenuEditorProps> = ({
         </div>
         {mode === 'mega' && (
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-gray-400 font-medium">{columns.length} columns · {totalLinks} links</span>
+            <span className="text-[11px] text-gray-400 font-medium">{columns.length} columns, {totalLinks} links</span>
             <button
               type="button"
               onClick={() => setShowPreview((p) => !p)}
@@ -1104,7 +1104,7 @@ const MegaMenuEditor: React.FC<MegaMenuEditorProps> = ({
 
       {mode === 'list' && (
         <div className="mt-3">
-          <p className="text-[11px] text-gray-400 mb-2">Renders as a dense multi-column grid on the storefront — drag to reorder.</p>
+          <p className="text-[11px] text-gray-400 mb-2">Renders as a dense multi-column grid on the storefront. Drag to reorder.</p>
           <SimpleLinksBoard
             links={listLinks}
             setLinks={setListLinks}
@@ -1258,17 +1258,17 @@ const MegaMenuEditor: React.FC<MegaMenuEditorProps> = ({
                       <img src={featured.image} alt={featured.alt || ''} className="absolute inset-0 w-full h-full object-cover" />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
                       <div className="absolute inset-0 p-4 flex flex-col justify-end">
-                        <p className="text-[9px] font-black uppercase tracking-widest text-amber-300 mb-1">{featured.kicker || 'Featured'}</p>
+                        <p className="text-[9px] font-black uppercase text-amber-300 mb-1">{featured.kicker || 'Featured'}</p>
                         <p className="text-white font-black text-[15px] leading-tight">{featured.title || 'Promo headline'}</p>
                         <span className="mt-2 text-[10px] font-bold text-black bg-amber-300 px-2.5 py-1 rounded-full self-start inline-flex items-center gap-1">
-                          {featured.cta || 'Shop now'} <ArrowRight size={9} />
+                          {featured.cta || 'Shop now'}
                         </span>
                       </div>
                     </>
                   ) : (
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-400 gap-1.5 p-4 text-center">
                       <ImageIcon size={20} />
-                      <p className="text-[11px]">No image — the storefront picks an automatic promo card for this menu</p>
+                      <p className="text-[11px]">No image. The storefront picks an automatic promo card for this menu</p>
                     </div>
                   )}
                 </div>
@@ -1278,7 +1278,7 @@ const MegaMenuEditor: React.FC<MegaMenuEditorProps> = ({
 
           {showPreview && (
             <div>
-              <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wide mb-1.5 flex items-center gap-1">
+              <p className="text-[11px] font-bold text-gray-500 mb-1.5 flex items-center gap-1">
                 <Eye size={11} /> Storefront preview (approximate)
               </p>
               <MegaPreview itemLabel={itemLabel} itemIcon={itemIcon} columns={columns} featured={featured} />

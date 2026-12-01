@@ -31,7 +31,7 @@ import { localeDateTime } from '../utils/date';
 import { channelFileRefusal } from '../lib/v2/areas/channels';
 import {
   UploadCloud, Download, FileSpreadsheet, CheckCircle2, AlertTriangle, Loader2,
-  RotateCcw, Info, ArrowRight, PackageSearch, ClipboardList, Copy,
+  RotateCcw, Info, PackageSearch, ClipboardList, Copy,
 } from 'lucide-react';
 
 interface Connection { id: string; platform_code: string; display_name?: string; is_active?: boolean }
@@ -324,7 +324,7 @@ export default function ChannelDaily() {
               </span>
               {cfg?.placeholder && (
                 <span className="px-2 py-1 rounded bg-amber-100 text-amber-800">
-                  Column names are a starting point — the first real file you match replaces them
+                  Column names are a starting point: the first real file you match replaces them
                 </span>
               )}
             </div>
@@ -378,7 +378,7 @@ export default function ChannelDaily() {
                       <UploadCloud className="h-4 w-4 text-gray-500" /> Today's orders
                     </h2>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      Upload the order file from {info.channel.display_name}. Each order becomes a real order —
+                      Upload the order file from {info.channel.display_name}. Each order becomes a real order:
                       stock comes off, the invoice and pick list follow. An order already here is never created twice.
                     </p>
                   </div>
@@ -409,13 +409,13 @@ export default function ChannelDaily() {
 
                 {preview && (
                   <>
-                    <div className="text-xs text-gray-600 mb-3">
-                      <strong>{file?.name}</strong> · {preview.rowCount.toLocaleString('en-IN')} rows ·
+                    <div className="text-xs text-gray-600 mb-3 tabular-nums">
+                      <strong>{file?.name}</strong>, {preview.rowCount.toLocaleString('en-IN')} rows,
                       columns matched from {preview.mappingSource === 'saved' ? 'your saved match'
                         : preview.mappingSource === 'channel' ? "the channel's layout"
                         : preview.mappingSource === 'mixed' ? 'your saved match and the column names'
                         : 'the column names'}
-                      {' · '}
+                      {', '}
                       <button className="underline" onClick={() => setShowMatch((v) => !v)}>
                         {showMatch ? 'hide' : 'change'} the column match
                       </button>
@@ -486,7 +486,7 @@ export default function ChannelDaily() {
                           <Notice tone="info" icon={<Copy className="h-4 w-4" />}
                             title={`${plan.duplicates.length} order${plan.duplicates.length === 1 ? '' : 's'} in this file are already in your system`}>
                             <div className="text-[11px]">
-                              {plan.duplicates.slice(0, 20).map((d) => `${d.order_ref}${d.order_number ? ` → ${d.order_number}` : ''}`).join(' · ')}
+                              {plan.duplicates.slice(0, 20).map((d) => `${d.order_ref}${d.order_number ? ` (order ${d.order_number})` : ''}`).join(', ')}
                             </div>
                             <p className="mt-1">They will be left exactly as they are. Re-uploading yesterday's file is safe.</p>
                           </Notice>
@@ -510,7 +510,7 @@ export default function ChannelDaily() {
                                   <tr key={o.order_ref}>
                                     <td className="p-2 font-mono">{o.order_ref}</td>
                                     <td className="p-2">{o.order_date ?? '—'}</td>
-                                    <td className="p-2">{o.buyer}{o.city ? ` · ${o.city}` : ''}</td>
+                                    <td className="p-2">{o.buyer}{o.city ? `, ${o.city}` : ''}</td>
                                     <td className="p-2 text-right">{o.lines}</td>
                                     <td className="p-2 text-right">{o.units}</td>
                                     <td className="p-2 text-right tabular-nums">{fmtRupees(o.money.total)}</td>
@@ -542,7 +542,7 @@ export default function ChannelDaily() {
                             onClick={createOrders}
                             disabled={!canWrite || busy !== '' || !plan.totals.orders || blockingProblems.length > 0 || !info.registerAvailable}
                           >
-                            {busy === 'create' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <ArrowRight className="h-4 w-4 mr-1" />}
+                            {busy === 'create' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
                             Create {plan.totals.orders} order{plan.totals.orders === 1 ? '' : 's'}
                           </Button>
                         </div>
@@ -619,7 +619,7 @@ export default function ChannelDaily() {
                             <td className="p-2">{d.order_date ?? '—'}</td>
                             <td className="p-2">{d.buyer_name ?? '—'}</td>
                             <td className="p-2 text-right tabular-nums">{d.total_minor != null ? fmtMinor(d.total_minor) : '-'}</td>
-                            <td className="p-2">{d.status}{d.error ? ` — ${d.error}` : ''}</td>
+                            <td className="p-2">{d.status}{d.error ? ` (${d.error})` : ''}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -652,7 +652,7 @@ export default function ChannelDaily() {
                 </h2>
                 <p className="text-xs text-gray-500 mb-3">
                   Your stock in {info.channel.display_name}'s own layout, ready to upload to them. The quantity is
-                  what they may sell — stock, less anything held by open orders, less your {info.channel.inventory_buffer_pct}% safety buffer.
+                  what they may sell: stock, less anything held by open orders, less your {info.channel.inventory_buffer_pct}% safety buffer.
                 </p>
                 <Button className="w-full" onClick={downloadStockFile} disabled={busy !== ''}>
                   {busy === 'export' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Download className="h-4 w-4 mr-1" />}
@@ -693,7 +693,7 @@ export default function ChannelDaily() {
                 <div className="font-semibold text-sm text-gray-800">How this channel is set up</div>
                 {cfg?.notes && <p>{cfg.notes}</p>}
                 <ul className="space-y-1">
-                  <li><strong>Commission:</strong> {TIER_WORDS[cfg?.commission_tier ?? 'retail']} — stamped on every order this file creates.</li>
+                  <li><strong>Commission:</strong> {TIER_WORDS[cfg?.commission_tier ?? 'retail']}, stamped on every order this file creates.</li>
                   <li><strong>New orders arrive as:</strong> {cfg?.orders.order_status}, payment {cfg?.orders.payment_status === 'completed' ? 'already collected by the marketplace' : 'pending'}.</li>
                   <li><strong>Stock:</strong> {cfg?.orders.deduct_stock ? 'taken off when the order is created' : 'not changed'}.</li>
                   <li><strong>Prices and GST:</strong> exactly as the file states them. We never re-price a marketplace order.</li>

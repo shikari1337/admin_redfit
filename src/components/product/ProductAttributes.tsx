@@ -247,7 +247,7 @@ const ProductAttributes: React.FC<ProductAttributesProps> = ({
                     <div className="text-xs font-medium text-gray-700 mb-2">
                       {values.length > 0
                         ? `Select Values (${selectedValues.length} of ${values.length} selected):`
-                        : 'No values yet — add one below:'}
+                        : 'No values yet. Add one below:'}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {values.map(value => {

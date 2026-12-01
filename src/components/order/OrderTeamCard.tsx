@@ -131,7 +131,7 @@ const OrderTeamCard: React.FC<Props> = ({
   return (
     <Card className="shadow-sm">
       <CardHeader className="border-b border-line px-4 py-2.5">
-        <CardTitle className="flex items-center justify-between gap-2 text-sm font-semibold uppercase tracking-wide text-slate-700">
+        <CardTitle className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-700">
           <span className="flex items-center gap-2">
             <UserCheck className="h-4 w-4 text-gray-500" /> Sales &amp; ownership
           </span>
@@ -213,7 +213,7 @@ const OrderTeamCard: React.FC<Props> = ({
                           {c.agent_name ?? 'Staff member'}
                           {c.agent_id === meId && <span className="text-[11px] font-normal text-gray-500">(you)</span>}
                           {c.basis === 'auto_recovery' && (
-                            <span title="Credited automatically — they sent the cart-recovery message"
+                            <span title="Credited automatically: they sent the cart-recovery message"
                               className="inline-flex items-center gap-0.5 rounded bg-blue-50 px-1 text-[10px] text-blue-700">
                               <Bot className="h-2.5 w-2.5" /> auto
                             </span>
@@ -224,7 +224,7 @@ const OrderTeamCard: React.FC<Props> = ({
                           <p className="mt-0.5 text-xs text-gray-500">
                             Sent a {c.evidence.channel} recovery message {Math.round(c.evidence.hours_before_order)}h before this order
                             {c.evidence.other_senders?.length > 0 &&
-                              ` · ${c.evidence.other_senders.length} colleague(s) also messaged this cart`}
+                              `, ${c.evidence.other_senders.length} colleague(s) also messaged this cart`}
                           </p>
                         )}
                       </div>
@@ -284,7 +284,7 @@ const OrderTeamCard: React.FC<Props> = ({
                 <Gavel className="mt-0.5 h-3 w-3 shrink-0" />
                 <span>
                   Awarded by {awarded.decided_by_name ?? 'a manager'}
-                  {awarded.decision_note ? ` — “${awarded.decision_note}”` : ''}
+                  {awarded.decision_note ? `: "${awarded.decision_note}"` : ''}
                 </span>
               </p>
             )}
@@ -340,14 +340,14 @@ const OrderTeamCard: React.FC<Props> = ({
                     <span className="font-medium text-gray-900">{shownActor(r.actor_name) || 'System'}</span>{' '}
                     {actionLabel(r.action)}
                     {r.from_value && r.to_value && (
-                      <span className="text-gray-500"> · {r.from_value} → {r.to_value}</span>
+                      <span className="text-gray-500">, {r.from_value} to {r.to_value}</span>
                     )}
                     {/* A booking that did not go through keeps its reason (owner 26 Nov 2026). */}
                     {r.action === 'order.shipment_failed' && typeof r.meta?.reason === 'string' && r.meta.reason && (
                       <span className="mt-0.5 block text-red-700">{r.meta.reason}</span>
                     )}
                   </span>
-                  <span className="shrink-0 text-gray-400">{localeDateTime(r.occurred_at, TS, 'en-IN')}</span>
+                  <span className="shrink-0 tabular-nums text-gray-400">{localeDateTime(r.occurred_at, TS, 'en-IN')}</span>
                 </li>
               ))}
             </ul>

@@ -32,7 +32,7 @@ const ErpSection: React.FC = () => {
       <Page width="narrow">
         <EmptyState
           icon={Cable}
-          title="You cannot see the ERP connections."
+          title="You cannot see the ERP connections"
           description="They are part of this store's settings, so reading them needs the Read settings permission. Ask an owner to add it to your role."
         />
       </Page>
@@ -43,7 +43,7 @@ const ErpSection: React.FC = () => {
       <Route index element={<Connections />} />
       <Route path="connect" element={<Connect />} />
       <Route path="c/:id/*" element={<ErpConnectionPage />} />
-      <Route path="*" element={<Page><EmptyState title="No such ERP page." action={<Link className="underline" to={ERP_HOME}>All ERP connections</Link>} /></Page>} />
+      <Route path="*" element={<Page><EmptyState title="No such ERP page" action={<Link className="underline" to={ERP_HOME}>All ERP connections</Link>} /></Page>} />
     </Routes>
   );
 };
@@ -79,9 +79,9 @@ function Connections() {
         <Card>
           <EmptyState
             icon={Cable}
-            title="No ERP is connected yet."
+            title="No ERP is connected yet"
             description={canManage
-              ? 'Connect one and this store will keep its stock in step with the distributor’s, every hour.'
+              ? "Connect one and this store will keep its stock in step with the distributor's, every hour."
               : 'Someone with the Manage settings permission can connect one.'}
             action={connectLink}
           />
@@ -105,7 +105,7 @@ function ConnectionCard({ c }: { c: ErpConnection }) {
   return (
     <SectionCard
       title={c.label}
-      description={`${c.connector} · ${c.currency} · ${c.timezone}`}
+      description={`${c.connector}, ${c.currency}, ${c.timezone}`}
       action={c.enabled
         ? <StatusChip status={c.last_probe_ok === false ? 'failed' : 'active'} label={c.last_probe_ok === false ? 'Not reachable' : 'On'} />
         : <StatusChip status="pending" label="Paused" />}
@@ -115,7 +115,7 @@ function ConnectionCard({ c }: { c: ErpConnection }) {
           <Notice tone="warn" title="Not finished">{plural(c.missing.length, 'setting')} still to fill in: {c.missing.join(', ')}.</Notice>
         )}
         {failing > 0 && <Notice tone="bad" title="A feed is failing">{plural(failing, 'feed')} ended badly on the last run.</Notice>}
-        <p className="text-gray-700">{plural(c.feeds.length, 'feed')}, {mapped} mapped · {plural(held, 'record')} held</p>
+        <p className="text-gray-700">{plural(c.feeds.length, 'feed')}, {mapped} mapped, {plural(held, 'record')} held</p>
         {stock && last !== undefined && (
           <p className="text-gray-700">
             <span className="font-medium">Stock: </span>
@@ -150,7 +150,7 @@ function Connect() {
   if (!hasPerm(MANAGE)) {
     return (
       <Page width="narrow">
-        <EmptyState title="Connecting an ERP needs the Manage settings permission." action={<Link className="underline" to={ERP_HOME}>Back to ERP</Link>} />
+        <EmptyState title="Connecting an ERP needs the Manage settings permission" action={<Link className="underline" to={ERP_HOME}>Back to ERP</Link>} />
       </Page>
     );
   }
@@ -208,7 +208,7 @@ function Connect() {
       <SectionCard title="Which ERP?">
         {catalogue.loading && <Loading label="Reading the ERPs this store could connect to…" />}
         {!!catalogue.error && <ErrorNote error={catalogue.error} what="Connecting an ERP" onRetry={() => void catalogue.reload()} />}
-        {catalogue.data && !connectors.length && <EmptyState title="This server has no ERP connectors." />}
+        {catalogue.data && !connectors.length && <EmptyState title="This server has no ERP connectors" />}
         <div className="grid gap-3 sm:grid-cols-2">
           {connectors.map((c) => (
             <div key={c.key} className={`rounded-lg border p-4 ${c.key === chosen ? 'border-gray-900 ring-1 ring-gray-900' : 'border-gray-200'}`}>
@@ -217,9 +217,9 @@ function Connect() {
                 {c.key === chosen && <Chip tone="green">Chosen</Chip>}
               </div>
               <p className="mt-1 text-sm text-gray-600">{c.description}</p>
-              <p className="mt-1 text-xs text-gray-500">{c.family} · {plural(c.feeds.length, 'feed')} · amounts in {c.default_currency}</p>
+              <p className="mt-1 text-xs text-gray-500">{c.family}, {plural(c.feeds.length, 'feed')}, amounts in {c.default_currency}</p>
               <ul className="mt-2 space-y-0.5 text-xs text-gray-600">
-                {c.feeds.map((f) => <li key={f.key}><span className="font-medium text-gray-800">{f.label}</span> — {f.description}</li>)}
+                {c.feeds.map((f) => <li key={f.key}><span className="font-medium text-gray-800">{f.label}</span>: {f.description}</li>)}
               </ul>
               <Btn className="mt-3" size="sm" variant={c.key === chosen ? 'outline' : 'primary'} onClick={() => pick(c)} aria-pressed={c.key === chosen}>
                 {c.key === chosen ? 'Chosen' : 'Choose'}

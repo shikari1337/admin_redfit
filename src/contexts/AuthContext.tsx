@@ -397,7 +397,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     saveSession(token, storeApiKey);
     setTenantApiKey(storeApiKey);
     const ok = await fetchAndSetUser(token, storeApiKey);
-    if (!ok) throw new Error('Session setup failed — please try again.');
+    if (!ok) throw new Error('Session setup failed. Please try again.');
   }, [fetchAndSetUser]);
 
   const logout = useCallback(async (all = false) => {

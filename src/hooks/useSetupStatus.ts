@@ -66,21 +66,21 @@ export function useSetupStatus(enabled = true): SetupStatus {
         setSteps([
           {
             key: 'store_info',
-            label: 'Store Information',
+            label: 'Store information',
             description: 'Store name, description, currency, and website URL',
             path: '/settings/store-config',
             done: storeNameDone,
           },
           {
             key: 'contact',
-            label: 'Contact & Address',
+            label: 'Contact & address',
             description: 'Email, phone, WhatsApp, and business address',
             path: '/settings/store-config',
             done: contactDone,
           },
           {
             key: 'logo',
-            label: 'Logo & Branding',
+            label: 'Logo & branding',
             description: 'Store logo, favicon, and brand colors',
             path: '/appearance/style',
             done: logoDone,
@@ -94,14 +94,14 @@ export function useSetupStatus(enabled = true): SetupStatus {
           },
           {
             key: 'payment',
-            label: 'Payment Methods',
+            label: 'Payment methods',
             description: 'Enable at least one payment method (Razorpay, UPI, or COD)',
             path: '/settings/payment-gateways',
             done: paymentDone,
           },
           {
             key: 'shipping',
-            label: 'Shipping Settings',
+            label: 'Shipping settings',
             description: 'Free shipping threshold, COD charges, and carrier setup',
             path: '/settings/shipping',
             done: shippingDone,

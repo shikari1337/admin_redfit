@@ -136,7 +136,7 @@ function ItemEditor({
               <span className="text-sm text-gray-700 truncate">{item.title || 'Untitled slide'}</span>
             </div>
           ) : (
-            <span className="text-sm text-gray-400 italic">No image yet</span>
+            <span className="text-sm text-gray-400">No image yet</span>
           )}
         </div>
         <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -485,7 +485,7 @@ function BannerCard({
           </div>
         )}
         <div className="absolute top-2 right-2">
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TONE_CLASS[state.tone]}`}>
+          <span className={`text-xs px-2 py-0.5 rounded-md font-medium ${TONE_CLASS[state.tone]}`}>
             {state.label}
           </span>
         </div>
@@ -682,7 +682,7 @@ export default function AppearanceBanners() {
               if (items.length === 0) return null;
               return (
                 <div key={loc}>
-                  <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
+                  <h2 className="text-sm font-semibold text-gray-600 mb-3">
                     {locationLabel(loc)}
                   </h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

@@ -60,9 +60,9 @@ const OrderedChipPicker: React.FC<{ value: any; onChange: (v: string[]) => void;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
-        {selected.length === 0 && <span className="text-xs text-muted-foreground">Nothing selected — add from below.</span>}
+        {selected.length === 0 && <span className="text-xs text-muted-foreground">Nothing selected. Add from below.</span>}
         {selected.map((v, i) => (
-          <span key={v} className="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-gray-50 py-0.5 pl-2.5 pr-1 text-xs">
+          <span key={v} className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-gray-50 py-0.5 pl-2.5 pr-1 text-xs">
             <span className="tabular-nums text-[10px] text-muted-foreground">{i + 1}</span>
             <span className="font-medium">{labelOf(v)}</span>
             {!disabled && (
@@ -82,7 +82,7 @@ const OrderedChipPicker: React.FC<{ value: any; onChange: (v: string[]) => void;
         <div className="flex flex-wrap gap-1.5 border-t border-gray-100 pt-2">
           {available.map((o) => (
             <button key={String(o.value)} type="button" onClick={() => add(String(o.value))}
-              className="inline-flex items-center gap-1 rounded-full border border-dashed border-gray-300 px-2 py-0.5 text-xs text-muted-foreground hover:border-primary hover:text-primary">
+              className="inline-flex items-center gap-1 rounded-md border border-dashed border-gray-300 px-2 py-0.5 text-xs text-muted-foreground hover:border-primary hover:text-primary">
               <Plus className="h-3 w-3" /> {o.label}
             </button>
           ))}
@@ -148,7 +148,7 @@ const SettingFieldControl: React.FC<Props> = ({ field, value, onChange, options,
           {field.unit && <span className="text-xs text-muted-foreground">{field.unit}</span>}
           {(field.min != null || field.max != null) && (
             <span className="text-[11px] text-muted-foreground">
-              {field.min != null && `min ${field.min}`}{field.min != null && field.max != null && ' · '}{field.max != null && `max ${field.max}`}
+              {field.min != null && `min ${field.min}`}{field.min != null && field.max != null && ', '}{field.max != null && `max ${field.max}`}
             </span>
           )}
         </div>

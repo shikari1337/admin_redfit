@@ -11,7 +11,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Save, CreditCard, Smartphone, HandCoins, Loader2, ArrowUpRight, Globe, Plus, Trash2, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, Save, CreditCard, Smartphone, HandCoins, Loader2, Globe, Plus, Trash2, RotateCcw, X } from 'lucide-react';
 import api from '../services/api';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -113,7 +113,7 @@ const StatusRow: React.FC<{ label: string; on: boolean; hint: string; to?: strin
     </div>
     {to && (
       <Link to={to} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-        {toLabel} <ArrowUpRight className="h-3.5 w-3.5" />
+        {toLabel}
       </Link>
     )}
   </div>
@@ -206,7 +206,7 @@ const PaymentGatewaySettings: React.FC = () => {
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Settings
         </Button>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Payment Gateways</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Payment gateways</h1>
         <p className="text-sm text-muted-foreground mt-2">The ways a shopper can pay online at checkout. Cash on delivery and its fee are set under Shipping and Payment Methods &amp; Discounts.</p>
       </div>
 
@@ -252,7 +252,7 @@ const PaymentGatewaySettings: React.FC = () => {
                 </div>
               </div>
               <Link to="/settings/api-integrations">
-                <Button type="button" variant="outline" size="sm">Configure <ArrowUpRight className="ml-1.5 h-4 w-4" /></Button>
+                <Button type="button" variant="outline" size="sm">Configure</Button>
               </Link>
             </CardContent>
           </Card>

@@ -51,7 +51,7 @@ const AccountingDashboard: React.FC = () => {
     <Page>
       <PageHeader
         title="Accounting"
-        description={user?.role === 'auditor' ? 'Read-only auditor view — books, journals and GST reports.' : 'Books, journals and GST for this store.'}
+        description={user?.role === 'auditor' ? 'Read-only auditor view: books, journals and GST reports.' : 'Books, journals and GST for this store.'}
         actions={<DateRangeBar preset={preset} onPreset={setPreset} custom={custom} onCustom={setCustom} />}
       />
 
@@ -66,7 +66,7 @@ const AccountingDashboard: React.FC = () => {
             {critical.map((f) => <li key={f.code}>{f.message}</li>)}
           </ul>
           <Link to="/panel/accounting/rate-check" className="mt-2 inline-block text-sm font-medium text-red-800 underline">
-            Review in Rate Check →
+            Review in GST rate check
           </Link>
         </div>
       )}
@@ -74,14 +74,14 @@ const AccountingDashboard: React.FC = () => {
       {tb && (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatTile label="Trial balance"
-            value={tb.nets_to_zero ? 'Balanced' : 'OUT OF BALANCE'}
-            sub={`Dr ${fmtMinor(tb.total_debit_minor)} · Cr ${fmtMinor(tb.total_credit_minor)}${tb.as_of ? ` as of ${tb.as_of}` : ''}`} />
+            value={tb.nets_to_zero ? 'Balanced' : 'Out of balance'}
+            sub={`Dr ${fmtMinor(tb.total_debit_minor)}, Cr ${fmtMinor(tb.total_credit_minor)}${tb.as_of ? ` as of ${tb.as_of}` : ''}`} />
           <StatTile label="Cash & bank" value={fmtMinor(pos?.cash_and_bank)} />
           <StatTile label="Receivables / Payables"
             value={fmtMinor(pos?.accounts_receivable)}
-            sub={`AP ${fmtMinor(pos?.accounts_payable)} · GR/IR ${fmtMinor(pos?.grir_clearing)}`} />
+            sub={`AP ${fmtMinor(pos?.accounts_payable)}, GR/IR ${fmtMinor(pos?.grir_clearing)}`} />
           <StatTile label="Inventory (books)" value={fmtMinor(pos?.inventory)}
-            sub={`GST output ${fmtMinor(pos?.gst_output)} · input ${fmtMinor(pos?.gst_input)}`} />
+            sub={`GST output ${fmtMinor(pos?.gst_output)}, input ${fmtMinor(pos?.gst_input)}`} />
         </div>
       )}
 
@@ -96,14 +96,14 @@ const AccountingDashboard: React.FC = () => {
                 ]} />
             ) : (
               <div className="py-10 text-center text-sm text-gray-500">
-                No GL postings in range. Order→GL auto-posting is
+                No GL postings in range. Order to GL auto-posting is
                 {' '}<Link to="/panel/accounting/settings" className="font-medium text-gray-900 underline">flag-gated in Settings</Link>{' '}
                 (CA gate before enabling on real books).
               </div>
             )}
           </ChartCard>
 
-          <ChartCard title="GST by month" sub="From order tax snapshots — same source as the GSTR-1 draft">
+          <ChartCard title="GST by month" sub="From order tax snapshots, the same source as the GSTR-1 draft">
             {gstRows.length > 0 ? (
               <TimeSeries data={gstRows} granularity="month" money
                 series={[
@@ -121,7 +121,7 @@ const AccountingDashboard: React.FC = () => {
           <StatTile label="Order sales in range" value={fmtRupees(orderSales)}
             sub="Gross non-cancelled order value" />
           <StatTile label="Posted to 4000 Sales" value={fmtRupees(glSales)}
-            sub={glSales === 0 && orderSales > 0 ? 'Books lag orders — GL auto-posting is off' : 'Books vs orders'} />
+            sub={glSales === 0 && orderSales > 0 ? 'Books lag orders: GL auto-posting is off' : 'Books vs orders'} />
           <StatTile label="Journals in range"
             value={Number(data.journals?.journals ?? 0).toLocaleString('en-IN')}
             sub={`${Number(data.journals?.reversed ?? 0)} reversed`} />
@@ -130,11 +130,11 @@ const AccountingDashboard: React.FC = () => {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { to: '/panel/accounting/trial-balance', icon: Scale, title: 'Trial Balance', sub: tb ? (tb.nets_to_zero ? 'Nets to zero ✔' : '⚠ OUT OF BALANCE') : '—' },
+          { to: '/panel/accounting/trial-balance', icon: Scale, title: 'Trial balance', sub: tb ? (tb.nets_to_zero ? 'Nets to zero' : 'Out of balance') : '—' },
           { to: '/panel/accounting/journals', icon: BookOpen, title: 'Journals', sub: `${journals.length ? journals[0].journal_number : 'No entries yet'}` },
-          { to: '/panel/accounting/gstr1', icon: FileSpreadsheet, title: 'GSTR-1 Draft', sub: 'Outward supplies by period' },
+          { to: '/panel/accounting/gstr1', icon: FileSpreadsheet, title: 'GSTR-1 draft', sub: 'Outward supplies by period' },
           { to: '/panel/accounting/proforma', icon: FileText, title: 'Proformas & invoices', sub: 'Bills that are not orders' },
-          { to: '/panel/accounting/rate-check', icon: ShieldAlert, title: 'GST Rate Check', sub: `${findings.filter((f) => f.severity !== 'info').length} finding(s)` },
+          { to: '/panel/accounting/rate-check', icon: ShieldAlert, title: 'GST rate check', sub: `${findings.filter((f) => f.severity !== 'info').length} finding(s)` },
         ].map((c) => (
           <Link key={c.to} to={c.to} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md">
             <c.icon className="h-6 w-6 text-gray-700" />
@@ -160,7 +160,7 @@ const AccountingDashboard: React.FC = () => {
               </div>
             ))}
             <div className="px-5 py-2.5">
-              <Link to="/panel/accounting/bills" className="text-sm font-medium text-gray-900 hover:underline">Vendor bills →</Link>
+              <Link to="/panel/accounting/bills" className="text-sm font-medium text-gray-900 hover:underline">Vendor bills</Link>
             </div>
           </div>
         </SectionCard>
@@ -182,7 +182,7 @@ const AccountingDashboard: React.FC = () => {
                 </div>
                 <div className="text-right">
                   <div className="tabular-nums">{fmtMinor(j.total_debit_minor)}</div>
-                  <div className="text-xs text-gray-400">{j.journal_date}{j.status === 'reversed' ? ' · reversed' : ''}</div>
+                  <div className="text-xs text-gray-400">{j.journal_date}{j.status === 'reversed' ? ', reversed' : ''}</div>
                 </div>
               </div>
             ))}

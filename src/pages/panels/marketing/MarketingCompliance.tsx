@@ -47,7 +47,7 @@ const MarketingCompliance: React.FC = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-gray-900">Compliance & Consent</h1>
+        <h1 className="text-xl font-semibold text-gray-900">Compliance & consent</h1>
         <p className="text-sm text-gray-500">
           Opt-in first: marketing sends and ad-platform sharing only reach contacts with recorded consent.
           Ad sharing also needs a person to approve each audience. The server enforces both.

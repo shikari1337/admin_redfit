@@ -205,9 +205,9 @@ const InvoiceSettings: React.FC = () => {
         </Button>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2"><FileText className="h-5 w-5" /> Invoice settings</h1>
+            <h1 className="text-2xl font-bold flex items-center gap-2"><FileText className="h-5 w-5" /> Invoice settings</h1>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Who you are, what you trade under, and how every tax document looks — invoice,
+              Who you are, what you trade under, and how every tax document looks: invoice,
               proforma and credit note all print from these settings.
             </p>
           </div>
@@ -277,7 +277,7 @@ const InvoiceSettings: React.FC = () => {
             <Field label="PAN"><Input value={cfg.seller.pan} onChange={(e) => set('seller.pan', e.target.value.toUpperCase())} placeholder="AAAAA0000A" /></Field>
             <Field
               label="CIN"
-              hint="Company Identification Number, from your MCA certificate. A company or an LLP must print it on every bill; a proprietorship or a partnership has none — leave it blank and nothing prints."
+              hint="Company Identification Number, from your MCA certificate. A company or an LLP must print it on every bill; a proprietorship or a partnership has none, so leave it blank and nothing prints."
             >
               <Input
                 value={cfg.seller.cin ?? ''}
@@ -326,15 +326,15 @@ const InvoiceSettings: React.FC = () => {
                 Statutory licences{licences.length > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">({licences.length})</span>}
               </CardTitle>
               <CardDescription>
-                FSSAI, drug licences, BIS, ISO — the numbers you trade under. Add as many as you
+                FSSAI, drug licences, BIS, ISO: the numbers you trade under. Add as many as you
                 hold: a pharmacy usually has <strong>several drug licences</strong> (one per form,
                 per premises or per state), and each gets its own row. They print on every document
-                you issue — invoices, proformas and credit notes. Add the expiry date and this page
+                you issue (invoices, proformas and credit notes). Add the expiry date and this page
                 warns you {cfg.licence_warning_days ?? 60} days before one runs out.
               </CardDescription>
             </div>
             <div className="flex items-end gap-2">
-              <Field label="Warn this many days before expiry" hint="Settings 4.4 — amber from here, red once expired.">
+              <Field label="Warn this many days before expiry" hint="Amber from here, red once expired.">
                 <Input
                   type="number" min={1} max={365} className="w-28"
                   value={cfg.licence_warning_days ?? 60}
@@ -365,7 +365,7 @@ const InvoiceSettings: React.FC = () => {
                   ))}
                 </ul>
                 <p className="mt-1.5 text-[11px]">
-                  Renew it and update the date here, or switch it off until you do — an expired
+                  Renew it and update the date here, or switch it off until you do. An expired
                   number printed on today's invoice is a compliance problem nobody notices.
                 </p>
               </div>
@@ -433,7 +433,7 @@ const InvoiceSettings: React.FC = () => {
                     <Field label="Valid until" hint="Leave blank if it does not expire.">
                       <Input type="date" value={l.valid_till ?? ''} onChange={(e) => patchLicence(i, 'valid_till', e.target.value)} />
                     </Field>
-                    <Field label="Issued by" hint="Who granted it — a state FDA, a municipal body, a certification house.">
+                    <Field label="Issued by" hint="Who granted it: a state FDA, a municipal body, a certification house.">
                       <Input value={l.issuing_authority ?? ''} onChange={(e) => patchLicence(i, 'issuing_authority', e.target.value)}
                         placeholder="e.g. Drugs Control Department, Delhi" />
                     </Field>
@@ -463,7 +463,7 @@ const InvoiceSettings: React.FC = () => {
               <CardTitle className="text-base">Additional GST registrations</CardTitle>
               <CardDescription>
                 Registered in more than one state? Add each GSTIN here. The invoice uses the
-                registration for the state the goods ship from — which also decides CGST+SGST vs IGST.
+                registration for the state the goods ship from, which also decides CGST+SGST vs IGST.
               </CardDescription>
             </div>
             <Button variant="outline" size="sm" onClick={addReg}><Plus className="mr-1.5 h-4 w-4" /> Add</Button>
@@ -472,7 +472,7 @@ const InvoiceSettings: React.FC = () => {
             <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
               <span className="font-medium">Primary:</span>{' '}
               {cfg.seller.gstin || <span className="text-muted-foreground">not set</span>}
-              {cfg.seller.state ? ` · ${cfg.seller.state}` : ''}
+              {cfg.seller.state ? `, ${cfg.seller.state}` : ''}
               <span className="ml-2 text-xs text-muted-foreground">(used when nothing else matches)</span>
             </div>
 
@@ -577,7 +577,7 @@ const InvoiceSettings: React.FC = () => {
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2">
             <Field label="Prefix"><Input value={cfg.numbering.prefix} onChange={(e) => set('numbering.prefix', e.target.value)} placeholder="INV-" /></Field>
-            <Field label="Digits" hint="6 → 000081">
+            <Field label="Digits" hint="6 gives 000081">
               <Input type="number" min={0} max={12} value={cfg.numbering.padding}
                 onChange={(e) => set('numbering.padding', Number(e.target.value) || 0)} />
             </Field>
@@ -597,7 +597,7 @@ const InvoiceSettings: React.FC = () => {
               </Select>
             </Field>
             <div className="md:col-span-2">
-              <Field label="Pattern" hint="Tokens: {PREFIX} {SEQ} {FY} (26-27) {YYYY} {YY} {MM}. Example: {PREFIX}{FY}/{SEQ} → INV-26-27/000001">
+              <Field label="Pattern" hint="Tokens: {PREFIX} {SEQ} {FY} (26-27) {YYYY} {YY} {MM}. Example: {PREFIX}{FY}/{SEQ} gives INV-26-27/000001">
                 <Input className="font-mono text-sm" value={cfg.numbering.format}
                   onChange={(e) => set('numbering.format', e.target.value)} />
               </Field>
@@ -623,7 +623,7 @@ const InvoiceSettings: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Design</CardTitle>
-            <CardDescription>Use “Preview PDF” to see changes on a real document.</CardDescription>
+            <CardDescription>Use "Preview PDF" to see changes on a real document.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2">
             <Field label="Document title"><Input value={cfg.document_title} onChange={(e) => set('document_title', e.target.value)} /></Field>
@@ -668,7 +668,7 @@ const InvoiceSettings: React.FC = () => {
                 <p className="text-sm font-medium">Columns on the item table</p>
                 <p className="text-[11px] text-muted-foreground">
                   A column appears only when a line actually has that value, so switching them all
-                  on costs a services business nothing — and a pharmacy's invoice grows Batch and
+                  on costs a services business nothing, and a pharmacy's invoice grows Batch and
                   Expiry without anybody configuring it.
                 </p>
               </div>
@@ -731,7 +731,7 @@ const InvoiceSettings: React.FC = () => {
                     value={cfg.theme.titles?.purchase_order ?? ''} onChange={(e) => setTitle('purchase_order', e.target.value)} /></Field>
                 </div>
                 <p className="mt-1.5 text-[11px] text-muted-foreground">
-                  Leave blank to keep the standard wording. The same layout prints all four — there
+                  Leave blank to keep the standard wording. The same layout prints all four; there
                   is no second template to keep in step.
                 </p>
               </div>

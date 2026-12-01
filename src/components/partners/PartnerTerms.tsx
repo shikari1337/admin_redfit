@@ -362,11 +362,11 @@ const PartnerTerms: React.FC<{ terms: Loaded<PartnerTermsView> }> = ({ terms }) 
         {viewing && (
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <div className="mb-1 text-xs font-semibold uppercase text-gray-500">This version</div>
+              <div className="mb-1 text-xs font-semibold text-gray-500">This version</div>
               <ValueRows value={viewing.terms} empty="Every field from the platform default." />
             </div>
             <div>
-              <div className="mb-1 text-xs font-semibold uppercase text-gray-500">In force now</div>
+              <div className="mb-1 text-xs font-semibold text-gray-500">In force now</div>
               <ValueRows value={t.in_force?.terms ?? null} empty="No store terms in force." />
             </div>
           </div>

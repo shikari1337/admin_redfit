@@ -186,7 +186,7 @@ export default function Companies() {
           <div>
             <h1 className="text-xl font-semibold">Companies</h1>
             <p className="text-xs text-muted-foreground">
-              The legal entities behind your catalogue — brand owners, manufacturers and licensees.
+              The legal entities behind your catalogue: brand owners, manufacturers and licensees.
               The same record becomes a client or a seller later by gaining a role, never by being retyped.
             </p>
           </div>
@@ -269,7 +269,7 @@ export default function Companies() {
                     <TableCell className="text-right text-xs tabular-nums">
                       {Number(c.owned_brand_count) || 0}
                       {Number(c.manufactured_brand_count) > 0 && (
-                        <span className="text-muted-foreground"> · makes {c.manufactured_brand_count}</span>
+                        <span className="text-muted-foreground">, makes {c.manufactured_brand_count}</span>
                       )}
                     </TableCell>
                   </TableRow>
@@ -332,7 +332,7 @@ export default function Companies() {
                 </Label>
               </div>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Leave this off until someone has actually verified the numbers — an unverified CIN is a claim, not a fact.
+                Leave this off until someone has actually verified the numbers. An unverified CIN is a claim, not a fact.
               </p>
             </div>
 
@@ -370,7 +370,7 @@ export default function Companies() {
                     <Badge key={b.id} variant="outline" className="text-[11px]">
                       {b.nickname || b.name}
                       <span className="ml-1 text-muted-foreground">
-                        {b.is_owner ? 'owns' : ''}{b.is_owner && b.is_manufacturer ? ' · ' : ''}{b.is_manufacturer ? 'makes' : ''}
+                        {b.is_owner ? 'owns' : ''}{b.is_owner && b.is_manufacturer ? ' and ' : ''}{b.is_manufacturer ? 'makes' : ''}
                       </span>
                     </Badge>
                   ))}
@@ -384,8 +384,8 @@ export default function Companies() {
                 <div className="space-y-1">
                   {detail.licenses.map((l: any) => (
                     <div key={l.id} className="rounded border px-2.5 py-1.5 text-[11px]">
-                      <span className="font-medium">{l.brand_name}</span> · {l.license_type}
-                      {l.territory ? ` · ${l.territory}` : ''} · <span className="uppercase">{l.status}</span>
+                      <span className="font-medium">{l.brand_name}</span>, {l.license_type}
+                      {l.territory ? `, ${l.territory}` : ''}, <span className="uppercase">{l.status}</span>
                     </div>
                   ))}
                 </div>

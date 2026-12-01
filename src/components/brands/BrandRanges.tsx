@@ -109,7 +109,7 @@ export default function BrandRanges({ brandId, canManage }: { brandId: string | 
       setInitial(list.map((r) => r.entry));
       setSaved(range_order);
     } catch (e: any) {
-      setError(e?.message || 'Could not load this brand’s ranges');
+      setError(e?.message || "Could not load this brand's ranges");
       setItems([]);
     } finally {
       setLoading(false);
@@ -121,7 +121,7 @@ export default function BrandRanges({ brandId, canManage }: { brandId: string | 
   if (!brandId) {
     return (
       <p className="rounded-md border border-dashed px-3 py-4 text-center text-xs text-muted-foreground">
-        Save the brand first — its ranges are listed once it has products.
+        Save the brand first. Its ranges are listed once it has products.
       </p>
     );
   }
@@ -164,11 +164,11 @@ export default function BrandRanges({ brandId, canManage }: { brandId: string | 
     <div className="space-y-3">
       <div className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground space-y-1">
         <p className="m-0">
-          The order of the &ldquo;Shop by range&rdquo; chips on this brand&apos;s page: its product forms and
+          The order of the "Shop by range" chips on this brand&apos;s page: its product forms and
           top-level categories. Saved ranges lead in this order; a range added later follows, largest first.
         </p>
         <p className="m-0">
-          A category named like a form (&ldquo;Dilutions&rdquo; and &ldquo;Dilution&rdquo;) shows on the page as the form.
+          A category named like a form ("Dilutions" and "Dilution") shows on the page as the form.
         </p>
       </div>
 
@@ -198,7 +198,7 @@ export default function BrandRanges({ brandId, canManage }: { brandId: string | 
 
       <div className="flex items-center justify-between gap-3 pt-2 border-t">
         <p className="text-xs text-muted-foreground m-0">
-          {items.length} range{items.length === 1 ? '' : 's'} · {dirty ? 'Unsaved changes' : automatic ? 'Automatic (largest first)' : 'Custom order saved'}
+          {items.length} range{items.length === 1 ? '' : 's'}, {dirty ? 'Unsaved changes' : automatic ? 'Automatic (largest first)' : 'Custom order saved'}
         </p>
         <div className="flex gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => load()} disabled={!dirty || saving}>

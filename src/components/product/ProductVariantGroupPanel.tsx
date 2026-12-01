@@ -252,7 +252,7 @@ const ProductVariantGroupPanel: React.FC<ProductVariantGroupPanelProps> = ({
       const p = created?.id || created?.slug ? created : (created?.data ?? created);
       if (!p?.id && !p?.slug) throw new Error('Duplicate returned no product');
       setShowAddVariant(false);
-      alert('Variant created as a draft product — set its price/images and activate it.');
+      alert('Variant created as a draft product. Set its price/images and activate it.');
       navigate(`/products/${p.slug || p.id}/edit`);
     } catch (e: any) {
       setError(e?.response?.data?.message || e?.message || 'Failed to create variant');
@@ -319,7 +319,7 @@ const ProductVariantGroupPanel: React.FC<ProductVariantGroupPanelProps> = ({
   const attrPicker = (value: string, onChange: (v: string) => void) => (
     attributes.length > 0 ? (
       <select className={inputCls} value={value} onChange={e => onChange(e.target.value)}>
-        <option value="">— none —</option>
+        <option value="">None</option>
         {attributes.map(a => {
           const slug = a.slug || a.name || '';
           return <option key={a._id || a.id || slug} value={slug}>{a.name || slug}</option>;
@@ -337,7 +337,7 @@ const ProductVariantGroupPanel: React.FC<ProductVariantGroupPanelProps> = ({
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-5 space-y-4">
       <div>
-        <h2 className="text-base font-semibold text-gray-900">Variants — linked products</h2>
+        <h2 className="text-base font-semibold text-gray-900">Variants: linked products</h2>
         <p className="text-xs text-gray-500 mt-0.5">
           Each variant is a full product (own price, images, stock, SEO) linked into a group.
           The product page shows the group as a variant switcher.

@@ -56,7 +56,7 @@ export const RegistrationSelect: React.FC<{
         <option value="">All registrations</option>
         {regs.map((r) => (
           <option key={r.gstin} value={r.gstin}>
-            {r.label} — {r.gstin}{r.isDefault ? ' (default)' : ''}
+            {r.label}, {r.gstin}{r.isDefault ? ' (default)' : ''}
           </option>
         ))}
       </SelectInput>

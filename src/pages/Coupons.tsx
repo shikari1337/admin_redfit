@@ -328,7 +328,7 @@ const Coupons: React.FC = () => {
       {(attention.length > 0 || (coupons.length > 0 && livePublic === 0)) && (
         <Card>
           <CardContent className="space-y-2 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Needs a look</p>
+            <p className="text-sm font-semibold text-ink-soft">Needs a look</p>
             {coupons.length > 0 && livePublic === 0 && (
               <p className="text-sm text-ink">
                 No coupon is running and shown to shoppers, so the deals page and the offer strips are empty.

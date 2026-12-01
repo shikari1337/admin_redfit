@@ -60,7 +60,7 @@ const AdsAudiences: React.FC = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-gray-900">Custom Audiences</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Custom audiences</h1>
           <p className="text-sm text-gray-500">
             Data is shared with ad platforms only when <b>both</b> the member consented to ads
             <b> and</b> a second person approved the audience, and only as SHA-256 hashes.

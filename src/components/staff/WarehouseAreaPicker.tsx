@@ -99,7 +99,7 @@ const WarehouseAreaPicker: React.FC<{
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm text-muted-foreground">
           Where this person may work. {everywhere
-            ? <strong>Nothing ticked — they can work anywhere.</strong>
+            ? <strong>Nothing ticked: they can work anywhere.</strong>
             : <>Ticked areas only. Picking an area includes everything inside it.</>}
         </p>
         {!everywhere && (
@@ -150,14 +150,14 @@ const WarehouseAreaPicker: React.FC<{
             </p>
           )}
           {!!nodes.length && !visibleNodes.length && (
-            <p className="px-3 py-3 text-sm text-muted-foreground">Nothing matches “{q}”.</p>
+            <p className="px-3 py-3 text-sm text-muted-foreground">Nothing matches "{q}".</p>
           )}
           {visibleNodes.map((n) => (
             <Row key={n.id} checked={value.nodes.includes(n.id)} onToggle={() => toggle('nodes', n.id)} indent={Math.min(n.depth, 6)}>
               <span className="font-mono text-xs">{n.code}</span>
               <span className="text-xs text-muted-foreground">{n.kind}</span>
               {facilities.length > 1 && (
-                <span className="text-xs text-muted-foreground">· {facilityName.get(n.warehouse_id) ?? ''}</span>
+                <span className="text-xs text-muted-foreground">in {facilityName.get(n.warehouse_id) ?? ''}</span>
               )}
             </Row>
           ))}

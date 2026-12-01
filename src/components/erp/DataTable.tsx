@@ -38,7 +38,7 @@ export const THead: React.FC<{ sticky?: boolean; className?: string; children: R
 }) => (
   <thead
     className={cn(
-      'bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500',
+      'bg-gray-50 text-left text-xs font-semibold text-gray-500',
       sticky && 'sticky top-0 z-10',
       className,
     )}

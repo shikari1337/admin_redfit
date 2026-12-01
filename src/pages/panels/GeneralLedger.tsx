@@ -84,19 +84,19 @@ const GeneralLedger: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="General Ledger"
+        title="General ledger"
         description="Pick any account and see every posted entry with a running balance over a date range. The closing balance ties to the trial balance."
       />
 
       <div className="flex flex-wrap items-end gap-3">
         <Field
-          label={<span className="inline-flex items-center gap-1">Account <InfoTip text="One account at a time — this is that account's own page in the ledger. Opening balance, every posted entry, closing balance." /></span>}
+          label={<span className="inline-flex items-center gap-1">Account <InfoTip text="One account at a time: this is that account's own page in the ledger. Opening balance, every posted entry, closing balance." /></span>}
           className="min-w-[18rem]"
         >
           <SelectInput value={accountCode} onChange={(e) => setAccountCode(e.target.value)}>
             {accounts.length === 0 && <option value="">Loading accounts…</option>}
             {accounts.map((a) => (
-              <option key={a.code} value={a.code}>{a.code} — {a.name}</option>
+              <option key={a.code} value={a.code}>{a.code}, {a.name}</option>
             ))}
           </SelectInput>
         </Field>
@@ -105,7 +105,7 @@ const GeneralLedger: React.FC = () => {
         <Btn onClick={load} disabled={!accountCode}>Show</Btn>
         <Field
           className="min-w-[15rem]"
-          label={<span className="inline-flex items-center gap-1">Find an entry <InfoTip text="Narrows the entries shown below by journal number, narration or document type. It does not change the opening, closing or period totals — those are for the whole range." /></span>}
+          label={<span className="inline-flex items-center gap-1">Find an entry <InfoTip text="Narrows the entries shown below by journal number, narration or document type. It does not change the opening, closing or period totals; those are for the whole range." /></span>}
         >
           <SearchInput placeholder="Journal no., narration, type…" value={find} onChange={(e) => setFind(e.target.value)} />
         </Field>
@@ -136,7 +136,7 @@ const GeneralLedger: React.FC = () => {
               sub={data.account?.debitNormal ? 'Debit-normal account' : 'Credit-normal account'} />
           </StatGrid>
 
-          <SectionCard title={`${data.account.code} — ${data.account.name}`}>
+          <SectionCard title={`${data.account.code}, ${data.account.name}`}>
             <TableShell>
               <table className="w-full text-sm">
                 <THead>

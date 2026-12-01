@@ -69,7 +69,7 @@ export interface LayoutMeta {
 
 /** The classic five, used when the database does not have migration 212 yet. */
 export const CLASSIC_TEMPLATE: LevelTemplate = {
-  id: 'classic', code: 'classic', name: 'Classic (zone › aisle › rack › shelf › bin)', description: null, is_system: true,
+  id: 'classic', code: 'classic', name: 'Classic (zone > aisle > rack > shelf > bin)', description: null, is_system: true,
   levels: [
     { position: 0, level_code: 'zone', label: 'Zone', default_node_role: 'area' },
     { position: 1, level_code: 'aisle', label: 'Aisle', default_node_role: 'area' },

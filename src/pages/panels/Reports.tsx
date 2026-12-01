@@ -109,8 +109,8 @@ const StockSummaryTab: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 className="text-xl font-bold text-gray-900">Stock on hand</h2>
-          <Explain>How much of every product you have right now — the amount in stock, the amount
-            already reserved for open orders, and what's left to sell — with each item's average
+          <Explain>How much of every product you have right now: the amount in stock, the amount
+            already reserved for open orders, and what's left to sell, with each item's average
             cost and total value.</Explain>
         </div>
         <DownloadCsvButton path="/reports/stock-summary" params={{ search: search || undefined, inStockOnly }} filename="stock-summary.csv" />
@@ -150,7 +150,7 @@ const StockSummaryTab: React.FC = () => {
             )}
             {rows.map((r) => (
               <Tr key={r.variation_id}>
-                <Td>{r.product_name}{r.variation_name ? <span className="text-gray-400"> · {r.variation_name}</span> : ''}</Td>
+                <Td>{r.product_name}{r.variation_name ? <span className="text-gray-400">, {r.variation_name}</span> : ''}</Td>
                 <Td className="font-mono text-xs">{r.sku}</Td>
                 <Td num>{num(r.on_hand)}</Td>
                 <Td num>{num(r.reserved)}</Td>
@@ -188,7 +188,7 @@ const ValuationTab: React.FC = () => {
         <div className="space-y-1">
           <h2 className="text-xl font-bold text-gray-900">Inventory value check</h2>
           <Explain>Does the value of the stock sitting on your shelves match what your accounts say
-            your inventory is worth? If the two don't match, the gap is shown here honestly — along
+            your inventory is worth? If the two don't match, the gap is shown here honestly, along
             with how many units don't have a cost recorded yet.</Explain>
         </div>
         <DownloadCsvButton path="/reports/valuation" params={{}} filename="inventory-valuation.csv" />
@@ -261,7 +261,7 @@ const AgeingTab: React.FC = () => {
         <div className="space-y-1">
           <h2 className="text-xl font-bold text-gray-900">Stock ageing</h2>
           <Explain>How long the stock you're holding has been sitting since it last came in.
-            Older stock ties up your cash and — for medicines — is closer to expiring. Click a
+            Older stock ties up your cash and (for medicines) is closer to expiring. Click a
             group to see just those items.</Explain>
         </div>
         <DownloadCsvButton path="/reports/ageing" params={{ bucket: bucket || undefined }} filename="stock-ageing.csv" />
@@ -272,7 +272,7 @@ const AgeingTab: React.FC = () => {
           <button key={s.bucket} onClick={() => { setPage(0); setBucket(bucket === s.bucket ? '' : s.bucket); }}
             className={`rounded-xl text-left transition ${bucket === s.bucket ? 'ring-2 ring-gray-900 ring-offset-1' : 'hover:ring-1 hover:ring-gray-200'}`}>
             <StatCard
-              label={`${s.bucket} days · ${num(s.sku_count)} item(s)`}
+              label={`${s.bucket} days, ${num(s.sku_count)} item(s)`}
               value={inr(s.stock_value)}
               tone={AGE_TONES[s.bucket] ?? 'default'} />
           </button>
@@ -374,7 +374,7 @@ const BatchesTab: React.FC = () => {
           <TBody>
             {rows.length === 0 && !loading && (
               <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-500">
-                {nearOnly ? `No batches expiring within ${days} days.` : 'No batches yet — capture them when receiving goods in Purchasing.'}
+                {nearOnly ? `No batches expiring within ${days} days.` : 'No batches yet. Capture them when receiving goods in Purchasing.'}
               </td></tr>
             )}
             {rows.map((b) => (
@@ -432,8 +432,8 @@ const MovementsTab: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 className="text-xl font-bold text-gray-900">Stock movements</h2>
-          <Explain>Every change to your stock — goods coming in, sales going out, returns and
-            adjustments — with the date, the quantity, and the order or document it relates to.
+          <Explain>Every change to your stock (goods coming in, sales going out, returns and
+            adjustments) with the date, the quantity, and the order or document it relates to.
             Filter by dates, type of movement, or product.</Explain>
         </div>
         <DownloadCsvButton path="/reports/movements" params={params()} filename="movement-register.csv" />
@@ -494,7 +494,7 @@ const Pager: React.FC<{ page: number; pageSize: number; total: number; onPage: (
     if (total <= pageSize) return null;
     return (
       <div className="flex items-center justify-between text-sm text-gray-600">
-        <span>Showing {page * pageSize + 1}–{Math.min((page + 1) * pageSize, total)} of {num(total)}{loading ? ' · loading…' : ''}</span>
+        <span>Showing {page * pageSize + 1} to {Math.min((page + 1) * pageSize, total)} of {num(total)}{loading ? ', loading…' : ''}</span>
         <div className="flex gap-2">
           <Btn variant="outline" size="sm" disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</Btn>
           <Btn variant="outline" size="sm" disabled={page + 1 >= pages} onClick={() => onPage(page + 1)}>Next</Btn>
@@ -525,7 +525,7 @@ const Reports: React.FC = () => {
       <PageHeader
         title="Reports"
         icon={FileSpreadsheet}
-        description="Clear, plain-language reports on your stock — with a one-click download for your accountant or spreadsheet."
+        description="Clear, plain-language reports on your stock, with a one-click download for your accountant or spreadsheet."
       />
       <TabBar tabs={tabs} active={tab} onChange={(k) => setTab(k as typeof tab)} />
       {tab === 'summary' && <StockSummaryTab />}

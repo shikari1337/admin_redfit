@@ -52,7 +52,7 @@ const SizeBlock: React.FC<{
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
         {!p.typing ? (
           <span className={vol ? 'font-medium text-slate-900' : 'text-slate-400'}>
-            {vol ? <>Holds <strong>{litres(vol)}</strong> — worked out from the size</> : 'Enter all three sides to work out the volume'}
+            {vol ? <>Holds <strong>{litres(vol)}</strong>, worked out from the size</> : 'Enter all three sides to work out the volume'}
           </span>
         ) : (
           <span className="flex items-center gap-2">
@@ -65,7 +65,7 @@ const SizeBlock: React.FC<{
         </button>
       </div>
       <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
-        Usable % is how much of the space can really be filled — boxes never pack a shelf solid. 85% is a common figure. Putaway uses this volume to decide what fits.
+        Usable % is how much of the space can really be filled: boxes never pack a shelf solid. 85% is a common figure. Putaway uses this volume to decide what fits.
       </p>
     </div>
   );
@@ -140,7 +140,7 @@ export const NodeDialog: React.FC<{
 
   const save = async () => {
     setErr('');
-    if (mode !== 'several' && !code.trim()) { setErr('Give it a code — what is painted or written on it.'); return; }
+    if (mode !== 'several' && !code.trim()) { setErr('Give it a code: what is painted or written on it.'); return; }
     if (!level) { setErr('Choose which level this is.'); return; }
     setBusy(true);
     try {
@@ -153,7 +153,7 @@ export const NodeDialog: React.FC<{
           warehouseId, parentId: parent?.id ?? null, ...lv, prefix, count: preview.n, startAt: parseInt(startAt) || 1, pad: parseInt(pad) || 2, ...body(),
         });
         const out = r.data?.data ?? r.data;
-        onSaved(`${out.created} ${levelLabel(template, level).toLowerCase()}${out.created === 1 ? '' : 's'} added${out.skipped?.length ? ` · ${out.skipped.length} already existed` : ''}`);
+        onSaved(`${out.created} ${levelLabel(template, level).toLowerCase()}${out.created === 1 ? '' : 's'} added${out.skipped?.length ? `, ${out.skipped.length} already existed` : ''}`);
       } else if (node) {
         const b = body(); b.code = code.trim(); if (modelAvailable && level !== levelOf(node)) b.levelCode = level;
         await api.patch(`/wms/locations/${node.id}`, b);
@@ -180,10 +180,10 @@ export const NodeDialog: React.FC<{
             <label>
               <Label hint="what it is for">Role</Label>
               <select className={input} value={role} onChange={(e) => setRole(e.target.value as NodeRole)}>
-                <option value="area">Area — holds other locations</option>
-                <option value="storage">Storage slot — holds stock</option>
-                <option value="staging">Staging — packing / QC floor, never picked</option>
-                <option value="dock">Dock — goods in / out door</option>
+                <option value="area">Area (holds other locations)</option>
+                <option value="storage">Storage slot (holds stock)</option>
+                <option value="staging">Staging (packing / QC floor, never picked)</option>
+                <option value="dock">Dock (goods in / out door)</option>
               </select>
             </label>
           )}
@@ -195,7 +195,7 @@ export const NodeDialog: React.FC<{
               <label className="col-span-2"><Label>Code starts with</Label><input className={`${input} font-mono`} value={prefix} onChange={(e) => setPrefix(e.target.value)} /></label>
               <label><Label>How many</Label><input className={input} inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} /></label>
               <label><Label>Start at</Label><input className={input} inputMode="numeric" value={startAt} onChange={(e) => setStartAt(e.target.value)} /></label>
-              <label><Label hint="1 → 01">Digits</Label><input className={input} inputMode="numeric" value={pad} onChange={(e) => setPad(e.target.value)} /></label>
+              <label><Label hint="1 becomes 01">Digits</Label><input className={input} inputMode="numeric" value={pad} onChange={(e) => setPad(e.target.value)} /></label>
             </div>
             <div className="mt-2 text-xs text-slate-500">
               Makes <span className="font-mono text-slate-800">{preview.codes.join(', ')}{preview.n > 6 ? ` … ${preview.last}` : ''}</span>. Codes that already exist are skipped, so running it again extends the run.
@@ -212,7 +212,7 @@ export const NodeDialog: React.FC<{
           <label className="block">
             <Label hint="what kind of storage it is">Storage type</Label>
             <select className={input} value={storageType} onChange={(e) => setStorageType(e.target.value)}>
-              <option value="">— not specified —</option>
+              <option value="">Not specified</option>
               {storageTypes.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
             </select>
             {st && <span className="mt-1 block text-[11px] text-slate-500">{st.description}</span>}
@@ -222,7 +222,7 @@ export const NodeDialog: React.FC<{
         {modelAvailable ? (
           <SizeBlock w={w} d={d} h={h} pct={pct} setW={setW} setD={setD} setH={setH} setPct={setPct}
             typed={typed} setTyped={setTyped} typing={typing} setTyping={setTyping}
-            hint={storage ? '— of the slot' : '— footprint, for the floor map'} />
+            hint={storage ? '(of the slot)' : '(footprint, for the floor map)'} />
         ) : (
           <label className="block"><Label hint="litres, optional">Volume limit</Label><input className={input} value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
         )}
@@ -286,7 +286,7 @@ export const RackBuilderDialog: React.FC<{
 
   const save = async () => {
     setErr('');
-    if (!rackCode.trim()) { setErr('Give the rack its code — what is painted on it.'); return; }
+    if (!rackCode.trim()) { setErr('Give the rack its code: what is painted on it.'); return; }
     if (!rackLevel) { setErr('This structure has no level above the storage slot to be the rack.'); return; }
     setBusy(true);
     try {
@@ -303,27 +303,27 @@ export const RackBuilderDialog: React.FC<{
         pickSequenceFrom: nextSeq,
       });
       const out = r.data?.data ?? r.data;
-      onSaved(`${rackCode.trim()} built — ${out.created} slot${out.created === 1 ? '' : 's'}${out.rowsCreated ? ` on ${out.rowsCreated} ${rowLevel?.label.toLowerCase() ?? 'row'}s` : ''}${out.skipped?.length ? ` · ${out.skipped.length} already existed` : ''}`, out.rack?.id);
+      onSaved(`${rackCode.trim()} built, ${out.created} slot${out.created === 1 ? '' : 's'}${out.rowsCreated ? ` on ${out.rowsCreated} ${rowLevel?.label.toLowerCase() ?? 'row'}s` : ''}${out.skipped?.length ? `, ${out.skipped.length} already existed` : ''}`, out.rack?.id);
     } catch (e) { setErr(apiError(e)); } finally { setBusy(false); }
   };
 
   return (
     <Drawer wide title="Build a rack" onClose={onClose}
-      subtitle={<>{parent ? <>Stands in <span className="font-mono">{parent.code}</span> · </> : null}Creates the {rackLevel?.label.toLowerCase()}{rowLevel ? `, its ${rowLevel.label.toLowerCase()}s` : ''} and every {slotLevel.label.toLowerCase()} in one go</>}
+      subtitle={<>{parent ? <>Stands in <span className="font-mono">{parent.code}</span>. </> : null}Creates the {rackLevel?.label.toLowerCase()}{rowLevel ? `, its ${rowLevel.label.toLowerCase()}s` : ''} and every {slotLevel.label.toLowerCase()} in one go</>}
       footer={<><Btn variant="outline" onClick={onClose}>Cancel</Btn><Btn onClick={save} disabled={busy}>{busy ? 'Building…' : `Build ${R * C} slots`}</Btn></>}>
       <Err msg={err} />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <label><Label hint="as painted">Rack code</Label><input className={`${input} font-mono`} value={rackCode} onChange={(e) => setRackCode(e.target.value)} placeholder="R01" autoFocus /></label>
-            <label><Label hint="optional">Name</Label><input className={input} value={rackName} onChange={(e) => setRackName(e.target.value)} placeholder="Dilutions A–M" /></label>
+            <label><Label hint="optional">Name</Label><input className={input} value={rackName} onChange={(e) => setRackName(e.target.value)} placeholder="Dilutions A to M" /></label>
             <label><Label hint="levels, bottom to top">Rows</Label><input className={input} inputMode="numeric" value={rows} onChange={(e) => setRows(e.target.value)} /></label>
             <label><Label hint="left to right">Columns</Label><input className={input} inputMode="numeric" value={cols} onChange={(e) => setCols(e.target.value)} /></label>
           </div>
           {above.length >= 2 && (
             <label className="flex items-center gap-2 text-sm text-slate-700">
               <input type="checkbox" checked={withRows} onChange={(e) => setWithRows(e.target.checked)} />
-              Make each row its own {above[above.length - 1].label.toLowerCase()} ({rackLevel?.label} › {above[above.length - 1].label} › {slotLevel.label})
+              Make each row its own {above[above.length - 1].label.toLowerCase()} ({rackLevel?.label} &gt; {above[above.length - 1].label} &gt; {slotLevel.label})
             </label>
           )}
           <label className="block"><Label hint="{rack} {row} {ROW} {col}">Slot code pattern</Label>
@@ -331,12 +331,12 @@ export const RackBuilderDialog: React.FC<{
           </label>
           <label className="block"><Label>Storage type</Label>
             <select className={input} value={storageType} onChange={(e) => setStorageType(e.target.value)}>
-              <option value="">— not specified —</option>
+              <option value="">Not specified</option>
               {storageTypes.map((t) => <option key={t.code} value={t.code}>{t.label}</option>)}
             </select>
           </label>
           <SizeBlock w={w} d={d} h={h} pct={pct} setW={setW} setD={setD} setH={setH} setPct={setPct}
-            typed={typed} setTyped={setTyped} typing={typing} setTyping={setTyping} hint="— of ONE slot" />
+            typed={typed} setTyped={setTyped} typing={typing} setTyping={setTyping} hint="(of one slot)" />
           <div className="grid grid-cols-2 gap-3">
             <label><Label hint="per slot, optional">Max units</Label><input className={input} inputMode="numeric" value={maxUnits} onChange={(e) => setMaxUnits(e.target.value)} /></label>
             <label><Label hint="per slot, optional">Max weight kg</Label><input className={input} inputMode="decimal" value={maxKg} onChange={(e) => setMaxKg(e.target.value)} /></label>
@@ -344,7 +344,7 @@ export const RackBuilderDialog: React.FC<{
         </div>
 
         <div>
-          <div className="mb-2 text-xs font-semibold text-slate-700">Preview — as you will see it from the aisle</div>
+          <div className="mb-2 text-xs font-semibold text-slate-700">Preview, as you will see it from the aisle</div>
           <div className="overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3">
             <div className="inline-block border-x-4 border-slate-500 bg-white/70 px-1 pt-1">
               {Array.from({ length: Math.min(R, 8) }, (_, i) => Math.min(R, 8) - i).map((r) => (
@@ -362,12 +362,12 @@ export const RackBuilderDialog: React.FC<{
             {R > 8 && <div className="mt-1 text-[10px] text-slate-400">+{R - 8} more rows above</div>}
           </div>
           <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <div className="rounded-md bg-slate-50 p-2"><dt className="text-[11px] text-slate-500">Slots</dt><dd className="font-semibold">{R * C}</dd></div>
-            <div className="rounded-md bg-slate-50 p-2"><dt className="text-[11px] text-slate-500">Usable volume, whole rack</dt><dd className="font-semibold">{vol ? litres(vol * R * C, 0) : '—'}</dd></div>
-            <div className="rounded-md bg-slate-50 p-2"><dt className="text-[11px] text-slate-500">Rack footprint</dt><dd className="font-semibold">{Number(w) && Number(d) ? `${(Number(w) * C / 100).toFixed(2)} × ${(Number(d) / 100).toFixed(2)} m` : '—'}</dd></div>
-            <div className="rounded-md bg-slate-50 p-2"><dt className="text-[11px] text-slate-500">Pick path</dt><dd className="font-semibold">{nextSeq} → {nextSeq + R * C - 1}</dd></div>
+            <div className="rounded-md bg-slate-50 p-2"><dt className="text-[11px] text-slate-500">Slots</dt><dd className="font-semibold tabular-nums">{R * C}</dd></div>
+            <div className="rounded-md bg-slate-50 p-2"><dt className="text-[11px] text-slate-500">Usable volume, whole rack</dt><dd className="font-semibold tabular-nums">{vol ? litres(vol * R * C, 0) : '—'}</dd></div>
+            <div className="rounded-md bg-slate-50 p-2"><dt className="text-[11px] text-slate-500">Rack footprint</dt><dd className="font-semibold tabular-nums">{Number(w) && Number(d) ? `${(Number(w) * C / 100).toFixed(2)} × ${(Number(d) / 100).toFixed(2)} m` : '—'}</dd></div>
+            <div className="rounded-md bg-slate-50 p-2"><dt className="text-[11px] text-slate-500">Pick path</dt><dd className="font-semibold tabular-nums">{nextSeq} to {nextSeq + R * C - 1}</dd></div>
           </dl>
-          <p className="mt-2 text-[11px] leading-snug text-slate-500">Pickers are routed up column 1, down column 2 and so on — the walk along the aisle. Re-running with the same rack code only adds slots that are missing.</p>
+          <p className="mt-2 text-[11px] leading-snug text-slate-500">Pickers are routed up column 1, down column 2 and so on: the walk along the aisle. Re-running with the same rack code only adds slots that are missing.</p>
         </div>
       </div>
     </Drawer>
@@ -415,7 +415,7 @@ export const StructureDialog: React.FC<{
             <input type="radio" name="tpl" checked={!custom && pick === t.id} onChange={() => { setCustom(false); setPick(t.id); }} className="mt-1" />
             <span>
               <span className="block text-sm font-semibold text-slate-900">{t.name}{current?.id === t.id && <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800">in use</span>}</span>
-              <span className="mt-0.5 block text-xs text-slate-600">{t.levels.map((l) => l.label).join(' › ')}</span>
+              <span className="mt-0.5 block text-xs text-slate-600">{t.levels.map((l) => l.label).join(' > ')}</span>
               {t.description && <span className="mt-0.5 block text-[11px] text-slate-400">{t.description}</span>}
             </span>
           </label>
@@ -424,7 +424,7 @@ export const StructureDialog: React.FC<{
           <input type="radio" name="tpl" checked={custom} onChange={() => setCustom(true)} className="mt-1" />
           <span className="flex-1">
             <span className="block text-sm font-semibold text-slate-900">Make my own</span>
-            <span className="mt-0.5 block text-xs text-slate-600">Any levels, any depth — building, unit, floor, wall, bay, row, column…</span>
+            <span className="mt-0.5 block text-xs text-slate-600">Any levels, any depth: building, unit, floor, wall, bay, row, column…</span>
           </span>
         </label>
         {custom && (

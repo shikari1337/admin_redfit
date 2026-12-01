@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Upload, LayoutGrid, Sparkles, Link2, X, Loader2, Info } from 'lucide-react';
+import { Upload, LayoutGrid, ImagePlus, Link2, X, Loader2, Info } from 'lucide-react';
 import { uploadAPI } from '../../services/api';
 import MediaPicker from './MediaPicker';
 import AiImageDialog from './AiImageDialog';
@@ -121,7 +121,7 @@ const ImageInputWithActions: React.FC<ImageInputWithActionsProps> = ({
             <button type="button" disabled={disabled} onClick={() => setAiOpen(true)}
               className={`${btn} ${ai.canImage ? 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100' : 'border-gray-200 bg-white text-gray-400'}`}
               title={ai.canImage ? `Generate a ${spec.width}×${spec.height} image with AI` : (ai.imageReason || 'AI images not configured')}>
-              <Sparkles size={12} />{!compact && <span>AI</span>}
+              <ImagePlus size={12} />{!compact && <span>AI</span>}
             </button>
             {!hideUrlInput && (
               <button type="button" disabled={disabled} onClick={() => setShowUrl((v) => !v)} className={`${btn} border-gray-300 bg-white text-gray-500 hover:bg-gray-50`} title="Paste a URL">
@@ -144,7 +144,7 @@ const ImageInputWithActions: React.FC<ImageInputWithActionsProps> = ({
           </button>
           {(dims || check) && (
             <p className={`mt-1 text-[11px] ${check?.level === 'bad' ? 'text-red-600' : check?.level === 'warn' ? 'text-amber-700' : 'text-gray-500'}`}>
-              {dims ? `${dims.width} × ${dims.height} px` : ''}{check ? ` · ${check.message}` : ''}
+              {dims ? `${dims.width} × ${dims.height} px` : ''}{check ? `, ${check.message}` : ''}
             </p>
           )}
         </div>
@@ -152,13 +152,13 @@ const ImageInputWithActions: React.FC<ImageInputWithActionsProps> = ({
         <button type="button" disabled={disabled} onClick={() => setPickerOpen(true)}
           className={`w-full border-2 border-dashed border-gray-300 rounded-lg text-center hover:border-brand-400 hover:bg-brand-50/30 transition-colors ${compact ? 'p-3 mb-1.5' : 'p-5 mb-2'}`}>
           <Upload className={`mx-auto text-gray-300 ${compact ? 'mb-1' : 'mb-2'}`} size={compact ? 18 : 26} />
-          <p className={`${compact ? 'text-xs' : 'text-sm'} text-gray-600`}>No image yet — upload, pick from the library, or generate</p>
+          <p className={`${compact ? 'text-xs' : 'text-sm'} text-gray-600`}>No image yet. Upload, pick from the library, or generate</p>
           {specKey && <p className="text-[11px] text-brand-800 mt-1">Needs {specHint(spec, { short: true })}</p>}
         </button>
       )}
 
       {specKey && !compact && (
-        <p className="text-[11px] text-gray-500 flex items-center gap-1"><Info size={11} className="text-brand-500 shrink-0" />Needs {specHint(spec)}{spec.uses ? ` · ${spec.uses}` : ''}</p>
+        <p className="text-[11px] text-gray-500 flex items-center gap-1"><Info size={11} className="text-brand-500 shrink-0" />Needs {specHint(spec)}{spec.uses ? `, ${spec.uses}` : ''}</p>
       )}
       {help && <p className="text-xs text-gray-400 mt-1">{help}</p>}
 

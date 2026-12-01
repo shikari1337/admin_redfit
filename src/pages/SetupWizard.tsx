@@ -250,9 +250,9 @@ const SetupWizard: React.FC = () => {
       {/* Header */}
       <div className="bg-white border-b px-6 py-4 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-foreground">Store Setup</h1>
+          <h1 className="text-xl font-bold text-foreground">Store setup</h1>
           <p className="text-sm text-muted-foreground">
-            Complete these steps to launch your store. You can always change these later in Settings → Store Configuration.
+            Complete these steps to launch your store. You can always change these later in Settings &gt; Store Configuration.
           </p>
         </div>
         <Button variant="ghost" size="sm" onClick={() => navigate('/dashboard')} className="text-muted-foreground">
@@ -337,8 +337,8 @@ const SetupWizard: React.FC = () => {
                 Lives in Settings{' '}
                 <Link to={`/settings?group=${STEPS[currentStep].area}`} className="underline hover:text-ink">
                   {STEPS[currentStep].areaNo}. {STEPS[currentStep].areaLabel}
-                </Link>{' '}
-                — change it any time.
+                </Link>.{' '}
+                Change it any time.
               </p>
             </div>
 
@@ -415,7 +415,7 @@ const SetupWizard: React.FC = () => {
                       {getStoreTimeZone()}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Set by your platform administrator — every business day, report and invoice date uses it.
+                      Set by your platform administrator. Every business day, report and invoice date uses it.
                     </p>
                   </div>
 
@@ -516,7 +516,7 @@ const SetupWizard: React.FC = () => {
                   <div className="space-y-2">
                     <Label htmlFor="w-logoUrl">Logo URL</Label>
                     <Input id="w-logoUrl" value={cfg.business.logoUrl} onChange={e => set('business', { logoUrl: e.target.value })} placeholder="https://cdn.yourstore.com/logo.png" />
-                    <p className="text-xs text-muted-foreground">Upload the logo in Gallery first, then paste the URL here. Or set it later in Appearance → Style.</p>
+                    <p className="text-xs text-muted-foreground">Upload the logo in Gallery first, then paste the URL here. Or set it later in Appearance &gt; Style.</p>
                     {cfg.business.logoUrl && <img src={cfg.business.logoUrl} alt="logo preview" className="h-12 mt-2 object-contain rounded border" />}
                   </div>
                   <div className="space-y-2">
@@ -598,8 +598,8 @@ const SetupWizard: React.FC = () => {
                       </div>
                     )}
                     <p className="text-xs text-muted-foreground">
-                      This switch and fee are the same ones under <strong>Settings → Shipping</strong>. To restrict COD by order value or pincode
-                      (e.g. no COD above ₹2,000), add a rule under <strong>Settings → Payment Methods &amp; Discounts → Payment Method Rules</strong>.
+                      This switch and fee are the same ones under <strong>Settings &gt; Shipping</strong>. To restrict COD by order value or pincode
+                      (e.g. no COD above ₹2,000), add a rule under <strong>Settings &gt; Payment Methods &amp; Discounts &gt; Payment Method Rules</strong>.
                     </p>
                   </CardContent>
                 </Card>
@@ -670,7 +670,7 @@ const SetupWizard: React.FC = () => {
                   </div>
                   <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
                     The COD switch and COD charge are on the <strong>Payment</strong> step (one setting, not two). You can set up advanced
-                    shipping zones, carriers (Shiprocket, Delhivery), and per-pincode rules in <strong>Settings → Shipping</strong> later.
+                    shipping zones, carriers (Shiprocket, Delhivery), and per-pincode rules in <strong>Settings &gt; Shipping</strong> later.
                   </div>
                 </CardContent>
               </Card>
@@ -706,8 +706,8 @@ const SetupWizard: React.FC = () => {
                   {saving
                     ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Saving…</>
                     : isLastStep
-                      ? <><Check className="h-4 w-4 mr-2" /> Finish Setup</>
-                      : <>Next <ChevronRight className="h-4 w-4 ml-1" /></>
+                      ? <><Check className="h-4 w-4 mr-2" /> Finish setup</>
+                      : <>Next</>
                   }
                 </Button>
               </div>

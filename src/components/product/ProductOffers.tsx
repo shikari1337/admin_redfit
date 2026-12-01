@@ -45,7 +45,7 @@ const ProductOffers: React.FC<ProductOffersProps> = ({ offers, onChange }) => {
 
   return (
     <FieldGroup title="Offers"
-      description="Deal badges shown on the product page — e.g. free shipping or a bank discount."
+      description="Deal badges shown on the product page, e.g. free shipping or a bank discount."
       actions={
         <button type="button" onClick={add}
           className="px-3 h-8 text-[13px] bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400">

@@ -88,7 +88,7 @@ const VariantLinkGroups: React.FC = () => {
       // A failed load must NOT masquerade as an empty list — show the error.
       setGroups([]);
       setError(err?.response?.data?.message
-        || (err?.response?.status ? `Failed to load variant link groups (HTTP ${err.response.status}).` : 'Failed to load variant link groups — is the backend reachable?'));
+        || (err?.response?.status ? `Failed to load variant link groups (HTTP ${err.response.status}).` : 'Failed to load variant link groups. Is the backend reachable?'));
     } finally {
       setLoading(false);
     }
@@ -217,7 +217,7 @@ const VariantLinkGroups: React.FC = () => {
         is_active: fresh.is_active !== false,
       });
     } catch (err: any) {
-      setFormError(err?.response?.data?.message || 'Failed to load the group\'s members — editing them now could wipe the list. Close and retry.');
+      setFormError(err?.response?.data?.message || 'Failed to load the group\'s members. Editing them now could wipe the list. Close and retry.');
     } finally {
       setMembersLoading(false);
     }
@@ -272,7 +272,7 @@ const VariantLinkGroups: React.FC = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Variant Link Groups</h1>
+          <h1 className="text-3xl font-bold text-foreground">Variant link groups</h1>
           <p className="text-muted-foreground mt-1 text-sm">
             Link products together so customers can switch between variants (e.g. same medicine in different brands) on the product page.
           </p>
@@ -314,7 +314,7 @@ const VariantLinkGroups: React.FC = () => {
               ) : error ? (
                 <TableRow>
                   <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
-                    Couldn't load groups — see the error above.
+                    Couldn't load groups. See the error above.
                   </TableCell>
                 </TableRow>
               ) : groups.length === 0 ? (
@@ -396,7 +396,7 @@ const VariantLinkGroups: React.FC = () => {
                       onChange={e => setForm(f => ({ ...f, display_attribute_slug: e.target.value }))}
                       className="w-full h-9 px-3 border border-input rounded-md text-sm bg-transparent focus:outline-none focus:ring-1 focus:ring-ring"
                     >
-                      <option value="">— none —</option>
+                      <option value="">None</option>
                       {attributes.map(a => {
                         const slug = a.slug || a.name || '';
                         return <option key={a._id || a.id || slug} value={slug}>{a.name || slug}</option>;

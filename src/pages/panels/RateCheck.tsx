@@ -65,7 +65,7 @@ const RateCheck: React.FC = () => {
       <PageHeader
         title="GST Rate Check"
         description={<>Store tax configuration vs the statutory rules registry{data ? ` (as of ${data.asOf})` : ''}.
-          Findings are for you and your CA — nothing is changed automatically.</>}
+          Findings are for you and your CA; nothing is changed automatically.</>}
         actions={
           <div className="flex items-end gap-2">
             <Field label="Check rates as on">
@@ -89,7 +89,7 @@ const RateCheck: React.FC = () => {
 
       {error && (
         <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
-          <strong>Couldn’t run the rate check.</strong> {error}
+          <strong>Couldn't run the rate check.</strong> {error}
         </div>
       )}
 
@@ -104,7 +104,7 @@ const RateCheck: React.FC = () => {
               <div className="flex items-center gap-2 font-semibold">
                 {f.severity === 'critical' ? <ShieldAlert className="h-5 w-5" />
                   : f.severity === 'warning' ? <Info className="h-5 w-5" /> : <ShieldCheck className="h-5 w-5" />}
-                <span className="uppercase text-xs tracking-wide">{f.severity}</span>
+                <span className="uppercase text-xs">{f.severity}</span>
                 <span className="font-mono text-xs">{f.code}</span>
               </div>
               <p className="mt-1 text-sm">{f.message}</p>

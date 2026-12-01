@@ -122,7 +122,7 @@ const Journals: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title={<span className="inline-flex items-center gap-1.5">Journals <InfoTip text="Posted entries are immutable — corrections are reversal journals." /></span>}
+        title={<span className="inline-flex items-center gap-1.5">Journals <InfoTip text="Posted entries are immutable. Corrections are reversal journals." /></span>}
         description="Every posted journal entry."
         actions={
           <div className="flex items-center gap-2">
@@ -150,8 +150,8 @@ const Journals: React.FC = () => {
               <div key={i} className="flex flex-wrap items-center gap-2">
                 <SelectInput className="min-w-[240px]" value={l.accountCode}
                   onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, accountCode: e.target.value } : x))}>
-                  <option value="">— account —</option>
-                  {accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}
+                  <option value="">Choose an account</option>
+                  {accounts.map((a) => <option key={a.code} value={a.code}>{a.code}, {a.name}</option>)}
                 </SelectInput>
                 <TextInput type="number" min="0" step="0.01" placeholder="Debit ₹" className="w-32 text-right tabular-nums" value={l.debit}
                   onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, debit: e.target.value, credit: '' } : x))} />
@@ -166,7 +166,7 @@ const Journals: React.FC = () => {
             <div className="flex flex-wrap items-center gap-4 text-sm">
               <Btn variant="ghost" size="sm" onClick={() => setLines((ls) => [...ls, emptyLine()])}>+ line</Btn>
               <span className={totals.d === totals.c ? 'text-emerald-700' : 'text-red-700'}>
-                Dr ₹{totals.d.toFixed(2)} / Cr ₹{totals.c.toFixed(2)} {totals.d === totals.c ? '✔ balanced' : '— must balance'}
+                Dr ₹{totals.d.toFixed(2)} / Cr ₹{totals.c.toFixed(2)} {totals.d === totals.c ? '✔ balanced' : '(must balance)'}
               </span>
               <Btn variant="success" disabled={busy || totals.d !== totals.c || totals.d === 0} onClick={submit}>
                 Post journal

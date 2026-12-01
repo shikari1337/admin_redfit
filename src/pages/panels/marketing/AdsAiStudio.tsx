@@ -413,7 +413,7 @@ const AdsAiStudio: React.FC = () => {
                         <div className="mt-2 flex flex-wrap gap-1">
                           {(ag.keywords ?? []).map((k: any, j: number) => (
                             <span key={j} className="rounded bg-gray-100 px-2 py-0.5 text-xs">
-                              {k.text} <em className="not-italic text-gray-400">{k.matchType}</em>
+                              {k.text} <span className="text-gray-400">{k.matchType}</span>
                             </span>
                           ))}
                         </div>
@@ -482,7 +482,7 @@ const AdsAiStudio: React.FC = () => {
                           {arr.map((item: any, j: number) => (
                             <span key={j} className="rounded bg-gray-100 px-2 py-0.5 text-xs">
                               {typeof item === 'string' ? item : item.text ?? JSON.stringify(item)}
-                              {item?.matchType && <em className="ml-1 not-italic text-gray-400">{item.matchType}</em>}
+                              {item?.matchType && <span className="ml-1 text-gray-400">{item.matchType}</span>}
                             </span>
                           ))}
                         </div>
@@ -524,7 +524,7 @@ const AdsAiStudio: React.FC = () => {
 
         {/* Draft list */}
         <aside>
-          <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-600">Drafts</h3>
+          <h3 className="mb-2 text-sm font-semibold text-gray-600">Drafts</h3>
           <div className="space-y-2">
             {drafts.map((d) => (
               <div key={d.id}

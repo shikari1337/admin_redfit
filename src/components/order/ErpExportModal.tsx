@@ -131,9 +131,9 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
       downloadBlob(blob, filename);
       const n = run?.order_count ?? preview?.order_count ?? 0;
       const lines = run?.item_count ?? preview?.item_count ?? 0;
-      const span = run?.first_order && run?.last_order ? ` (${run.first_order} → ${run.last_order})` : '';
+      const span = run?.first_order && run?.last_order ? ` (${run.first_order} to ${run.last_order})` : '';
       setResult(`Exported ${n} order${n === 1 ? '' : 's'} / ${lines} line${lines === 1 ? '' : 's'}${span} as ${filename}.`
-        + (run?.truncated ? ' This run hit the per-export cap — run "Since last export" again for the rest.' : ''));
+        + (run?.truncated ? ' This run hit the per-export cap. Run "Since last export" again for the rest.' : ''));
       await loadStatus();
       // The incremental window is now empty; a fresh preview reflects that.
       setPreview(null);
@@ -152,7 +152,7 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
       await ordersAPI.erpExportForgetRun(runId);
       await loadStatus();
       setPreview(null);
-      setResult('Export run forgotten — the next "Since last export" will cover that span again.');
+      setResult('Export run forgotten. The next "Since last export" will cover that span again.');
     } catch (e: any) {
       setError(e?.response?.data?.message || e?.message || 'Could not forget that run');
     } finally {
@@ -182,7 +182,7 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
     <Modal isOpen={isOpen} onClose={handleClose} title="Export orders for ERP" footer={footer} maxWidth="lg">
       <div className="space-y-4">
         <p className="text-sm text-gray-600">
-          Builds the <span className="font-medium">Order Items Export</span> workbook your ERP imports — one row per
+          Builds the <span className="font-medium">Order Items Export</span> workbook your ERP imports: one row per
           order line, the 47 columns of the ERP's own import template. Orders imported from the old site are
           never included (the ERP already has them).
         </p>
@@ -198,15 +198,15 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
               <div>
                 <span className="text-gray-500">Last export:</span>{' '}
                 <span className="font-medium text-gray-900">{fmtDateTime(status.last_run.at)}</span>
-                <span className="text-gray-500"> by {status.last_run.by} · {status.last_run.order_count} orders / {status.last_run.item_count} lines</span>
+                <span className="text-gray-500"> by {status.last_run.by}, {status.last_run.order_count} orders / {status.last_run.item_count} lines</span>
                 {status.last_run.first_order && (
-                  <span className="text-gray-500"> · {status.last_run.first_order} → {status.last_run.last_order}</span>
+                  <span className="text-gray-500">, {status.last_run.first_order} to {status.last_run.last_order}</span>
                 )}
               </div>
               <div>
                 <span className="text-gray-500">Exported up to:</span>{' '}
                 <span className="font-medium text-gray-900">{fmtDateTime(status.watermark)}</span>
-                <span className="text-gray-500"> · {status.pending.order_count} new order{status.pending.order_count === 1 ? '' : 's'} since then</span>
+                <span className="text-gray-500">, {status.pending.order_count} new order{status.pending.order_count === 1 ? '' : 's'} since then</span>
               </div>
             </div>
           ) : (
@@ -232,7 +232,7 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
           </label>
           {mode === 'since_last' && firstRun && (
             <div className="ml-6">
-              <label className="block text-xs font-medium text-gray-700 mb-1">Start from (first export only — leave blank for everything)</label>
+              <label className="block text-xs font-medium text-gray-700 mb-1">Start from (first export only, leave blank for everything)</label>
               <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${inputCls} w-48`} />
             </div>
           )}
@@ -272,16 +272,16 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
             preview.order_count > 0 ? (
               <div className="text-emerald-900">
                 <span className="font-semibold">{preview.order_count} order{preview.order_count === 1 ? '' : 's'}</span>
-                {' · '}<span className="font-semibold">{preview.item_count} line{preview.item_count === 1 ? '' : 's'}</span>
-                <span className="text-emerald-800"> · {fmtDateTime(preview.first_order_at)} → {fmtDateTime(preview.last_order_at)}</span>
+                {', '}<span className="font-semibold">{preview.item_count} line{preview.item_count === 1 ? '' : 's'}</span>
+                <span className="text-emerald-800">, {fmtDateTime(preview.first_order_at)} to {fmtDateTime(preview.last_order_at)}</span>
                 {preview.capped && (
                   <div className="text-xs text-amber-700 mt-1">
-                    More than {preview.max_orders} orders — this run exports the first {preview.max_orders}; run again for the rest.
+                    More than {preview.max_orders} orders. This run exports the first {preview.max_orders}; run again for the rest.
                   </div>
                 )}
               </div>
             ) : (
-              <span className="text-emerald-900">No orders in this window — nothing to export.</span>
+              <span className="text-emerald-900">No orders in this window. Nothing to export.</span>
             )
           ) : (
             <span className="text-gray-500">{mode === 'range' ? 'Pick both dates to preview.' : '—'}</span>
@@ -296,13 +296,13 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
           {showConfig && (
             <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">Sales channel — website orders</label>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Sales channel: website orders</label>
                 <input type="text" value={config.website_channel_code}
                   onChange={(e) => setConfig((c) => ({ ...c, website_channel_code: e.target.value }))} className={inputCls} />
                 <p className="text-[11px] text-gray-500 mt-1">"Order Sales Channel" for storefront &amp; Bulk Order Platform orders (the ERP's own code).</p>
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">Sales channel — admin-created orders</label>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Sales channel: admin-created orders</label>
                 <input type="text" value={config.admin_channel_code}
                   onChange={(e) => setConfig((c) => ({ ...c, admin_channel_code: e.target.value }))} className={inputCls} />
               </div>
@@ -310,8 +310,8 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
                 <label className="block text-xs font-medium text-gray-700 mb-1">Order number style</label>
                 <select value={config.order_number_style}
                   onChange={(e) => setConfig((c) => ({ ...c, order_number_style: e.target.value === 'as_is' ? 'as_is' : 'compact' }))} className={inputCls}>
-                  <option value="compact">SM9268 — no separators (ERP template)</option>
-                  <option value="as_is">SM-9268 — exactly as shown here</option>
+                  <option value="compact">SM9268: no separators (ERP template)</option>
+                  <option value="as_is">SM-9268: exactly as shown here</option>
                 </select>
               </div>
               <p className="sm:col-span-3 text-[11px] text-gray-500">Saved with the next export.</p>
@@ -328,18 +328,18 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
             <summary className="cursor-pointer font-medium text-gray-700">Recent exports ({status.runs.length})</summary>
             <ul className="mt-2 space-y-1 max-h-40 overflow-auto">
               {status.runs.map((r) => (
-                <li key={r.id} className="flex flex-wrap gap-x-2">
-                  <span className="text-gray-900">{fmtDateTime(r.at)}</span>
-                  <span>· {r.mode === 'range' ? 'custom range' : 'since last'}</span>
-                  <span>· {r.order_count} orders / {r.item_count} lines</span>
-                  {r.first_order && <span>· {r.first_order} → {r.last_order}</span>}
-                  <span>· {r.by}</span>
-                  <span className="text-gray-400">· {r.file_name}</span>
+                <li key={r.id} className="flex flex-wrap gap-x-2 tabular-nums">
+                  <span className="text-gray-900">{fmtDateTime(r.at)},</span>
+                  <span>{r.mode === 'range' ? 'custom range' : 'since last'},</span>
+                  <span>{r.order_count} orders / {r.item_count} lines,</span>
+                  {r.first_order && <span>{r.first_order} to {r.last_order},</span>}
+                  <span>{r.by},</span>
+                  <span className="text-gray-400">{r.file_name}</span>
                   {canManage && (
                     <button type="button" onClick={() => handleForget(r.id, `of ${fmtDateTime(r.at)} (${r.order_count} orders)`)}
                       disabled={!!forgetting || exporting}
                       className="text-red-600 hover:text-red-800 hover:underline disabled:opacity-50"
-                      title="The file never reached the ERP — include these orders again next time">
+                      title="The file never reached the ERP: include these orders again next time">
                       {forgetting === r.id ? 'Forgetting…' : 'Forget'}
                     </button>
                   )}

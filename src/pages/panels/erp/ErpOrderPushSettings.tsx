@@ -162,7 +162,7 @@ const ErpOrderPushSettingsCard: React.FC<{ c: ErpConnection; settings: ErpOrderP
                 onChange={(e) => setCode(e.target.value)}
               />
               <span className="text-xs text-gray-500">
-                The ERP customer every B2C order is booked to, e.g. {B2C_CUSTOMER_HINT}. A B2B order goes under the buyer’s own code, typed on its order page.
+                The ERP customer every B2C order is booked to, e.g. {B2C_CUSTOMER_HINT}. A B2B order goes under the buyer's own code, typed on its order page.
                 {!savedCode && ' Filled in for you; it is saved only when you press Save and confirm.'}
               </span>
             </Field>
@@ -206,9 +206,9 @@ const ErpOrderPushSettingsCard: React.FC<{ c: ErpConnection; settings: ErpOrderP
               A person makes this change: it starts statutory invoices in the ERP.
             </p>
             <p>
-              From {startText}, every order is placed in {c.label} and the ERP issues its invoice; that number becomes the order’s invoice number.
+              From {startText}, every order is placed in {c.label} and the ERP issues its invoice; that number becomes the order's invoice number.
               B2C orders are booked to <Code>{b2c || 'not set'}</Code>
-              {adminCode.trim() ? <>, staff-created ones to <Code>{adminCode.trim()}</Code></> : null}. B2B orders wait on their page for the buyer’s own code.
+              {adminCode.trim() ? <>, staff-created ones to <Code>{adminCode.trim()}</Code></> : null}. B2B orders wait on their page for the buyer's own code.
             </p>
             {inPast && <p>That moment is in the past: orders placed since then that were not exported by hand are sent too.</p>}
             {!op.deployment_allows && <p>This server does not send orders yet, so nothing goes until it does.</p>}
@@ -221,7 +221,7 @@ const ErpOrderPushSettingsCard: React.FC<{ c: ErpConnection; settings: ErpOrderP
         {movedEarlier && <p>The start moves earlier: orders placed since then that were not sent or exported are sent too.</p>}
         <ul className="list-disc space-y-0.5 pl-5">
           {changed.map((k) => (
-            <li key={k}>{LABEL[k] ?? k}: {wasShown(k)} → {shown(k, patch[k])}</li>
+            <li key={k}>{LABEL[k] ?? k}: {wasShown(k)} to {shown(k, patch[k])}</li>
           ))}
         </ul>
       </ConfirmDialog>

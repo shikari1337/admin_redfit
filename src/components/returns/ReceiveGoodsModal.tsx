@@ -82,7 +82,7 @@ const ReceiveGoodsModal: React.FC<Props> = ({ returnDoc, exceptions, onClose, on
               <PackageCheck className="h-5 w-5 text-primary" /> Book the goods in
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {returnDoc?.return_number ?? ''} · order {returnDoc?.order_number ?? '—'}
+              {returnDoc?.return_number ?? ''}, order {returnDoc?.order_number ?? '—'}
             </p>
           </div>
           <button onClick={() => !busy && onClose()} className="text-muted-foreground hover:text-foreground p-1">
@@ -94,7 +94,7 @@ const ReceiveGoodsModal: React.FC<Props> = ({ returnDoc, exceptions, onClose, on
           <div className="flex gap-2 p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 text-sm">
             <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>
-              Everything you book in is held in <strong>quarantine</strong> — counted and on the
+              Everything you book in is held in <strong>quarantine</strong>: counted and on the
               books, but <strong>not on sale</strong>. Decide what each item actually is
               (good / damaged / destroy) afterwards, and only then does good stock go back on sale.
             </span>
@@ -102,7 +102,7 @@ const ReceiveGoodsModal: React.FC<Props> = ({ returnDoc, exceptions, onClose, on
 
           <div className="border border-border rounded-lg overflow-hidden">
             <table className="w-full text-sm">
-              <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/60 text-xs text-muted-foreground">
                 <tr>
                   <th className="text-left font-medium px-3 py-2">Item</th>
                   <th className="text-right font-medium px-3 py-2 w-24">Expected</th>
@@ -120,7 +120,7 @@ const ReceiveGoodsModal: React.FC<Props> = ({ returnDoc, exceptions, onClose, on
                         <div className="text-xs text-muted-foreground font-mono">{l.sku ?? '—'}</div>
                         {!l.variation_id && (
                           <div className="text-xs text-amber-700 mt-0.5">
-                            Not matched to a SKU — this line cannot be added to stock.
+                            Not matched to a SKU, so this line cannot be added to stock.
                           </div>
                         )}
                       </td>
@@ -165,7 +165,7 @@ const ReceiveGoodsModal: React.FC<Props> = ({ returnDoc, exceptions, onClose, on
                       <tr className="bg-amber-50/60">
                         <td colSpan={5} className="px-3 py-2">
                           <label className="text-xs text-amber-900 font-medium block mb-1">
-                            This line does not line up with the order — say why you are accepting it:
+                            This line does not line up with the order. Say why you are accepting it:
                           </label>
                           <select
                             value={reason[l.id] ?? ''}

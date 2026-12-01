@@ -124,7 +124,7 @@ const Ewb: React.FC = () => {
     <Page>
       <PageHeader
         icon={FileText}
-        title="e-Way Bills"
+        title="e-Way bills"
         description={<>An e-way bill is required for consignments of {money(String(thresholdInr * 100))} or more (GST Rule 138).
           Pick an order that's leaving, check the details, then either download the JSON for the NIC portal
           or generate it directly if your API is connected.</>}
@@ -132,7 +132,7 @@ const Ewb: React.FC = () => {
           <button onClick={() => setShowSettings(true)}
             className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm hover:bg-gray-50">
             <span className={`inline-block h-2 w-2 rounded-full ${conn?.configured ? 'bg-emerald-500' : 'bg-gray-300'}`} />
-            API {conn?.configured ? 'connected' : 'not set up'} · Settings
+            API {conn?.configured ? 'connected' : 'not set up'}, settings
           </button>
         }
       />
@@ -141,10 +141,10 @@ const Ewb: React.FC = () => {
 
       {/* ── Needs an e-way bill (worklist) ── */}
       <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">Needs an e-way bill</h2>
+        <h2 className="mb-2 text-sm font-semibold text-gray-600">Needs an e-way bill</h2>
         <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
           <table className="w-full text-sm">
-            <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+            <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-500">
               <tr>
                 <th className="px-4 py-2">Order</th><th className="px-4 py-2 text-right">Value</th>
                 <th className="px-4 py-2">Destination</th><th className="px-4 py-2">Date</th>
@@ -167,7 +167,7 @@ const Ewb: React.FC = () => {
                   <td className="px-4 py-2 text-right">
                     <button onClick={() => openBuild(o)}
                       className="rounded bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-800">
-                      e-Way Bill →
+                      e-Way bill
                     </button>
                   </td>
                 </tr>
@@ -181,16 +181,16 @@ const Ewb: React.FC = () => {
       {sel && (
         <section className="rounded-xl border border-gray-200 bg-gray-50 p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">e-Way Bill for {sel.order_number}</h2>
-            <button onClick={() => { setSel(null); setBuiltDoc(null); }} className="text-sm text-gray-500 hover:text-gray-800">Close ✕</button>
+            <h2 className="text-lg font-semibold">e-Way bill for {sel.order_number}</h2>
+            <button onClick={() => { setSel(null); setBuiltDoc(null); }} className="text-sm text-gray-500 hover:text-gray-800">Close</button>
           </div>
 
           {preview && (
             <div className="mb-4 grid gap-3 rounded border bg-white p-3 text-sm sm:grid-cols-2">
-              <div><span className="text-gray-500">From (you):</span> {preview.meta.fromGstin || '—'} · {preview.meta.fromAddress?.place} · {preview.meta.fromStateCode}</div>
-              <div><span className="text-gray-500">To:</span> {preview.meta.toGstin} · {preview.meta.toAddress?.place} · {preview.meta.toAddress?.pincode}</div>
+              <div><span className="text-gray-500">From (you):</span> {preview.meta.fromGstin || '—'}, {preview.meta.fromAddress?.place}, {preview.meta.fromStateCode}</div>
+              <div><span className="text-gray-500">To:</span> {preview.meta.toGstin}, {preview.meta.toAddress?.place}, {preview.meta.toAddress?.pincode}</div>
               <div><span className="text-gray-500">Document:</span> {preview.meta.docNumber} ({preview.meta.docDate})</div>
-              <div><span className="text-gray-500">Value:</span> ₹{Number(preview.meta.totInvValue).toLocaleString('en-IN')} · {preview.meta.hsnLines?.length} item(s)</div>
+              <div><span className="text-gray-500">Value:</span> ₹{Number(preview.meta.totInvValue).toLocaleString('en-IN')}, {preview.meta.hsnLines?.length} item(s)</div>
             </div>
           )}
 
@@ -198,7 +198,7 @@ const Ewb: React.FC = () => {
             <ul className="mb-4 space-y-1 text-sm">
               {preview.validations.map((v, i) => (
                 <li key={i} className={v.level === 'error' ? 'text-red-700' : v.level === 'warning' ? 'text-amber-700' : 'text-gray-500'}>
-                  {v.level === 'error' ? '⛔' : v.level === 'warning' ? '⚠️' : 'ℹ️'} {v.message}
+                  {v.level === 'error' ? 'Error: ' : v.level === 'warning' ? 'Warning: ' : 'Note: '}{v.message}
                 </li>
               ))}
             </ul>
@@ -211,7 +211,7 @@ const Ewb: React.FC = () => {
                   <span className="text-gray-600">Transporter ID</span>
                   <input value={form.transporterId} onChange={(e) => setForm({ ...form, transporterId: e.target.value })}
                     placeholder="15-digit transporter ID" className="mt-1 w-full rounded border px-2 py-1.5" />
-                  <span className="text-xs text-gray-400">Ask your transporter for their 15-digit ID — leave blank if sending by your own vehicle.</span>
+                  <span className="text-xs text-gray-400">Ask your transporter for their 15-digit ID. Leave blank if sending by your own vehicle.</span>
                 </label>
                 <label className="text-sm">
                   <span className="text-gray-600">Vehicle number</span>
@@ -249,10 +249,10 @@ const Ewb: React.FC = () => {
 
       {/* ── Register of generated / entered e-way bills ── */}
       <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">e-Way bills</h2>
+        <h2 className="mb-2 text-sm font-semibold text-gray-600">e-Way bills</h2>
         <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
           <table className="w-full text-sm">
-            <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+            <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-500">
               <tr>
                 <th className="px-4 py-2">Order / Doc</th><th className="px-4 py-2">Status</th>
                 <th className="px-4 py-2">EWB #</th><th className="px-4 py-2 text-right">Value</th>
@@ -266,8 +266,8 @@ const Ewb: React.FC = () => {
               {docs.map((d) => (
                 <tr key={d.id} className="hover:bg-gray-50">
                   <td className="px-4 py-2"><div className="font-medium">{d.order_number ?? d.doc_number}</div>
-                    <div className="text-xs text-gray-400">{d.doc_number} · {d.doc_date}</div></td>
-                  <td className="px-4 py-2"><span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-gray-500/10 ${chip(d.status)}`}>{label[d.status] ?? d.status}</span></td>
+                    <div className="text-xs text-gray-400">{d.doc_number}, {d.doc_date}</div></td>
+                  <td className="px-4 py-2"><span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-gray-500/10 ${chip(d.status)}`}>{label[d.status] ?? d.status}</span></td>
                   <td className="px-4 py-2 font-mono">{d.ewb_number ?? '—'}</td>
                   <td className="px-4 py-2 text-right font-mono">{money(d.total_value_minor)}</td>
                   <td className="px-4 py-2 text-gray-500">{d.valid_until ? d.valid_until.slice(0, 10) : '—'}</td>
@@ -324,18 +324,18 @@ const GeneratedCard: React.FC<{
 
       <div className="flex flex-wrap gap-2">
         <button onClick={onDownload} className="rounded bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-700">
-          ⬇ Download JSON
+          Download JSON
         </button>
         {conn?.configured && (
           <button disabled={busy} onClick={generateApi}
             className="rounded bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50">
-            ⚡ Generate via API
+            Generate via API
           </button>
         )}
       </div>
 
       <ol className="mt-4 space-y-1 rounded bg-gray-50 p-3 text-sm text-gray-700">
-        <li><b>1.</b> Go to <a className="font-medium text-gray-900 underline" href="https://ewaybillgst.gov.in" target="_blank" rel="noreferrer">ewaybillgst.gov.in</a> → e-Way Bill → <b>Bulk Generation</b>.</li>
+        <li><b>1.</b> Go to <a className="font-medium text-gray-900 underline" href="https://ewaybillgst.gov.in" target="_blank" rel="noreferrer">ewaybillgst.gov.in</a> &gt; e-Way Bill &gt; <b>Bulk Generation</b>.</li>
         <li><b>2.</b> Upload the JSON file you just downloaded and generate.</li>
         <li><b>3.</b> Type the e-way bill number the portal shows you back here.</li>
       </ol>
@@ -408,7 +408,7 @@ const SettingsDrawer: React.FC<{
     <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
       <div className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">e-Way Bill API</h2>
+          <h2 className="text-lg font-semibold">e-Way bill API</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-700">✕</button>
         </div>
         <p className="mb-4 text-sm text-gray-500">

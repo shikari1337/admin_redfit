@@ -253,7 +253,7 @@ const Batches: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="Batches & Expiry"
+        title="Batches & expiry"
         description="Each batch is a physical lot with its own quantity and dates and, when batch pricing is on, its own printed MRP and selling price. Stock is always sold first-to-expire."
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -756,7 +756,7 @@ const AddBatchCard: React.FC<{ onDone: () => void }> = ({ onDone }) => {
         </div>
 
         {err && <p className="text-sm text-red-600">{err}</p>}
-        {receiveLocked && <p className="text-sm text-amber-800">🔒 {stockLock.message} You can still label stock you already hold.</p>}
+        {receiveLocked && <p className="text-sm text-amber-800">{stockLock.message} You can still label stock you already hold.</p>}
         <Btn onClick={submit} disabled={busy || receiveLocked} title={receiveLocked ? stockLock.why : undefined}>{busy ? 'Saving…' : 'Save batch'}</Btn>
       </div>
     </SectionCard>

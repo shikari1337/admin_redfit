@@ -55,7 +55,7 @@ const ProductMediaPanel: React.FC<ProductMediaPanelProps> = ({
 
       {/* Product Images */}
       <FieldGroup title="Product photos"
-        description="The main gallery customers flip through. The first photo is the cover — drag to reorder.">
+        description="The main gallery customers flip through. The first photo is the cover. Drag to reorder.">
         <ProductImageUpload
           images={images}
           onImagesChange={onImagesChange}
@@ -131,7 +131,7 @@ const ProductMediaPanel: React.FC<ProductMediaPanelProps> = ({
 
       {/* Customer Order Photos */}
       <FieldGroup title="Customer photos"
-        description="Real customer photos shown in the reviews section (social proof).">
+        description="Photos from customers, shown in the reviews section.">
         <ProductImageUpload
           images={customerOrderImages}
           onImagesChange={onCustomerOrderImagesChange}

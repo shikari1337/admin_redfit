@@ -6,7 +6,7 @@ import {
 import { SortableContext, verticalListSortingStrategy, arrayMove, useSortable, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
-  GripVertical, Plus, Sparkles, ExternalLink, Settings2, Trash2, Eye, EyeOff, ChevronRight, LayoutTemplate, Layers, Info, SlidersHorizontal, FileText, Copy,
+  GripVertical, Plus, PenLine, ExternalLink, Settings2, Trash2, Eye, EyeOff, ChevronRight, LayoutTemplate, Layers, Info, SlidersHorizontal, FileText, Copy,
 } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import InfoTip from '../../common/InfoTip';
@@ -170,13 +170,13 @@ const ProductPageStudio: React.FC<ProductPageStudioProps> = ({
           <p className="text-xs text-gray-500 mt-0.5">Everything below the buy box, in order. Switch sections on or off, drag to reorder, and set how each one looks.</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className={`hidden md:inline-flex items-center gap-1 px-2 h-6 rounded-full text-[11px] ${ai.canText ? 'bg-brand-50 text-brand-800 border border-brand-200' : 'bg-gray-100 text-gray-500 border border-gray-200'}`}
-            title={ai.canText ? `Text: ${ai.status?.text?.provider} · Images: ${ai.status?.image ? ai.status.image.provider : 'off'}` : ai.textReason || ''}>
-            <Sparkles size={11} /> {ai.loading ? 'AI…' : ai.canText ? `AI ready · ${ai.status?.text?.provider}` : 'AI off'}
+          <span className={`hidden md:inline-flex items-center gap-1 px-2 h-6 rounded-md text-[11px] ${ai.canText ? 'bg-brand-50 text-brand-800 border border-brand-200' : 'bg-gray-100 text-gray-500 border border-gray-200'}`}
+            title={ai.canText ? `Text: ${ai.status?.text?.provider}, images: ${ai.status?.image ? ai.status.image.provider : 'off'}` : ai.textReason || ''}>
+            {ai.loading ? 'AI…' : ai.canText ? `AI ready, ${ai.status?.text?.provider}` : 'AI off'}
           </span>
           {onGenerateWithAi && (
             <button type="button" onClick={onGenerateWithAi} className="inline-flex items-center gap-1.5 px-3 h-8 text-xs font-medium rounded-md bg-brand-600 text-white hover:bg-brand-700">
-              <Sparkles size={13} /> Generate page with AI
+              <PenLine size={13} /> Generate page with AI
             </button>
           )}
           {storefrontUrl && (
@@ -194,12 +194,12 @@ const ProductPageStudio: React.FC<ProductPageStudioProps> = ({
         {/* Left: the page in order */}
         <div className="border-b lg:border-b-0 lg:border-r border-gray-200 bg-gray-50/40">
           <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200">
-            <span className="text-[11px] uppercase tracking-wider text-gray-500 inline-flex items-center gap-1">Page order <InfoTip text="The single-product template renders sections in this order. The storefront keeps its fixed layout (tabs → highlights → FAQs → reviews → related) and honours the on/off switches and display options." /></span>
+            <span className="text-xs font-medium text-gray-500 inline-flex items-center gap-1">Page order <InfoTip text="The single-product template renders sections in this order. The storefront keeps its fixed layout (tabs, then highlights, FAQs, reviews and related) and honours the on/off switches and display options." /></span>
             <div className="relative">
               <button type="button" onClick={() => setAddOpen((v) => !v)} className="inline-flex items-center gap-1 px-2 h-7 text-xs rounded-md bg-gray-900 text-white hover:bg-gray-800"><Plus size={12} /> Add</button>
               {addOpen && (
                 <div className="absolute right-0 top-full mt-1 w-64 bg-white border border-gray-200 rounded-lg shadow-lg z-20 p-1">
-                  <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-gray-400">Highlight block</div>
+                  <div className="px-2 py-1 text-[11px] font-medium text-gray-400">Highlight block</div>
                   {BLOCK_DEFS.map((b) => (
                     <button key={b.type} type="button" onClick={() => addBlock(b.type)} className="w-full text-left px-2 py-1.5 rounded hover:bg-gray-50">
                       <span className="block text-sm text-gray-800">{b.label}</span>
@@ -207,7 +207,7 @@ const ProductPageStudio: React.FC<ProductPageStudioProps> = ({
                     </button>
                   ))}
                   <div className="border-t border-gray-100 mt-1 pt-1 px-2 py-1">
-                    <div className="text-[10px] uppercase tracking-wider text-gray-400 mb-1">Custom section</div>
+                    <div className="text-[11px] font-medium text-gray-400 mb-1">Custom section</div>
                     <div className="flex gap-1">
                       <input value={customName} onChange={(e) => setCustomName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustom(); } }} placeholder="Section name" className="flex-1 h-7 px-2 text-xs border border-gray-300 rounded" />
                       <button type="button" onClick={addCustom} className="h-7 px-2 text-xs rounded bg-gray-100 hover:bg-gray-200">Add</button>
@@ -240,8 +240,8 @@ const ProductPageStudio: React.FC<ProductPageStudioProps> = ({
                                 {hasContent && !isAplus && <span className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0" title="Has custom content" />}
                               </span>
                               <span className="flex items-center gap-1 mt-0.5">
-                                {r.def.frontends.map((f) => <span key={f} className={`text-[9px] uppercase tracking-wide px-1 rounded ${f === 'ecom' && r.def.group === 'template' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-500'}`}>{FRONTEND_BADGE[f]}</span>)}
-                                {r.def.editor === 'custom' && <span className="text-[9px] uppercase tracking-wide px-1 rounded bg-purple-50 text-purple-700">Custom</span>}
+                                {r.def.frontends.map((f) => <span key={f} className={`text-[10px] px-1 rounded ${f === 'ecom' && r.def.group === 'template' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-500'}`}>{FRONTEND_BADGE[f]}</span>)}
+                                {r.def.editor === 'custom' && <span className="text-[10px] px-1 rounded bg-purple-50 text-purple-700">Custom</span>}
                               </span>
                             </button>
                             <Switch checked={r.sec.enabled !== false} onCheckedChange={(v) => patchSection(r.def.id, { enabled: v })} className="data-[state=checked]:bg-brand-600 scale-90" aria-label={`Show ${r.def.name}`} />
@@ -250,7 +250,7 @@ const ProductPageStudio: React.FC<ProductPageStudioProps> = ({
                             <div className="border-t border-gray-100 bg-gray-50/60 px-2 py-1.5">
                               <SortableContext items={blocks.map((_, i) => `b:${i}`)} strategy={verticalListSortingStrategy}>
                                 <div className="space-y-1">
-                                  {blocks.length === 0 && <p className="text-[11px] text-gray-400 px-1 py-1">No blocks yet — use <b>Add</b> above.</p>}
+                                  {blocks.length === 0 && <p className="text-[11px] text-gray-400 px-1 py-1">No blocks yet. Use <b>Add</b> above.</p>}
                                   {blocks.map((b, i) => {
                                     const bActive = selected?.kind === 'block' && selected.index === i;
                                     const off = (b as any).display?.enabled === false;
@@ -287,7 +287,7 @@ const ProductPageStudio: React.FC<ProductPageStudioProps> = ({
             </button>
             {productDataRows.length > 0 && (
               <div className="pt-1">
-                <div className="text-[10px] uppercase tracking-wider text-gray-400 mb-1">Product data used by sections</div>
+                <div className="text-[11px] font-medium text-gray-400 mb-1">Product data used by sections</div>
                 {productDataRows.map((p) => (
                   <button key={p.id} type="button" onClick={() => { setSelected({ kind: 'product', id: p.id }); setEditorTab('content'); }}
                     className={`w-full text-left px-2 py-1.5 rounded-md text-[13px] ${selected?.kind === 'product' && selected.id === p.id ? 'bg-brand-50 text-brand-900 border border-brand-200' : 'text-gray-700 hover:bg-white border border-transparent'}`}>
@@ -296,7 +296,7 @@ const ProductPageStudio: React.FC<ProductPageStudioProps> = ({
                 ))}
               </div>
             )}
-            <p className="text-[11px] text-gray-400">{enabledCount} of {rows.length} sections on · {blocks.length} highlight block{blocks.length === 1 ? '' : 's'}</p>
+            <p className="text-[11px] text-gray-400 tabular-nums">{enabledCount} of {rows.length} sections on, {blocks.length} highlight block{blocks.length === 1 ? '' : 's'}</p>
           </div>
         </div>
 
@@ -307,7 +307,7 @@ const ProductPageStudio: React.FC<ProductPageStudioProps> = ({
               <LayoutTemplate size={36} className="mb-3 text-gray-300" />
               <p className="text-sm text-gray-600 font-medium">Pick a section or block on the left</p>
               <p className="text-xs mt-1 max-w-sm">Edit its content, then open <b>Display</b> to choose the heading, width, background, columns and which devices show it.</p>
-              {onGenerateWithAi && <button type="button" onClick={onGenerateWithAi} className="mt-4 inline-flex items-center gap-1.5 px-3 h-8 text-xs font-medium rounded-md border border-brand-300 text-brand-700 bg-brand-50 hover:bg-brand-100"><Sparkles size={13} /> Or let AI draft the whole page</button>}
+              {onGenerateWithAi && <button type="button" onClick={onGenerateWithAi} className="mt-4 inline-flex items-center gap-1.5 px-3 h-8 text-xs font-medium rounded-md border border-brand-300 text-brand-700 bg-brand-50 hover:bg-brand-100"><PenLine size={13} /> Or let AI draft the whole page</button>}
             </div>
           )}
 
@@ -317,7 +317,7 @@ const ProductPageStudio: React.FC<ProductPageStudioProps> = ({
                 <div className="min-w-0">
                   <h3 className="text-sm font-semibold text-gray-900">{selRow.def.name}</h3>
                   <p className="text-xs text-gray-500 mt-0.5">{selRow.def.description}</p>
-                  <p className="text-[11px] text-gray-400 mt-0.5">Shown on: {selRow.def.frontends.map((f) => FRONTEND_LABELS[f]).join(', ')}{selRow.def.editedIn ? ` · content from ${selRow.def.editedIn}` : ''}</p>
+                  <p className="text-[11px] text-gray-400 mt-0.5">Shown on: {selRow.def.frontends.map((f) => FRONTEND_LABELS[f]).join(', ')}{selRow.def.editedIn ? `, content from ${selRow.def.editedIn}` : ''}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <label className="inline-flex items-center gap-2 text-xs text-gray-600"><Switch checked={selRow.sec.enabled !== false} onCheckedChange={(v) => patchSection(selRow.def.id, { enabled: v })} className="data-[state=checked]:bg-brand-600" /> {selRow.sec.enabled !== false ? 'Shown' : 'Hidden'}</label>
@@ -328,7 +328,7 @@ const ProductPageStudio: React.FC<ProductPageStudioProps> = ({
               {editorTab === 'content' ? (
                 selRow.def.id === APLUS_SECTION_ID ? (
                   <div className="text-sm text-gray-600 space-y-2">
-                    <p>The highlight blocks are listed under this row on the left — click one to edit it, drag to reorder, or use <b>Add</b> to insert a new block.</p>
+                    <p>The highlight blocks are listed under this row on the left. Click one to edit it, drag to reorder, or use <b>Add</b> to insert a new block.</p>
                     <p className="text-xs text-gray-400 inline-flex items-center gap-1"><Info size={12} /> Switching this row off hides every block without deleting them.</p>
                   </div>
                 ) : (
@@ -346,7 +346,7 @@ const ProductPageStudio: React.FC<ProductPageStudioProps> = ({
             <div>
               <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
                 <div className="min-w-0">
-                  <h3 className="text-sm font-semibold text-gray-900">Block {selected.index + 1} · {BLOCK_BY_TYPE[selBlock.type]?.label || selBlock.type}</h3>
+                  <h3 className="text-sm font-semibold text-gray-900">Block {selected.index + 1}: {BLOCK_BY_TYPE[selBlock.type]?.label || selBlock.type}</h3>
                   <p className="text-xs text-gray-500 mt-0.5">{BLOCK_BY_TYPE[selBlock.type]?.description || 'A content block in the product highlights.'}</p>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">

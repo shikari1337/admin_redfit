@@ -163,7 +163,7 @@ const UserAnalytics: React.FC = () => {
 
       {insights.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">What to act on</h2>
+          <h2 className="mb-3 text-sm font-semibold text-gray-500">What to act on</h2>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {insights.map((i) => <InsightCard key={i.title} insight={i} />)}
           </div>
@@ -238,7 +238,7 @@ const UserAnalytics: React.FC = () => {
                       {step.metadata?.name || step.metadata?.path || step.resource_id || step.resourceId || 'No details'}
                     </div>
                   </div>
-                  <span className="text-xs text-gray-400">{localeDateTime(step.at ?? step.created_at ?? step.createdAt)}</span>
+                  <span className="text-xs tabular-nums text-gray-400">{localeDateTime(step.at ?? step.created_at ?? step.createdAt)}</span>
                 </div>
               </li>
             ))}

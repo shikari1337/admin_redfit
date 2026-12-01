@@ -13,7 +13,7 @@ import { Link } from 'react-router-dom';
 import { Page, PageHeader } from '@/components/erp';
 import { channelFileRefusal } from '@/lib/v2/areas/channels';
 import {
-  UploadCloud, FileSpreadsheet, CheckCircle2, AlertTriangle, ArrowLeft, ArrowRight,
+  UploadCloud, FileSpreadsheet, CheckCircle2, AlertTriangle, ArrowLeft,
   Plus, Boxes, ClipboardList, RotateCcw, Loader2, PartyPopper,
 } from 'lucide-react';
 
@@ -190,7 +190,7 @@ export default function ChannelImport() {
       <PageHeader
         icon={FileSpreadsheet}
         title="Import from Excel"
-        description={<>Sell somewhere without an app connection (like Tata 1mg)? Download their Excel and upload it here — we will match your columns and update your stock, or record the orders.{' '}
+        description={<>Sell somewhere without an app connection (like Tata 1mg)? Download their Excel and upload it here. We will match your columns and update your stock, or record the orders.{' '}
           <Link to="/channels" className="font-medium text-gray-900 hover:underline">Channels</Link></>}
       />
 
@@ -265,7 +265,7 @@ export default function ChannelImport() {
           >
             {busy ? <Loader2 className="h-10 w-10 text-primary animate-spin" /> : <UploadCloud className="h-10 w-10 text-primary" />}
             <div className="font-medium">Upload the Excel you downloaded from the marketplace</div>
-            <div className="text-xs text-muted-foreground">Click to choose, or drag the file here — .xlsx, .xls or .csv</div>
+            <div className="text-xs text-muted-foreground">Click to choose, or drag the file here (.xlsx, .xls or .csv)</div>
             <input
               ref={fileInput} type="file" accept=".xlsx,.xls,.csv" className="hidden" data-testid="file-input"
               onChange={(e) => onFile(e.target.files?.[0] ?? null)}
@@ -280,7 +280,7 @@ export default function ChannelImport() {
         <Card><CardContent className="p-5 space-y-4">
           <div className="text-sm">
             We found <b>{preview.headers.length}</b> columns and <b>{preview.rowCount}</b> rows in <b>{file?.name}</b>.
-            Match your columns to ours below — we filled in the obvious ones{preview.savedMapping ? ' (and remembered your last match)' : ''}.
+            Match your columns to ours below. We filled in the obvious ones{preview.savedMapping ? ' (and remembered your last match)' : ''}.
           </div>
 
           {purpose === 'orders' && preview.createOrders && (
@@ -302,7 +302,7 @@ export default function ChannelImport() {
                 <button type="button" onClick={() => setMode('adjust')}
                   className={`rounded-lg border p-2 text-left text-sm ${mode === 'adjust' ? 'border-primary ring-1 ring-primary bg-primary/5' : ''}`}>
                   <span className="font-medium">Add / subtract this number</span><br />
-                  <span className="text-xs text-muted-foreground">The file has a change (e.g. +5 received, −2 sold)</span>
+                  <span className="text-xs text-muted-foreground">The file has a change (e.g. +5 received, -2 sold)</span>
                 </button>
               </div>
             </div>
@@ -319,7 +319,7 @@ export default function ChannelImport() {
                   <Select value={mapping[f.key] ?? NONE} onValueChange={(v) => setField(f.key, v)}>
                     <SelectTrigger data-testid={`map-${f.key}`}><SelectValue placeholder="Choose your column…" /></SelectTrigger>
                     <SelectContent>
-                      {!f.required && <SelectItem value={NONE}>— not in my file —</SelectItem>}
+                      {!f.required && <SelectItem value={NONE}>Not in my file</SelectItem>}
                       {preview.headers.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}
                     </SelectContent>
                   </Select>
@@ -336,7 +336,7 @@ export default function ChannelImport() {
           <div className="flex justify-between">
             <Button variant="ghost" onClick={resetWizard}><ArrowLeft className="h-4 w-4 mr-1" /> Start over</Button>
             <Button onClick={goReview} disabled={busy || missingRequired.length > 0}>
-              {busy ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <ArrowRight className="h-4 w-4 mr-1" />} Next: Review
+              {busy ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : null} Next: Review
             </Button>
           </div>
         </CardContent></Card>
@@ -362,7 +362,7 @@ export default function ChannelImport() {
           {review.problems.length > 0 && (
             <div className="rounded-lg bg-amber-50 border border-amber-200 p-4">
               <div className="flex items-center gap-2 text-amber-800 font-medium mb-2">
-                <AlertTriangle className="h-5 w-5" /> {review.problems.length} row{review.problems.length === 1 ? ' has' : 's have'} a problem — nothing will be imported until they are fixed
+                <AlertTriangle className="h-5 w-5" /> {review.problems.length} row{review.problems.length === 1 ? ' has' : 's have'} a problem. Nothing will be imported until they are fixed
               </div>
               <ul className="text-sm text-amber-900 space-y-1 max-h-56 overflow-y-auto list-disc pl-5">
                 {review.problems.map((p, i) => <li key={i}>{p.message}</li>)}
@@ -373,7 +373,7 @@ export default function ChannelImport() {
                   Import the {review.applied} good row{review.applied === 1 ? '' : 's'} anyway and skip{' '}
                   {review.problems.length === 1 ? 'this row' : `these ${review.problems.length} rows`}.
                   <span className="block text-xs text-amber-700">
-                    Leave this unticked to fix the file and upload it again — safest, because a half-finished
+                    Leave this unticked to fix the file and upload it again. That is safest, because a half-finished
                     import is hard to undo.
                   </span>
                 </span>
@@ -381,15 +381,15 @@ export default function ChannelImport() {
             </div>
           )}
 
-          <p className="text-xs text-muted-foreground">
-            {review.total} rows in the file · {review.applied} ready · {review.skipped} with problems. Nothing has changed yet.
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {review.total} rows in the file, {review.applied} ready, {review.skipped} with problems. Nothing has changed yet.
           </p>
 
           <div className="flex justify-between">
             <Button variant="ghost" onClick={() => setStep('match')}><ArrowLeft className="h-4 w-4 mr-1" /> Back to columns</Button>
             <Button onClick={apply} disabled={busy || review.applied === 0 || (review.problems.length > 0 && !skipBadRows)}>
               {busy ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
-              {purpose === 'inventory' ? 'Apply — update my stock' : 'Apply — record these orders'}
+              {purpose === 'inventory' ? 'Apply: update my stock' : 'Apply: record these orders'}
             </Button>
           </div>
         </CardContent></Card>
@@ -399,14 +399,14 @@ export default function ChannelImport() {
       {step === 'done' && done && (
         <Card><CardContent className="p-6 space-y-4 text-center">
           <PartyPopper className="h-12 w-12 text-primary mx-auto" />
-          <div className="text-lg font-semibold">All done!</div>
+          <div className="text-lg font-semibold">Import finished</div>
           <div className="text-sm">
             {purpose === 'inventory'
               ? <><b>{done.applied}</b> product{done.applied === 1 ? '' : 's'} updated</>
               : <><b>{done.applied}</b> order line{done.applied === 1 ? '' : 's'} recorded</>}
-            {done.skipped > 0 && <> · <b>{done.skipped}</b> skipped</>}
+            {done.skipped > 0 && <>, <b>{done.skipped}</b> skipped</>}
           </div>
-          <p className="text-xs text-muted-foreground">We saved your column match for this channel — next time it is one click.</p>
+          <p className="text-xs text-muted-foreground">We saved your column match for this channel, so next time it is one click.</p>
 
           {done.problems.length > 0 && (
             <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 text-left">

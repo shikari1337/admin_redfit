@@ -5,7 +5,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, CreditCard, Landmark, TriangleAlert, Truck } from 'lucide-react';
+import { CheckCircle2, CreditCard, Landmark, TriangleAlert, Truck } from 'lucide-react';
 import {
   Page, PageHeader, FilterBar, StatCard, StatGrid, TableShell, THead, Th, TBody, Tr, Td, EmptyRow, EmptyState,
   ExportMenu, TableSkeleton, DrillLink, type CsvColumn,
@@ -119,11 +119,11 @@ const SettlementList: React.FC = () => {
 
       <FilterBar><RangeFields from={f.from} to={f.to} onChange={(r) => setF(r)} /></FilterBar>
 
-      {fail && <FailureNotice failure={fail} what="This server does not read the gateway’s settlement reports yet." onRetry={load} />}
+      {fail && <FailureNotice failure={fail} what="This server does not read the gateway's settlement reports yet." onRetry={load} />}
 
       {totals.map(([cur, t]) => (
         <StatGrid key={cur} cols={4}>
-          <StatCard label="Paid out to your bank" value={money(t.net, cur)} sub={`${t.n} settlement${t.n === 1 ? '' : 's'} · ${t.count} payments`} tone="good" />
+          <StatCard label="Paid out to your bank" value={money(t.net, cur)} sub={`${t.n} settlement${t.n === 1 ? '' : 's'}, ${t.count} payments`} tone="good" />
           <StatCard label="Customers paid" value={money(t.gross, cur)} />
           <StatCard label={<Hint tip={TIPS.fee}>Fees (incl. GST)</Hint>} value={money(t.fee, cur)} sub={`${feePct(t.fee, t.gross)} of what customers paid`} />
           <StatCard label={<Hint tip={TIPS.tax}>GST on fees</Hint>} value={money(t.tax, cur)} />
@@ -137,13 +137,13 @@ const SettlementList: React.FC = () => {
             <Th num><Hint tip={TIPS.amount}>Customers paid</Hint></Th>
             <Th num><Hint tip={TIPS.fee}>Fee (incl. GST)</Hint></Th>
             <Th num><Hint tip={TIPS.tax}>GST on fee</Hint></Th>
-            <Th num><Hint tip="Net = paid − fee. This is the amount you should see credited in your bank statement.">Bank credit</Hint></Th>
+            <Th num><Hint tip="Net = paid - fee. This is the amount you should see credited in your bank statement.">Bank credit</Hint></Th>
             <Th>Check</Th>
           </THead>
           {rows === null ? <TableSkeleton cols={8} rows={6} /> : (
             <TBody>
               {rows.length === 0 ? (
-                <EmptyRow colSpan={8}>{fail ? 'Nothing to show.' : <EmptyState title="No settlements in this period" description="The gateway pays captured payments into your bank in batches, usually 2–3 working days later. They appear here once its settlement report is read." />}</EmptyRow>
+                <EmptyRow colSpan={8}>{fail ? 'Nothing to show.' : <EmptyState title="No settlements in this period" description="The gateway pays captured payments into your bank in batches, usually 2 to 3 working days later. They appear here once its settlement report is read." />}</EmptyRow>
               ) : rows.map((s) => {
                 const diff = tiesOut(s);
                 return (
@@ -163,7 +163,7 @@ const SettlementList: React.FC = () => {
                     <Td>
                       {diff === null ? <span className="text-xs text-gray-400">—</span>
                         : diff === 0 ? <span className="inline-flex items-center gap-1 text-xs text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />Adds up</span>
-                          : <span className="inline-flex items-center gap-1 text-xs text-red-700" title="Paid − fee does not equal the bank credit"><TriangleAlert className="h-3.5 w-3.5" />Off by {money(Math.abs(diff), s.currency)}</span>}
+                          : <span className="inline-flex items-center gap-1 text-xs text-red-700" title="Paid - fee does not equal the bank credit"><TriangleAlert className="h-3.5 w-3.5" />Off by {money(Math.abs(diff), s.currency)}</span>}
                     </Td>
                   </Tr>
                 );
@@ -199,18 +199,18 @@ const SettlementView: React.FC<{ id: string }> = ({ id }) => {
   return (
     <Page>
       <PageHeader
-        title={s?.utr ? `Settlement · UTR ${s.utr}` : 'Settlement'}
+        title={s?.utr ? `Settlement, UTR ${s.utr}` : 'Settlement'}
         icon={Landmark}
-        description={s ? `Paid into your bank on ${formatDay(s.settled_at)} · ${s.count} payments · ${s.settlement_id}` : 'One payout from your gateway into your bank.'}
+        description={s ? `Paid into your bank on ${formatDay(s.settled_at)}, ${s.count} payments, ${s.settlement_id}` : 'One payout from your gateway into your bank.'}
         actions={(
           <>
-            <Link to={LINK.settlements} className={linkBtn}><ArrowLeft className="h-4 w-4" />All settlements</Link>
+            <Link to={LINK.settlements} className={linkBtn}>All settlements</Link>
             {s && <ExportMenu filename={`settlement-${s.settlement_id}`} columns={TXN_CSV} rows={s.transactions} disabled={!s.transactions.length} />}
           </>
         )}
       />
 
-      {fail && <FailureNotice failure={fail} what="This server does not read the gateway’s settlement reports yet." onRetry={load} />}
+      {fail && <FailureNotice failure={fail} what="This server does not read the gateway's settlement reports yet." onRetry={load} />}
 
       {s && (
         <>
@@ -223,10 +223,10 @@ const SettlementView: React.FC<{ id: string }> = ({ id }) => {
 
           <div className={diff === null || diff === 0 ? 'rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800' : 'rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800'} role="status">
             {diff === null ? 'Some figures are not known yet, so the check waits.'
-              : diff === 0 ? `Adds up: ${money(s.gross_minor, s.currency)} paid − ${money(s.fee_minor, s.currency)} fee = ${money(s.net_minor, s.currency)} credited.`
-                : `Does not add up: paid − fee differs from the bank credit by ${money(Math.abs(diff), s.currency)}. Check the gateway’s settlement report.`}
+              : diff === 0 ? `Adds up: ${money(s.gross_minor, s.currency)} paid - ${money(s.fee_minor, s.currency)} fee = ${money(s.net_minor, s.currency)} credited.`
+                : `Does not add up: paid - fee differs from the bank credit by ${money(Math.abs(diff), s.currency)}. Check the gateway's settlement report.`}
             {sum && s.transactions.length > 0 && (sum.gross !== s.gross_minor || sum.net !== s.net_minor) && (
-              <span className="block text-amber-800">The {s.transactions.length} payments listed below sum to {money(sum.gross, s.currency)} paid and {money(sum.net, s.currency)} net — some payments of this settlement may not be in your ledger yet (run reconciliation on Payment analytics).</span>
+              <span className="block text-amber-800">The {s.transactions.length} payments listed below sum to {money(sum.gross, s.currency)} paid and {money(sum.net, s.currency)} net. Some payments of this settlement may not be in your ledger yet (run reconciliation on Payment analytics).</span>
             )}
           </div>
 

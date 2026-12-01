@@ -30,9 +30,9 @@ export const TestModeBanner: React.FC = () => {
     <div className="bg-amber-50 border-b border-amber-200 px-4 py-2">
       <div className="max-w-7xl mx-auto flex items-center gap-2">
         <FlaskConical className="h-4 w-4 text-amber-600 flex-shrink-0" />
-        <span className="text-sm font-medium text-amber-900">TEST MODE</span>
+        <span className="text-sm font-medium text-amber-900">Test mode</span>
         <span className="text-xs text-amber-700">
-          — no real Razorpay charges or real SMS/WhatsApp/email sends. Ask your platform admin to switch to live.
+          No real Razorpay charges or real SMS/WhatsApp/email sends. Ask your platform admin to switch to live.
         </span>
       </div>
     </div>

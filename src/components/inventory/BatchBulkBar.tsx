@@ -296,7 +296,7 @@ const BatchBulkBar: React.FC<{ onImported?: () => void }> = ({ onImported }) => 
               <span><strong>{summary.batches_created ?? 0}</strong> batch(es) created</span>
               <span><strong>{summary.batches_updated ?? 0}</strong> updated</span>
               {!!summary.units_added && <span className="text-green-700">+{summary.units_added} units</span>}
-              {!!summary.units_removed && <span className="text-amber-700">−{summary.units_removed} units</span>}
+              {!!summary.units_removed && <span className="text-amber-700">-{summary.units_removed} units</span>}
               {!!summary.sku_mrp_updated && <span>{summary.sku_mrp_updated} catalogue MRP(s) raised</span>}
               {!!summary.skipped_blank_batch && (
                 <span className="text-gray-500">{summary.skipped_blank_batch} row(s) skipped (no batch number)</span>

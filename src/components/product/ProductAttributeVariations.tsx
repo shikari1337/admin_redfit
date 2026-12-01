@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useInventoryLock } from '../../hooks/useInventoryLock';
 import { Link } from 'react-router-dom';
-import { FaTrash, FaCog, FaChevronDown, FaChevronRight, FaCheck, FaTimes, FaMagic, FaExternalLinkAlt, FaPlus } from 'react-icons/fa';
+import { FaTrash, FaCog, FaChevronDown, FaChevronRight, FaCheck, FaTimes, FaExternalLinkAlt, FaPlus } from 'react-icons/fa';
 import { attributesAPI, attributeValuesAPI, uploadAPI, categoriesAPI } from '../../services/api';
 import type { AttributeOption, AttributeValueOption, ProductVariation } from '../../types/productForm';
 import ProductImageUpload from './ProductImageUpload';
@@ -783,8 +783,8 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
       <div className="px-6 py-4 border-b border-gray-200">
         <h2 className="text-sm font-semibold text-gray-900">Variants</h2>
         <p className="text-xs text-gray-500 mt-0.5">
-          <span className="font-medium text-gray-700">1</span> Tick what varies&ensp;·&ensp;
-          <span className="font-medium text-gray-700">2</span> Tick the values of each&ensp;·&ensp;
+          <span className="font-medium text-gray-700">1</span> Tick what varies;&ensp;
+          <span className="font-medium text-gray-700">2</span> Tick the values of each;&ensp;
           <span className="font-medium text-gray-700">3</span> Generate, then set prices &amp; stock per pack
         </p>
       </div>
@@ -794,8 +794,8 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
             one of the attributes; its picker is backed by the store brand list
             and generated variations carry brandId → primary_brand_id). */}
         <div>
-          <label className="block text-xs font-medium text-gray-700 uppercase tracking-wide mb-3">
-            What varies? <span className="normal-case text-gray-400 font-normal">— tick an attribute, then tick its values (e.g. Brand, Potency, Volume)</span>
+          <label className="block text-xs font-medium text-gray-700 mb-3">
+            What varies? <span className="normal-case text-gray-400 font-normal">Tick an attribute, then tick its values (e.g. Brand, Potency, Volume)</span>
           </label>
           {loadingAttributes ? (
             <div className="text-sm text-gray-500">Loading attributes...</div>
@@ -857,7 +857,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                                 placeholder={`Search ${availableBrands.length} brands…`}
                                 className="flex-1 px-2.5 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-red-400"
                               />
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700 whitespace-nowrap">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-blue-100 text-blue-700 whitespace-nowrap tabular-nums">
                                 {selectedBrandIds.length} selected
                               </span>
                               <button
@@ -931,7 +931,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                           </>
                         )}
                         <p className="text-xs text-gray-400 mt-2">
-                          Pick more than one brand only when this product is sold under multiple brands — each brand gets its own set of variations (the other attribute values are shared).
+                          Pick more than one brand only when this product is sold under multiple brands: each brand gets its own set of variations (the other attribute values are shared).
                         </p>
                       </div>
                     )}
@@ -1010,7 +1010,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                                     placeholder={`Search ${values.length} values…`}
                                     className="flex-1 px-2.5 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-red-400"
                                   />
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700 whitespace-nowrap">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-blue-100 text-blue-700 whitespace-nowrap tabular-nums">
                                     {selectedValues.length} selected
                                   </span>
                                   <button
@@ -1071,7 +1071,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                         ) : (
                           <>
                         <div className="text-xs text-gray-500 mb-2 mt-2">
-                          {values.length > 0 ? `${selectedValues.length} of ${values.length} selected` : 'No values yet — add one below'}
+                          {values.length > 0 ? `${selectedValues.length} of ${values.length} selected` : 'No values yet, add one below'}
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {values.map(value => {
@@ -1187,7 +1187,6 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                 disabled={!ready}
                 className="shrink-0 px-5 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
               >
-                <FaMagic size={13} />
                 {ready ? `Generate ${count} variant${count === 1 ? '' : 's'}` : 'Generate variants'}
               </button>
             </div>
@@ -1213,7 +1212,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
             ) : (
               <div className="border border-blue-200 bg-blue-50/40 rounded-lg p-4">
                 <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-xs font-semibold text-gray-900 uppercase tracking-wide">
+                  <h4 className="text-xs font-semibold text-gray-900">
                     Add one variant
                   </h4>
                   <button type="button" onClick={() => setShowAddVariant(false)} className="text-gray-400 hover:text-gray-600">
@@ -1221,7 +1220,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                   </button>
                 </div>
                 <p className="text-xs text-gray-500 mb-3">
-                  Pick the exact combination for this ONE new pack — every other existing variant stays untouched.
+                  Pick the exact combination for this ONE new pack. Every other existing variant stays untouched.
                 </p>
                 <div className="flex flex-wrap gap-3 mb-3">
                   {brandIsAxis && (
@@ -1232,7 +1231,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                         onChange={e => setNewVariantBrandId(e.target.value)}
                         className="px-2.5 py-1.5 text-xs border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-blue-400 min-w-[10rem]"
                       >
-                        <option value="">— No brand —</option>
+                        <option value="">No brand</option>
                         {[...availableBrands].sort((a, b) => a.name.localeCompare(b.name)).map(b => (
                           <option key={b._id} value={b._id}>{b.name}</option>
                         ))}
@@ -1284,8 +1283,8 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
           <div className="text-center py-8 border-2 border-dashed border-gray-200 rounded-lg">
             <p className="text-sm font-medium text-gray-700">No variants yet</p>
             <p className="text-xs text-gray-500 mt-1 max-w-md mx-auto">
-              Tick what varies above — for example <span className="font-medium">Brand</span>,{' '}
-              <span className="font-medium">Potency</span> and <span className="font-medium">Volume</span> —
+              Tick what varies above (for example <span className="font-medium">Brand</span>,{' '}
+              <span className="font-medium">Potency</span> and <span className="font-medium">Volume</span>),
               tick the values of each, then press Generate. Every combination becomes one sellable pack
               with its own SKU, price and stock.
             </p>
@@ -1298,11 +1297,11 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
             {/* Table header row */}
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-gray-700 uppercase tracking-wide">
+                <span className="text-xs font-semibold text-gray-700 tabular-nums">
                   {variations.length} variant{variations.length !== 1 ? 's' : ''}
                 </span>
                 {selectedVariationIds.size > 0 && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-blue-100 text-blue-700 tabular-nums">
                     {selectedVariationIds.size} selected
                   </span>
                 )}
@@ -1438,13 +1437,13 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                         className="w-3.5 h-3.5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                       />
                     </th>
-                    <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Variant</th>
-                    <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SKU</th>
-                    <th className="px-3 py-2.5 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">MRP</th>
-                    <th className="px-3 py-2.5 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Selling</th>
-                    {b2bPriceFor && <th className="px-3 py-2.5 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">B2B</th>}
-                    <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Stock</th>
-                    <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                    <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500">Variant</th>
+                    <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500">SKU</th>
+                    <th className="px-3 py-2.5 text-right text-xs font-medium text-gray-500">MRP</th>
+                    <th className="px-3 py-2.5 text-right text-xs font-medium text-gray-500">Selling</th>
+                    {b2bPriceFor && <th className="px-3 py-2.5 text-right text-xs font-medium text-gray-500">B2B</th>}
+                    <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500">Stock</th>
+                    <th className="px-3 py-2.5 text-left text-xs font-medium text-gray-500">Status</th>
                     <th className="w-16 px-3 py-2.5"></th>
                   </tr>
                 </thead>
@@ -1577,7 +1576,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                         {isEditing && (
                           <tr ref={editRowRef}>
                             <td colSpan={b2bPriceFor ? 9 : 8} className="px-0 py-0 bg-gray-50 border-b border-gray-200">
-                              <div className="px-6 py-5 border-l-4 border-blue-400">
+                              <div className="m-2 rounded-lg border border-blue-200 bg-blue-50/40 px-6 py-5">
                                 <div className="flex items-center justify-between mb-4">
                                   <h4 className="text-sm font-semibold text-gray-900">Edit variant</h4>
                                   <button
@@ -1617,7 +1616,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                                 {/* Per-variation categories (optional override) */}
                                 <div className="mb-4">
                                   <label className="block text-xs font-medium text-gray-700 mb-1">
-                                    Categories <span className="font-normal text-gray-400">— optional; overrides the product&rsquo;s categories for THIS variation on the storefront</span>
+                                    Categories <span className="font-normal text-gray-400">(optional; overrides the product&apos;s categories for THIS variation on the storefront)</span>
                                   </label>
                                   <div className="flex flex-wrap gap-1.5 p-2 border border-gray-300 rounded-md bg-white max-h-28 overflow-y-auto">
                                     {availableCategories.length === 0 && (
@@ -1635,7 +1634,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                                             const next = selected ? cur.filter(x => x !== cid) : [...cur, cid];
                                             handleVariationChange(variation.id, 'categories', next);
                                           }}
-                                          className={`px-2 py-0.5 text-[11px] rounded-full border transition-colors ${selected ? 'bg-blue-500 text-white border-blue-500' : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-blue-300'}`}
+                                          className={`px-2 py-0.5 text-[11px] rounded-md border transition-colors ${selected ? 'bg-blue-500 text-white border-blue-500' : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-blue-300'}`}
                                         >
                                           {c.name}
                                         </button>
@@ -1644,7 +1643,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                                   </div>
                                   {Array.isArray(variation.categories) && variation.categories.length > 0 && (
                                     <p className="mt-1 text-[10.5px] text-blue-600">
-                                      Shows only in the {variation.categories.length} selected {variation.categories.length === 1 ? 'category' : 'categories'} (not the product&rsquo;s).
+                                      Shows only in the {variation.categories.length} selected {variation.categories.length === 1 ? 'category' : 'categories'} (not the product&apos;s).
                                     </p>
                                   )}
                                 </div>
@@ -1749,7 +1748,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                                     onChange={e => handleVariationChange(variation.id, 'shortDescription', e.target.value)}
                                     className="w-full px-3 py-2 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                                     rows={2}
-                                    placeholder="Optional — unique description for this variant"
+                                    placeholder="Optional: unique description for this variant"
                                   />
                                 </div>
 
@@ -1795,7 +1794,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                                       {((variation as any).categories as any[]).map((cat: any, ci: number) => {
                                         const label = typeof cat === 'object' ? (cat.name || cat.slug || String(cat._id)) : String(cat);
                                         return (
-                                          <span key={ci} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-blue-50 text-blue-700 border border-blue-200">
+                                          <span key={ci} className="inline-flex items-center px-2 py-0.5 rounded-md text-xs bg-blue-50 text-blue-700 border border-blue-200">
                                             {label}
                                           </span>
                                         );
@@ -1833,7 +1832,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
             {totalPages > 1 && (
               <div className="flex items-center justify-between mt-3">
                 <span className="text-xs text-gray-500">
-                  Page {currentPage} of {totalPages} · {VARIATIONS_PER_PAGE} per page
+                  Page {currentPage} of {totalPages}, {VARIATIONS_PER_PAGE} per page
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -1861,8 +1860,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
         {/* Empty State */}
         {variations.length === 0 && (selectedAttributeIds.length > 0 || hasSelectedBrands) && !loadingAttributes && (
           <div className="text-center py-10 text-gray-400 border border-dashed border-gray-200 rounded-lg">
-            <FaMagic size={24} className="mx-auto mb-2 opacity-30" />
-            <p className="text-sm">Select attribute values and click Generate Variants</p>
+            <p className="text-sm">Select attribute values and click Generate variants</p>
           </div>
         )}
       </div>

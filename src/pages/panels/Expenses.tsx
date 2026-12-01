@@ -183,12 +183,12 @@ const Expenses: React.FC = () => {
   const paidChip = (v: string) =>
     v === 'unpaid'
       ? <StatusChip status="unpaid" />
-      : <StatusChip status={v} tone="green" label={v === 'bank' ? 'Paid · Bank' : 'Paid · Cash'} />;
+      : <StatusChip status={v} tone="green" label={v === 'bank' ? 'Paid, bank' : 'Paid, cash'} />;
 
   return (
     <Page>
       <PageHeader
-        title="Expenses & Bank Book"
+        title="Expenses & bank book"
         description="Record shop expenses with their GST, pay from Bank or Cash, and see a running bank book. Each entry posts a balanced accounting journal automatically."
         actions={tab === 'expenses' && (
           <div className="flex items-center gap-2">
@@ -203,7 +203,7 @@ const Expenses: React.FC = () => {
         tabs={[
           { key: 'expenses', label: 'Expenses' },
           { key: 'recurring', label: 'Recurring' },
-          { key: 'bankbook', label: 'Bank Book' },
+          { key: 'bankbook', label: 'Bank book' },
         ]}
         active={tab}
         onChange={(k) => { setError(''); setTab(k as any); }}
@@ -216,11 +216,11 @@ const Expenses: React.FC = () => {
         <>
           {scanned && canPost && (
             <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-              <div className="font-medium">Read from “{scanned.fileName}” — check it before you save.</div>
+              <div className="font-medium">Read from "{scanned.fileName}". Check it before you save.</div>
               <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs">
                 {scanned.p.bill_no && <span>Bill no. <span className="font-mono">{scanned.p.bill_no}</span></span>}
                 {scanned.p.vendor_gstin && <span>Their GSTIN <span className="font-mono">{scanned.p.vendor_gstin}</span></span>}
-                {!scanned.p.date_from_bill && <span>No date on the bill — today's has been used.</span>}
+                {!scanned.p.date_from_bill && <span>No date on the bill, so today's has been used.</span>}
                 {scanned.p.confidence != null && <span>Confidence {Math.round(scanned.p.confidence * 100)}%</span>}
               </div>
               {(scanned.p.warnings ?? []).length > 0 && (
@@ -228,7 +228,7 @@ const Expenses: React.FC = () => {
                   {(scanned.p.warnings ?? []).map((w, i) => <li key={i}>{w}</li>)}
                 </ul>
               )}
-              <div className="mt-1.5 text-xs">Nothing has been saved yet — the form below is filled in, and “Record expense” is still what records it.</div>
+              <div className="mt-1.5 text-xs">Nothing has been saved yet. The form below is filled in, and "Record expense" is still what records it.</div>
             </div>
           )}
 
@@ -283,7 +283,7 @@ const Expenses: React.FC = () => {
                         onChange={(e) => setForm((f) => ({ ...f, itcEligible: e.target.checked }))} />
                       <span>
                         <span className="font-medium text-gray-700">Claim this GST back (ITC)</span>
-                        <span className="block text-xs text-gray-500">Can you claim this GST back? Ask your CA if unsure — leave it off and the GST becomes part of the expense.</span>
+                        <span className="block text-xs text-gray-500">Can you claim this GST back? Ask your CA if unsure. Leave it off and the GST becomes part of the expense.</span>
                       </span>
                     </label>
                   </div>
@@ -339,7 +339,7 @@ const Expenses: React.FC = () => {
             <StatGrid cols={4}>
               {monthly.slice(0, 4).map((m: any) => (
                 <StatCard key={m.month} label={monthLabel(m.month)} value={inrMinor(m.total_minor)}
-                  sub={`${m.count} ${m.count === 1 ? 'expense' : 'expenses'} · GST ${inrMinor(m.gst_minor)}`} />
+                  sub={`${m.count} ${m.count === 1 ? 'expense' : 'expenses'}, GST ${inrMinor(m.gst_minor)}`} />
               ))}
             </StatGrid>
           )}
@@ -382,9 +382,8 @@ const Expenses: React.FC = () => {
                     {canPost && (
                       <Td num>
                         {e.paid_from === 'unpaid' ? (
-                          <span className="whitespace-nowrap">
+                          <span className="inline-flex items-center gap-3 whitespace-nowrap">
                             <button onClick={() => pay(e.id, 'bank')} className="font-medium text-gray-900 hover:underline">Pay (Bank)</button>
-                            <span className="text-gray-300"> · </span>
                             <button onClick={() => pay(e.id, 'cash')} className="font-medium text-gray-900 hover:underline">Cash</button>
                           </span>
                         ) : '—'}
@@ -419,7 +418,7 @@ const Expenses: React.FC = () => {
             <AttachmentPanel
               entityType="expense"
               entityId={attachFor.id}
-              title={`Attachments · ${attachFor.number}`}
+              title={`Attachments for ${attachFor.number}`}
               description="Receipt scans, bills and supporting files for this expense."
             />
           )}
@@ -512,7 +511,7 @@ const Recurring: React.FC<{ cats: CatOpt[]; canPost: boolean; onError: (m: strin
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-gray-500">
-          Set up bills that repeat — rent, salaries, subscriptions. We create the expense automatically on its date so you never retype it.
+          Set up bills that repeat: rent, salaries, subscriptions. We create the expense automatically on its date so you never retype it.
         </p>
         {canPost && (
           <div className="flex gap-2">
@@ -607,7 +606,7 @@ const Recurring: React.FC<{ cats: CatOpt[]; canPost: boolean; onError: (m: strin
                 <label className="flex max-w-xs items-start gap-2">
                   <input type="checkbox" checked={form.itcEligible} className="mt-1"
                     onChange={(e) => setForm((f) => ({ ...f, itcEligible: e.target.checked }))} />
-                  <span className="text-xs text-gray-600">Claim this GST back (ITC) — ask your CA if unsure.</span>
+                  <span className="text-xs text-gray-600">Claim this GST back (ITC). Ask your CA if unsure.</span>
                 </label>
               </div>
             )}
@@ -641,16 +640,15 @@ const Recurring: React.FC<{ cats: CatOpt[]; canPost: boolean; onError: (m: strin
                 <Td num className="font-medium">{inrMinor(r.total_minor)}</Td>
                 <Td>
                   {r.active
-                    ? <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20">Next on {niceDate(r.next_due)}</span>
+                    ? <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20">Next on {niceDate(r.next_due)}</span>
                     : <span className="text-gray-400">Paused</span>}
                 </Td>
                 <Td>{r.paid_from === 'unpaid' ? 'Payable' : r.paid_from === 'bank' ? 'Bank' : 'Cash'}</Td>
                 <Td><StatusChip status={r.active ? 'active' : 'inactive'} label={r.active ? 'Active' : 'Paused'} /></Td>
                 {canPost && (
                   <Td num>
-                    <span className="whitespace-nowrap">
+                    <span className="inline-flex items-center gap-3 whitespace-nowrap">
                       <button onClick={() => toggle(r.id, r.active)} className="font-medium text-gray-900 hover:underline">{r.active ? 'Pause' : 'Resume'}</button>
-                      <span className="text-gray-300"> · </span>
                       <button onClick={() => remove(r.id)} className="font-medium text-red-600 hover:underline">Delete</button>
                     </span>
                   </Td>

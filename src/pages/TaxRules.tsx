@@ -224,7 +224,7 @@ const TaxRules: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Tax Rules</h1>
+          <h1 className="text-2xl font-bold text-foreground sm:text-3xl">Tax rules</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Each rule is a GST rate with its HSN or SAC code. Pick a rule on each product; a product with
             no rule is taxed at the default rate on <Link to="/settings/gst" className="font-medium text-primary underline underline-offset-2">GST Display</Link>.
@@ -261,13 +261,13 @@ const TaxRules: React.FC = () => {
 
       {!loading && !error && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Card><CardContent className="p-4"><div className="text-xs text-muted-foreground">In use</div><div className="mt-1 text-xl font-semibold">{summary.active}</div></CardContent></Card>
-          <Card><CardContent className="p-4"><div className="text-xs text-muted-foreground">Without HSN or SAC</div><div className={`mt-1 text-xl font-semibold ${summary.noHsn ? 'text-amber-700' : ''}`}>{summary.noHsn}</div></CardContent></Card>
-          <Card><CardContent className="p-4"><div className="text-xs text-muted-foreground">Switched off</div><div className="mt-1 text-xl font-semibold">{summary.off}</div></CardContent></Card>
+          <Card><CardContent className="p-4"><div className="text-xs text-muted-foreground">In use</div><div className="mt-1 text-xl font-semibold tabular-nums">{summary.active}</div></CardContent></Card>
+          <Card><CardContent className="p-4"><div className="text-xs text-muted-foreground">Without HSN or SAC</div><div className={`mt-1 text-xl font-semibold tabular-nums ${summary.noHsn ? 'text-amber-700' : ''}`}>{summary.noHsn}</div></CardContent></Card>
+          <Card><CardContent className="p-4"><div className="text-xs text-muted-foreground">Switched off</div><div className="mt-1 text-xl font-semibold tabular-nums">{summary.off}</div></CardContent></Card>
           <Card>
             <CardContent className="p-4">
               <div className="text-xs text-muted-foreground">No rule on a product</div>
-              <div className={`mt-1 text-xl font-semibold ${defaultRateText ? '' : 'text-amber-700'}`}>{defaultRateText ?? 'Not set'}</div>
+              <div className={`mt-1 text-xl font-semibold tabular-nums ${defaultRateText ? '' : 'text-amber-700'}`}>{defaultRateText ?? 'Not set'}</div>
             </CardContent>
           </Card>
         </div>
@@ -304,7 +304,7 @@ const TaxRules: React.FC = () => {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="truncate font-medium">{r.name}</div>
-                        <div className="text-lg font-semibold">{pct(r.rate)}</div>
+                        <div className="text-lg font-semibold tabular-nums">{pct(r.rate)}</div>
                       </div>
                       {statusBadge(r)}
                     </div>

@@ -57,13 +57,13 @@ function LinkRow({ group }: { group: OrderLinkGroup }) {
         </p>
         {link && !link.shortened && (
           <p className="mt-1 text-[11px] text-amber-700">
-            Not shortened — this is the full link. It works, it is just long.
+            Not shortened: this is the full link. It works, it is just long.
           </p>
         )}
         {link?.shortened && !link.fits && (
           <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-red-600">
             <FaExclamationTriangle className="h-3 w-3" />
-            Over 30 characters — an SMS gateway will reject the whole message.
+            Over 30 characters: an SMS gateway will reject the whole message.
           </p>
         )}
       </div>
@@ -146,7 +146,7 @@ export function OrderLinksCard({ orderId }: { orderId: string }) {
 
         {links && links.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            Nothing to link to yet — this order has no payment link, tracking URL or invoice.
+            Nothing to link to yet: this order has no payment link, tracking URL or invoice.
           </p>
         )}
 

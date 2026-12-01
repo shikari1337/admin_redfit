@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, Loader2, Check, EyeOff, RefreshCw, AlertTriangle } from 'lucide-react';
+import { PenLine, Loader2, Check, EyeOff, RefreshCw, AlertTriangle } from 'lucide-react';
 import { Btn, StatusChip } from '@/components/erp';
 import { reviewsV2, reviewsError, type ReviewSummary } from '@/lib/v2/areas/reviews';
 
@@ -42,8 +42,8 @@ export const ReviewSummaryCard: React.FC<{ productId: string; canManage: boolean
   return (
     <section className="rounded-lg border border-gray-200 p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">
-          <Sparkles className="h-3.5 w-3.5" /> What buyers say
+        <p className="text-xs font-semibold text-gray-500">
+          What buyers say
         </p>
         {summary && <StatusChip status={summary.status} />}
       </div>
@@ -97,7 +97,7 @@ export const ReviewSummaryCard: React.FC<{ productId: string; canManage: boolean
             </Btn>
           )}
           <Btn size="sm" variant="outline" disabled={busy !== null} onClick={propose}>
-            {busy === 'propose' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : summary ? <RefreshCw className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {busy === 'propose' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : summary ? <RefreshCw className="h-3.5 w-3.5" /> : <PenLine className="h-3.5 w-3.5" />}
             {summary ? 'Propose again' : 'Propose a summary'}
           </Btn>
         </div>

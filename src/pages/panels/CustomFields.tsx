@@ -48,7 +48,7 @@ interface Meta {
 
 /** Where each record type's fields currently show up in the admin. */
 const WHERE_IT_SHOWS: Record<string, string> = {
-  vendor: 'Shows on the vendor edit screen (Vendors → edit a vendor).',
+  vendor: 'Shows on the vendor edit screen (Vendors > edit a vendor).',
   product: 'Stored and available through the API; the product form widget is a follow-up.',
   customer: 'Stored and available through the API; the customer screen widget is a follow-up.',
   order: 'Stored and available through the API; the order screen widget is a follow-up.',
@@ -161,7 +161,7 @@ const CustomFields: React.FC = () => {
     setNotice('');
     try {
       await api.put(`/custom-fields/defs/${d.id}`, { active: true });
-      setNotice(`"${d.label}" is visible again — its old answers are back too.`);
+      setNotice(`"${d.label}" is visible again, and its old answers are back too.`);
       await load();
     } catch (e: any) {
       setError(e?.response?.data?.message || e?.message || 'Could not un-hide the field.');
@@ -209,9 +209,9 @@ const CustomFields: React.FC = () => {
   return (
     <Page width="wide">
       <PageHeader
-        title="Custom Fields"
+        title="Custom fields"
         icon={SlidersHorizontal}
-        description="Every business has that one thing the software has no box for — a licence number on a supplier, a referral source on a customer. Add your own boxes here and they appear on that record's screen."
+        description="Every business has that one thing the software has no box for: a licence number on a supplier, a referral source on a customer. Add your own boxes here and they appear on that record's screen."
       />
 
       {error && (
@@ -224,7 +224,7 @@ const CustomFields: React.FC = () => {
       {/* ── the sentence ───────────────────────────────────────────────────── */}
       <SectionCard
         title={editing ? `Edit "${editing.label}"` : 'Add a field'}
-        description="Read it as a sentence — it does exactly what it says."
+        description="Read it as a sentence; it does exactly what it says."
         action={editing ? <Btn variant="ghost" onClick={resetDraft}>Cancel edit</Btn> : undefined}
       >
         <div className="space-y-4">
@@ -293,7 +293,7 @@ const CustomFields: React.FC = () => {
               />
             </Field>
             {!editing && (
-              <Field label="Key (optional — made from the name)">
+              <Field label="Key (optional, made from the name)">
                 <TextInput
                   value={draft.fieldKey}
                   placeholder="license_number"
@@ -363,7 +363,7 @@ const CustomFields: React.FC = () => {
             <TBody>
             {!rows.length && (
               <EmptyRow colSpan={6}>
-                No extra fields on a {entityLabel.toLowerCase()} yet — add one above.
+                No extra fields on a {entityLabel.toLowerCase()} yet. Add one above.
               </EmptyRow>
             )}
             {rows.map((d) => (
@@ -408,7 +408,7 @@ const CustomFields: React.FC = () => {
       </SectionCard>
 
       <p className="text-xs text-gray-500">
-        A field's key never changes once created — the saved answers point at it by name. Rename the visible name
+        A field's key never changes once created: the saved answers point at it by name. Rename the visible name
         freely; to change the key, add a new field. Hiding a field keeps every answer, so nothing is ever lost by
         switching one off.
       </p>

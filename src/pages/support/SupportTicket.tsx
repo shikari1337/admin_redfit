@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, LifeBuoy, Loader2, RefreshCw, Send, X } from 'lucide-react';
+import { CheckCircle2, LifeBuoy, Loader2, RefreshCw, Send, X } from 'lucide-react';
 import { BlockSkeleton, Btn, EmptyState, Page, SectionCard, StatusChip } from '@/components/erp';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
@@ -173,7 +173,7 @@ export default function SupportTicket() {
 
   const back = (
     <Link to="/support" className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900">
-      <ArrowLeft className="size-4" /> All tickets
+      All tickets
     </Link>
   );
 
@@ -275,7 +275,7 @@ export default function SupportTicket() {
           if (m.author_kind === 'system') {
             return (
               <div key={m.id} className="text-center text-xs text-gray-500" data-thread-message="system">
-                <span className="rounded-full bg-gray-100 px-3 py-1">{m.body}</span>
+                <span className="rounded-md bg-gray-100 px-3 py-1">{m.body}</span>
                 {m.created_at && <span className="ml-2">{formatDateTime(m.created_at)}</span>}
                 <Files ticketId={t.id} files={byMessage.get(m.id) ?? []} />
               </div>

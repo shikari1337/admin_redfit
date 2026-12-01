@@ -191,7 +191,7 @@ export default function Modules() {
         </div>
         {!loading && !loadError && modules.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-muted px-3 py-1 text-xs text-ink-soft tabular-nums" data-module-count>
+            <span className="rounded-md bg-muted px-3 py-1 text-xs text-ink-soft tabular-nums" data-module-count>
               {onCount} of {modules.length} on
             </span>
             <Button size="sm" variant="outline" onClick={reset} disabled={resetting}>
@@ -234,7 +234,7 @@ export default function Modules() {
           {(notInPlan.length > 0 || byGrowcord.length > 0) && (
             <div className="grid gap-3 md:grid-cols-2" data-module-locks>
               {notInPlan.length > 0 && (
-                <div className="rounded-lg border border-l-4 border-l-warn bg-white p-4 text-sm">
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
                   <p className="font-semibold text-gray-900">
                     {notInPlan.length} feature{notInPlan.length === 1 ? ' is' : 's are'} not in your plan
                   </p>

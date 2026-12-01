@@ -247,7 +247,7 @@ const NotePanel: React.FC<{ kind: Kind }> = ({ kind }) => {
 
             {order && (
               <div className="mt-4 space-y-4">
-                <div className="text-sm text-gray-600">Sale <span className="font-mono">{order.order_id}</span> · {order.shipping_address?.fullName ?? 'Customer'}</div>
+                <div className="text-sm text-gray-600">Sale <span className="font-mono">{order.order_id}</span>, {order.shipping_address?.fullName ?? 'Customer'}</div>
                 <LinePicker lines={lines} setLines={setLines} label={isCredit ? 'Credit qty' : 'Charge qty'} />
                 <FilterBar>
                   <Field label="Reason" className="flex-1 min-w-[18rem]">
@@ -536,7 +536,7 @@ const SalesDocuments: React.FC = () => {
             <InfoTip
               side="right"
               text="A credit note CANCELS part of a sale and reverses its GST. Sending the money back is a separate step."
-              where="Refunds ▸ money going back to customers."
+              where="Refunds > money going back to customers."
             />
           </span>
         }

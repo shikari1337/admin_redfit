@@ -71,8 +71,8 @@ const Gstr3b: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title={<span className="inline-flex items-center gap-1.5">GSTR-3B Summary <InfoTip text="A read-only monthly check of tax collected vs input credit — for reconciling against your books before you file on the GST portal. This is not a filing." /></span>}
-        description="Tax collected vs input credit for the month — a check, not a filing."
+        title={<span className="inline-flex items-center gap-1.5">GSTR-3B summary <InfoTip text="A read-only monthly check of tax collected vs input credit, for reconciling against your books before you file on the GST portal. This is not a filing." /></span>}
+        description="Tax collected vs input credit for the month: a check, not a filing."
         actions={
           <div className="flex items-end gap-2">
             <RegistrationSelect regs={regs} value={gstin} onChange={(g) => { setGstin(g); load(month, g); }} />
@@ -112,7 +112,7 @@ const Gstr3b: React.FC = () => {
               sub={data.summary.excludedNoGstSnapshot ? `${data.summary.excludedNoGstSnapshot} excluded (no GST snapshot)` : undefined} />
           </StatGrid>
 
-          <SectionCard title="Summary tables (3.1 · 4 · 6.1)"
+          <SectionCard title="Summary tables (3.1, 4, 6.1)"
             description="Figures come from the same order records as your GSTR-1 draft, so the two agree.">
             <TableShell>
               <table className="w-full text-sm">

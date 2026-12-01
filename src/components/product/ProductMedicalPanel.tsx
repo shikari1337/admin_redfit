@@ -42,7 +42,7 @@ const ProductMedicalPanel: React.FC<ProductMedicalPanelProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Shelf Life */}
           <Field label="Shelf life (months)" htmlFor="medExpiryMonths"
-            help="Months from manufacture until expiry — used for batch/expiry defaults.">
+            help="Months from manufacture until expiry, used for batch/expiry defaults.">
             <input id="medExpiryMonths" type="number" min="1" value={expiryMonths || ''}
               onChange={e => onExpiryMonthsChange(e.target.value ? parseInt(e.target.value) : undefined)}
               placeholder="24"

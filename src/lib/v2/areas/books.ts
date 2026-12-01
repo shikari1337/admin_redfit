@@ -206,7 +206,7 @@ export const BOOKS_ROUTES: V2Route[] = [
     m: 'POST', from: '/accounting/einvoice/generate', row: 'books einvoice.rs:52',
     run: async (c) => {
       const id = String(c.body?.documentId ?? c.body?.document_id ?? c.body?.orderId ?? '').trim();
-      if (!UUID.test(id)) backendGap('Generating an IRN by order number has no v2 route: v2 reports an IRN per Books document — press "Generate" on the document in the worklist');
+      if (!UUID.test(id)) backendGap('Generating an IRN by order number has no v2 route: v2 reports an IRN per Books document. Press "Generate" on the document in the worklist');
       return v2call('POST', `/api/v2/books/einvoice/documents/${encodeURIComponent(id)}/generate`, { data: {} });
     },
     reply: irnGenerated,
@@ -374,7 +374,7 @@ export const BOOKS_ROUTES: V2Route[] = [
   sendAs({ m: 'POST', from: '/fx/rates', row: 'books fx.ts', to: '/api/v2/books/fx/rates', bs: {'as_of_date':'s','currency':'s','note':'s','rate':'s','source':'s'} }, renameKeys({ rateToInr: 'rate' })), // RateIn api/fx.rs:260 (rate required); FxRates.tsx:195 sends rateToInr
   { m: 'GET', from: '/fx/rates/latest', row: 'books fx.ts', to: '/api/v2/books/fx/rates/latest', qs: ['as_of'] },
   // POST /api/v2/domains/console/fx/refresh is platform-staff only (domains api/console.rs:383): a store-staff token is 403 there.
-  { m: 'POST', from: '/fx/refresh', row: 'domains routes/superAdmin.ts (platform staff only)', gap: 'refreshing the platform FX feed is a Growcord console action (platform staff only); a store uses Books → FX → "Run feed" (POST /books/fx/feed/run)' },
+  { m: 'POST', from: '/fx/refresh', row: 'domains routes/superAdmin.ts (platform staff only)', gap: 'refreshing the platform FX feed is a Growcord console action (platform staff only); a store uses Books > FX > "Run feed" (POST /books/fx/feed/run)' },
   { m: 'GET', from: '/fx/revaluation', row: 'books fx.ts', to: '/api/v2/books/fx/revaluation', qs: ['as_of','currency'], reply: fxRevaluation }, // FxRevaluationView views/fx.rs:125; FxRates.tsx:473-479 reads openInrBookedMinor/openInrPeriodMinor/unrealisedMinor
   { m: 'POST', from: '/fx/revaluation', row: 'books fx.ts', to: '/api/v2/books/fx/revaluations', bs: {'as_of_date':'s','currency':'s'} },
   { m: 'GET', from: '/fx/revaluations', row: 'books fx.ts', to: '/api/v2/books/fx/revaluations', qs: ['currency','limit'], reply: (d) => (Array.isArray(d) ? mapList(d, fxRevalRow) : d) }, // Vec<FxRevaluationRecordView> views/fx.rs:136; FxRates.tsx:68, :515 read unrealised_minor

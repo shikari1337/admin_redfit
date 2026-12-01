@@ -101,7 +101,7 @@ const CredentialsCard: React.FC<{ canWrite: boolean }> = ({ canWrite }) => {
   return (
     <SectionCard
       title="IRP / GSP credentials"
-      description="Your e-invoice API account (NIC direct or a GSP). Secrets are encrypted at rest and never shown again. Enter them once — IRN generation goes live immediately."
+      description="Your e-invoice API account (NIC direct or a GSP). Secrets are encrypted at rest and never shown again. Enter them once and IRN generation goes live immediately."
       action={status && (
         <Chip tone={status.configured ? 'green' : 'amber'}>
           {status.configured ? `Configured (${status.source})` : 'Not configured'}
@@ -110,9 +110,9 @@ const CredentialsCard: React.FC<{ canWrite: boolean }> = ({ canWrite }) => {
     >
       {status && !status.configured && (
         <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <strong>Awaiting credentials — live IRN reporting is not active yet.</strong> Save valid IRP/GSP credentials
-          below and generation goes live immediately. Until then a “Generate IRN” still enqueues the submission and the
-          document parks in the worklist as <code>awaiting_credentials</code> — it is <em>never</em> fake-acked.
+          <strong>Awaiting credentials: live IRN reporting is not active yet.</strong> Save valid IRP/GSP credentials
+          below and generation goes live immediately. Until then a "Generate IRN" still enqueues the submission and the
+          document parks in the worklist as Awaiting credentials, and it is never fake-acked.
         </div>
       )}
 
@@ -183,7 +183,7 @@ const CredentialsCard: React.FC<{ canWrite: boolean }> = ({ canWrite }) => {
             {test && (
               <Chip tone={test.status === 'connected' ? 'green' : test.status === 'awaiting_credentials' ? 'amber' : 'red'}>
                 {test.status === 'connected' ? 'Connected' : test.status === 'awaiting_credentials' ? 'Awaiting credentials' : 'Error'}
-                {test.message ? ` — ${test.message}` : ''}
+                {test.message ? `: ${test.message}` : ''}
               </Chip>
             )}
           </div>
@@ -211,7 +211,7 @@ const GenerateCard: React.FC<{ onDone: () => void }> = ({ onDone }) => {
       const d = payload<any>(r);
       const errs = (d.validations || []).filter((v: any) => v.level === 'error');
       setResult(
-        `${d.queued ? 'Queued for IRP' : 'Already terminal'} — state: ${d.state}.`
+        `${d.queued ? 'Queued for IRP' : 'Already terminal'}, state: ${d.state}.`
         + (errs.length ? ` Blocking: ${errs.map((e: any) => e.message).join('; ')}` : '')
       );
       onDone();
@@ -260,7 +260,7 @@ const Einvoicing: React.FC = () => {
     <Page>
       <PageHeader
         title="E-invoicing (IRN)"
-        description="Government IRP reporting — signed IRN + QR on every B2B tax invoice, exactly like the compliance leaders. Configure credentials, then generate. Documents past the 30-day window are permanently invalid for the buyer's ITC."
+        description="Government IRP reporting: signed IRN + QR on every B2B tax invoice, exactly like the compliance leaders. Configure credentials, then generate. Documents past the 30-day window are permanently invalid for the buyer's ITC."
       />
 
       <CredentialsCard canWrite={canWrite} />
@@ -291,7 +291,7 @@ const Einvoicing: React.FC = () => {
             <TBody>
               {loading && <tr><td colSpan={9} className="px-4 py-6 text-center text-gray-500">Loading…</td></tr>}
               {!loading && rows.length === 0 && (
-                <EmptyRow colSpan={9}>Nothing yet — generate an IRN above, or every taxable document already has a terminal reporting state. ✔</EmptyRow>
+                <EmptyRow colSpan={9}>Nothing yet. Generate an IRN above, or every taxable document already has a terminal reporting state.</EmptyRow>
               )}
               {rows.map((r: any) => (
                 <Tr key={r.id}>
@@ -304,7 +304,7 @@ const Einvoicing: React.FC = () => {
                   <Td num>{r.days_remaining ?? '—'}</Td>
                   <Td>
                     {r.escalation_level && (
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${bandColor[r.escalation_level] ?? ''}`}>
+                      <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ${bandColor[r.escalation_level] ?? ''}`}>
                         {r.escalation_level}
                       </span>
                     )}

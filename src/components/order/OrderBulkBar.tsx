@@ -537,7 +537,7 @@ const OrderBulkBar: React.FC<Props> = ({
 
           {!results && action === 'status' && (
             <label className="block">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-mute">Move to</span>
+              <span className="mb-1 block text-xs font-semibold text-ink-mute">Move to</span>
               <select
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
@@ -556,7 +556,7 @@ const OrderBulkBar: React.FC<Props> = ({
 
           {!results && action === 'assign' && (
             <label className="block">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-mute">Owner</span>
+              <span className="mb-1 block text-xs font-semibold text-ink-mute">Owner</span>
               <select
                 value={assignee}
                 onChange={(e) => setAssignee(e.target.value)}
@@ -575,7 +575,7 @@ const OrderBulkBar: React.FC<Props> = ({
 
           {!results && action === 'flag' && (
             <label className="block">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-mute">Reason (optional)</span>
+              <span className="mb-1 block text-xs font-semibold text-ink-mute">Reason (optional)</span>
               <input
                 value={flagReason}
                 onChange={(e) => setFlagReason(e.target.value)}
@@ -587,7 +587,7 @@ const OrderBulkBar: React.FC<Props> = ({
 
           {!results && action === 'note' && (
             <label className="block">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-mute">Note</span>
+              <span className="mb-1 block text-xs font-semibold text-ink-mute">Note</span>
               <textarea
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
@@ -602,7 +602,7 @@ const OrderBulkBar: React.FC<Props> = ({
           {!results && action === 'notify' && (
             <div className="space-y-3">
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-mute">Message</span>
+                <span className="mb-1 block text-xs font-semibold text-ink-mute">Message</span>
                 <select
                   value={notifyEvent}
                   onChange={(e) => setNotifyEvent(e.target.value)}
@@ -612,7 +612,7 @@ const OrderBulkBar: React.FC<Props> = ({
                 </select>
               </label>
               <div>
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-mute">Send on</span>
+                <span className="mb-1 block text-xs font-semibold text-ink-mute">Send on</span>
                 <div className="flex gap-3">
                   {(['whatsapp', 'sms', 'email'] as const).map((c) => (
                     <label key={c} className="flex items-center gap-1.5 text-sm capitalize">
@@ -636,7 +636,7 @@ const OrderBulkBar: React.FC<Props> = ({
 
           {!results && action === 'ship' && hasGrowcordShip && (
             <div>
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-mute">Book with</span>
+              <span className="mb-1 block text-xs font-semibold text-ink-mute">Book with</span>
               <div className="flex gap-4">
                 {([['shiprocket', 'Shiprocket'], ['growcord_ship', 'Growcord Ship']] as const).map(([v, l]) => (
                   <label key={v} className="flex items-center gap-1.5 text-sm">
@@ -650,7 +650,7 @@ const OrderBulkBar: React.FC<Props> = ({
           {!results && action === 'ship' && (
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-mute">Ship from</span>
+                <span className="mb-1 block text-xs font-semibold text-ink-mute">Ship from</span>
                 <select
                   value={warehouseId}
                   onChange={(e) => setWarehouseId(e.target.value)}
@@ -665,7 +665,7 @@ const OrderBulkBar: React.FC<Props> = ({
                 </select>
               </label>
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-mute">Box</span>
+                <span className="mb-1 block text-xs font-semibold text-ink-mute">Box</span>
                 <select
                   value={boxId}
                   onChange={(e) => setBoxId(e.target.value)}

@@ -346,11 +346,11 @@ const Batches: React.FC = () => {
                                     <Notice tone="warn">No tax rule is set by Growcord yet, so this batch cannot be approved. Nothing is paid on a guessed rate.</Notice>
                                   )}
                                   <div className="grid gap-4 md:grid-cols-2">
-                                    <div><div className="mb-1 text-xs font-semibold uppercase text-gray-500">Tax rule</div><ValueRows value={d.tax_rule} empty="Not set." /></div>
-                                    <div><div className="mb-1 text-xs font-semibold uppercase text-gray-500">Books reference</div><ValueRows value={d.books_ref} empty="Not booked yet." /></div>
+                                    <div><div className="mb-1 text-xs font-semibold text-gray-500">Tax rule</div><ValueRows value={d.tax_rule} empty="Not set." /></div>
+                                    <div><div className="mb-1 text-xs font-semibold text-gray-500">Books reference</div><ValueRows value={d.books_ref} empty="Not booked yet." /></div>
                                   </div>
                                   <div>
-                                    <div className="mb-1 text-xs font-semibold uppercase text-gray-500">Left out this month</div>
+                                    <div className="mb-1 text-xs font-semibold text-gray-500">Left out this month</div>
                                     <ValueRows value={d.skipped} empty="No partner was left out." />
                                   </div>
                                   <TableShell>

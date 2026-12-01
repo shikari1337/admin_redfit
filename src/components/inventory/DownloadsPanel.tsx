@@ -218,22 +218,22 @@ export default function DownloadsPanel({
             <div key={job.id} style={{ borderBottom: '1px solid var(--n-50)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', flexWrap: 'wrap' }}>
                 <span style={{ background: st.bg, color: st.color, fontSize: 11, fontWeight: 600,
-                               padding: '2px 8px', borderRadius: 999, whiteSpace: 'nowrap' }}>
+                               padding: '2px 8px', borderRadius: 6, whiteSpace: 'nowrap' }}>
                   {(job.direction === 'import' && st.importLabel) || st.label}
                 </span>
                 <div style={{ flex: 1, minWidth: 200 }}>
                   <div style={{ fontSize: 13, fontWeight: 500 }}>
-                    {job.direction === 'import' ? 'Sent back' : 'Download'} ·{' '}
+                    {job.direction === 'import' ? 'Sent back' : 'Download'}:{' '}
                     {DATASET_LABEL[job.dataset] ?? job.dataset.replace(/_/g, ' ')}
                     {job.source_name || job.file_name
-                      ? <span style={{ color: 'var(--n-500)', fontWeight: 400 }}> · {job.source_name || job.file_name}</span>
+                      ? <span style={{ color: 'var(--n-500)', fontWeight: 400 }}>, {job.source_name || job.file_name}</span>
                       : null}
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--n-500)' }}>
+                  <div style={{ fontSize: 12, color: 'var(--n-500)', fontVariantNumeric: 'tabular-nums' }}>
                     {fmtWhen(job.created_at)}
-                    {job.file_size ? ` · ${fmtSize(job.file_size)}` : ''}
-                    {job.detail ? ` · ${job.detail}` : ''}
-                    {job.error ? <span style={{ color: 'var(--d-700)' }}> · {job.error}</span> : null}
+                    {job.file_size ? `, ${fmtSize(job.file_size)}` : ''}
+                    {job.detail ? `, ${job.detail}` : ''}
+                    {job.error ? <span style={{ color: 'var(--d-700)' }}>, {job.error}</span> : null}
                   </div>
                   {/* A 44,000-row import runs for minutes. Saying how far it has
                       got is the difference between "working" and "stuck". */}

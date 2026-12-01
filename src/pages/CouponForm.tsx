@@ -232,7 +232,7 @@ const CouponForm: React.FC = () => {
   if (loadError) {
     return (
       <div className="space-y-4">
-        <div className="flex items-center gap-3">{back}<h1 className="text-2xl font-bold tracking-tight">Edit coupon</h1></div>
+        <div className="flex items-center gap-3">{back}<h1 className="text-2xl font-bold">Edit coupon</h1></div>
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700">
           <span>{loadError}</span>
           <Button size="sm" variant="outline" onClick={() => fetchCoupon()}>Try again</Button>
@@ -254,7 +254,7 @@ const CouponForm: React.FC = () => {
       <div className="flex items-center gap-3">
         {back}
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{isEdit ? 'Edit coupon' : 'New coupon'}</h1>
+          <h1 className="text-2xl font-bold">{isEdit ? 'Edit coupon' : 'New coupon'}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isEdit && usedCount > 0
               ? `Used ${usedCount} time${usedCount === 1 ? '' : 's'}. Changes apply to the next orders, never to placed ones.`

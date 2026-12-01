@@ -272,7 +272,7 @@ const CreateAudience: React.FC<{ type: AudienceType; audiences: MetaAudience[]; 
                     const on = countries.includes(c.code);
                     return (
                       <button key={c.code} type="button" aria-pressed={on} onClick={() => setCountries(on ? countries.filter((x) => x !== c.code) : [...countries, c.code])}
-                        className={`rounded-full border px-2.5 py-1 text-xs ${on ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>{c.name}</button>
+                        className={`rounded-md border px-2.5 py-1 text-xs ${on ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>{c.name}</button>
                     );
                   })}
                 </div>

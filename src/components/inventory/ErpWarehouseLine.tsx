@@ -44,15 +44,15 @@ const ErpWarehouseLine: React.FC<{ entries: FacilityBranch[] | undefined }> = ({
   return (
     <ul className="mt-1 space-y-0.5" aria-label="From the ERP">
       {entries.map(({ connection, branch }) => (
-        <li key={`${connection.id}|${branch.code}`} className="text-xs text-gray-600">
+        <li key={`${connection.id}|${branch.code}`} className="text-xs text-gray-600 tabular-nums">
           <span className="font-medium text-gray-800">From the ERP:</span>{' '}
           {branch.code.trim()
             ? <>branch <span className="font-mono">{branch.code}</span>{branch.label ? ` (${branch.label})` : ''}</>
             : 'No branch'}
-          {' · '}{plural(branch.skus, 'SKU')} · {unitsText(branch.units)} units · updated {whenText(branch.last_change_us, 'not known')}
-          {!branch.counted && ' · not counted in store stock'}
-          {!branch.seen && ' · not seen in the last fetch'}
-          {' · '}
+          {', '}{plural(branch.skus, 'SKU')}, {unitsText(branch.units)} units, updated {whenText(branch.last_change_us, 'not known')}
+          {!branch.counted && ', not counted in store stock'}
+          {!branch.seen && ', not seen in the last fetch'}
+          {', '}
           <Link to={erpConnUrl(connection.id, 'warehouses')} className="font-medium text-gray-800 underline-offset-2 hover:underline">
             {connection.label}: Warehouses
           </Link>

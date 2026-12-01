@@ -281,9 +281,9 @@ const Thread: React.FC<{
                 {t.messages.map((m) => (
                   <li key={m.id} className={cn('flex', m.direction === 'out' ? 'justify-end' : 'justify-start')}>
                     <div className={cn('max-w-[85%] rounded-lg px-3 py-2 text-sm shadow-sm', m.direction === 'out' ? 'bg-brand/10 text-ink' : 'bg-surface text-ink')}>
-                      {m.template_key && <p className="mb-0.5 text-[10px] uppercase tracking-wide text-ink-mute">Template {m.template_key}</p>}
-                      {m.deleted ? <p className="italic text-ink-soft">The customer removed this message.</p>
-                        : m.text ? <p className="whitespace-pre-wrap break-words">{m.text}</p> : <p className="italic text-ink-soft">{kindWord(m.kind)}</p>}
+                      {m.template_key && <p className="mb-0.5 text-[10px] text-ink-mute">Template {m.template_key}</p>}
+                      {m.deleted ? <p className="text-ink-soft">The customer removed this message.</p>
+                        : m.text ? <p className="whitespace-pre-wrap break-words">{m.text}</p> : <p className="text-ink-soft">{kindWord(m.kind)}</p>}
                       {!m.deleted && m.media_url && <a href={m.media_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-brand underline"><Paperclip className="h-3 w-3" aria-hidden />Open attachment</a>}
                       {!m.deleted && (m.attachments ?? 0) > 1 && <p className="text-[11px] text-ink-mute">{m.attachments} attachments; the first is linked.</p>}
                       <p className="mt-1 text-right text-[10px] tabular-nums text-ink-mute" title={formatDateTime(m.at)}>

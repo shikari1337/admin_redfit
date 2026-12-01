@@ -82,7 +82,7 @@ const ProductPicker: React.FC<{ onPick: (v: any) => void; placeholder?: string }
               <button key={vid} type="button" onClick={() => { onPick({ ...r, variation_id: vid }); setResults([]); }}
                 className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-gray-50">
                 <span className="min-w-0 truncate">{r.name}</span>
-                <span className="shrink-0 font-mono text-xs text-gray-500">{[r.sku, r.brand_name].filter(Boolean).join(' · ')} · stock {r.stock ?? '—'}</span>
+                <span className="shrink-0 font-mono text-xs text-gray-500">{[r.sku, r.brand_name].filter(Boolean).join(', ')}, stock {r.stock ?? '—'}</span>
               </button>
             );
           })}
@@ -177,7 +177,7 @@ const BillOfMaterials: React.FC = () => {
       const also = subs.length > 0
         ? ` It made ${subs.map((s) => `${s.output_qty_produced}× ${s.assembly_number ?? 'sub-assembly'}`).join(', ')} first.`
         : '';
-      setOk(`Built ${r?.output_qty_produced ?? ''} finished units — ${r?.assembly_number ?? 'done'}. Cost ${inrMinor(r?.total_cost_minor ?? 0)}.${also}`);
+      setOk(`Built ${r?.output_qty_produced ?? ''} finished units, ${r?.assembly_number ?? 'done'}. Cost ${inrMinor(r?.total_cost_minor ?? 0)}.${also}`);
       await openDetail(detail.id); await loadBuilds();
     } catch (e: any) { setMsg(e?.response?.data?.message ?? e.message); }
     finally { setBusy(false); }
@@ -195,9 +195,9 @@ const BillOfMaterials: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="Kits & Assembly (Bill of Materials)"
+        title="Kits & assembly (bill of materials)"
         icon={Boxes}
-        description="Build a combo or kit from single products. Write the recipe once — 'this Combo is made of 2× A + 1× B' — then press Build: the parts come off the shelf and the finished kit goes on. The parts' value becomes the kit's cost, so your stock value always balances."
+        description="Build a combo or kit from single products. Write the recipe once ('this Combo is made of 2× A + 1× B'), then press Build: the parts come off the shelf and the finished kit goes on. The parts' value becomes the kit's cost, so your stock value always balances."
       />
 
       {msg && <div className="flex items-start gap-2 whitespace-pre-line rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{msg}</div>}
@@ -223,7 +223,7 @@ const BillOfMaterials: React.FC = () => {
                     <EmptyRow colSpan={6}>No recipes yet. Create one to build kits and combos from single products.</EmptyRow>
                   ) : boms.map((b) => (
                     <Tr key={b.id}>
-                      <Td><div className="font-medium">{b.name}</div><div className="text-xs text-gray-500">{b.finished_name ?? ''} {b.finished_sku ? `· ${b.finished_sku}` : ''}</div></Td>
+                      <Td><div className="font-medium">{b.name}</div><div className="text-xs text-gray-500">{[b.finished_name, b.finished_sku].filter(Boolean).join(', ')}</div></Td>
                       <Td>{b.output_qty} per build</Td>
                       <Td>{b.component_count ?? 0}</Td>
                       <Td>{b.estimated_cost_minor ? inrMinor(b.estimated_cost_minor) : '—'}</Td>
@@ -246,7 +246,7 @@ const BillOfMaterials: React.FC = () => {
             <Btn variant="ghost" onClick={resetCreate}><X className="h-4 w-4" />Cancel</Btn>
           </div>
 
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">1 · What are you building?</div>
+          <div className="mb-2 text-sm font-semibold text-gray-700">1. What are you building?</div>
           {finished ? (
             <div className="mb-4 flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-sm">
               <span><Package className="mr-1 inline h-4 w-4 text-blue-600" /><b>{finished.name}</b> <span className="font-mono text-xs text-gray-500">{finished.sku}</span></span>
@@ -261,7 +261,7 @@ const BillOfMaterials: React.FC = () => {
             <Field label="One build makes"><div className="flex items-center gap-1"><TextInput type="number" min={1} value={outputQty} onChange={(e) => setOutputQty(e.target.value)} className="w-20 text-right" /><span className="text-xs text-gray-500">finished units</span></div></Field>
           </div>
 
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">2 · What is it made of?</div>
+          <div className="mb-2 text-sm font-semibold text-gray-700">2. What is it made of?</div>
           <div className="mb-2"><ProductPicker placeholder="Search a component/part to add…" onPick={addComp} /></div>
           <TableShell>
             <table className="w-full text-sm">
@@ -317,7 +317,7 @@ const BillOfMaterials: React.FC = () => {
                     This will also build: {explosion!.plan.map((s) => `${s.produced_qty}× ${s.label}`).join(', ')}.
                   </p>
                 ) : (
-                  <p className="mt-1 text-sm text-blue-900">Everything it needs is already on the shelf — nothing extra to make.</p>
+                  <p className="mt-1 text-sm text-blue-900">Everything it needs is already on the shelf; nothing extra to make.</p>
                 )}
                 <label className="mt-2 flex items-center gap-2 text-sm text-blue-900">
                   <input type="checkbox" className="h-4 w-4 rounded border-blue-300" checked={autobuild} onChange={(e) => setAutobuild(e.target.checked)} />
@@ -333,11 +333,11 @@ const BillOfMaterials: React.FC = () => {
                 )}
                 {explosion!.flat_requirements.length > 0 && (
                   <div className="mt-3">
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-blue-800">Full parts list (all levels)</p>
+                    <p className="mb-1 text-sm font-medium text-blue-800">Full parts list (all levels)</p>
                     <div className="flex flex-wrap gap-1.5">
                       {explosion!.flat_requirements.map((r) => (
                         <Chip key={r.variation_id} tone={r.short_by > 0 ? 'red' : 'neutral'}>
-                          {r.qty_required}× {r.label}{r.short_by > 0 ? ` — short ${r.short_by}` : ''}
+                          {r.qty_required}× {r.label}{r.short_by > 0 ? `, short ${r.short_by}` : ''}
                         </Chip>
                       ))}
                     </div>

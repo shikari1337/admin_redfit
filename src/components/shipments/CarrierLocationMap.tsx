@@ -97,7 +97,7 @@ export const CarrierLocationMap: React.FC<Props> = ({ provider, value, onChange,
       {!loading && configured === false && (
         <div className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           <AlertTriangle className="mr-1 inline h-3 w-3" />
-          {provider} isn&apos;t connected yet. Add its credentials in <strong>Settings → Shipping</strong>, then refresh.
+          {provider} isn&apos;t connected yet. Add its credentials in <strong>Settings &gt; Shipping</strong>, then refresh.
         </div>
       )}
 
@@ -109,13 +109,13 @@ export const CarrierLocationMap: React.FC<Props> = ({ provider, value, onChange,
             onChange={(e) => onChange(e.target.value)}
             className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-red-500"
           >
-            <option value="">— Select a pickup location —</option>
+            <option value="">Select a pickup location</option>
             {locations.map((l) => (
               <option key={l.code} value={l.code}>
                 {l.name}
-                {l.city ? ` — ${l.city}` : ''}
+                {l.city ? `, ${l.city}` : ''}
                 {l.pincode ? ` (${l.pincode})` : ''}
-                {l.contact_name ? ` · ${l.contact_name}` : ''}
+                {l.contact_name ? `, ${l.contact_name}` : ''}
               </option>
             ))}
           </select>
@@ -125,8 +125,8 @@ export const CarrierLocationMap: React.FC<Props> = ({ provider, value, onChange,
               <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" />
               <span>
                 Mapped to <strong>{selected.name}</strong>
-                {selected.address ? ` · ${selected.address}` : ''}
-                {selected.pincode ? ` · ${selected.pincode}` : ''}
+                {selected.address ? `, ${selected.address}` : ''}
+                {selected.pincode ? `, ${selected.pincode}` : ''}
               </span>
             </p>
           )}
@@ -136,7 +136,7 @@ export const CarrierLocationMap: React.FC<Props> = ({ provider, value, onChange,
               <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
               <span>
                 Saved location <span className="font-mono">{value}</span> no longer exists on this {provider} account.
-                Pick a current one — shipments from this warehouse will fail otherwise.
+                Pick a current one. Shipments from this warehouse will fail otherwise.
               </span>
             </p>
           )}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Loader2, Plus, Trash2, Upload, Download, FlaskConical, History, Power,
-  Search, ArrowRight, AlertTriangle, CheckCircle2, FileText, Info,
+  Search, AlertTriangle, CheckCircle2, FileText, Info,
 } from 'lucide-react';
 import { seoAPI } from '../../services/api';
 import { saveBlob } from '../../lib/saveBlob';
@@ -385,7 +385,7 @@ export default function RedirectsManager({ canManage, onSummary }: {
                     <>
                       <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
                         <span className="break-all">{testResult.path}</span>
-                        <ArrowRight className="h-3 w-3" aria-label="goes to" />
+                        <span className="font-sans text-muted-foreground">goes to</span>
                         <span className="break-all font-semibold">{testResult.target}</span>
                         <Badge variant="secondary">{testResult.status}</Badge>
                       </div>

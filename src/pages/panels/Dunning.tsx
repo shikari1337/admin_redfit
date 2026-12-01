@@ -83,8 +83,8 @@ const Dunning: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="Payment Reminders (Dunning)"
-        description="Politely chase unpaid invoices automatically — remind customers who owe you money on the days you choose, over WhatsApp, SMS or email."
+        title="Payment reminders (dunning)"
+        description="Politely chase unpaid invoices automatically: remind customers who owe you money on the days you choose, over WhatsApp, SMS or email."
       />
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
@@ -184,7 +184,7 @@ const ScheduleEditor: React.FC<{
 
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
         <div className="mb-2 text-sm font-semibold text-gray-800">Reminder steps</div>
-        <p className="mb-3 text-xs text-gray-500">Each step reads: once an invoice is <b>N days</b> past due, send a message on a channel using a template. The most advanced due step is sent — never a burst of every missed one.</p>
+        <p className="mb-3 text-xs text-gray-500">Each step reads: once an invoice is <b>N days</b> past due, send a message on a channel using a template. The most advanced due step is sent, never a burst of every missed one.</p>
         <div className="space-y-2">
           {steps.map((s, i) => (
             <div key={i} className="flex flex-wrap items-end gap-2 rounded-lg border border-gray-100 bg-gray-50/60 p-2">
@@ -264,7 +264,7 @@ const DuePreview: React.FC<{ onFlash: (m: string) => void; onError: (m: string) 
 
       {!hasPolicy && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          No active reminder schedule yet — set one up in the "Reminder schedule" tab first.
+          No active reminder schedule yet. Set one up in the "Reminder schedule" tab first.
         </div>
       )}
 
@@ -275,7 +275,7 @@ const DuePreview: React.FC<{ onFlash: (m: string) => void; onError: (m: string) 
 
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
         <table className="w-full text-sm">
-          <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+          <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-500">
             <tr>
               <th className="px-4 py-2">Customer</th>
               <th className="px-4 py-2">Invoice</th>
@@ -289,7 +289,7 @@ const DuePreview: React.FC<{ onFlash: (m: string) => void; onError: (m: string) 
           <tbody className="divide-y divide-gray-100">
             {loading && <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-500">Loading…</td></tr>}
             {!loading && items.length === 0 && (
-              <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-500">Nobody is due a reminder right now. 🎉</td></tr>
+              <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-500">Nobody is due a reminder right now.</td></tr>
             )}
             {items.map((it) => (
               <tr key={it.order_id + it.step_index}>
@@ -305,7 +305,7 @@ const DuePreview: React.FC<{ onFlash: (m: string) => void; onError: (m: string) 
                 <td className="px-4 py-2 text-right font-semibold text-red-700">{it.days_overdue}</td>
                 <td className="px-4 py-2">
                   <span className="capitalize">{it.channel}</span>
-                  <span className="text-gray-400"> · {it.template_key}</span>
+                  <span className="text-gray-400">, {it.template_key}</span>
                   {!it.contactable && <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">no {it.channel === 'email' ? 'email' : 'phone'}</span>}
                 </td>
                 <td className="px-4 py-2 text-right">
@@ -376,7 +376,7 @@ const History: React.FC<{ onError: (m: string) => void }> = ({ onError }) => {
 
       <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
         <table className="w-full text-sm">
-          <thead className="border-b border-gray-200 bg-gray-50 text-left text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+          <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-500">
             <tr>
               <th className="px-4 py-2">When</th>
               <th className="px-4 py-2">Customer</th>

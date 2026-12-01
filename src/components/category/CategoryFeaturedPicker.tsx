@@ -38,7 +38,7 @@ interface Props {
 interface PickedProduct { id: string; name: string; sku?: string; image?: string }
 
 const MODES: { key: FeaturedMode; label: string; hint: string; icon: React.ElementType }[] = [
-  { key: 'off', label: 'Default order', hint: 'No pinning — the usual A→Z order', icon: CircleSlash },
+  { key: 'off', label: 'Default order', hint: 'No pinning, the usual A to Z order', icon: CircleSlash },
   { key: 'manual', label: 'Pick products', hint: 'Choose exact products and their order', icon: ListOrdered },
   { key: 'brand', label: 'Pick brands', hint: 'Auto-fill the slots from chosen brands', icon: Store },
 ];
@@ -149,12 +149,12 @@ export const CategoryFeaturedPicker: React.FC<Props> = ({ value, onChange, categ
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+        <p className="text-xs font-semibold text-muted-foreground">
           Featured products {categoryName ? `in ${categoryName}` : ''}
         </p>
         <p className="mt-1 text-[11px] text-muted-foreground">
           Reserve the first slots of this category's storefront listing. Applies to the
-          category's default order — if a shopper sorts by price or searches, their choice wins.
+          category's default order. If a shopper sorts by price or searches, their choice wins.
         </p>
       </div>
 
@@ -218,7 +218,7 @@ export const CategoryFeaturedPicker: React.FC<Props> = ({ value, onChange, categ
             </div>
             {value.productIds.length >= value.limit && (
               <p className="text-[11px] text-amber-600">
-                All {value.limit} slots are full — remove one, or raise the slot count, to add another.
+                All {value.limit} slots are full. Remove one, or raise the slot count, to add another.
               </p>
             )}
             {results.length > 0 && (
@@ -261,7 +261,7 @@ export const CategoryFeaturedPicker: React.FC<Props> = ({ value, onChange, categ
               </div>
             ) : picked.length === 0 ? (
               <p className="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
-                No products pinned yet — search above to fill the shelf.
+                No products pinned yet. Search above to fill the shelf.
               </p>
             ) : (
               <ul className="rounded-md border divide-y">
@@ -301,8 +301,8 @@ export const CategoryFeaturedPicker: React.FC<Props> = ({ value, onChange, categ
         <div className="space-y-2">
           <Label>Brands to feature</Label>
           <p className="text-[11px] text-muted-foreground">
-            The top {value.limit} slots fill with these brands' products in this category —
-            in-stock first, then A→Z. No upkeep as the catalogue changes.
+            The top {value.limit} slots fill with these brands' products in this category:
+            in-stock first, then A to Z. No upkeep as the catalogue changes.
           </p>
           {brands.length === 0 ? (
             <p className="rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
@@ -318,7 +318,7 @@ export const CategoryFeaturedPicker: React.FC<Props> = ({ value, onChange, categ
                     key={id}
                     type="button"
                     onClick={() => toggleBrand(id)}
-                    className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+                    className={`rounded-md border px-3 py-1 text-xs transition-colors ${
                       on ? 'bg-primary text-primary-foreground border-primary' : 'hover:bg-muted'
                     }`}
                   >
@@ -330,7 +330,7 @@ export const CategoryFeaturedPicker: React.FC<Props> = ({ value, onChange, categ
           )}
           {value.brandIds.length === 0 && (
             <p className="text-[11px] text-amber-600">
-              Pick at least one brand — with none selected nothing is featured.
+              Pick at least one brand. With none selected, nothing is featured.
             </p>
           )}
         </div>

@@ -54,14 +54,14 @@ const FinancialStatements: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="Financial Statements"
-        description="Profit & Loss, Balance Sheet, Cash Flow, changes in equity and the ratios your CA looks at — read straight from your accounts, with prior-year comparatives."
+        title="Financial statements"
+        description="Profit & Loss, Balance Sheet, Cash Flow, changes in equity and the ratios your CA looks at, read straight from your accounts, with prior-year comparatives."
       />
       <TabBar
         tabs={[
-          { key: 'balance-sheet', label: 'Balance Sheet' },
-          { key: 'profit-loss', label: 'Profit & Loss' },
-          { key: 'cash-flow', label: 'Cash Flow' },
+          { key: 'balance-sheet', label: 'Balance sheet' },
+          { key: 'profit-loss', label: 'Profit & loss' },
+          { key: 'cash-flow', label: 'Cash flow' },
           { key: 'equity', label: 'Equity' },
           { key: 'ratios', label: 'Ratios' },
           { key: 'close-books', label: 'Close books' },
@@ -175,8 +175,8 @@ const BalanceSheetTab: React.FC = () => {
               </div>
               <div className={`mt-2 text-sm font-medium ${data.balanced ? 'text-emerald-700' : 'text-red-700'}`}>
                 {data.balanced
-                  ? '✓ Balanced — the books tie exactly.'
-                  : `⚠ Off by ${inrMinor(data.imbalanceMinor)} — investigate the general ledger; do not adjust the statement.`}
+                  ? 'Balanced: the books tie exactly.'
+                  : `Off by ${inrMinor(data.imbalanceMinor)}. Investigate the general ledger; do not adjust the statement.`}
               </div>
             </div>
           </SectionCard>
@@ -236,7 +236,7 @@ const ProfitLossTab: React.FC = () => {
         </Tr>
       ))}
       <Tr className="font-medium">
-        <Td /><Td className="text-gray-500">Subtotal — {section.label}</Td>
+        <Td /><Td className="text-gray-500">Subtotal: {section.label}</Td>
         <Td num>{inrMinor(section.subtotalMinor)}</Td>
         {cp && <Td num className="text-gray-500">{inrMinor(section.priorSubtotalMinor ?? '0')}</Td>}
       </Tr>
@@ -286,7 +286,7 @@ const ProfitLossTab: React.FC = () => {
               sub={data.comparative ? `Prior: ${inrMinor(data.comparative.netProfitMinor)}` : undefined} />
           </StatGrid>
 
-          <SectionCard title={`Statement of Profit & Loss — ${data.from} to ${data.to}`}>
+          <SectionCard title={`Statement of Profit & Loss, ${data.from} to ${data.to}`}>
             <TableShell>
               <table className="w-full text-sm">
                 <THead><Th>Code</Th><Th>Line</Th><Th num>Amount</Th>{cp && <Th num>Prior year</Th>}</THead>
@@ -488,7 +488,7 @@ const EquityTab: React.FC = () => {
             <StatCard label="Closing equity" value={inrMinor(data.closing.totalMinor)} tone="info" />
           </StatGrid>
 
-          <SectionCard title={`Statement of Changes in Equity — ${data.from} to ${data.to}`}>
+          <SectionCard title={`Statement of Changes in Equity, ${data.from} to ${data.to}`}>
             <TableShell>
               <table className="w-full text-sm">
                 <THead><Th>Movement</Th><Th num>Capital &amp; reserves</Th><Th num>Retained earnings</Th><Th num>Current earnings</Th><Th num>Total</Th></THead>
@@ -660,11 +660,11 @@ const CloseBooksTab: React.FC<{ canPost: boolean }> = ({ canPost }) => {
           <div className="text-sm text-gray-500">Loading…</div>
         ) : lock ? (
           <div className="text-sm">
-            <div className="text-base font-semibold text-gray-900">🔒 Locked up to {lock.lockedUpTo}</div>
+            <div className="text-base font-semibold text-gray-900">Locked up to {lock.lockedUpTo}</div>
             <div className="mt-1 text-gray-600">No entries can be posted on or before this date.{lock.note ? ` Note: ${lock.note}` : ''}</div>
           </div>
         ) : (
-          <div className="text-sm text-gray-600">The books are open — no lock is in place.</div>
+          <div className="text-sm text-gray-600">The books are open; no lock is in place.</div>
         )}
       </SectionCard>
 
@@ -689,7 +689,7 @@ const CloseBooksTab: React.FC<{ canPost: boolean }> = ({ canPost }) => {
       </SectionCard>
 
       <SectionCard title="Year-end close"
-        description="Zeroes the income and expense accounts for the year and moves the net profit (or loss) into Retained Earnings — one balanced journal. Do this before you lock the year.">
+        description="Zeroes the income and expense accounts for the year and moves the net profit (or loss) into Retained Earnings in one balanced journal. Do this before you lock the year.">
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm">
             <div className="mb-1 text-xs font-medium text-gray-500">Financial year ending</div>

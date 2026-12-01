@@ -94,7 +94,7 @@ const OrderNavigator: React.FC<OrderNavigatorProps> = ({ currentId, currentOrder
           dark ? 'text-slate-100 hover:bg-white/15 hover:text-white' : 'text-slate-700'}`}
         disabled={!hasPrev || busy !== null}
         onClick={() => go('prev')}
-        title={label('prev') ? `Previous order — ${label('prev')}` : 'Previous order'}
+        title={label('prev') ? `Previous order: ${label('prev')}` : 'Previous order'}
       >
         <FaChevronLeft className="h-3 w-3" />
         <span className="ml-1.5 hidden sm:inline">Prev</span>
@@ -108,7 +108,7 @@ const OrderNavigator: React.FC<OrderNavigatorProps> = ({ currentId, currentOrder
           dark ? 'text-slate-100 hover:bg-white/15 hover:text-white' : 'text-slate-700'}`}
         disabled={!hasNext || busy !== null}
         onClick={() => go('next')}
-        title={label('next') ? `Next order — ${label('next')}` : 'Next order'}
+        title={label('next') ? `Next order: ${label('next')}` : 'Next order'}
       >
         <span className="mr-1.5 hidden sm:inline">Next</span>
         <FaChevronRight className="h-3 w-3" />

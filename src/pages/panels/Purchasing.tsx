@@ -327,7 +327,7 @@ const Purchasing: React.FC = () => {
     try {
       const res = await api.post(`/purchasing/grn/${grnId}/allocate-landed`);
       const data = payload<any>(res);
-      setLcMsg(`Applied ${fmtMinor(data?.totalMinor)} across the received items — product cost updated.`);
+      setLcMsg(`Applied ${fmtMinor(data?.totalMinor)} across the received items. Product cost updated.`);
       await openDetail(detail.id);
     } catch (e: any) { setLcMsg(e?.response?.data?.message ?? e.message); }
   };
@@ -504,7 +504,7 @@ const Purchasing: React.FC = () => {
             </Field>
           </FilterBar>
           <p className="text-sm text-gray-500">
-            What each supplier says is on its way — the invoice, the truck and what is on it. The dock receives
+            What each supplier says is on its way: the invoice, the truck and what is on it. The dock receives
             AGAINST one of these on the warehouse app, which is what pre-fills the count and gives the three-way
             check an invoice to compare with.
           </p>
@@ -520,7 +520,7 @@ const Purchasing: React.FC = () => {
                     <Td className="font-mono">{s2.invoice_number || '—'}</Td>
                     <Td>{s2.vendor_name || '—'}</Td>
                     <Td className="font-mono">{s2.po_number || '—'}</Td>
-                    <Td>{[s2.transporter, s2.lr_number].filter(Boolean).join(' · ') || '—'}</Td>
+                    <Td>{[s2.transporter, s2.lr_number].filter(Boolean).join(', ') || '—'}</Td>
                     <Td>{s2.cartons ?? '—'}</Td>
                     <Td>{s2.units_shipped ?? 0}</Td>
                     <Td>
@@ -534,7 +534,7 @@ const Purchasing: React.FC = () => {
                 {!shipments.length && (
                   <Tr><Td colSpan={9} className="text-gray-500">
                     No supplier has announced a delivery with this status. A delivery is recorded at the dock, on the
-                    warehouse app, when the invoice arrives — or before it, if the supplier tells you it is coming.
+                    warehouse app, when the invoice arrives, or before it if the supplier tells you it is coming.
                   </Td></Tr>
                 )}
               </TBody>
@@ -596,8 +596,8 @@ const Purchasing: React.FC = () => {
                 <div>
                   <div className="font-mono text-base">{chain.grn?.grn_number}</div>
                   <div className="text-sm text-gray-500">
-                    {chain.grn?.vendor_name} · {chain.grn?.po_number}
-                    {chain.shipment?.invoice_number ? ` · invoice ${chain.shipment.invoice_number}` : ''}
+                    {chain.grn?.vendor_name}, {chain.grn?.po_number}
+                    {chain.shipment?.invoice_number ? `, invoice ${chain.shipment.invoice_number}` : ''}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -617,8 +617,8 @@ const Purchasing: React.FC = () => {
                     <span className="min-w-[8rem] capitalize">{String(st.key).replace('_', ' ')}</span>
                     <span className="text-gray-600">
                       {st.detail}
-                      {st.who ? ` — ${st.who}` : ''}
-                      {st.at ? ` · ${String(st.at).slice(0, 16).replace('T', ' ')}` : ''}
+                      {st.who ? `, ${st.who}` : ''}
+                      {st.at ? `, ${String(st.at).slice(0, 16).replace('T', ' ')}` : ''}
                     </span>
                   </li>
                 ))}
@@ -662,7 +662,7 @@ const Purchasing: React.FC = () => {
                   {chain.pack_checks.map((c: any) => (
                     <div key={c.id} className="text-gray-600">
                       {c.uom_code} of {c.declared_factor}: opened {c.packs_opened} of {c.packs_received},
-                      found {c.counted_inner} where {c.expected_inner} was expected — {c.result}
+                      found {c.counted_inner} where {c.expected_inner} was expected: {c.result}
                     </div>
                   ))}
                 </div>
@@ -690,7 +690,7 @@ const Purchasing: React.FC = () => {
       {showNew && (
         <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
           <SelectInput className="min-w-[260px]" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
-            <option value="">— vendor —</option>
+            <option value="">Choose a vendor</option>
             {vendors.map((v: any) => <option key={v.id ?? v._id} value={v.id ?? v._id}>{v.business_name ?? v.businessName}</option>)}
           </SelectInput>
           {/*
@@ -707,7 +707,7 @@ const Purchasing: React.FC = () => {
               <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
                 <span className="font-medium">This order will carry:</span>{' '}
                 <span className="text-gray-700">
-                  {summary.length ? summary.join(' · ') : 'no terms are recorded for this supplier'}
+                  {summary.length ? summary.join(', ') : 'no terms are recorded for this supplier'}
                 </span>
                 {!!expiring.length && (
                   <div className="mt-1 text-amber-700">
@@ -805,7 +805,7 @@ const Purchasing: React.FC = () => {
           <div className="flex items-center justify-between">
             <div className="font-semibold">
               <span className="font-mono">{detail.po_number ?? '(draft)'}</span>
-              <span className="ml-2 text-sm font-normal text-gray-500">{detail.vendor_name} · {detail.status.replace('_', ' ')}</span>
+              <span className="ml-2 text-sm font-normal text-gray-500">{detail.vendor_name}, {detail.status.replace('_', ' ')}</span>
             </div>
             <div className="flex items-center gap-2">
               {detail.status === 'draft' && hasPerm('purchasing.manage') && (
@@ -830,7 +830,7 @@ const Purchasing: React.FC = () => {
               <span className="font-medium">
                 Terms on this order{detail.terms_source === 'overridden' ? ' (changed for this order)' : ''}:
               </span>{' '}
-              <span className="text-gray-700">{detail.terms_summary.join(' · ')}</span>
+              <span className="text-gray-700">{detail.terms_summary.join(', ')}</span>
             </div>
           )}
           {!!(detail.shipments ?? []).length && (
@@ -839,11 +839,11 @@ const Purchasing: React.FC = () => {
               {detail.shipments.map((s2: any) => (
                 <div key={s2.id} className="text-gray-700">
                   <span className="font-mono">{s2.invoice_number || 'no invoice number'}</span>
-                  {s2.invoice_date ? ` · ${s2.invoice_date}` : ''}
-                  {s2.transporter ? ` · ${s2.transporter}` : ''}
-                  {s2.lr_number ? ` · LR ${s2.lr_number}` : ''}
-                  {` · ${s2.units_shipped ?? 0} unit(s)`}
-                  {` · ${String(s2.status).replace('_', ' ')}`}
+                  {s2.invoice_date ? `, ${s2.invoice_date}` : ''}
+                  {s2.transporter ? `, ${s2.transporter}` : ''}
+                  {s2.lr_number ? `, LR ${s2.lr_number}` : ''}
+                  {`, ${s2.units_shipped ?? 0} unit(s)`}
+                  {`, ${String(s2.status).replace('_', ' ')}`}
                 </div>
               ))}
             </div>
@@ -906,12 +906,12 @@ const Purchasing: React.FC = () => {
                         const match = typed === qty;
                         return (
                           <div className="mt-1 text-left">
-                            <textarea rows={Math.min(Math.max(qty, 2), 6)} placeholder="Serial numbers — one per line"
+                            <textarea rows={Math.min(Math.max(qty, 2), 6)} placeholder="Serial numbers, one per line"
                               value={receiveSerials[it.id] ?? ''}
                               onChange={(e) => setReceiveSerials((s) => ({ ...s, [it.id]: e.target.value }))}
                               className="w-full min-w-[220px] rounded border px-2 py-1 font-mono text-xs" />
                             <div className={`text-[11px] ${qty === 0 ? 'text-gray-400' : match ? 'text-emerald-600' : 'text-amber-600'}`}>
-                              🔖 {typed} of {qty} serial{qty === 1 ? '' : 's'} typed{qty > 0 && !match ? ' — must match qty to receive' : ''}
+                              🔖 {typed} of {qty} serial{qty === 1 ? '' : 's'} typed{qty > 0 && !match ? ' (must match qty to receive)' : ''}
                             </div>
                           </div>
                         );
@@ -985,7 +985,7 @@ const Purchasing: React.FC = () => {
       <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-4">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">Serial numbers</h2>
-          <p className="text-sm text-gray-500">Trace any unit from vendor → receipt → customer → RMA. Scan or type a serial to see its whole life.</p>
+          <p className="text-sm text-gray-500">Trace any unit through vendor, receipt, customer and RMA. Scan or type a serial to see its whole life.</p>
         </div>
         {serialMsg && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{serialMsg}</div>}
 
@@ -1007,7 +1007,7 @@ const Purchasing: React.FC = () => {
               </div>
             )}
             {serialQuery.trim() && serialRows.length === 0 && (
-              <div className="text-sm text-gray-400">No serials match “{serialQuery}”.</div>
+              <div className="text-sm text-gray-400">No serials match "{serialQuery}".</div>
             )}
             {serialUnit && (
               <div className="rounded-xl border bg-gray-50 p-3 text-sm">
@@ -1015,7 +1015,7 @@ const Purchasing: React.FC = () => {
                   <span className="font-mono font-semibold">{serialUnit.serial_no}</span>
                   <StatusChip status={serialUnit.status} />
                 </div>
-                <div className="mt-0.5 text-xs text-gray-500">{serialUnit.product_name} · {serialUnit.sku}</div>
+                <div className="mt-0.5 text-xs text-gray-500">{serialUnit.product_name}, {serialUnit.sku}</div>
                 <div className="mt-2 text-gray-700">{serialUnit.summary}</div>
                 {hasPerm('inventory.adjust') && (
                   <div className="mt-2 flex gap-2">
@@ -1076,7 +1076,7 @@ const Purchasing: React.FC = () => {
           {retNew && (
             <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
               <SelectInput className="min-w-[260px]" value={retVendor} onChange={(e) => setRetVendor(e.target.value)}>
-                <option value="">— vendor —</option>
+                <option value="">Choose a vendor</option>
                 {vendors.map((v: any) => <option key={v.id ?? v._id} value={v.id ?? v._id}>{v.business_name ?? v.businessName}</option>)}
               </SelectInput>
               <div>
@@ -1136,8 +1136,8 @@ const Purchasing: React.FC = () => {
               <div key={r.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
                 <button onClick={() => openRetDetail(r.id)} className="flex-1 text-left hover:opacity-70">
                   <span className="font-mono font-medium">{r.return_number ?? '(draft)'}</span>
-                  <span className="ml-2 text-gray-500">{r.vendor_name}</span>
-                  {r.reason && <span className="ml-2 text-xs text-gray-400">· {r.reason}</span>}
+                  <span className="ml-2 text-gray-500">{r.vendor_name}{r.reason ? ',' : ''}</span>
+                  {r.reason && <span className="ml-2 text-xs text-gray-400">{r.reason}</span>}
                 </button>
                 <div className="flex items-center gap-3 text-right">
                   <span className="tabular-nums">{fmtMinor(r.total_minor)}</span>
@@ -1158,7 +1158,7 @@ const Purchasing: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div className="font-semibold">
                   <span className="font-mono">{retDetail.return_number ?? '(draft)'}</span>
-                  <span className="ml-2 text-sm font-normal text-gray-500">{retDetail.vendor_name} · {retDetail.status}</span>
+                  <span className="ml-2 text-sm font-normal text-gray-500">{retDetail.vendor_name}, {retDetail.status}</span>
                 </div>
                 <Btn variant="ghost" size="sm" onClick={() => setRetDetail(null)}>Close</Btn>
               </div>

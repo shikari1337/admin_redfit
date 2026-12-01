@@ -156,7 +156,7 @@ const SettleReturnModal: React.FC<Props> = ({ returnDoc, onClose, onSettled }) =
           <div>
             <h2 className="text-lg font-semibold">Settle this return</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {returnDoc?.return_number ?? returnDoc?.id?.slice(0, 8)} · order {returnDoc?.order_number ?? '—'}
+              {returnDoc?.return_number ?? returnDoc?.id?.slice(0, 8)}, order {returnDoc?.order_number ?? '—'}
             </p>
           </div>
           <button onClick={() => !busy && onClose()} className="text-muted-foreground hover:text-foreground p-1">
@@ -170,7 +170,7 @@ const SettleReturnModal: React.FC<Props> = ({ returnDoc, onClose, onSettled }) =
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>
                 This return has already been settled (credit note raised). Settling again will be
-                refused — raise a further credit note from the order itself if more is owed.
+                refused. Raise a further credit note from the order itself if more is owed.
               </span>
             </div>
           )}
@@ -179,8 +179,8 @@ const SettleReturnModal: React.FC<Props> = ({ returnDoc, onClose, onSettled }) =
             <div className="flex gap-2 p-3 rounded-lg bg-muted border border-border text-sm">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-muted-foreground" />
               <span>
-                No goods have been booked in against this return yet. Receive them first —
-                nothing is owed for a parcel that has not arrived.
+                No goods have been booked in against this return yet. Receive them first.
+                Nothing is owed for a parcel that has not arrived.
               </span>
             </div>
           ) : (

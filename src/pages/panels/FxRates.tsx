@@ -157,7 +157,7 @@ const FxRates: React.FC = () => {
       setMsg({
         kind: 'ok',
         text: enabled
-          ? 'Multi-currency is ON. You can now record a bill in a foreign currency — its rupee value is worked out from the rate on the bill’s own date, and your books stay in ₹.'
+          ? "Multi-currency is ON. You can now record a bill in a foreign currency; its rupee value is worked out from the rate on the bill's own date, and your books stay in ₹."
           : 'Multi-currency is OFF. No document can be raised in a foreign currency. Anything already booked keeps the rate it was booked at.',
       });
       await load();
@@ -170,7 +170,7 @@ const FxRates: React.FC = () => {
     setSaving('policy'); setMsg(null);
     try {
       await api.put('/fx/config', { ratePolicy });
-      setMsg({ kind: 'ok', text: 'Noted. This is a record of which published rate your accountant told you to use — it does not change any arithmetic.' });
+      setMsg({ kind: 'ok', text: 'Noted. This is a record of which published rate your accountant told you to use. It does not change any arithmetic.' });
       await load();
     } catch (e: any) {
       setMsg({ kind: 'err', text: e?.response?.data?.message ?? 'Could not save.' });
@@ -181,7 +181,7 @@ const FxRates: React.FC = () => {
     setSaving(code); setMsg(null);
     try {
       await api.put(`/fx/currencies/${code}`, { active });
-      setMsg({ kind: 'ok', text: active ? `${code} switched on. Enter today’s rate below before booking a ${code} document.` : `${code} switched off.` });
+      setMsg({ kind: 'ok', text: active ? `${code} switched on. Enter today's rate below before booking a ${code} document.` : `${code} switched off.` });
       await load();
     } catch (e: any) {
       setMsg({ kind: 'err', text: e?.response?.data?.message ?? 'Could not change the currency.' });
@@ -235,7 +235,7 @@ const FxRates: React.FC = () => {
     <Page>
       <PageHeader
         title="Currencies & FX"
-        description="For when a supplier bills you in dollars or a buyer pays in dirhams. The foreign amount is remembered on the document along with the rate used — and your books stay in ₹, exactly as they are today."
+        description="For when a supplier bills you in dollars or a buyer pays in dirhams. The foreign amount is remembered on the document along with the rate used, and your books stay in ₹, exactly as they are today."
         actions={<Btn onClick={load} disabled={loading}>{loading ? 'Loading…' : 'Refresh'}</Btn>}
       />
 
@@ -250,19 +250,19 @@ const FxRates: React.FC = () => {
       {/* ── The one switch ─────────────────────────────────────────────────── */}
       <SectionCard
         title="Deal in foreign currencies"
-        description="Off by default. While it is off, nothing here runs at all and every document is in ₹ — which is what every existing document already is."
+        description="Off by default. While it is off, nothing here runs at all and every document is in ₹, which is what every existing document already is."
       >
         <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="max-w-3xl text-sm text-gray-600">
             <div className="mb-1 font-medium text-gray-900">
               Currently{' '}
               {data?.enabled
-                ? <span className="text-emerald-700">ON — foreign-currency documents allowed</span>
-                : <span className="text-gray-700">OFF — every document is in ₹</span>}
+                ? <span className="text-emerald-700">ON: foreign-currency documents allowed</span>
+                : <span className="text-gray-700">OFF: every document is in ₹</span>}
             </div>
             <p className="mb-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
               <strong>Foreign amounts are remembered; your BOOKS stay in ₹.</strong> Turning this on
-              lets you record what a supplier actually billed — say $100 — next to its rupee value.
+              lets you record what a supplier actually billed (say $100) next to its rupee value.
               Every ledger, every GST return and every report stays in rupees. Nothing you have
               already recorded changes.
             </p>
@@ -294,7 +294,7 @@ const FxRates: React.FC = () => {
           <p className="max-w-xl text-xs text-gray-500">
             A record of your accountant's instruction. Customs valuation of imports uses the CBIC
             notified rate; ordinary book-keeping usually uses the RBI reference rate or the rate your
-            bank actually gave you. Ask your CA which applies — it is a policy decision, not a
+            bank actually gave you. Ask your CA which applies: it is a policy decision, not a
             software one.
           </p>
         </div>
@@ -303,7 +303,7 @@ const FxRates: React.FC = () => {
       {/* ── Currency master ───────────────────────────────────────────────── */}
       <SectionCard
         title="Currencies"
-        description="Switch on only the ones you actually deal in — they are the only ones that appear when you record a document. ₹ is your books' currency and can never be switched off."
+        description="Switch on only the ones you actually deal in; they are the only ones that appear when you record a document. ₹ is your books' currency and can never be switched off."
       >
         <TableShell>
           <table className="w-full text-sm">
@@ -314,12 +314,12 @@ const FxRates: React.FC = () => {
             <TBody>
               {loading && <EmptyRow colSpan={6}>Loading…</EmptyRow>}
               {!loading && currencies.length === 0 &&
-                <EmptyRow colSpan={6}>No currency master yet — the API may need a restart to apply migration 088.</EmptyRow>}
+                <EmptyRow colSpan={6}>No currency master yet. The server may need a restart to set it up.</EmptyRow>}
               {!loading && currencies.map((c) => (
                 <Tr key={c.code}>
                   <Td className="font-medium">{c.symbol ? `${c.symbol} ` : ''}{c.name}</Td>
                   <Td>{c.code}</Td>
-                  <Td num>{c.isBase ? '— (your books)' : c.latestRate ? `₹${c.latestRate}` : '— none entered —'}</Td>
+                  <Td num>{c.isBase ? '(your books)' : c.latestRate ? `₹${c.latestRate}` : 'None entered'}</Td>
                   <Td muted>{c.isBase ? '' : c.latestRateDate ?? ''}</Td>
                   <Td>
                     {c.isBase
@@ -347,7 +347,7 @@ const FxRates: React.FC = () => {
       {/* ── Enter a rate ──────────────────────────────────────────────────── */}
       <SectionCard
         title="Enter today's rate"
-        description="How many rupees one unit of that currency is worth on a given day. One rate per currency per day — a day's rate is never overwritten, because documents already booked at it must stay reproducible."
+        description="How many rupees one unit of that currency is worth on a given day. One rate per currency per day. A day's rate is never overwritten, because documents already booked at it must stay reproducible."
       >
         <div className="flex flex-wrap items-end gap-3 px-6 py-4">
           <Field label="Currency">
@@ -356,7 +356,7 @@ const FxRates: React.FC = () => {
               onChange={(e) => setForm({ ...form, currency: e.target.value })}
               className="min-w-[10rem]"
             >
-              <option value="">— pick —</option>
+              <option value="">Pick one</option>
               {foreign.map((c) => (
                 <option key={c.code} value={c.code}>{c.code}{c.isActive ? '' : ' (off)'}</option>
               ))}
@@ -397,7 +397,7 @@ const FxRates: React.FC = () => {
         </div>
         <p className="border-t border-gray-100 px-6 py-3 text-xs text-gray-500">
           Type the rate as a plain number (84.5 or 84.50000000). If no rate exists for a document's
-          exact date, the most recent EARLIER rate is used — a bill dated Sunday correctly uses
+          exact date, the most recent EARLIER rate is used, so a bill dated Sunday correctly uses
           Friday's rate. If there is no earlier rate at all, the document is refused rather than
           booked at a guess.
         </p>
@@ -413,7 +413,7 @@ const FxRates: React.FC = () => {
             <SelectInput value={conv.currency}
               onChange={(e) => setConv({ ...conv, currency: e.target.value })}
               className="min-w-[9rem]">
-              <option value="">— pick —</option>
+              <option value="">Pick one</option>
               {activeForeign.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
             </SelectInput>
           </Field>
@@ -433,7 +433,7 @@ const FxRates: React.FC = () => {
               <span className="font-semibold text-gray-900">₹{convOut.inrMajor}</span>
               <span className="ml-2 text-gray-600">
                 at ₹{convOut.rate} per {conv.currency}, rate published {convOut.rateDate}
-                {convOut.source === 'prior' && ' (an earlier day — no rate was entered for the date asked)'}
+                {convOut.source === 'prior' && ' (an earlier day; no rate was entered for the date asked)'}
               </span>
             </div>
           )}
@@ -443,7 +443,7 @@ const FxRates: React.FC = () => {
       {/* ── Period-end revaluation (unrealised) ───────────────────────────── */}
       <SectionCard
         title="Period-end revaluation (unrealised)"
-        description="At month-end, restate what your still-unpaid FOREIGN supplier bills would be worth at that day's rate. The difference is an UNREALISED exchange gain or loss — recorded for the period and reversed on the 1st, because nothing has actually been paid yet. Nothing posts to your books unless automatic book-keeping is switched on."
+        description="At month-end, restate what your still-unpaid FOREIGN supplier bills would be worth at that day's rate. The difference is an UNREALISED exchange gain or loss, recorded for the period and reversed on the 1st, because nothing has actually been paid yet. Nothing posts to your books unless automatic book-keeping is switched on."
       >
         <div className="flex flex-wrap items-end gap-3 px-6 py-4">
           <Field label="As at (period end)">
@@ -454,8 +454,8 @@ const FxRates: React.FC = () => {
             {revalBusy === 'preview' ? '…' : 'Preview revaluation'}
           </Btn>
           <p className="max-w-xl text-xs text-gray-500">
-            Reads your open foreign vendor bills and this period's rate. This is a preview — use
-            “Post” per currency to record it (and, if auto-posting is on, book the journal + its
+            Reads your open foreign vendor bills and this period's rate. This is a preview. Use
+            "Post" per currency to record it (and, if auto-posting is on, book the journal + its
             next-day reversal).
           </p>
         </div>
@@ -502,7 +502,7 @@ const FxRates: React.FC = () => {
         {revals.length > 0 && (
           <div className="border-t border-gray-100 px-6 py-4">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="text-xs font-medium uppercase tracking-wide text-gray-500">Recorded revaluations</div>
+              <div className="text-sm font-medium text-gray-500">Recorded revaluations</div>
               <ExportMenu filename="fx-revaluations" columns={REVAL_COLS} rows={revals} disabled={revals.length === 0} />
             </div>
             <TableShell>
@@ -577,9 +577,9 @@ const FxRates: React.FC = () => {
       <SectionCard title="What this does and does not do" flush>
         <ul className="list-disc space-y-1 px-8 py-4 text-sm text-gray-600">
           <li><strong>Your books stay in ₹.</strong> Every ledger entry, GST figure and report is in rupees. The foreign amount and its rate are remembered on the document as the source record.</li>
-          <li>A document uses the rate in force on <em>its own date</em> — not today's rate. Old bills keep the rate they were booked at, forever.</li>
-          <li>When you pay a foreign bill at a different rate, the difference is worked out as a realised exchange gain or loss (accounts 4210 / 5910) — <em>if</em> automatic book-keeping is switched on for your store.</li>
-          <li>Month-end revaluation of still-open foreign SUPPLIER bills is now available (above) — the unrealised difference is recorded for the period and reversed on the 1st. Have your CA confirm the revaluation policy and the reversing convention before relying on it.</li>
+          <li>A document uses the rate in force on its own date, not today's rate. Old bills keep the rate they were booked at, forever.</li>
+          <li>When you pay a foreign bill at a different rate, the difference is worked out as a realised exchange gain or loss (accounts 4210 / 5910), if automatic book-keeping is switched on for your store.</li>
+          <li>Month-end revaluation of still-open foreign SUPPLIER bills is now available (above): the unrealised difference is recorded for the period and reversed on the 1st. Have your CA confirm the revaluation policy and the reversing convention before relying on it.</li>
           <li>What it deliberately does NOT do yet: revalue the receivable side (your sales are priced and posted in ₹, so there is no open foreign receivable), fetch rates automatically from a feed, or price your storefront/checkout in another currency.</li>
           <li>Have a CA confirm your rate policy and the two exchange accounts before relying on this for a filing.</li>
         </ul>

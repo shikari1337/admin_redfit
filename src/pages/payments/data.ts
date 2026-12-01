@@ -543,10 +543,10 @@ export const RECON_LABEL: Record<string, string> = {
   unsettled: 'Not paid out yet', settled: 'In the bank', mismatch: 'Mismatch', orphan: 'Not from our checkout',
 };
 export const RECON_HELP: Record<string, string> = {
-  unsettled: 'Captured, but the gateway has not paid it into your bank yet (it usually takes 2–3 working days).',
+  unsettled: 'Captured, but the gateway has not paid it into your bank yet (it usually takes 2 to 3 working days).',
   settled: 'The gateway paid it into your bank in the settlement shown.',
   mismatch: 'The amount or currency the gateway took differs from the order. Open it to see the reason.',
-  orphan: 'A payment on your gateway account that no order or checkout of ours recorded — someone took money outside the store’s checkout.',
+  orphan: 'A payment on your gateway account that no order or checkout of ours recorded: someone took money outside the store\'s checkout.',
 };
 export const RECON_TONE: Record<string, 'green' | 'amber' | 'red' | 'blue' | 'neutral'> = {
   unsettled: 'amber', settled: 'green', mismatch: 'red', orphan: 'red',

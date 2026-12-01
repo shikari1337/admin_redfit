@@ -79,7 +79,7 @@ const StockSignups: React.FC = () => {
         <>
           <SearchBox value={q} onChange={setQ} placeholder="Search products or SKU" className="w-full sm:w-72" />
           <div className="overflow-hidden rounded-lg border border-line bg-surface" data-testid="signups-list">
-            <div aria-hidden className={cn('hidden gap-3 border-b border-line bg-surface-2 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-ink-soft md:grid', COLS)}>
+            <div aria-hidden className={cn('hidden gap-3 border-b border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-ink-soft md:grid', COLS)}>
               <span>Product</span><span className="text-right">Back in stock</span><span className="text-right">Lower price</span>
               <span className="text-right">Told</span><span className="text-right">Latest</span>
             </div>

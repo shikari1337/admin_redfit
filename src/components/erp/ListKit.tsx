@@ -47,7 +47,7 @@ export type ChipGroup = {
 };
 
 const CHIP_BASE =
-  'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium ' +
+  'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium ' +
   'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus';
 const CHIP_OFF = 'border-line bg-surface text-ink-soft hover:border-line-strong hover:text-ink';
 const CHIP_ON = 'border-brand bg-brand/10 text-brand-700';
@@ -145,7 +145,7 @@ export const FilterChips: React.FC<{
         <button
           type="button"
           onClick={onClearAll}
-          className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-ink-soft hover:text-ink"
+          className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-ink-soft hover:text-ink"
         >
           <X className="h-3 w-3" /> Clear all
         </button>

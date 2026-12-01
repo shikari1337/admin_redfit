@@ -190,7 +190,7 @@ const ContactSettings: React.FC = () => {
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Settings
         </Button>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Contact Submissions</h1>
+        <h1 className="text-2xl font-bold text-foreground sm:text-3xl">Contact Submissions</h1>
         <p className="mt-1 text-sm text-muted-foreground">Messages people sent through the contact forms on your website.</p>
       </div>
 

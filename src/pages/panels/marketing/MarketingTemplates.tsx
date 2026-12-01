@@ -67,7 +67,7 @@ const MarketingTemplates: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-gray-900">Templates</h1>
+          <h1 className="text-xl font-semibold text-gray-900">Templates</h1>
           <p className="text-sm text-gray-500">
             Every template must be <b>approved</b> before a campaign or automation can send it.
             Editing an approved template sends it back to draft.

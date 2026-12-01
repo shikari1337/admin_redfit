@@ -9,7 +9,7 @@ import { startSignIn, hasSession as v2HasSession, accessToken as v2AccessToken, 
 import { tenantNow, listPlatformStores, listMyStores, isRefused, pickPlatformStore } from '../lib/v2/tenant';
 import type { PlatformStore } from '../lib/v2/tenant';
 import {
-  Eye, EyeOff, Store, AlertCircle, Loader2, ChevronRight, CheckCircle2,
+  Eye, EyeOff, Store, AlertCircle, Loader2, CheckCircle2,
 } from 'lucide-react';
 
 // Store entry returned by /auth/admin-login
@@ -249,7 +249,7 @@ const StepCredentials: React.FC<StepCredentialsProps> = ({ onSuccess }) => {
         {domainStore ? (
           <div className="flex items-center gap-2 text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2">
             <Store className="h-3 w-3 shrink-0" />
-            <span>Managing <b>{domainStore.name}</b> — determined by this domain.</span>
+            <span>Managing <b>{domainStore.name}</b>, determined by this domain.</span>
           </div>
         ) : envKey && !manualKey ? (
           storeCheck.status === 'dead' ? (
@@ -257,7 +257,7 @@ const StepCredentials: React.FC<StepCredentialsProps> = ({ onSuccess }) => {
               <AlertCircle className="h-3 w-3 shrink-0" />
               <span>
                 The saved store key doesn't work (the store may have rotated it).
-                Paste the store's current API key below — logins will fail until then.
+                Paste the store's current API key below. Logins will fail until then.
               </span>
               <button type="button"
                 onClick={() => { setTenantApiKey(null); setShowKeyField(true); }}
@@ -271,7 +271,7 @@ const StepCredentials: React.FC<StepCredentialsProps> = ({ onSuccess }) => {
                   ? <>Signing in to <b>{storeCheck.name}</b>.</>
                   : storeCheck.status === 'checking'
                     ? 'Checking the configured store…'
-                    : 'Store pre-configured — will connect automatically.'}
+                    : 'Store pre-configured, will connect automatically.'}
               </span>
               <button type="button" onClick={() => { setShowKeyField(true); }}
                 className="ml-auto underline hover:no-underline shrink-0">Change</button>
@@ -338,7 +338,6 @@ const StepStorePicker: React.FC<StepStorePickerProps> = ({ stores, onSelect }) =
           <p className="text-sm font-semibold text-gray-900 truncate">{store.storeName}</p>
           <p className="text-xs text-gray-400 capitalize">{store.role}</p>
         </div>
-        <ChevronRight className="h-4 w-4 text-gray-300 group-hover:text-primary transition-colors shrink-0" />
       </button>
     ))}
   </div>
@@ -427,7 +426,7 @@ const LegacyLogin: React.FC = () => {
   const stepLabel = step === 'pick-store' ? 'Choose a store' : 'Sign in';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center py-12 px-4">
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center py-12 px-4">
       <div className="w-full max-w-md space-y-6">
 
         {/* Logo */}
@@ -439,7 +438,7 @@ const LegacyLogin: React.FC = () => {
             {domainStore ? domainStore.name : PRODUCT.name}
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            {domainStore ? `${stepLabel} · ${window.location.hostname}` : stepLabel}
+            {domainStore ? `${stepLabel}, ${window.location.hostname}` : stepLabel}
           </p>
         </div>
 
@@ -450,7 +449,7 @@ const LegacyLogin: React.FC = () => {
           {step === 'pick-store' && (
             <div className="flex items-center gap-2 mb-5 text-xs text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2">
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-              Signed in — now choose a store to manage.
+              Signed in. Now choose a store to manage.
             </div>
           )}
 
@@ -485,7 +484,7 @@ const LegacyLogin: React.FC = () => {
               onClick={() => setStep('credentials')}
               className="mt-5 w-full text-center text-xs text-gray-400 hover:text-gray-600 transition-colors"
             >
-              ← Sign in with a different account
+              Sign in with a different account
             </button>
           )}
         </div>
@@ -578,14 +577,14 @@ const V2Login: React.FC = () => {
   const stepLabel = needsPick ? 'Choose a store' : 'Sign in';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center py-12 px-4">
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center py-12 px-4">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <div className="inline-flex w-14 h-14 rounded-2xl bg-primary items-center justify-center text-primary-foreground text-2xl font-bold shadow-lg mb-4">
             {storeName ? 'G' : PRODUCT.short}
           </div>
           <h1 className="text-2xl font-bold text-gray-900">{storeName || PRODUCT.name}</h1>
-          <p className="text-sm text-gray-500 mt-1">{storeName ? `${stepLabel} · ${window.location.hostname}` : stepLabel}</p>
+          <p className="text-sm text-gray-500 mt-1">{storeName ? `${stepLabel}, ${window.location.hostname}` : stepLabel}</p>
         </div>
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
@@ -621,7 +620,7 @@ const V2Login: React.FC = () => {
                 {tenant?.kind === 'store' ? (
                   <div className="flex items-center gap-2 text-xs text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2">
                     <Store className="h-3 w-3 shrink-0" />
-                    <span>Managing <b>{tenant.name || tenant.slug || 'this store'}</b> — determined by this domain.</span>
+                    <span>Managing <b>{tenant.name || tenant.slug || 'this store'}</b>, determined by this domain.</span>
                   </div>
                 ) : tenant?.kind === 'platform' ? (
                   <div className="flex items-center gap-2 text-xs text-green-700 bg-green-50 border border-green-200 rounded-lg px-3 py-2">

@@ -77,8 +77,8 @@ const HsnSummary: React.FC = () => {
   return (
     <Page>
       <PageHeader
-        title="HSN Summary (GSTR-1 Table 12)"
-        description="For each HSN code: how much you sold and how much GST you collected. This is a draft to check against your books before filing on the GST portal — not a filing."
+        title="HSN summary (GSTR-1 Table 12)"
+        description="For each HSN code: how much you sold and how much GST you collected. This is a draft to check against your books before filing on the GST portal, not a filing."
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex items-center gap-1.5 text-sm text-gray-600">
@@ -127,14 +127,14 @@ const HsnSummary: React.FC = () => {
 
           {data.summary.missingHsnProductCount > 0 && (
             <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
-              <strong>{data.summary.missingHsnProductCount} product(s) have no HSN code — fix before filing.</strong>{' '}
+              <strong>{data.summary.missingHsnProductCount} product(s) have no HSN code. Fix before filing.</strong>{' '}
               GSTR-1 Table 12 cannot be filed without an HSN code on every item you sold. Set the HSN
               code on the products listed at the bottom of this page, then rebuild.
             </div>
           )}
 
           <SectionCard title="HSN-wise summary"
-            description="Grouped by HSN code and tax rate — the layout the GST portal expects for Table 12.">
+            description="Grouped by HSN code and tax rate: the layout the GST portal expects for Table 12.">
             <TableShell>
               <table className="w-full text-sm">
                 <THead>
@@ -186,7 +186,7 @@ const HsnSummary: React.FC = () => {
 
           {data.missingHsn.length > 0 && (
             <SectionCard title="Products missing an HSN code"
-              description="Set an HSN code on each of these before filing. Their sales are still counted above under a “(missing)” row so your totals stay complete.">
+              description="Set an HSN code on each of these before filing. Their sales are still counted above under a '(missing)' row so your totals stay complete.">
               <TableShell>
                 <table className="w-full text-sm">
                   <THead>

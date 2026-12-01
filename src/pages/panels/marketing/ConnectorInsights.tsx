@@ -42,7 +42,7 @@ const Delta: React.FC<{ value?: number; inverse?: boolean }> = ({ value, inverse
 const Tile: React.FC<{ label: string; value: React.ReactNode; delta?: number; inverse?: boolean; tone?: Tone }> =
   ({ label, value, delta, inverse, tone }) => (
     <div className={cn(CARD, 'p-4')}>
-      <div className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</div>
+      <div className="text-xs font-medium text-gray-500">{label}</div>
       <div className={cn('mt-1 text-2xl font-semibold tabular-nums', TONE_INK[tone ?? 'neutral'])}>
         {value}<Delta value={delta} inverse={inverse} />
       </div>
@@ -271,7 +271,7 @@ const ConnectorInsights: React.FC = () => {
                 {([['Top searches', 'Search', queries], ['Top pages', 'Page', pages]] as const).map(([label, col, rows]) => (
                   <TableWrap key={label} title={label}>
                     <table className="w-full text-sm">
-                      <thead className="text-xs uppercase text-gray-500">
+                      <thead className="text-xs text-gray-500">
                         <tr>
                           <th className="px-4 py-2 text-left font-medium">{col}</th>
                           <th className="px-3 py-2 text-right font-medium">Clicks</th>
@@ -319,7 +319,7 @@ const ConnectorInsights: React.FC = () => {
             )}
             <TableWrap title="Visits by channel">
               <table className="w-full text-sm">
-                <thead className="text-xs uppercase text-gray-500">
+                <thead className="text-xs text-gray-500">
                   <tr>
                     <th className="px-4 py-2 text-left font-medium">Channel</th>
                     <th className="px-3 py-2 text-right font-medium">Sessions</th>
@@ -390,7 +390,7 @@ const ConnectorInsights: React.FC = () => {
         {(campaigns) => (
           <TableWrap title="Campaigns, last 30 days">
             <table className="w-full min-w-[40rem] text-sm">
-              <thead className="text-xs uppercase text-gray-500">
+              <thead className="text-xs text-gray-500">
                 <tr>
                   <th className="px-4 py-2 text-left font-medium">Campaign</th>
                   <th className="px-3 py-2 text-left font-medium">Status</th>
