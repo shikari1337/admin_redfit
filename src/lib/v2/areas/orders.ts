@@ -334,6 +334,8 @@ export const ORDER_ROUTES: V2Route[] = [
   },
   { m: 'POST', from: '/orders/:id/notify', row: 'commerce orders.ts:1492', to: `${O}/orders/{id}/notify`, body: (c) => ({ event: c.body?.event, channel: c.body?.channel ?? null, channels: c.body?.channels ?? null }) },
   { m: 'GET', from: '/orders/:id/communications', row: 'commerce orders.ts:1631', to: `${O}/orders/{id}/communications` },
+  // growcord-rs ORDER-MSG-2 D: Send again, queued; no old route.
+  { m: 'POST', from: '/orders/:id/communications/:dispatchId/resend', row: 'commerce new: ORDER-MSG-2 D', to: `${O}/orders/{id}/communications/{dispatchId}/resend`, body: () => ({}) },
   // OrderLinkView {key, label, purpose, long_url, url, shortened} (commerce views/order_desk.rs:874) is flat; OrderLinksCard reads the
   // short link as `group.link {url, longUrl, shortened, fits}`. `fits` = the 30-character DLT slot (api_redfit outboundLinks.ts:387, urlShortener.ts:127).
   { m: 'GET', from: '/orders/:id/links', row: 'commerce orders.ts:1700', to: `${O}/orders/{id}/links`, reply: (d) => (d && Array.isArray(d.links) ? { ...d, links: d.links.map((l: any) => (l && typeof l === 'object' && !l.link ? { ...l, link: { url: l.url, long_url: l.long_url, shortened: !!l.shortened, fits: String(l.url ?? '').length <= 30 } } : l)) } : d) },

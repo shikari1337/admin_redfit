@@ -99,10 +99,36 @@ const humanizeEvent = (event: string): string => {
   return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase();
 };
 
+/** A failure's class in words a person can act on (growcord-rs ORDER-MSG-2 C and D). */
+const FAIL_WORDS: Record<string, string> = {
+  recipient: 'The address or number is not valid. Correct it on the order, then send again.',
+  unreachable: 'None of the store\'s providers reaches this country.',
+  account: 'The store\'s sending account was refused. Messages wait and go once its settings are fixed.',
+  template: 'This message does not match its registered template. It waits until the template is fixed.',
+};
+
 const OrderCommunicationLog: React.FC<Props> = ({ orderId }) => {
   const [rows, setRows] = useState<OrderCommunicationEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Send again: the row being asked, and the answer shown under it.
+  const [resending, setResending] = useState<string | null>(null);
+  const [resendNote, setResendNote] = useState<Record<string, string>>({});
+
+  const resend = (row: OrderCommunicationEntry) => {
+    setResending(row.id);
+    ordersAPI.resendCommunication(orderId, row.id)
+      .then(() => {
+        setResendNote((n) => ({ ...n, [row.id]: 'Sending again. It goes in a few seconds.' }));
+        // The send is queued: read the log again once it has had time to go.
+        window.setTimeout(load, 4000);
+      })
+      .catch((e: any) => {
+        const words = e?.response?.data?.message || e?.response?.data?.error?.message || 'Could not send it again';
+        setResendNote((n) => ({ ...n, [row.id]: words }));
+      })
+      .finally(() => setResending(null));
+  };
 
   const load = () => {
     setLoading(true);
@@ -206,6 +232,33 @@ const OrderCommunicationLog: React.FC<Props> = ({ orderId }) => {
                   {/* The provider's OWN words on a failure, not a generic "error". */}
                   {failed && row.error && (
                     <p className="mt-1 rounded bg-destructive/10 p-1.5 text-xs text-destructive">{row.error}</p>
+                  )}
+
+                  {/* What the failure means for the team, by its class. */}
+                  {failed && row.fail && FAIL_WORDS[row.fail] && (
+                    <p className="mt-1 text-xs text-slate-600">{FAIL_WORDS[row.fail]}</p>
+                  )}
+
+                  {/* Send again: only a message that failed for good and is not on its way. */}
+                  {failed && row.resendable && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7"
+                        disabled={resending === row.id}
+                        onClick={() => resend(row)}
+                      >
+                        {resending === row.id ? 'Sending…' : 'Send again'}
+                      </Button>
+                      {resendNote[row.id] && (
+                        <span className="text-xs text-slate-600">{resendNote[row.id]}</span>
+                      )}
+                    </div>
+                  )}
+                  {!row.resendable && resendNote[row.id] && (
+                    <p className="mt-1 text-xs text-slate-600">{resendNote[row.id]}</p>
                   )}
 
                   {/* Why it never went out — the case that used to leave no trace. */}
