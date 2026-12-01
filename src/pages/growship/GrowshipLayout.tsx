@@ -1,8 +1,8 @@
 import React, { Suspense } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { ChevronDown, Loader2 } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { GROWSHIP_FAILED_DELIVERY, GROWSHIP_MORE_GROUPS, GROWSHIP_TABS, type MenuItem } from '../../lib/menu';
+import { GROWSHIP_FAILED_DELIVERY, GROWSHIP_MORE_GROUPS, GROWSHIP_PANEL_BOOK, GROWSHIP_TABS, productUrl, type MenuItem } from '../../lib/menu';
 import { moduleOn, permitted } from '../../components/menu/menuAccess';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -37,6 +37,18 @@ function activeOf(items: MenuItem[], pathname: string, search: string): string |
 }
 
 /**
+ * A Growcord Ship panel page's address, only when this admin is one store's (admin-<slug> gives ship-<slug>; a dev
+ * port stays on this machine). The platform's admin.<base> would open the operator's panel, which has no such page,
+ * and a store's own domain may have no panel host: no link then.
+ */
+function panelHref(path: string): string | null {
+  const url = productUrl('ship', path);
+  if (!/^https?:\/\//.test(url)) return null;
+  const host = new URL(url).hostname;
+  return host.startsWith('ship-') || host === window.location.hostname ? url : null;
+}
+
+/**
  * Growcord Ship's own frame (owner 26 Nov 2026: "instead of 5 options in sidebar create options on top as tabs or
  * inner sidebar"): one sidebar entry, and the pages as tabs on top in the order of the day's work, the rest under
  * More in small groups (owner 27 Nov 2026: "improvise menu option in panel"). The open page is marked, under More
@@ -58,6 +70,8 @@ const GrowshipLayout: React.FC = () => {
   }
   const activeTo = activeOf([...tabs, ...more], pathname, search);
   const openInMore = more.find((t) => t.to === activeTo);
+  // One parcel that is not an order: the panel's own form, in the same tab (Growcord ID signs in there silently).
+  const bookHref = may(GROWSHIP_PANEL_BOOK) ? panelHref(GROWSHIP_PANEL_BOOK.to) : null;
   return (
     <div className="space-y-4">
       <nav aria-label="Growcord Ship" className="-mx-1 overflow-x-auto">
@@ -73,6 +87,11 @@ const GrowshipLayout: React.FC = () => {
               {t.label}
             </Link>
           ))}
+          {bookHref && (
+            <a href={bookHref} title={GROWSHIP_PANEL_BOOK.tip} className={cn(TAB, TAB_OFF, 'flex items-center gap-1')}>
+              {GROWSHIP_PANEL_BOOK.label} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          )}
           {more.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger aria-label="More Growcord Ship pages" className={cn(TAB, 'flex items-center gap-1', openInMore ? TAB_ON : TAB_OFF)}>

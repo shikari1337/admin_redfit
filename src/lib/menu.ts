@@ -198,6 +198,18 @@ export const GROWSHIP_MORE_GROUPS: MenuSubGroup[] = [
 /** The More pages in one flat list, as the route gates and the command search read them. */
 export const GROWSHIP_MORE: MenuItem[] = GROWSHIP_MORE_GROUPS.flatMap((g) => g.items);
 
+/**
+ * One parcel that is not a store order (owner 2 Dec 2026: "book shipping except for their store orders too"). The form
+ * is the Growcord Ship panel's own Book a parcel (suite apps/ship portal.tsx BookPage), so this is a LINK there, never
+ * a second form here. `to` is the panel's path: GrowshipLayout turns it into the panel's address with productUrl and
+ * shows it only on a store's own admin address (admin-<slug> opens ship-<slug>). Not in GROWSHIP_TABS, which are this
+ * app's routes. The panel books on shipments.manage, as this gate.
+ */
+export const GROWSHIP_PANEL_BOOK: MenuItem = {
+  label: 'Book a parcel', to: '/book', perm: 'shipments.manage', modules: ['shipping'], external: true,
+  tip: 'One parcel that is not a store order, on the Growcord Ship panel: price it courier by courier, then book it from the same wallet.',
+};
+
 /** A group with ONE section: the sidebar shows the group label only. */
 const one = (id: string, label: string, icon: LucideIcon, home: string, items: MenuItem[]): MenuGroup => ({
   id, label, icon, home, subs: [{ label, items }],
