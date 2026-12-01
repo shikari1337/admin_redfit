@@ -23,7 +23,7 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { FaSearch, FaTrash, FaSpinner, FaExclamationTriangle } from 'react-icons/fa';
 import Modal from './Modal';
 import { ordersAPI, productsAPI, type OrderItemsPreview } from '../../services/api';
-import { COD_FEE_LABEL } from '@/lib/orderMoney';
+import { COD_FEE_LABEL, ROUND_OFF_LABEL } from '@/lib/orderMoney';
 
 interface EditLine {
   productId: string;
@@ -280,7 +280,8 @@ const OrderItemsEditModal: React.FC<Props> = ({ isOpen, onClose, orderId, items,
               <Row label="Items" value={money(preview.subtotal)} />
               {preview.discount > 0 && <Row label="Discount" value={`− ${money(preview.discount)}`} tone="credit" />}
               {preview.shipping_cost > 0 && <Row label="Shipping" value={money(preview.shipping_cost)} />}
-              {preview.cod_fee > 0 && <Row label={COD_FEE_LABEL} value={money(preview.cod_fee)} />}
+              {/* COD-SPLIT-1: the preview's COD charge holds the processing fee and the round off fee together. */}
+              {preview.cod_fee > 0 && <Row label={`${COD_FEE_LABEL} and ${ROUND_OFF_LABEL}`} value={money(preview.cod_fee)} />}
               {preview.tax > 0 && <Row label="GST" value={money(preview.tax)} />}
               <div className="mt-1 flex items-baseline justify-between border-t pt-1.5">
                 <dt className="text-sm font-bold uppercase tracking-wider text-slate-700">New total</dt>

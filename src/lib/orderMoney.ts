@@ -45,6 +45,9 @@ export interface GstInfo {
   /** DISC-SPLIT-1: "eligible" when the order's discount sits only on the lines it was worked out on
    *  (lines at Google's price take none); absent on orders placed before, which spread it over every line. */
   discountSpread?: string;
+  /** COD-ROUND-1: the rupees a COD order's cash was rounded up by, inside its "COD handling" charge with GST
+   *  (shown apart as the Round off fee, COD-SPLIT-1). */
+  codRoundUp?: number;
   /** @deprecated blended rate from the old order-level calc; new orders use `breakdown`. */
   gstRate?: number;
   cgst: number;
@@ -76,9 +79,13 @@ export interface OrderMoneyInput {
 /** Courier invoices are GST-inclusive at 18% — that embedded tax is claimable ITC. */
 export const SHIPPING_GST_RATE = 18;
 
-/** The name staff read for an order's COD charge (stored key "COD handling"; owner 29 Nov 2026: "COD roundoff
- *  fee"). It holds the round-up of the cash to collect, plus a fixed COD fee if the store sets one. */
-export const COD_FEE_LABEL = 'COD roundoff fee';
+/** The name staff read for the store's fixed COD fee (owner 1 Dec 2026: "make sure cod processing fee and round off
+ *  fee are 2 different things"; growcord-rs COD-SPLIT-1, `cod_due::COD_CHARGE_NAME`). Inside the stored charge
+ *  "COD handling" with the round-up. */
+export const COD_FEE_LABEL = 'COD processing fee';
+
+/** The name staff read for the round-up of a COD order's cash, inside the same charge (`cod_due::ROUND_OFF_NAME`). */
+export const ROUND_OFF_LABEL = 'Round off fee';
 
 export function deriveOrderMoney(input: OrderMoneyInput) {
   const { subtotal, shipping, discount, total, gst, amountReceived } = input;

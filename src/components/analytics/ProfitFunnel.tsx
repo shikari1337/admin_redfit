@@ -6,7 +6,7 @@ import { usePanelStats, useRangedGet } from '../panelAnalytics/usePanelStats';
 import type { PanelRange } from '../panelAnalytics/DateRangeBar';
 import { ChartCard, CompareBars, Segmented, Unavailable, type CompareRow } from '../panelAnalytics/Kit';
 import { useInView } from '../panelAnalytics/useInView';
-import { COD_FEE_LABEL } from '@/lib/orderMoney';
+import { COD_FEE_LABEL, ROUND_OFF_LABEL } from '@/lib/orderMoney';
 
 /**
  * The profitability funnel (owner, 24 Nov 2026: "Total MRP Value, total additional charges and
@@ -84,7 +84,7 @@ function ladder(f: Figures, view: View): Rung[] {
 
   step({ key: 'charges', label: 'Additional charges and fees', amount: n(s.charges.total), kind: 'plus' }, n(s.charges.total));
   part('ch_ship', 'Shipping charged to customers', n(s.charges.shipping), true);
-  part('ch_cod', `${COD_FEE_LABEL}, with its GST`, n(s.charges.cod_fee), true);
+  part('ch_cod', `${COD_FEE_LABEL} and ${ROUND_OFF_LABEL}, with their GST`, n(s.charges.cod_fee), true);
 
   const discountTotal = n(s.price_below_mrp) + n(s.discounts.total);
   step({ key: 'discounts', label: 'Total discount', amount: discountTotal, kind: 'less' }, -discountTotal);

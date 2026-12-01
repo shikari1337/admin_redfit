@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 /** Same env var Settings / PageBuilder / Categories read for storefront links. */
-import { deriveOrderMoney, COD_FEE_LABEL, type GstInfo } from '../../lib/orderMoney';
+import { deriveOrderMoney, COD_FEE_LABEL, ROUND_OFF_LABEL, type GstInfo } from '../../lib/orderMoney';
 
 interface OrderItem {
   // The `items` array arrives as an opaque JSONB blob (the API interceptor
@@ -1093,17 +1093,23 @@ const OrderItems: React.FC<OrderItemsProps> = ({
                       const remove = isCod ? onRemoveCod : isShip ? onRemoveShipping : undefined;
                       const busy = isCod ? removingCharge === 'cod' : removingCharge === 'shipping';
                       const cTax = (c.cgst ?? 0) + (c.sgst ?? 0) + (c.igst ?? 0);
+                      // COD-SPLIT-1: the COD charge holds the processing fee and the round off fee; one row keeps its
+                      // tax columns, its name and note say the two amounts apart.
+                      const codUp = isCod ? Math.min(Number(c.amount), Math.max(0, Number(gst?.codRoundUp) || 0)) : 0;
+                      const codNote = codUp > 0
+                        ? `${COD_FEE_LABEL} ${money(Number(c.amount) - codUp)}, ${ROUND_OFF_LABEL} ${money(codUp)}`
+                        : undefined;
                       return (
                         <Step
                           key={`c${i}`} n={++step} value={Number(c.amount)}
                           taxable={showTax && c.taxableAmount ? Number(c.taxableAmount) : null}
                           taxAmt={showTax && cTax ? cTax : null}
-                          note={isShip && remoteNote ? (gstNote ? `${gstNote}. ${remoteNote}` : remoteNote) : gstNote}
+                          note={isShip && remoteNote ? (gstNote ? `${gstNote}. ${remoteNote}` : remoteNote) : codNote ? (gstNote ? `${gstNote}. ${codNote}` : codNote) : gstNote}
                           info={nextFact()}
                           label={
                             <>{/* The stored charge key "COD handling" (migration 345 reads it) shows
                                  under the fee's name, COD_FEE_LABEL (owner 29 Nov 2026). */}
-                              {/^COD handling$/i.test(c.label ?? '') ? COD_FEE_LABEL : c.label}
+                              {/^COD handling$/i.test(c.label ?? '') ? (codUp > 0 ? `${COD_FEE_LABEL} and ${ROUND_OFF_LABEL}` : COD_FEE_LABEL) : c.label}
                               {remove && (
                                 <button type="button" onClick={remove} disabled={busy}
                                   className="ml-2 text-xs font-semibold text-red-600 hover:underline disabled:no-underline disabled:opacity-50">
