@@ -46,7 +46,7 @@ export interface GstInfo {
    *  (lines at Google's price take none); absent on orders placed before, which spread it over every line. */
   discountSpread?: string;
   /** COD-ROUND-1: the rupees a COD order's cash was rounded up by, inside its "COD handling" charge with GST
-   *  (shown apart as the Round off fee, COD-SPLIT-1). */
+   *  (shown apart as the COD roundoff fee, COD-SPLIT-1). */
   codRoundUp?: number;
   /** @deprecated blended rate from the old order-level calc; new orders use `breakdown`. */
   gstRate?: number;
@@ -85,7 +85,7 @@ export const SHIPPING_GST_RATE = 18;
 export const COD_FEE_LABEL = 'COD processing fee';
 
 /** The name staff read for the round-up of a COD order's cash, inside the same charge (`cod_due::ROUND_OFF_NAME`). */
-export const ROUND_OFF_LABEL = 'Round off fee';
+export const ROUND_OFF_LABEL = 'COD roundoff fee';
 
 export function deriveOrderMoney(input: OrderMoneyInput) {
   const { subtotal, shipping, discount, total, gst, amountReceived } = input;
