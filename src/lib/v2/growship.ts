@@ -83,6 +83,37 @@ export interface GsConsignment {
   charges?: GsCharge[] | null;
   charge_totals?: Record<string, number> | null;
   events?: GsEvent[] | null;
+  /** The proof of delivery, on the one-parcel read only (GS-POD-1). */
+  proof_of_delivery?: GsPod | null;
+}
+
+/** One file of a parcel's proof of delivery: `pod` (the signature or delivery record) or `photo` (taken at the door). */
+export interface GsPodFile {
+  id?: string | null;
+  kind?: string | null;
+  content_type?: string | null;
+  bytes?: number | null;
+  created_at?: string | null;
+}
+
+/**
+ * A parcel's proof of delivery as Growcord Ship's door shows a store (GS-POD-1; growcord-rs domain/pod.rs
+ * owner_view): the receiver's name, whether the buyer's one-time code confirmed it, the last four digits of the
+ * receiver's phone and the kept files. Never the coordinates or why a try failed.
+ */
+export interface GsPod {
+  /** kept, waiting, asked, not_offered, gave_up or not_delivered. */
+  state?: string | null;
+  /** What to tell the store while nothing is kept. */
+  words?: string | null;
+  /** Whether Fetch again may be used now. */
+  can_ask?: boolean | null;
+  courier?: string | null;
+  kept_at?: string | null;
+  received_by?: string | null;
+  contact_last4?: string | null;
+  otp_verified?: boolean | null;
+  documents?: GsPodFile[] | null;
 }
 
 /** A page of parcels: `v2call` hands the door's `{items, total, limit, offset}` back as an array carrying `total`. */
@@ -227,8 +258,16 @@ export const growshipAPI = {
     open?: boolean; limit?: number; offset?: number;
   } = {}): Promise<GsPage<GsConsignment>> => pageOf<GsConsignment>(await v2call('GET', `${SHIP}/consignments`, { params: f })),
 
-  /** One parcel whole: its charge lines, charge totals and timeline. */
+  /** One parcel whole: its charge lines, charge totals, timeline and proof of delivery. */
   consignment: (id: string): Promise<GsConsignment> => v2call<GsConsignment>('GET', `${SHIP}/consignments/${seg(id)}`),
+
+  /** One of a parcel's own files (its proof of delivery, GS-POD-1) as bytes; the door decides who may read it. */
+  document: (id: string, docId: string): Promise<Blob> =>
+    v2call<Blob>('GET', `${SHIP}/consignments/${seg(id)}/documents/${seg(docId)}`, { responseType: 'blob' }),
+
+  /** Fetch again (GS-POD-1): the proof of delivery asked for once more; Growcord Ship asks the courier within 15 minutes. Needs shipments.manage. */
+  podFetch: (id: string): Promise<{ asked?: boolean | null; message?: string | null }> =>
+    v2call('POST', `${SHIP}/consignments/${seg(id)}/pod/fetch`),
 
   /** Prices for a lane: one parcel of `weight_g` grams and `length_mm` x `breadth_mm` x `height_mm`. Needs shipments.manage. */
   quote: async (q: {

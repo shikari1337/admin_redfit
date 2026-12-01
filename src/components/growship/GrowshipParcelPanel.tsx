@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { errorText } from '../../services/api';
+import { Button } from '@/components/ui/button';
 import { fmtRupees } from '@/lib/money';
 import { formatDate } from '../../utils/date';
 import {
-  NOT_TAKEN_TEXT, STAGE_LABEL, chargeSplit, consignmentForShipment, finalAmount, gramsText, gsStatusText, isCancelled, neverCharged, paiseToRupees,
-  type GsConsignment,
+  NOT_TAKEN_TEXT, STAGE_LABEL, chargeSplit, consignmentForShipment, finalAmount, gramsText, growshipAPI, gsStatusText, isCancelled, neverCharged,
+  paiseToRupees, type GsConsignment, type GsPod,
 } from '@/lib/v2/growship';
 
 const when = (d: unknown) => formatDate(d, 'dd MMM yyyy, HH:mm', '');
@@ -16,10 +17,106 @@ const Row: React.FC<{ k: React.ReactNode; v: React.ReactNode; strong?: boolean }
   </div>
 );
 
+/** What a kept file is, in words. */
+const podFileLabel = (kind: unknown) => (kind === 'photo' ? 'Photo at the door' : 'Signature or delivery record');
+
+/**
+ * A delivered parcel's proof of delivery (GS-POD-1), kept by Growcord Ship from the courier: who received it,
+ * whether the buyer's one-time code confirmed it, the last four digits of the receiver's phone, and the kept
+ * pictures, read through the door only while this parcel shows. Until it is kept, Growcord Ship's own words
+ * say why, and Fetch again asks the courier once more when that may help.
+ */
+const PodBlock: React.FC<{ parcelId: string; pod: GsPod }> = ({ parcelId, pod }) => {
+  const docs = (Array.isArray(pod.documents) ? pod.documents : []).filter((d) => !!d.id);
+  const docKey = docs.map((d) => d.id).join(',');
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [asked, setAsked] = useState<string | null>(null);
+  const [askError, setAskError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    const made: string[] = [];
+    setUrls({}); setFileError(null);
+    docs.forEach((d) => {
+      const id = String(d.id);
+      growshipAPI.document(parcelId, id)
+        .then((b) => {
+          if (!live) return;
+          const u = URL.createObjectURL(b);
+          made.push(u);
+          setUrls((m) => ({ ...m, [id]: u }));
+        })
+        .catch((e) => { if (live) setFileError(errorText(e, 'A kept file could not be read.')); });
+    });
+    return () => { live = false; made.forEach((u) => URL.revokeObjectURL(u)); };
+    // The files are read again only when another parcel or another set of files shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parcelId, docKey]);
+
+  const ask = () => {
+    setAsking(true); setAskError(null);
+    growshipAPI.podFetch(parcelId)
+      .then((r) => setAsked(r?.message || 'Asked again.'))
+      .catch((e) => setAskError(errorText(e, 'Fetch again did not go through.')))
+      .finally(() => setAsking(false));
+  };
+
+  const kept = pod.state === 'kept';
+  return (
+    <div className="space-y-2 rounded-md border p-3">
+      <p className="text-xs font-semibold text-muted-foreground">Proof of delivery</p>
+      {kept ? (
+        <div className="space-y-1">
+          {pod.received_by && <Row k="Received by" v={pod.received_by} />}
+          {pod.otp_verified === true && <Row k="Delivery code" v="Confirmed by the buyer's one-time code" />}
+          {pod.contact_last4 && <Row k="Receiver's phone" v={`ending ${pod.contact_last4}`} />}
+          {pod.kept_at && <Row k="Kept" v={when(pod.kept_at)} />}
+          {docs.length === 0 && <p className="text-xs text-muted-foreground">The courier gave the receiver's details but no picture.</p>}
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">{asked || pod.words || 'No proof of delivery yet.'}</p>
+      )}
+      {kept && docs.length > 0 && (
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {docs.map((d) => {
+            const id = String(d.id);
+            const url = urls[id];
+            const isImage = String(d.content_type ?? '').startsWith('image/');
+            return (
+              <figure key={id} className="space-y-1">
+                {!url ? (
+                  <p className="text-xs text-muted-foreground">Reading the file...</p>
+                ) : isImage ? (
+                  <a href={url} target="_blank" rel="noreferrer">
+                    <img src={url} alt={podFileLabel(d.kind)} className="max-h-48 w-full rounded border bg-white object-contain" />
+                  </a>
+                ) : (
+                  <a href={url} target="_blank" rel="noreferrer" className="text-xs underline">Open the file</a>
+                )}
+                <figcaption className="text-xs text-muted-foreground">{podFileLabel(d.kind)}</figcaption>
+              </figure>
+            );
+          })}
+        </div>
+      )}
+      {fileError && <p className="text-xs text-red-700">{fileError}</p>}
+      {!kept && pod.can_ask && !asked && (
+        <Button size="sm" variant="outline" disabled={asking} onClick={ask}>
+          {asking ? 'Asking...' : 'Fetch again'}
+        </Button>
+      )}
+      {askError && <p className="text-xs text-red-700">{askError}</p>}
+    </div>
+  );
+};
+
 /**
  * A Growcord Ship parcel inside the shipment drawer: what Growcord Ship charged for it, line by line
- * (freight, COD fee, return charges, adjustments, GST), and its own timeline of courier events. Read from
- * the shipper's door (`GET /api/v2/ship/consignments/{id}`) only while the drawer shows this parcel.
+ * (freight, COD fee, return charges, adjustments, GST), its proof of delivery once delivered (GS-POD-1), and its
+ * own timeline of courier events. Read from the shipper's door (`GET /api/v2/ship/consignments/{id}`) only while
+ * the drawer shows this parcel.
  */
 const GrowshipParcelPanel: React.FC<{ shipment: any; awb: string | null }> = ({ shipment, awb }) => {
   const [parcel, setParcel] = useState<GsConsignment | null | undefined>(undefined);
@@ -52,6 +149,8 @@ const GrowshipParcelPanel: React.FC<{ shipment: any; awb: string | null }> = ({ 
   const fin = finalAmount(parcel);
   const change = !cancelled && !uncharged && fin != null && parcel.sell_with_gst != null
     ? Math.round((fin - parcel.sell_with_gst) * 100) / 100 : null;
+  const pod = parcel.proof_of_delivery;
+  const showPod = !!pod && !!parcel.id && pod.state !== 'not_delivered';
 
   return (
     <div className="space-y-4 text-sm">
@@ -73,6 +172,8 @@ const GrowshipParcelPanel: React.FC<{ shipment: any; awb: string | null }> = ({ 
           <p className="font-medium">{parcel.zone_code || 'Not given'}</p>
         </div>
       </div>
+
+      {showPod && pod && <PodBlock parcelId={String(parcel.id)} pod={pod} />}
 
       <div className="space-y-1 rounded-md border p-3">
         <p className="mb-1 text-xs font-semibold text-muted-foreground">What Growcord Ship charged</p>
