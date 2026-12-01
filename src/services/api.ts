@@ -1879,6 +1879,15 @@ export interface OrderCommunicationEntry {
   actor_name: string | null;
   is_automated: boolean;
   created_at: string;
+  /** The customer leg of an order message (phone, email, chain, push), when the row is one. */
+  leg?: string | null;
+  /** Why a failed send failed, as a class: recipient, unreachable, account, template, passing. */
+  fail?: string | null;
+  /** The failed row this one sends again, when it is a Send again. */
+  resend_of?: string | null;
+  /** Staff may send it again now: it failed for good, nothing of the order is still on its way,
+   *  and no later send of the same message went (growcord-rs ORDER-MSG-2 D). */
+  resendable?: boolean;
 }
 
 /** What `POST /orders/:id/apply-discount` hands back — the server's own
@@ -2366,6 +2375,13 @@ export const ordersAPI = {
    * `recordCommunication()`, hooked into `notifyCustomer()`; renders the
    * provider's own status/error, never an invented "delivered".
    */
+  /** Send a message that failed for good again (growcord-rs ORDER-MSG-2 D). The server QUEUES it
+   *  (it goes in a few seconds, on the same customer leg, to the order's details as they are now);
+   *  409 when it cannot be sent again now, 429 within 10 minutes of the last ask. */
+  resendCommunication: async (id: string, dispatchId: string) => {
+    const response = await api.post(`/orders/${id}/communications/${dispatchId}/resend`, {});
+    return response.data;
+  },
   communications: async (id: string): Promise<OrderCommunicationEntry[]> => {
     const response = await api.get(`/orders/${id}/communications`);
     // The interceptor unwraps {success,data} → response.data IS the array;
