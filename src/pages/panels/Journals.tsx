@@ -151,7 +151,7 @@ const Journals: React.FC = () => {
                 <SelectInput className="min-w-[240px]" value={l.accountCode}
                   onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, accountCode: e.target.value } : x))}>
                   <option value="">Choose an account</option>
-                  {accounts.map((a) => <option key={a.code} value={a.code}>{a.code}, {a.name}</option>)}
+                  {accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}
                 </SelectInput>
                 <TextInput type="number" min="0" step="0.01" placeholder="Debit ₹" className="w-32 text-right tabular-nums" value={l.debit}
                   onChange={(e) => setLines((ls) => ls.map((x, j) => j === i ? { ...x, debit: e.target.value, credit: '' } : x))} />

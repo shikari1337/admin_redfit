@@ -68,8 +68,8 @@ export const courierChoiceWords = (c: ReturnPickupView['courier_choice']): strin
 /** A status code in words: "pickup_scheduled" reads "pickup scheduled". */
 export const spaced = (code?: string | null): string => String(code ?? '').replace(/_/g, ' ').trim();
 
-/** A carrier's own date and time, read as written (formatCarrierWhen), with a comma before the time. */
-const carrierWhen = (v: unknown): string => formatCarrierWhen(v, '').replace(' · ', ', ');
+/** A carrier's own date and time, read as written (formatCarrierWhen puts the comma before the time). */
+const carrierWhen = (v: unknown): string => formatCarrierWhen(v, '');
 
 /** Who carries it: the courier the carrier gave, else the provider. */
 export const carrierOf = (p: ReturnPickupView): string => p.courier_name || p.shipping_provider || '';

@@ -98,7 +98,7 @@ const ChartOfAccounts: React.FC = () => {
   };
 
   const remove = async (a: Account) => {
-    if (!window.confirm(`Delete account ${a.code}, ${a.name}? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete account ${a.code} ${a.name}? This cannot be undone.`)) return;
     setError('');
     try {
       await api.delete(`/accounting/coa/accounts/${encodeURIComponent(a.code)}`);
@@ -150,7 +150,7 @@ const ChartOfAccounts: React.FC = () => {
             <Field label="Parent (optional)">
               <SelectInput className="min-w-[180px]" value={parentCode} onChange={(e) => setParentCode(e.target.value)}>
                 <option value="">None</option>
-                {accounts.map((a) => <option key={a.code} value={a.code}>{a.code}, {a.name}</option>)}
+                {accounts.map((a) => <option key={a.code} value={a.code}>{a.code} {a.name}</option>)}
               </SelectInput>
             </Field>
             <Btn variant="success" disabled={busy || !code.trim() || !name.trim()} onClick={add}>Create</Btn>
