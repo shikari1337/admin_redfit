@@ -34,7 +34,7 @@ export function fmtPct(v: number | null | undefined, signed = false): string {
   const n = abs >= 100 ? Math.round(abs).toLocaleString('en-IN') : abs.toFixed(1);
   if (!signed) return `${n}%`;
   if (abs < 0.05) return '0%';
-  return `${v > 0 ? '+' : '−'}${n}%`;
+  return `${v > 0 ? '+' : '-'}${n}%`;
 }
 
 export const pctChange = (cur: number, prev: number | null | undefined): number | null =>

@@ -243,7 +243,7 @@ const GrowthAnalytics: React.FC = () => {
                       <td className="px-4 py-1.5 font-mono">{c.coupon_code}</td>
                       <td className="py-1.5 text-right">{c.orders}</td>
                       <td className="py-1.5 text-right font-mono">{fmtRupees(c.revenue)}</td>
-                      <td className="px-4 py-1.5 text-right font-mono text-red-700">−{fmtRupees(c.discount_given)}</td>
+                      <td className="px-4 py-1.5 text-right font-mono text-red-700">-{fmtRupees(c.discount_given)}</td>
                     </tr>
                   ))}
                   {(data.coupons ?? []).length === 0 && (

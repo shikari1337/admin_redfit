@@ -276,7 +276,7 @@ const SettingsCenter: React.FC = () => {
           <span>{view.meta.timezone}</span>
           <span>{view.definitions.length} settings, {view.pages.length} pages</span>
           {menuDrift.length > 0 && (
-            <span className="text-amber-700" title="The sidebar's settings list does not match the numbered groups on this page">
+            <span className="text-amber-700" title="The sidebar's settings list does not match the numbered groups on this page (admin/src/lib/menu.ts, SETTINGS_AREA_LIST)">
               Sidebar list is out of date: {menuDrift.join(', ')}
             </span>
           )}

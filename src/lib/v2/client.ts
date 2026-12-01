@@ -39,7 +39,7 @@ function legacyErrorBody(b: V2ErrorBody | undefined, status: number): Record<str
   let message = b?.message || (status >= 500 ? 'The server could not complete the request.' : 'The request was refused.');
   // A port the host has not wired yet: say so in the words the screens show for any backend gap.
   if (b?.code && (b.code.endsWith('.port_not_wired') || (status === 503 && b.code.endsWith('_unavailable')))) {
-    message = `Not available on this backend yet — ${message}`;
+    message = `Not available on this backend yet: ${message}`;
   }
   // DEC-069: a manual stock change refused because the ERP keeps this store's stock. Every
   // screen's own error line shows the lock sentence instead of a generic refusal.

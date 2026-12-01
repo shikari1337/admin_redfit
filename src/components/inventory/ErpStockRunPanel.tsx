@@ -75,13 +75,18 @@ function codesDone(a: StockApplyView): { done: number; total: number } {
 const STOPPABLE = ['downloading', 'saving', 'applying', 'interrupted'] as const;
 
 /** "Stopped by you at 18:40 — 1,500 of 4,210 codes were processed; 212 SKUs were updated." */
-function stoppedSentence(s: ErpStockRunState): string {
+/** Who stopped the run and when: "Stopped by you at 18:40". */
+function stoppedHead(s: ErpStockRunState): string {
   const a = s.apply;
   const who = s.stoppedByYou ? 'Stopped by you' : 'Stopped by staff';
-  const at = a?.finished_us ? ` at ${clock(new Date(a.finished_us / 1000))}` : '';
-  if (!a || a.erp_items <= 0) return `${who}${at}, before any stock was changed.`;
+  return `${who}${a?.finished_us ? ` at ${clock(new Date(a.finished_us / 1000))}` : ''}`;
+}
+
+function stoppedSentence(s: ErpStockRunState): string {
+  const a = s.apply;
+  if (!a || a.erp_items <= 0) return `${stoppedHead(s)}, before any stock was changed.`;
   const { done, total } = codesDone(a);
-  return `${who}${at} — ${n(done)} of ${n(total)} codes were processed; ${plural(a.changed, 'SKU')} ${a.changed === 1 ? 'was' : 'were'} updated.`;
+  return `${stoppedHead(s)}. ${n(done)} of ${n(total)} codes were processed; ${plural(a.changed, 'SKU')} ${a.changed === 1 ? 'was' : 'were'} updated.`;
 }
 
 /** True when the run was refused before any work (nothing downloaded, nothing applied). */
@@ -176,7 +181,7 @@ function statusLine(s: ErpStockRunState, now: number): string {
       if (refused(s)) return s.errorKind === 'already_running' ? 'Not started: another update is already running' : 'Not started';
       return `Stopped with an error${secs !== null ? ` after ${durationText(secs)}` : ''}, started ${started}`;
     case 'unknown': return `Outcome not known yet, started ${started}`;
-    case 'stopped': return `${stoppedSentence(s).split(' — ')[0]}, started ${started}`;
+    case 'stopped': return `${stoppedHead(s)}, started ${started}`;
     case 'interrupted': {
       const heard = lastHeardUs(s);
       return `Stopped before finishing${heard !== null ? `, last heard ${clock(new Date(heard / 1000))}` : ''}, started ${started}`;

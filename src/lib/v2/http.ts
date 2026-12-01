@@ -104,7 +104,7 @@ export async function v2call<T = any>(
  * path that would 404. Each such row is listed in docs/PORT_NOTES/ADMIN-V2-1.md ("backend gaps").
  */
 export function backendGap(what: string): never {
-  const err = new Error(`${what} — not served by this backend yet.`) as Error & { code?: string; response?: unknown; isAxiosError?: boolean };
+  const err = new Error(`${what}. Not served by this backend yet.`) as Error & { code?: string; response?: unknown; isAxiosError?: boolean };
   err.code = 'V2_BACKEND_GAP';
   err.isAxiosError = true;
   err.response = { status: 501, statusText: 'Backend Gap', headers: {}, data: { success: false, code: 'v2.backend_gap', message: err.message } };

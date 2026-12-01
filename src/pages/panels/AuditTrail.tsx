@@ -4,6 +4,7 @@ import { api } from '../../services/api';
 import { payload } from '../../lib/unwrap';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatDate } from '../../utils/date';
+import InfoTip from '../../components/common/InfoTip';
 import {
   Page, PageHeader, Btn, FilterBar, Field, SearchInput, SelectInput, ExportMenu,
   Pagination, useListControls, TableShell, THead, Th, TBody, Tr, Td, EmptyRow,
@@ -101,7 +102,7 @@ const AuditTrail: React.FC = () => {
           {verification.ok ? <ShieldCheck className="h-5 w-5" /> : <ShieldAlert className="h-5 w-5" />}
           {verification.ok
             ? `Chain intact: ${verification.checked} entries verified.`
-            : `Chain broken at entry #${verification.brokenAtSeq}: this is a reportable incident.`}
+            : <>{`Chain broken at entry #${verification.brokenAtSeq}: this is a reportable incident.`} <InfoTip text="Books self-check invariant I14: the audit hash chain must be unbroken." /></>}
         </div>
       )}
 

@@ -378,8 +378,8 @@ const CodReconciliation: React.FC = () => {
             value={s ? money(s.courier_cod_charges_minor, sc) : '…'}
             sub={s && (s.freight_deducted_minor || s.other_deductions_minor) ? `+ ${money(s.freight_deducted_minor ?? 0, sc)} freight, ${money(s.other_deductions_minor ?? 0, sc)} other deducted` : undefined} />
           <StatCard label={<span className="inline-flex items-center gap-1">{COD_FEE_LABEL} collected <InfoTip text={`The ${COD_FEE_LABEL} your shoppers paid, without its GST.`} /></span>} value={s ? money(s.cod_fee_from_shoppers_minor, sc) : '…'} sub="excl. GST" />
-          <StatCard label={<span className="inline-flex items-center gap-1">COD margin <InfoTip text={`COD margin = the ${COD_FEE_LABEL} from shoppers (without GST) − courier COD charges. Negative means COD costs you more than you charge for it.`} /></span>}
-            value={s ? money(s.cod_margin_minor, sc) : '…'} sub="fee excl. GST − courier charges" tone={(s?.cod_margin_minor ?? 0) < 0 ? 'bad' : 'default'} />
+          <StatCard label={<span className="inline-flex items-center gap-1">COD margin <InfoTip text={`COD margin = the ${COD_FEE_LABEL} from shoppers (without GST) minus courier COD charges. Negative means COD costs you more than you charge for it.`} /></span>}
+            value={s ? money(s.cod_margin_minor, sc) : '…'} sub="fee excl. GST minus courier charges" tone={(s?.cod_margin_minor ?? 0) < 0 ? 'bad' : 'default'} />
           <StatCard label={<span className="inline-flex items-center gap-1">Shipping charges <InfoTip text="What the parcels of these delivered COD orders cost to ship: each parcel's courier quote at booking, or the amount entered for your own carrier." /></span>}
             value={s ? money(s.ship_charges_minor, sc) : '…'}
             sub={s && s.ship_charges_unpriced > 0 ? `${s.ship_charges_unpriced} parcel${s.ship_charges_unpriced === 1 ? '' : 's'} with no charge recorded` : 'of the delivered COD orders'} />
@@ -500,7 +500,7 @@ const CodReconciliation: React.FC = () => {
 
           {deductionsOff && (
             <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              The courier's figures do not add up: collected − its deductions differs from the net it paid{deductionsBy ? ` by ${money(Math.abs(deductionsBy), cur)}` : ''}. Ask the courier for the breakdown.
+              The courier's figures do not add up: collected minus its deductions differs from the net it paid{deductionsBy ? ` by ${money(Math.abs(deductionsBy), cur)}` : ''}. Ask the courier for the breakdown.
             </p>
           )}
           {skipped.length > 0 && (
@@ -534,7 +534,7 @@ const CodReconciliation: React.FC = () => {
                 {showDeductions && <Th num>Courier COD charge</Th>}
                 {showDeductions && <Th num>Freight deducted</Th>}
                 {showDeductions && <Th num>Other deductions</Th>}
-                {showDeductions && <Th num><span className="inline-flex items-center gap-1">Net remitted <InfoTip text="Collected − the courier's deductions: what reached your bank for this parcel." /></span></Th>}
+                {showDeductions && <Th num><span className="inline-flex items-center gap-1">Net remitted <InfoTip text="Collected minus the courier's deductions: what reached your bank for this parcel." /></span></Th>}
                 {showShip && <Th num><span className="inline-flex items-center gap-1">Shipping charge <InfoTip text="What the order's parcels cost to ship (their courier quotes, or the amount entered for your own carrier), beside what the courier kept." /></span></Th>}
                 <Th>Result</Th><Th>Why</Th>
               </THead>

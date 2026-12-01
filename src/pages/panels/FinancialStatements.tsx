@@ -583,7 +583,7 @@ const RatiosTab: React.FC = () => {
                 <TBody>
                   <Tr><Td>Current assets</Td><Td num>{inrMinor(data.inputs.currentAssetsMinor)}</Td></Tr>
                   <Tr><Td>Inventory</Td><Td num>{inrMinor(data.inputs.inventoryMinor)}</Td></Tr>
-                  <Tr><Td>Quick assets (current − inventory)</Td><Td num>{inrMinor(data.inputs.quickAssetsMinor)}</Td></Tr>
+                  <Tr><Td>Quick assets (current minus inventory)</Td><Td num>{inrMinor(data.inputs.quickAssetsMinor)}</Td></Tr>
                   <Tr><Td>Current liabilities</Td><Td num>{inrMinor(data.inputs.currentLiabilitiesMinor)}</Td></Tr>
                   <Tr><Td>Total liabilities</Td><Td num>{inrMinor(data.inputs.totalLiabilitiesMinor)}</Td></Tr>
                   <Tr><Td>Total equity</Td><Td num>{inrMinor(data.inputs.totalEquityMinor)}</Td></Tr>

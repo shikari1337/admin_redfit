@@ -551,7 +551,7 @@ const DocumentComposer: React.FC<DocumentComposerProps> = ({ kind, onSaved, onCa
             <dl className="space-y-1.5 text-sm">
               <div className="flex justify-between"><dt className="text-gray-500">Taxable value</dt><dd className="tabular-nums">{fmtMinor(preview.taxable_minor)}</dd></div>
               {Number(preview.discount_minor) > 0 && (
-                <div className="flex justify-between"><dt className="text-gray-500">Discount</dt><dd className="tabular-nums">− {fmtMinor(preview.discount_minor)}</dd></div>
+                <div className="flex justify-between"><dt className="text-gray-500">Discount</dt><dd className="tabular-nums">-{fmtMinor(preview.discount_minor)}</dd></div>
               )}
               {Number(preview.cgst_minor) > 0 && <div className="flex justify-between"><dt className="text-gray-500">CGST</dt><dd className="tabular-nums">{fmtMinor(preview.cgst_minor)}</dd></div>}
               {Number(preview.sgst_minor) > 0 && <div className="flex justify-between"><dt className="text-gray-500">SGST</dt><dd className="tabular-nums">{fmtMinor(preview.sgst_minor)}</dd></div>}
