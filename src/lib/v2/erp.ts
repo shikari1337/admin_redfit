@@ -628,11 +628,11 @@ export async function stockBranchIndex(): Promise<StockBranchEntry[]> {
 }
 
 /**
- * Retry one failed push when only its id is known (the order's push view carries no connection
+ * Run one action on a push when only its id is known (the order's push view carries no connection
  * id): the connections that can place orders are asked, the one switched on first, which holds
- * that push; it is retried there. The lookups are GETs; only the one retry writes.
+ * that push; the action runs there. The lookups are GETs; only the action writes.
  */
-export async function retryOrderPushById(pushId: string): Promise<ErpOrderPushRow> {
+async function withPushConnection<T>(pushId: string, act: (connectionId: string) => Promise<T>): Promise<T> {
   // `null` = cannot place orders; `undefined` = an older server that does not say, so it is asked.
   const list = (await erpApi.connections()).filter((c) => c.order_push !== null);
   list.sort((a, b) => Number(!!b.order_push?.on) - Number(!!a.order_push?.on));
@@ -644,7 +644,7 @@ export async function retryOrderPushById(pushId: string): Promise<ErpOrderPushRo
       if (errorCode(e) === 'erp.not_found') { lastErr = e; continue; }
       throw e;
     }
-    return erpApi.retryOrderPush(c.id, pushId);
+    return act(c.id);
   }
   if (lastErr) throw lastErr;
   // Shaped like the server's refusal so `errorText` says it as it is (not "could not reach the server").
@@ -652,6 +652,13 @@ export async function retryOrderPushById(pushId: string): Promise<ErpOrderPushRo
     response: { status: 404, data: { code: 'erp.not_found', message: 'No ERP connection of this store sends orders.' } },
   });
 }
+
+export const retryOrderPushById = (pushId: string): Promise<ErpOrderPushRow> =>
+  withPushConnection(pushId, (cid) => erpApi.retryOrderPush(cid, pushId));
+
+/** Staff cancelled the order's ERP bill in the ERP: clears the "cancel it in the ERP" note (`settings.manage`). */
+export const markErpCancelledById = (pushId: string): Promise<unknown> =>
+  withPushConnection(pushId, (cid) => v2call<unknown>('POST', `${conn(cid)}/orders/${enc(pushId)}/erp-cancelled`, { data: {} }));
 
 /** The order's push view, narrowed (a missing field reads as null, an unknown state as itself). */
 export function readOrderPush(value: unknown, orderId: string): OrderErpPush {
