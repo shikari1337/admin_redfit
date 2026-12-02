@@ -49,6 +49,7 @@ import {
 import type { RazorpayAuditResult, RefundOutcome } from '../components/order';
 import { OrderProfitCard } from '../components/analytics/ProfitFunnel';
 import { OrderFactsStrip } from '../components/order/OrderFactsStrip';
+import OrderFlagPanel from '../components/order/OrderFlagPanel';
 import { PickupModal } from '../components/shipments';
 import CodSentPanel from '../components/order/CodSentPanel';
 import type { ShipProviderId } from '../components/order/ShipmentCreationModal';
@@ -66,6 +67,39 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { COD_FEE_LABEL } from "@/lib/orderMoney";
+
+/**
+ * Staff ids this order already names, to their names (ORDER-FLAG-1): the timeline shows a person
+ * where an entry was written with a bare staff id (a shipment booked from the board).
+ */
+function staffNamesOf(order: any): Record<string, string> {
+  const out: Record<string, string> = {};
+  const add = (staffId: unknown, name: unknown) => {
+    if (typeof staffId === 'string' && staffId && typeof name === 'string' && name) out[staffId] = name;
+  };
+  add(order?.assignedTo ?? order?.assigned_to, order?.assignedToName ?? order?.assigned_to_name);
+  add(order?.createdBy ?? order?.created_by, order?.createdByName ?? order?.created_by_name);
+  add(order?.salesAgentId ?? order?.sales_agent_id, order?.salesAgentName ?? order?.sales_agent_name);
+  return out;
+}
+
+/**
+ * A cash-on-delivery order the buyer paid online afterwards through its pay link (ORDER-FLAG-1;
+ * SM-13983, 1 Dec 2026). The server turns it prepaid and paid; it keeps the COD charge it was
+ * placed with (only a COD order carries one: the same label test as lib/orderMoney), and newer
+ * ones also say "Placed as cash on delivery" in their history.
+ */
+function paidOnlineAfterCod(order: any): boolean {
+  if ((order?.paymentMethod ?? order?.payment_method) !== 'prepaid') return false;
+  const history = order?.statusHistory ?? order?.status_history;
+  if (Array.isArray(history)
+    && history.some((h: any) => typeof h?.notes === 'string' && h.notes.includes('Placed as cash on delivery'))) {
+    return true;
+  }
+  const charges = order?.gst?.charges;
+  return Array.isArray(charges)
+    && charges.some((c: any) => /cod/i.test(String(c?.label ?? '')) && Number(c?.amount) > 0);
+}
 
 /**
  * Legal order-status moves, mirroring ALLOWED_TRANSITIONS in
@@ -1333,6 +1367,8 @@ const OrderDetail: React.FC = () => {
         <div className="min-w-0 space-y-4">
           {/* The facts the page did not show (channel, who created it, invoice issue, B2B due date, the
               customer's cancel request, phone verification), as one row of chips (ADMIN-BRAND-1). */}
+          {/* Why the order is flagged, in full, and the way out (ORDER-FLAG-1). */}
+          <OrderFlagPanel order={order} orderKey={id!} onChanged={fetchOrder} notify={toast} />
           <OrderFactsStrip order={order} />
           <OrderProgressStepper
             orderStatus={order.orderStatus}
@@ -1579,6 +1615,7 @@ const OrderDetail: React.FC = () => {
                   manualPaymentNotes={order.manualPaymentNotes ?? order.manual_payment_notes}
                   manualPaymentMarkedBy={order.manualPaymentMarkedBy ?? order.manual_payment_marked_by}
                   manualPaymentMarkedAt={order.manualPaymentMarkedAt ?? order.manual_payment_marked_at}
+                  paidOnlineAfterCod={paidOnlineAfterCod(order)}
                   legacyNotes={order.notes}
                   onAuditRazorpay={hasPerm('orders.manage') ? handleAuditRazorpayPayment : undefined}
                   auditingRazorpay={auditingRazorpay}
@@ -1978,7 +2015,11 @@ const OrderDetail: React.FC = () => {
               timeline is the record, the notes are the commentary on it. */}
           <Card className="shadow-sm">
             <CardContent className="p-0">
-              <OrderStatusHistory statusHistory={order.statusHistory} />
+              <OrderStatusHistory
+                statusHistory={order.statusHistory}
+                timeline={order.timeline}
+                staffNames={staffNamesOf(order)}
+              />
             </CardContent>
           </Card>
 

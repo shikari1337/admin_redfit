@@ -68,6 +68,10 @@ interface PaymentInformationProps {
   /** The order's uuid, for the payment ledger lines (PAY-0 §5). Omitted → read from the `/orders/:id` URL
    *  when that is a uuid; without one the ledger lines are simply not shown. */
   orderId?: string | null;
+  /** The order was placed as cash on delivery and the buyer paid it online afterwards (its pay
+   *  link; ORDER-FLAG-1, SM-13983): said under the method, so "Prepaid" never hides that the
+   *  order began as COD and still carries its COD charge. */
+  paidOnlineAfterCod?: boolean;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -107,6 +111,7 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
   auditingRazorpay,
   razorpayAuditResult,
   orderId,
+  paidOnlineAfterCod = false,
 }) => {
   // The store payment ledger (fee, GST on fee, net, settlement, recon; COD payout line) for this order.
   const routeId = useParams<{ id?: string }>().id;
@@ -174,6 +179,11 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
             <p className="font-medium">
               {paymentMethod === 'cod' ? 'Cash on delivery (COD)' : 'Prepaid'}
             </p>
+            {paidOnlineAfterCod && (
+              <p className="mt-0.5 text-xs text-amber-700">
+                Placed as cash on delivery, then paid online. Nothing is due at the door; the COD charge it was placed with stays in its total.
+              </p>
+            )}
           </div>
           <div>
             <p className="text-sm text-gray-500">Payment status</p>
