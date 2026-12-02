@@ -91,11 +91,22 @@ function staffNamesOf(order: any): Record<string, string> {
  */
 function paidOnlineAfterCod(order: any): boolean {
   if ((order?.paymentMethod ?? order?.payment_method) !== 'prepaid') return false;
+  return historySays(order, 'Placed as cash on delivery') || carriesCodCharge(order);
+}
+
+/** The words the server's history entry starts with when it re-priced such an order to its online
+ *  price (growcord-rs service/orders/pay_now.rs `apply`, COD-PAYLATER-1). */
+const REPRICED_ONLINE_NOTE = 'Online price for paying online';
+
+/** Some entry of the order's status history carries these words. */
+function historySays(order: any, words: string): boolean {
   const history = order?.statusHistory ?? order?.status_history;
-  if (Array.isArray(history)
-    && history.some((h: any) => typeof h?.notes === 'string' && h.notes.includes('Placed as cash on delivery'))) {
-    return true;
-  }
+  return Array.isArray(history)
+    && history.some((h: any) => typeof h?.notes === 'string' && h.notes.includes(words));
+}
+
+/** The order's GST snapshot still lists a COD charge (the label test of lib/orderMoney). */
+function carriesCodCharge(order: any): boolean {
   const charges = order?.gst?.charges;
   return Array.isArray(charges)
     && charges.some((c: any) => /cod/i.test(String(c?.label ?? '')) && Number(c?.amount) > 0);
@@ -1616,6 +1627,8 @@ const OrderDetail: React.FC = () => {
                   manualPaymentMarkedBy={order.manualPaymentMarkedBy ?? order.manual_payment_marked_by}
                   manualPaymentMarkedAt={order.manualPaymentMarkedAt ?? order.manual_payment_marked_at}
                   paidOnlineAfterCod={paidOnlineAfterCod(order)}
+                  repricedOnline={historySays(order, REPRICED_ONLINE_NOTE)}
+                  codChargeKept={carriesCodCharge(order)}
                   legacyNotes={order.notes}
                   onAuditRazorpay={hasPerm('orders.manage') ? handleAuditRazorpayPayment : undefined}
                   auditingRazorpay={auditingRazorpay}

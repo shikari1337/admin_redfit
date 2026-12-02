@@ -72,6 +72,12 @@ interface PaymentInformationProps {
    *  link; ORDER-FLAG-1, SM-13983): said under the method, so "Prepaid" never hides that the
    *  order began as COD and still carries its COD charge. */
   paidOnlineAfterCod?: boolean;
+  /** Such an order was re-priced to its online price when paid (its history says so, written by
+   *  the server's COD-PAYLATER-1 step). */
+  repricedOnline?: boolean;
+  /** Such an order still lists the COD charge it was placed with in its total. Neither flag set
+   *  (a COD order whose cash was already a whole step carries no COD charge): nothing more is said. */
+  codChargeKept?: boolean;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -112,6 +118,8 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
   razorpayAuditResult,
   orderId,
   paidOnlineAfterCod = false,
+  repricedOnline = false,
+  codChargeKept = false,
 }) => {
   // The store payment ledger (fee, GST on fee, net, settlement, recon; COD payout line) for this order.
   const routeId = useParams<{ id?: string }>().id;
@@ -181,7 +189,10 @@ const PaymentInformation: React.FC<PaymentInformationProps> = ({
             </p>
             {paidOnlineAfterCod && (
               <p className="mt-0.5 text-xs text-amber-700">
-                Placed as cash on delivery, then paid online. Nothing is due at the door; the COD charge it was placed with stays in its total.
+                Placed as cash on delivery, then paid online. Nothing is due at the door.
+                {repricedOnline
+                  ? ' It was re-priced to its online price: COD charge removed, online payment discount added where the store gives one.'
+                  : codChargeKept ? ' The COD charge it was placed with stays in its total.' : ''}
               </p>
             )}
           </div>
