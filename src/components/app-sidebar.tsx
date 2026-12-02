@@ -24,8 +24,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
-import { ChevronRight, ChevronsUpDown, LogOut, Search, X } from 'lucide-react';
+import { CalendarCheck, ChevronRight, ChevronsUpDown, LogOut, Search, X } from 'lucide-react';
 import { whereIs, type MenuItem } from '../lib/menu';
+import { MY_ATTENDANCE_LABEL, MY_ATTENDANCE_TIP, myAttendanceHref } from './MyAttendanceLink';
 import { areaKey, entryHint, tabSections, type NavEntry, type VisibleGroup } from './menu/menuAccess';
 import { prefetchGroup } from './menu/prefetch';
 
@@ -251,6 +252,8 @@ export function AppSidebar({ userPerms, onLogout, storeName, groups, pinned, rec
     e.preventDefault();
     onLogout();
   };
+  // The person's own punch, attendance, leave and payslips in Growcord People (PEOPLE-2P); also in the header.
+  const attendanceHref = myAttendanceHref();
 
   return (
     <Sidebar collapsible="icon">
@@ -400,6 +403,17 @@ export function AppSidebar({ userPerms, onLogout, storeName, groups, pinned, rec
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                {attendanceHref && (
+                  <>
+                    <DropdownMenuItem asChild className="min-h-12 cursor-pointer md:min-h-0">
+                      <a href={attendanceHref} title={MY_ATTENDANCE_TIP}>
+                        <CalendarCheck className="mr-2 size-4" aria-hidden />
+                        {MY_ATTENDANCE_LABEL}
+                      </a>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-bad focus:bg-bad-bg focus:text-bad">
                   <LogOut className="mr-2 size-4" />
                   Log out
