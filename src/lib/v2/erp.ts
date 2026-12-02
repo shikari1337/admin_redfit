@@ -206,6 +206,8 @@ export const ORDER_PUSH_KEYS = {
   from: 'send_orders_from',
   customer: 'order_customer_code',
   adminCustomer: 'order_admin_customer_code',
+  selfBilling: 'self_billing_code',
+  sendAt: 'send_at',
 } as const;
 
 /** A connection's order-push settings, as the server shows them (`OrderPushSettingsView`; no secret among them). */
@@ -221,6 +223,10 @@ export interface ErpOrderPushSettings {
   customer_code?: string | null;
   /** The ERP customer staff-created orders are booked to; null = the website one. */
   admin_customer_code?: string | null;
+  /** Self billing: the one ERP customer every order is booked to. */
+  self_billing_code?: string | null;
+  /** When orders are sent: `placement` or `invoiced`. */
+  send_at?: string;
   invoice_number_form: string;
   /** Settings still missing before it can send, while it is on. */
   missing: string[];

@@ -10,7 +10,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../../contexts/AuthContext';
-import { Btn, Field, SectionCard, TextInput } from '@/components/erp';
+import { Btn, Field, SectionCard, SelectInput, TextInput } from '@/components/erp';
 import {
   ORDER_PUSH_KEYS as K, erpApi, errorText, fromMicros, whenText,
   type ErpConnection, type ErpOrderPushSettings,
@@ -26,6 +26,13 @@ const LABEL: Record<string, string> = {
   [K.from]: 'Send orders placed from',
   [K.customer]: 'B2C customer code',
   [K.adminCustomer]: 'Customer code for staff-created B2C orders',
+  [K.selfBilling]: 'Self billing: one ERP customer code for every order',
+  [K.sendAt]: 'When orders are sent',
+};
+
+const SEND_AT_TEXT: Record<string, string> = {
+  placement: 'As soon as the order is placed',
+  invoiced: 'After Growcord makes the invoice (after the packer checks the order)',
 };
 
 const ErpOrderPushSettingsCard: React.FC<{ c: ErpConnection; settings: ErpOrderPushSettings; onChange: () => void }> = ({
@@ -36,11 +43,15 @@ const ErpOrderPushSettingsCard: React.FC<{ c: ErpConnection; settings: ErpOrderP
   const savedFrom = storeDateTimeInput(fromMicros(op.send_from_us));
   const savedCode = op.customer_code ?? '';
   const savedAdmin = op.admin_customer_code ?? '';
+  const savedSelf = op.self_billing_code ?? '';
+  const savedSendAt = op.send_at || 'placement';
 
   const [on, setOn] = useState(op.on);
   const [from, setFrom] = useState(savedFrom);
   const [code, setCode] = useState(savedCode || B2C_CUSTOMER_HINT);
   const [adminCode, setAdminCode] = useState(savedAdmin);
+  const [selfCode, setSelfCode] = useState(savedSelf);
+  const [sendAt, setSendAt] = useState(savedSendAt);
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -51,7 +62,9 @@ const ErpOrderPushSettingsCard: React.FC<{ c: ErpConnection; settings: ErpOrderP
     setFrom(savedFrom);
     setCode(savedCode || B2C_CUSTOMER_HINT);
     setAdminCode(savedAdmin);
-  }, [op.on, savedFrom, savedCode, savedAdmin]);
+    setSelfCode(savedSelf);
+    setSendAt(savedSendAt);
+  }, [op.on, savedFrom, savedCode, savedAdmin, savedSelf, savedSendAt]);
 
   const fromInstant = from ? fromStoreDateTimeInput(from) : null;
   const fromMs = fromInstant ? Date.parse(fromInstant) : null;
@@ -62,6 +75,8 @@ const ErpOrderPushSettingsCard: React.FC<{ c: ErpConnection; settings: ErpOrderP
   if (from !== savedFrom) patch[K.from] = fromInstant ?? '';
   if (code.trim() !== savedCode) patch[K.customer] = code.trim();
   if (adminCode.trim() !== savedAdmin) patch[K.adminCustomer] = adminCode.trim();
+  if (selfCode.trim() !== savedSelf) patch[K.selfBilling] = selfCode.trim();
+  if (sendAt !== savedSendAt) patch[K.sendAt] = sendAt;
   const changed = Object.keys(patch);
 
   const switchingOn = on && !op.on;
@@ -98,12 +113,15 @@ const ErpOrderPushSettingsCard: React.FC<{ c: ErpConnection; settings: ErpOrderP
     if (key === K.send) return v === 'on' ? 'on' : 'off';
     if (key === K.from) return v ? whenText(Date.parse(v) * 1000) : 'the moment sending is switched on';
     if (key === K.adminCustomer && !v) return 'same as the B2C code';
+    if (key === K.sendAt) return SEND_AT_TEXT[v] ?? v;
     return v || 'not set';
   };
   const wasShown = (key: string) => {
     if (key === K.send) return op.on ? 'on' : 'off';
     if (key === K.from) return op.send_from_us ? whenText(op.send_from_us) : 'not set';
     if (key === K.adminCustomer) return savedAdmin || 'same as the B2C code';
+    if (key === K.selfBilling) return savedSelf || 'not set';
+    if (key === K.sendAt) return SEND_AT_TEXT[savedSendAt] ?? savedSendAt;
     return savedCode || 'not set';
   };
   const startText = fromInstant ? whenText(Date.parse(fromInstant) * 1000) : 'the moment you confirm';
@@ -176,6 +194,24 @@ const ErpOrderPushSettingsCard: React.FC<{ c: ErpConnection; settings: ErpOrderP
                 onChange={(e) => setAdminCode(e.target.value)}
               />
               <span className="text-xs text-gray-500">B2C orders staff create in the admin. Leave blank to book them to the B2C customer above.</span>
+            </Field>
+            <Field label={LABEL[K.selfBilling]}>
+              <TextInput
+                value={selfCode}
+                maxLength={80}
+                autoComplete="off"
+                disabled={!canManage || busy}
+                onChange={(e) => setSelfCode(e.target.value)}
+              />
+              <span className="text-xs text-gray-500">
+                Set it when Growcord makes your customers' invoices (the HM series). Every order, website, staff made and B2B, is then booked in the ERP to this one account, and the ERP's own bill number never becomes the customer's invoice number.
+              </span>
+            </Field>
+            <Field label={LABEL[K.sendAt]}>
+              <SelectInput value={sendAt} disabled={!canManage || busy} onChange={(e) => setSendAt(e.target.value)}>
+                <option value="placement">{SEND_AT_TEXT.placement}</option>
+                <option value="invoiced">{SEND_AT_TEXT.invoiced}</option>
+              </SelectInput>
             </Field>
           </div>
 
