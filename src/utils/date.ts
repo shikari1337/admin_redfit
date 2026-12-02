@@ -214,6 +214,12 @@ export function todayIso(): string {
   return isoDate(new Date());
 }
 
+/** Minutes since the store's midnight, now, on the STORE's wall clock (the browser's own zone plays no part). */
+export function storeMinutesNow(): number {
+  const c = asStoreCivilDate(new Date());
+  return c.getHours() * 60 + c.getMinutes();
+}
+
 /** `YYYY-MM-DD`, `n` days from the store's today (negative = in the past). */
 export function isoDaysFromToday(n: number): string {
   const [y, m, d] = todayIso().split('-').map(Number);

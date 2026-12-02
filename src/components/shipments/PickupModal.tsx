@@ -17,7 +17,30 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { todayIso } from '../../utils/date';
+import { isoDaysFromToday, storeMinutesNow, todayIso } from '../../utils/date';
+
+/**
+ * The pickup slots, each with the minute of the day it ends. On the store's today a slot that ends less than
+ * SAME_DAY_LEAD_MIN from now is over and cannot be picked (owner, 2 Dec 2026: "how can some shceudle pickup in the
+ * past like in morning fix it"). The backend asks the courier for now plus the same 30 minutes when a slot has begun
+ * (growcord-rs carriers::SAME_DAY_PICKUP_LEAD_MIN, PICKUP-PAST-1), so an open slot always has room for the visit.
+ */
+const SLOTS: ReadonlyArray<{ value: string; label: string; endMin: number }> = [
+  { value: '09:00 AM - 12:00 PM', label: 'Morning: 09:00 AM - 12:00 PM', endMin: 12 * 60 },
+  { value: '12:00 PM - 03:00 PM', label: 'Afternoon: 12:00 PM - 03:00 PM', endMin: 15 * 60 },
+  { value: '03:00 PM - 06:00 PM', label: 'Evening: 03:00 PM - 06:00 PM', endMin: 18 * 60 },
+  { value: '06:00 PM - 09:00 PM', label: 'Night: 06:00 PM - 09:00 PM', endMin: 21 * 60 },
+];
+const SAME_DAY_LEAD_MIN = 30;
+
+/** The slots over for `date` (only on the store's today, or any day before it). */
+function slotsOver(date: string): Set<string> {
+  const today = todayIso();
+  if (!date || date > today) return new Set();
+  if (date < today) return new Set(SLOTS.map((s) => s.value));
+  const now = storeMinutesNow();
+  return new Set(SLOTS.filter((s) => s.endMin < now + SAME_DAY_LEAD_MIN).map((s) => s.value));
+}
 
 interface PickupModalProps {
   isOpen: boolean;
@@ -51,6 +74,22 @@ const PickupModal: React.FC<PickupModalProps> = ({
   isSubmitting,
   isMove = false,
 }) => {
+  // Slots already over for the chosen day. When every slot of today is over the day moves to tomorrow; a chosen slot
+  // that is over moves to the next open one. Nothing is changed while the window is closed.
+  const over = slotsOver(pickupDate);
+  const open = SLOTS.filter((s) => !over.has(s.value));
+  React.useEffect(() => {
+    if (!isOpen || !pickupDate) return;
+    if (open.length === 0) {
+      onDateChange(isoDaysFromToday(1));
+      return;
+    }
+    if (pickupTimeSlot && over.has(pickupTimeSlot)) onTimeSlotChange(open[0].value);
+    // `over` and `open` are worked out from pickupDate and the clock on each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, pickupDate, pickupTimeSlot]);
+  const slotOver = !!pickupTimeSlot && over.has(pickupTimeSlot);
+  const dayGone = !!pickupDate && pickupDate < todayIso();
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-[425px]">
@@ -93,13 +132,18 @@ const PickupModal: React.FC<PickupModalProps> = ({
                 <SelectValue placeholder="Select Time Slot" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="09:00 AM - 12:00 PM">Morning: 09:00 AM - 12:00 PM</SelectItem>
-                <SelectItem value="12:00 PM - 03:00 PM">Afternoon: 12:00 PM - 03:00 PM</SelectItem>
-                <SelectItem value="03:00 PM - 06:00 PM">Evening: 03:00 PM - 06:00 PM</SelectItem>
-                <SelectItem value="06:00 PM - 09:00 PM">Night: 06:00 PM - 09:00 PM</SelectItem>
+                {SLOTS.map((s) => (
+                  <SelectItem key={s.value} value={s.value} disabled={over.has(s.value)}>
+                    {over.has(s.value) ? `${s.label} (over for today)` : s.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">Select preferred time slot for pickup</p>
+            <p className="text-xs text-muted-foreground">
+              {over.size > 0
+                ? 'Slots that are already over for today cannot be picked. Pick a later slot, or a later day.'
+                : 'Select preferred time slot for pickup'}
+            </p>
           </div>
 
           <div className="grid gap-2">
@@ -120,7 +164,7 @@ const PickupModal: React.FC<PickupModalProps> = ({
           </Button>
           <Button
             onClick={onSubmit}
-            disabled={isSubmitting || !pickupDate || !pickupTimeSlot}
+            disabled={isSubmitting || !pickupDate || !pickupTimeSlot || slotOver || dayGone}
             className="bg-red-600 hover:bg-red-700 text-white"
           >
             {isSubmitting ? (isMove ? 'Moving...' : 'Scheduling...') : isMove ? 'Move Pickup' : isBulk ? `Schedule Pickup (${shipmentCount})` : 'Schedule Pickup'}
