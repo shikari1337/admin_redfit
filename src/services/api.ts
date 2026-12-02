@@ -2348,8 +2348,10 @@ export const ordersAPI = {
     return response.data;
   },
   /** Mark/clear "needs attention" — independent of order status. */
-  setFlag: async (id: string, flagged: boolean, reason?: string) => {
-    const response = await api.put(`/orders/${id}/flag`, { flagged, reason });
+  setFlag: async (id: string, flagged: boolean, reason?: string, keepInvoice?: boolean) => {
+    // `keep_invoice` (ORDER-FLAG-1): clearing the floor's invoice flag is a decision about the bill,
+    // only the order page's buttons send it; a bare or bulk clear of such a flag is refused.
+    const response = await api.put(`/orders/${id}/flag`, { flagged, reason, ...(keepInvoice ? { keep_invoice: true } : {}) });
     return response.data;
   },
   // Timestamped, append-only notes log — replaces the old single-overwrite

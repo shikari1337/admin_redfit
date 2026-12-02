@@ -48,7 +48,7 @@ interface OrderFlagPanelProps {
 }
 
 const OrderFlagPanel: React.FC<OrderFlagPanelProps> = ({ order, orderKey, onChanged, notify }) => {
-  const [busy, setBusy] = useState<'keep' | 'clear' | 'remove' | null>(null);
+  const [busy, setBusy] = useState<'keep' | 'clear' | 'remove' | 'issue' | null>(null);
   if (!pick(order, 'isFlagged', 'is_flagged')) return null;
 
   const reason: string | undefined = pick(order, 'flagReason', 'flag_reason');
@@ -73,7 +73,7 @@ const OrderFlagPanel: React.FC<OrderFlagPanelProps> = ({ order, orderKey, onChan
     )) return;
     setBusy('keep');
     try {
-      await ordersAPI.setFlag(String(order._id || order.id || orderKey), false);
+      await ordersAPI.setFlag(String(order._id || order.id || orderKey), false, undefined, true);
       notify({ title: 'Flag removed', description: `Invoice ${number ?? ''} is kept as the order's bill.` });
       await onChanged();
     } catch (e) {
@@ -96,6 +96,21 @@ const OrderFlagPanel: React.FC<OrderFlagPanelProps> = ({ order, orderKey, onChan
       await onChanged();
     } catch (e) {
       fail('Could not clear the number', e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // The typed number is already gone: the store's invoice follows by itself within about 5 minutes,
+  // or now (the same explicit choice; the server issues it and clears the flag).
+  const issueNow = async () => {
+    setBusy('issue');
+    try {
+      await ordersAPI.setFlag(String(order._id || order.id || orderKey), false, undefined, true);
+      notify({ title: 'Invoice issued', description: 'The store\'s own invoice is on the order and the flag is removed.' });
+      await onChanged();
+    } catch (e) {
+      fail('Could not issue the invoice', e);
     } finally {
       setBusy(null);
     }
@@ -127,7 +142,18 @@ const OrderFlagPanel: React.FC<OrderFlagPanelProps> = ({ order, orderKey, onChan
       </div>
       <p className="mt-1.5 whitespace-pre-line">{reason || 'No reason was given.'}</p>
 
-      {waiting ? (
+      {waiting && !number ? (
+        <div className="mt-2.5 border-t border-red-200 pt-2.5">
+          <p className="text-xs text-red-800">
+            The typed number is cleared, so the store's own invoice is issued within about 5 minutes and this flag then clears by itself.
+          </p>
+          <div className="mt-2">
+            <Button size="sm" className="h-8" onClick={issueNow} disabled={busy !== null}>
+              {busy === 'issue' ? 'Issuing…' : 'Issue the store\'s invoice now'}
+            </Button>
+          </div>
+        </div>
+      ) : waiting ? (
         <div className="mt-2.5 border-t border-red-200 pt-2.5">
           <p className="text-xs text-red-800">
             This order already carries invoice <span className="font-mono font-semibold">{number ?? '(none)'}</span>,

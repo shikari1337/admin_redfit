@@ -319,7 +319,7 @@ export const ORDER_ROUTES: V2Route[] = [
     m: 'PUT', from: '/orders/:id/status', row: 'commerce orders.ts:920', method: 'POST', to: `${O}/orders/{id}/status`,
     body: (c) => ({ status: c.body?.status, notes: c.body?.notes ?? null, refund: c.body?.refund ? refundOf(c.body.refund) : null, customer_message: c.body?.customerMessage ?? c.body?.customer_message ?? null, location: c.body?.location ?? null }),
   },
-  { m: 'PUT', from: '/orders/:id/flag', row: 'commerce orders.ts:1182', method: 'POST', to: `${O}/orders/{id}/flag`, body: (c) => ({ flagged: c.body?.flagged ?? null, reason: c.body?.reason ?? null }) },
+  { m: 'PUT', from: '/orders/:id/flag', row: 'commerce orders.ts:1182', method: 'POST', to: `${O}/orders/{id}/flag`, body: (c) => ({ flagged: c.body?.flagged ?? null, reason: c.body?.reason ?? null, keep_invoice: c.body?.keep_invoice ?? null }) },
   { m: 'POST', from: '/orders/:id/notes', row: 'commerce orders.ts:1213', to: `${O}/orders/{id}/notes`, body: (c) => ({ text: c.body?.text ?? '' }) },
   { m: 'PUT', from: '/orders/:id/assign', row: 'commerce orders.ts:1239', method: 'POST', to: `${O}/orders/{id}/assign`, body: (c) => ({ assigned_to: c.body?.assignedTo ?? c.body?.assigned_to ?? null }) },
   { m: 'PUT', from: '/orders/:id/sales-agent', row: 'commerce orders.ts:1273', method: 'POST', to: `${O}/orders/{id}/sales-agent`, body: (c) => ({ sales_agent_id: c.body?.salesAgentId ?? c.body?.sales_agent_id ?? null }) },
