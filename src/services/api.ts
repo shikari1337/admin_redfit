@@ -817,19 +817,11 @@ export const staffAPI = {
   },
   /**
    * USERS-1 D1: e-mails the staff member a one-time reset link to their Growcord ID e-mail (staff.manage;
-   * never your own account; an owner's only by an owner). Answers `{sent, to (masked), detail}`.
+   * never your own account; an owner's only by an owner). Answers `{sent, to (masked), detail}`. The only reset
+   * a store has: nobody sets another person's password from here (DEC-109).
    */
   sendPasswordReset: async (id: string): Promise<{ sent: boolean; to: string | null; detail: string }> => {
     const response = await api.post(`/staff/${id}/password-reset`, {});
-    return response.data?.data ?? response.data;
-  },
-  /**
-   * USERS-1 D1: sets a new password now, only when their Growcord ID is this store's alone (else 409 with words
-   * pointing to the reset link). The password is sent once and never kept or logged here. Answers
-   * `{set, sessions_ended, detail}`.
-   */
-  setPassword: async (id: string, password: string): Promise<{ set: boolean; sessions_ended: number; detail: string }> => {
-    const response = await api.post(`/staff/${id}/password`, { password });
     return response.data?.data ?? response.data;
   },
   /**

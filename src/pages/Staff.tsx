@@ -42,8 +42,8 @@ import { toast } from '@/hooks/use-toast';
  *
  * USERS-1: each row shows the phone under the e-mail; a search box filters the list here (the server cannot
  * search personal fields); a name opens the member's details beside the list (also by `?member=<id>`), with
- * the actions the viewer may take there; and a password reset (DEC-109) either e-mails a one-time link or,
- * only for a Growcord ID this store alone reaches, sets a new password now.
+ * the actions the viewer may take there; and a password reset (DEC-109) e-mails them a one-time link, the
+ * only way: a store never sets another person's password.
  */
 
 /** A message that used to be a blocking alert(): now a toast (the shell mounts the Toaster). */
@@ -112,7 +112,7 @@ const listOf = (m: any, snake: string, camel: string): string[] => {
 const isOwnerAccount = (m: any): boolean => effectivePermissionsFor(m?.role, m?.permissions ?? []).includes('*');
 
 /**
- * The password route is not on this server: the API's own "No such route" answer (404 RESOURCE_NOT_FOUND,
+ * The reset-link route is not on this server: the API's own "No such route" answer (404 RESOURCE_NOT_FOUND,
  * hosts/api/src/serve.rs not_found), a 404 or 405 with no code, or a local backend gap. A staff account that is
  * not found answers identity.not_found: that is the server's own refusal and is shown as it is.
  */
@@ -124,7 +124,7 @@ function routeMissing(e: any): boolean {
   return (status === 404 || status === 405) && !code;
 }
 
-/** A password call's refusal in words; a server without the USERS-1A routes answers a bare 404. */
+/** The reset-link call's refusal in words; a server without the USERS-1A route answers a 404. */
 function passwordErr(e: any, fallback: string): string {
   return routeMissing(e) ? 'Not available yet on this server.' : errText(e, fallback);
 }
@@ -138,23 +138,18 @@ const Fact: React.FC<{ label: React.ReactNode; children: React.ReactNode }> = ({
 );
 
 /**
- * Reset a staff member's password (USERS-1 D1, DEC-109): e-mail them a one-time reset link, or set a new
- * password now. The second works only when their Growcord ID is this store's alone; the server refuses it
- * otherwise and the reset link is offered. The password lives only in this dialog's state: it is never
- * logged, and it goes when the dialog closes (the parent unmounts it).
+ * Reset a staff member's password (USERS-1 D1, DEC-109): e-mail them a one-time reset link, the only way. Nobody
+ * sets another person's Growcord ID password from a store (identity cannot see Growcord Mail mailbox holders or
+ * Mail admin roles), so no password is typed, kept or sent here.
  */
 const ResetPasswordDialog: React.FC<{ member: any; onClose: () => void }> = ({ member, onClose }) => {
   const id: string = member?._id || member?.id;
-  const [setting, setSetting] = useState(false);
-  const [password, setPassword] = useState('');
-  const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState<'link' | 'set' | null>(null);
+  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: 'ok' | 'warn' | 'bad'; text: string } | null>(null);
-  const [offerLink, setOfferLink] = useState(false);
   const [done, setDone] = useState(false);
 
   const sendLink = async () => {
-    setBusy('link'); setNote(null);
+    setBusy(true); setNote(null);
     try {
       const r = await staffAPI.sendPasswordReset(id);
       const sent = r?.sent !== false;
@@ -162,25 +157,10 @@ const ResetPasswordDialog: React.FC<{ member: any; onClose: () => void }> = ({ m
         tone: sent ? 'ok' : 'warn',
         text: r?.detail || (sent ? `Reset link sent${r?.to ? ` to ${r.to}` : ''}.` : 'The reset link was not sent.'),
       });
-      if (sent) { setDone(true); setSetting(false); setPassword(''); setOfferLink(false); }
+      if (sent) setDone(true);
     } catch (e: any) {
       setNote({ tone: 'bad', text: passwordErr(e, 'Could not send the reset link.') });
-    } finally { setBusy(null); }
-  };
-
-  const setNow = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (password.length < 8) { setNote({ tone: 'bad', text: 'A password needs at least 8 characters.' }); return; }
-    setBusy('set'); setNote(null); setOfferLink(false);
-    try {
-      const r = await staffAPI.setPassword(id, password);
-      setPassword(''); setShow(false); setSetting(false); setDone(true);
-      setNote({ tone: 'ok', text: r?.detail || 'Password set.' });
-    } catch (err: any) {
-      setNote({ tone: 'bad', text: passwordErr(err, 'The password was not set.') });
-      // A refusal (not this store's ID alone, the password policy, an owner's account): the link still works.
-      if (!routeMissing(err)) setOfferLink(true);
-    } finally { setBusy(null); }
+    } finally { setBusy(false); }
   };
 
   const noteClass = note?.tone === 'ok'
@@ -200,72 +180,19 @@ const ResetPasswordDialog: React.FC<{ member: any; onClose: () => void }> = ({ m
         </DialogHeader>
         <div className="space-y-3 pt-1">
           {!done && (
-            <>
-              <div className="space-y-2 rounded-md border p-3">
-                <div className="flex items-center gap-1 text-sm font-medium">
-                  E-mail them a reset link
-                  <InfoTip text="A one-time link goes to the e-mail of their Growcord ID. They choose the new password themselves." />
-                </div>
-                <Button size="sm" onClick={sendLink} disabled={!!busy} className="gap-2">
-                  {busy === 'link' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                  Send the link
-                </Button>
-              </div>
-              <div className="space-y-2 rounded-md border p-3">
-                <div className="flex items-center gap-1 text-sm font-medium">
-                  Set a new password now
-                  <InfoTip text="For someone without a working mailbox. It works only when their Growcord ID belongs to this store alone: no other store, no mailbox, no passkey and no Google or other social sign-in. Otherwise send the reset link." />
-                </div>
-                {!setting ? (
-                  <Button size="sm" variant="outline" onClick={() => { setSetting(true); setNote(null); }} disabled={!!busy}>
-                    Set a password
-                  </Button>
-                ) : (
-                  <form onSubmit={setNow} className="space-y-2">
-                    {/* A password manager files any save under the staff member, never the viewer's own login. */}
-                    <input type="text" name="username" autoComplete="username" value={member?.email ?? ''} readOnly hidden />
-                    <Label htmlFor="staff-new-password">New password</Label>
-                    <div className="relative">
-                      <Input
-                        id="staff-new-password"
-                        type={show ? 'text' : 'password'}
-                        value={password}
-                        onChange={(ev) => setPassword(ev.target.value)}
-                        placeholder="At least 8 characters"
-                        autoComplete="new-password"
-                        className="pr-10"
-                        autoFocus
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShow((v) => !v)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                        aria-label={show ? 'Hide password' : 'Show password'}
-                      >
-                        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                    <div className="flex justify-end gap-2">
-                      <Button type="button" size="sm" variant="outline" onClick={() => { setSetting(false); setPassword(''); setShow(false); }}>
-                        Cancel
-                      </Button>
-                      <Button type="submit" size="sm" disabled={!!busy || password.length < 8} className="gap-2">
-                        {busy === 'set' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                        Set password
-                      </Button>
-                    </div>
-                  </form>
-                )}
-              </div>
-            </>
+            <div className="space-y-2 rounded-md border p-3">
+              <div className="text-sm font-medium">E-mail them a reset link</div>
+              <Button size="sm" onClick={sendLink} disabled={busy} className="gap-2">
+                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                Send the link
+              </Button>
+              <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                How the link works
+                <InfoTip text="The link goes to the e-mail they sign in with. It works once and then expires. Someone who signs in with a Growcord Mail mailbox gets a new password from their mail admin in Growcord Mail. Nobody can see or set another person's password here." />
+              </p>
+            </div>
           )}
           {note && <div className={`rounded border px-3 py-2 text-sm ${noteClass}`}>{note.text}</div>}
-          {offerLink && !done && (
-            <Button size="sm" variant="outline" onClick={sendLink} disabled={!!busy} className="gap-2">
-              {busy === 'link' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-              E-mail them a reset link instead
-            </Button>
-          )}
           <div className="flex justify-end">
             <Button variant="outline" onClick={onClose}>{done ? 'Done' : 'Close'}</Button>
           </div>
