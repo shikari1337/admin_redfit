@@ -816,6 +816,23 @@ export const staffAPI = {
     return response.data?.data ?? response.data;
   },
   /**
+   * USERS-1 D1: e-mails the staff member a one-time reset link to their Growcord ID e-mail (staff.manage;
+   * never your own account; an owner's only by an owner). Answers `{sent, to (masked), detail}`.
+   */
+  sendPasswordReset: async (id: string): Promise<{ sent: boolean; to: string | null; detail: string }> => {
+    const response = await api.post(`/staff/${id}/password-reset`, {});
+    return response.data?.data ?? response.data;
+  },
+  /**
+   * USERS-1 D1: sets a new password now, only when their Growcord ID is this store's alone (else 409 with words
+   * pointing to the reset link). The password is sent once and never kept or logged here. Answers
+   * `{set, sessions_ended, detail}`.
+   */
+  setPassword: async (id: string, password: string): Promise<{ set: boolean; sessions_ended: number; detail: string }> => {
+    const response = await api.post(`/staff/${id}/password`, { password });
+    return response.data?.data ?? response.data;
+  },
+  /**
    * WHICH FACILITY, and which part of it (migration 217 — the second and third
    * axes beside `permissions`). The options come from the WMS, not from Staff,
    * because they ARE the warehouse's own tree; an EMPTY list means everywhere.

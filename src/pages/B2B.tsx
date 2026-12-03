@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ListHeader } from '../components/sales/ListChrome';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -12,6 +12,7 @@ import B2BBusinessTypes from '../components/b2b/B2BBusinessTypes';
 import B2BQuotes from '../components/b2b/B2BQuotes';
 
 type Tab = 'applications' | 'customers' | 'quotes' | 'business-types' | 'tiers' | 'price-lists' | 'settings';
+const TABS: readonly Tab[] = ['applications', 'customers', 'quotes', 'business-types', 'tiers', 'price-lists', 'settings'];
 
 /**
  * B2B management.
@@ -23,9 +24,22 @@ type Tab = 'applications' | 'customers' | 'quotes' | 'business-types' | 'tiers' 
  *
  * Per-product and per-account prices are set on the PRODUCT form
  * (components/product/ProductB2BPricing.tsx).
+ *
+ * The tab follows `?tab=` (USERS-1 S7), so a link can open one: the customer page sends
+ * `?tab=customers&customer=<id>` (open that account) or `&add=<id>` (Add with them picked).
  */
 export default function B2B() {
-  const [activeTab, setActiveTab] = useState<Tab>('applications');
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('tab') as Tab | null;
+  const activeTab: Tab = asked && TABS.includes(asked) ? asked : 'applications';
+  // A tab change keeps the page's other query keys, except the customer tab's one-time `customer` and `add`.
+  const setActiveTab = (tab: Tab) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    next.set('tab', tab);
+    next.delete('customer');
+    next.delete('add');
+    return next;
+  }, { replace: true });
 
   return (
     <div className="space-y-4">

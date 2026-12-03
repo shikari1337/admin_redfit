@@ -62,7 +62,7 @@ const GrowshipWallet = lazyRetry(() => import('./pages/growship/Wallet'));
 const GrowshipBilling = lazyRetry(() => import('./pages/growship/Billing'));
 const GrowshipRates = lazyRetry(() => import('./pages/growship/Rates'));
 const GrowshipPickups = lazyRetry(() => import('./pages/growship/Pickups'));
-const Users = lazyRetry(() => import('./pages/Users'));
+// USERS-1 S3: /users opens Staff and access; pages/Users.tsx stays in the tree, unused (it listed the staff again).
 const UserDetail = lazyRetry(() => import('./pages/UserDetail'));
 const Customers = lazyRetry(() => import('./pages/Customers'));
 const CustomerDuplicates = lazyRetry(() => import('./pages/CustomerDuplicates'));
@@ -571,7 +571,8 @@ function App() {
           </Route>
           <Route path="customers" element={<Customers />} />
           <Route path="customers/duplicates" element={<CustomerDuplicates />} />
-          <Route path="users" element={<Users />} />
+          {/* The old Users page listed the staff a second time: the staff are managed at Settings, Staff and access. */}
+          <Route path="users" element={<Navigate to="/settings/staff" replace />} />
           {/* UserDetail is a CUSTOMER profile (orders, addresses, lifetime
               value) — it reads /customers/:id. Served at both paths so old
               links keep working; /customers/:id is the one the UI links to. */}

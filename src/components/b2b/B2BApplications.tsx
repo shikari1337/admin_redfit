@@ -10,12 +10,16 @@ import { Separator } from '@/components/ui/separator';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { Loader2, Inbox, Check, X, Eye, Phone, ExternalLink } from 'lucide-react';
+import { Loader2, Inbox, Check, X, Eye, Phone, Mail, ExternalLink } from 'lucide-react';
 import { localeDate, localeDateTime } from '../../utils/date';
 import { FilterChip, SearchBox } from '../sales/ListChrome';
 import { ExportMenu, inr, type CsvColumn } from '@/components/erp';
 import { CreditPosition, pushCreditTerms } from './CreditPosition';
 import B2BApplicationFacts from './B2BApplicationFacts';
+import InfoTip from '../common/InfoTip';
+import { useAuth } from '../../contexts/AuthContext';
+import { B2B_PERMS } from '@/lib/v2/business';
+import { contactSearchText, mailtoHref, phoneText, telHref, type PersonContact } from '@/lib/contactLinks';
 
 /** The applications on screen as a file. */
 const APPLICATION_CSV: CsvColumn<any>[] = [
@@ -23,6 +27,7 @@ const APPLICATION_CSV: CsvColumn<any>[] = [
   { key: 'business_type', label: 'Type' },
   { key: 'gstin', label: 'GSTIN' },
   { key: 'contact_phone', label: 'Phone' },
+  { key: 'contact_email', label: 'Email', format: (a) => a?.contact?.email ?? '' },
   { key: 'created_at', label: 'Applied' },
   { key: 'status', label: 'Status' },
   { key: 'tier_assigned', label: 'Tier' },
@@ -47,6 +52,8 @@ interface B2BApplication {
   is_b2b?: boolean;
   current_tier?: string | null;
   current_credit_limit?: number | null;
+  /** The customer's contact under the store's rule (USERS-1 contract 3); absent on a server without it. */
+  contact?: PersonContact | null;
 }
 
 /** The applicant's own account (GET /customers/:id), shown beside what they typed into the form. */
@@ -68,6 +75,9 @@ function Field({ label, children, mono }: { label: string; children: ReactNode; 
 }
 
 export default function B2BApplications() {
+  // Approve, Reject and Approve anyway need b2b.manage, as the server checks (USERS-1 S6).
+  const { hasPerm } = useAuth();
+  const canManage = hasPerm(B2B_PERMS.manage);
   const [apps, setApps] = useState<B2BApplication[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [tiers, setTiers] = useState<string[]>([]);
@@ -179,7 +189,8 @@ export default function B2BApplications() {
 
   /** The actions an application allows in its state (table row and detail panel share them). */
   const actions = (a: B2BApplication, size: 'sm' | 'default' = 'sm') => (
-    a.status === 'pending' ? (
+    !canManage ? null
+    : a.status === 'pending' ? (
       <>
         <Button size={size} onClick={() => openApprove(a)}><Check className="h-3.5 w-3.5 mr-1" />Approve</Button>
         <Button size={size} variant="outline" onClick={() => openReject(a)}><X className="h-3.5 w-3.5 mr-1" />Reject</Button>
@@ -194,14 +205,26 @@ export default function B2BApplications() {
   );
 
   const q = search.trim().toLowerCase();
-  const shownApps = apps.filter((a) => !q || [a.company_name, a.gstin, a.contact_phone, a.business_type]
+  const shownApps = apps.filter((a) => !q || [a.company_name, a.gstin, a.contact_phone, a.business_type, contactSearchText(a.contact)]
     .filter(Boolean).join(' ').toLowerCase().includes(q));
+  // The Email column shows once the server sends contacts (USERS-1 contract 3); an older server sends none.
+  const hasContacts = apps.some((a) => a.contact !== undefined);
+  // The applicant's own account first; the row's contact when the account cannot be read here.
+  const applicantDial = applicant.data?.phone ? applicant.data.dial_code : viewing?.contact?.dial_code;
+  const applicantPhoneRaw = applicant.data?.phone || viewing?.contact?.phone;
+  const applicantPhone = phoneText(applicantDial, applicantPhoneRaw);
+  const applicantTel = telHref(applicantDial, applicantPhoneRaw);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder="Company, GSTIN or phone" label="Search applications" />
+        <SearchBox value={search} onChange={setSearch} placeholder={hasContacts ? 'Company, GSTIN, phone or e-mail' : 'Company, GSTIN or phone'} label="Search applications" />
         <span className="text-sm tabular-nums text-ink-soft">{shownApps.length} of {apps.length}</span>
+        {!canManage && (
+          <span className="inline-flex items-center gap-1 text-xs text-ink-soft">
+            Read only <InfoTip text="Staff with the Manage B2B permission approve and reject applications. A store admin gives it under Settings, Staff and access." />
+          </span>
+        )}
         <div className="ml-auto flex items-center gap-2">
           <ExportMenu filename="b2b-applications" columns={APPLICATION_CSV} rows={shownApps} canExport />
           <Button size="sm" variant="outline" onClick={load}>Refresh</Button>
@@ -242,6 +265,7 @@ export default function B2BApplications() {
                 <TableHead>Type</TableHead>
                 <TableHead>GSTIN</TableHead>
                 <TableHead>Phone</TableHead>
+                {hasContacts && <TableHead>Email</TableHead>}
                 <TableHead>Applied</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -257,6 +281,13 @@ export default function B2BApplications() {
                   <TableCell>{humanize(a.business_type)}</TableCell>
                   <TableCell className="font-mono text-xs">{a.gstin || '-'}</TableCell>
                   <TableCell>{a.contact_phone || '-'}</TableCell>
+                  {hasContacts && (
+                    <TableCell className="max-w-[14rem] break-all text-sm">
+                      {a.contact?.email ? (
+                        <a href={mailtoHref(a.contact.email)} onClick={(e) => e.stopPropagation()} className="hover:text-primary hover:underline">{a.contact.email}</a>
+                      ) : '-'}
+                    </TableCell>
+                  )}
                   <TableCell className="text-muted-foreground text-sm">
                     {a.created_at ? localeDate(a.created_at) : '-'}
                   </TableCell>
@@ -406,14 +437,24 @@ export default function B2BApplications() {
                   </div>
                   {applicant.loading ? (
                     <div className="py-3"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
-                  ) : applicant.error ? (
+                  ) : applicant.error && !viewing.contact ? (
                     <p className="py-2 text-sm text-muted-foreground">{applicant.error}</p>
                   ) : (
                     <dl className="divide-y divide-line">
-                      <Field label="Name">{applicant.data?.name || '-'}</Field>
-                      <Field label="Email">{applicant.data?.email || '-'}</Field>
+                      <Field label="Name">{applicant.data?.name || viewing.contact?.name || '-'}</Field>
+                      <Field label="Email">
+                        {(applicant.data?.email || viewing.contact?.email) ? (
+                          <a href={mailtoHref(applicant.data?.email || viewing.contact?.email)} className="inline-flex items-center gap-1 break-all text-primary hover:underline">
+                            <Mail className="h-3.5 w-3.5 shrink-0" />{applicant.data?.email || viewing.contact?.email}
+                          </a>
+                        ) : '-'}
+                      </Field>
                       <Field label="Login phone">
-                        {applicant.data?.phone ? `${applicant.data.dial_code ? `${applicant.data.dial_code} ` : ''}${applicant.data.phone}` : '-'}
+                        {applicantPhone ? (
+                          <a href={applicantTel} className="inline-flex items-center gap-1 tabular-nums text-primary hover:underline">
+                            <Phone className="h-3.5 w-3.5" />{applicantPhone}
+                          </a>
+                        ) : '-'}
                       </Field>
                     </dl>
                   )}

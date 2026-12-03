@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { b2bAPI, productsAPI, customersAPI } from '../../services/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,13 +7,16 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Users, ArrowLeft, ExternalLink, Loader2, Save, Ban, CheckCircle2, Plus, Search, User } from 'lucide-react';
+import { Users, ArrowLeft, ExternalLink, Loader2, Save, Ban, CheckCircle2, Plus, Search, User, Mail, Phone } from 'lucide-react';
 import { localeDate } from '../../utils/date';
 import { FilterChip, MenuChip, SearchBox } from '../sales/ListChrome';
 import { ExportMenu, inr, type CsvColumn } from '@/components/erp';
 import { CreditPosition, pushCreditTerms, type CreditStatus } from './CreditPosition';
 import InfoTip from '../common/InfoTip';
 import B2BTeamCard from './B2BTeamCard';
+import { useAuth } from '../../contexts/AuthContext';
+import { B2B_PERMS } from '@/lib/v2/business';
+import { contactSearchText, mailtoHref, phoneText, telHref, type PersonContact } from '@/lib/contactLinks';
 
 // The admin axios interceptor unwraps { success, data } → the array/object AND
 // adds camelCase aliases for snake_case keys, so a row exposes both id/entity_id
@@ -32,6 +35,10 @@ interface B2BCustomerRow {
   total_spent?: number | string | null;
   order_count?: number | string | null;
   price_list_id?: string | null;
+  /** False on a suspended account read by id (the roster lists only active ones). */
+  is_b2b?: boolean;
+  /** The customer's contact under the store's rule (USERS-1 contract 3); absent on a server without it. */
+  contact?: PersonContact | null;
 }
 
 interface PriceListOption { id: string; name: string; }
@@ -45,7 +52,13 @@ const ROSTER_CSV: CsvColumn<any>[] = [
   { key: 'credit_days', label: 'Credit days' },
   { key: 'order_count', label: 'Orders' },
   { key: 'total_spent', label: 'Total spent' },
+  { key: 'contact_name', label: 'Contact', format: (c) => c?.contact?.name ?? '' },
+  { key: 'contact_email', label: 'Email', format: (c) => c?.contact?.email ?? '' },
+  { key: 'contact_phone', label: 'Phone', format: (c) => phoneText(c?.contact?.dial_code, c?.contact?.phone) },
 ];
+
+/** Who may change wholesale accounts, for the read-only note (the server checks b2b.manage). */
+const READ_ONLY_TIP = 'Staff with the Manage B2B permission add and change wholesale accounts. A store admin gives it under Settings, Staff and access.';
 
 interface Contract {
   id: string;
@@ -70,8 +83,23 @@ interface Contract {
  * Credit terms: Credit Control (Books) is the record the order desk enforces.
  * The account shows its position there, prefills the terms from it, and a save
  * hands new terms on through `pushCreditTerms`.
+ *
+ * USERS-1 S5: the roster shows each account's contact (name, e-mail, phone) once the server sends it;
+ * `?customer=<id>` opens that account and `?add=<id>` opens Add with that customer picked (the customer page
+ * links both). Add, Save changes, Suspend and Reactivate need b2b.manage; without it the page is read only.
  */
 export default function B2BCustomers() {
+  const { hasPerm } = useAuth();
+  const canManage = hasPerm(B2B_PERMS.manage);
+  const [params, setParams] = useSearchParams();
+  const wantCustomer = params.get('customer');
+  const wantAdd = params.get('add');
+  /** Drops a one-time link key once it has been acted on, keeping `tab`. */
+  const dropParam = (key: string) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    next.delete(key);
+    return next;
+  }, { replace: true });
   const [rosterSearch, setRosterSearch] = useState('');
   const [tierFilter, setTierFilter] = useState('all');
   const [creditOnly, setCreditOnly] = useState(false);
@@ -127,6 +155,55 @@ export default function B2BCustomers() {
 
   const flash = (msg: string) => { setSuccess(msg); setTimeout(() => setSuccess(null), 3000); };
 
+  // `?customer=<id>`: open that account once the roster is in; one not on this page of the roster is read by id.
+  useEffect(() => {
+    if (!wantCustomer || loading || activeCustomer?.customer_id === wantCustomer) return;
+    const row = customers.find((c) => c.customer_id === wantCustomer);
+    if (row) { openCustomer(row); return; }
+    let live = true;
+    b2bAPI.getCustomer(wantCustomer)
+      .then((r: any) => {
+        const a = r?.data ?? r;
+        if (!live) return;
+        // A customer who never had a wholesale account reads `is_b2b: false` and nothing else (AccountView).
+        if (a && typeof a === 'object' && (a.is_b2b === true || a.company_name)) {
+          openCustomer({ ...a, customer_id: String(a.customer_id ?? wantCustomer), company_name: a.company_name || 'Business account' });
+        } else {
+          setError('That customer has no wholesale account.');
+        }
+      })
+      .catch((err: any) => { if (live) setError(err?.response?.data?.message || 'That wholesale account could not be opened.'); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantCustomer, loading]);
+
+  // `?add=<id>`: Add with that customer picked, prefilled from their customer record (b2b.manage only).
+  useEffect(() => {
+    if (!wantAdd || !canManage) return;
+    let live = true;
+    openAddModal();
+    customersAPI.getById(wantAdd)
+      .then((c: any) => {
+        const row = c?.customer ?? c;
+        if (live && row && typeof row === 'object') pickAddCustomer({ ...row, customerId: wantAdd, customer_id: wantAdd, id: wantAdd });
+      })
+      .catch(() => { if (live) setAddError('That customer could not be loaded. Search for them below.'); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantAdd, canManage]);
+
+  /** Closes Add, and drops `?add=` so a reload does not open it again. */
+  const closeAdd = () => {
+    setShowAdd(false);
+    if (wantAdd) dropParam('add');
+  };
+
+  /** Back to the roster, dropping `?customer=` so a reload shows the list. */
+  const closeCustomer = () => {
+    setActiveCustomer(null);
+    if (wantCustomer) dropParam('customer');
+  };
+
   const load = async () => {
     setLoading(true); setError(null);
     try {
@@ -176,7 +253,8 @@ export default function B2BCustomers() {
 
   const openCustomer = (c: B2BCustomerRow) => {
     setActiveCustomer(c);
-    setIsB2bActive(true); // GET /b2b/customers only ever returns is_b2b = TRUE rows
+    // GET /b2b/customers only ever returns is_b2b = TRUE rows; an account read by id may be suspended.
+    setIsB2bActive(c.is_b2b !== false);
     setForm({
       tier: c.b2b_tier ?? '',
       creditLimit: String(c.credit_limit ?? 0),
@@ -253,7 +331,7 @@ export default function B2BCustomers() {
       const creditWarning = newId
         ? await pushCreditTerms(newId, Number(addForm.creditLimit) || 0, Number(addForm.creditDays) || 0)
         : null;
-      setShowAdd(false);
+      closeAdd();
       flash('B2B customer created.');
       load();
       // Nice-to-have: jump straight into the new account's detail view.
@@ -328,10 +406,12 @@ export default function B2BCustomers() {
 
   // ── Detail view ────────────────────────────────────────────────────────────
   if (activeCustomer) {
+    const accountContact = activeCustomer.contact ?? null;
+    const accountPhone = phoneText(accountContact?.dial_code, accountContact?.phone);
     return (
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="outline" size="icon" aria-label="Back to the list" onClick={() => setActiveCustomer(null)}><ArrowLeft className="h-4 w-4" /></Button>
+          <Button variant="outline" size="icon" aria-label="Back to the list" onClick={closeCustomer}><ArrowLeft className="h-4 w-4" /></Button>
           <div className="flex-1 min-w-0">
             <h2 className="text-xl font-bold flex flex-wrap items-center gap-2">
               {activeCustomer.company_name}
@@ -339,6 +419,23 @@ export default function B2BCustomers() {
               {!isB2bActive && <Badge variant="destructive">Suspended</Badge>}
             </h2>
             <p className="text-sm text-muted-foreground">Customer ID: {activeCustomer.customer_id}</p>
+            {(accountContact?.name || accountContact?.email || accountPhone) && (
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                {accountContact?.name && (
+                  <span className="inline-flex items-center gap-1 text-ink"><User className="h-3.5 w-3.5 text-muted-foreground" />{accountContact.name}</span>
+                )}
+                {accountContact?.email && (
+                  <a href={mailtoHref(accountContact.email)} className="inline-flex items-center gap-1 break-all text-primary hover:underline">
+                    <Mail className="h-3.5 w-3.5 shrink-0" />{accountContact.email}
+                  </a>
+                )}
+                {accountPhone && (
+                  <a href={telHref(accountContact?.dial_code, accountContact?.phone)} className="inline-flex items-center gap-1 tabular-nums text-primary hover:underline">
+                    <Phone className="h-3.5 w-3.5" />{accountPhone}
+                  </a>
+                )}
+              </div>
+            )}
           </div>
           <Link
             to={`/customers/${activeCustomer.customer_id}`}
@@ -352,6 +449,8 @@ export default function B2BCustomers() {
         {success && <div className="bg-green-50 text-green-700 border border-green-200 p-3 rounded-md text-sm">{success}</div>}
 
         <div className="border rounded-md p-4 space-y-4">
+          {/* Without b2b.manage every field is shown but cannot be changed (the server refuses the save). */}
+          <fieldset disabled={!canManage} className="m-0 min-w-0 border-0 p-0">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Pricing tier</Label>
@@ -392,7 +491,13 @@ export default function B2BCustomers() {
               </p>
             </div>
           </div>
+          </fieldset>
 
+          {!canManage ? (
+            <div className="flex items-center gap-1 border-t pt-4 text-sm text-muted-foreground">
+              Read only <InfoTip text={READ_ONLY_TIP} />
+            </div>
+          ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
             <Button onClick={saveCustomer} disabled={saving}>
               {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
@@ -409,6 +514,7 @@ export default function B2BCustomers() {
               </Button>
             )}
           </div>
+          )}
         </div>
 
         <CreditPosition customerId={activeCustomer.customer_id} name={activeCustomer.company_name}
@@ -463,21 +569,26 @@ export default function B2BCustomers() {
     if (creditOnly && !(Number(c.credit_limit) > 0)) return false;
     if (pinnedOnly && !c.price_list_id) return false;
     if (!rq) return true;
-    return [c.company_name, c.gstin, c.b2b_tier].filter(Boolean).join(' ').toLowerCase().includes(rq);
+    return [c.company_name, c.gstin, c.b2b_tier, contactSearchText(c.contact)].filter(Boolean).join(' ').toLowerCase().includes(rq);
   });
+  // The Contact column shows once the server sends contacts (USERS-1 contract 3); an older server sends none.
+  const hasContacts = customers.some((c) => c.contact !== undefined);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox value={rosterSearch} onChange={setRosterSearch}
-          placeholder="Company, GSTIN or tier" label="Search B2B customers" />
+          placeholder={hasContacts ? 'Company, GSTIN, tier or contact' : 'Company, GSTIN or tier'} label="Search B2B customers" />
         <span className="text-sm tabular-nums text-ink-soft">
           {rosterShown.length} of {customers.length} account{customers.length === 1 ? '' : 's'}
         </span>
-        <InfoTip text="Open a row to change its tier, pin a price list, set credit terms or suspend wholesale pricing." />
+        <InfoTip text={canManage
+          ? 'Open a row to change its tier, pin a price list, set credit terms or suspend wholesale pricing.'
+          : `Open a row to see its tier, price list, credit terms and contracts. ${READ_ONLY_TIP}`} />
+        {!canManage && <span className="text-xs text-ink-soft">Read only</span>}
         <div className="ml-auto flex items-center gap-2">
-          <ExportMenu filename="b2b-customers" columns={ROSTER_CSV} rows={rosterShown} canExport />
+          <ExportMenu filename="b2b-customers" columns={hasContacts ? ROSTER_CSV : ROSTER_CSV.filter((c) => !String(c.key).startsWith('contact_'))} rows={rosterShown} canExport />
           <Button size="sm" variant="outline" onClick={load}>Refresh</Button>
-          <Button size="sm" onClick={openAddModal}><Plus className="mr-1.5 h-3.5 w-3.5" />Add B2B customer</Button>
+          {canManage && <Button size="sm" onClick={openAddModal}><Plus className="mr-1.5 h-3.5 w-3.5" />Add B2B customer</Button>}
         </div>
       </div>
       {tierOptions.length > 0 && (
@@ -514,6 +625,7 @@ export default function B2BCustomers() {
             <TableHeader>
               <TableRow>
                 <TableHead>Company</TableHead>
+                {hasContacts && <TableHead>Contact</TableHead>}
                 <TableHead>Tier</TableHead>
                 <TableHead>GSTIN</TableHead>
                 <TableHead>Credit</TableHead>
@@ -526,6 +638,23 @@ export default function B2BCustomers() {
               {rosterShown.map((c) => (
                 <TableRow key={c.customer_id} className="cursor-pointer" onClick={() => openCustomer(c)}>
                   <TableCell className="font-medium">{c.company_name}</TableCell>
+                  {hasContacts && (
+                    <TableCell className="max-w-[16rem] text-sm">
+                      {c.contact && (c.contact.name || c.contact.email || c.contact.phone) ? (
+                        <div className="min-w-0">
+                          {c.contact.name && <div className="truncate">{c.contact.name}</div>}
+                          {c.contact.email && (
+                            <a href={mailtoHref(c.contact.email)} onClick={(e) => e.stopPropagation()}
+                              className="block break-all text-xs text-muted-foreground hover:text-primary hover:underline">{c.contact.email}</a>
+                          )}
+                          {c.contact.phone && (
+                            <a href={telHref(c.contact.dial_code, c.contact.phone)} onClick={(e) => e.stopPropagation()}
+                              className="block text-xs tabular-nums text-muted-foreground hover:text-primary hover:underline">{phoneText(c.contact.dial_code, c.contact.phone)}</a>
+                          )}
+                        </div>
+                      ) : <span className="text-xs text-muted-foreground">-</span>}
+                    </TableCell>
+                  )}
                   <TableCell>
                     {c.b2b_tier ? <Badge variant="outline" className="capitalize">{c.b2b_tier}</Badge>
                       : <span className="text-xs text-muted-foreground">None</span>}
@@ -546,7 +675,7 @@ export default function B2BCustomers() {
         </div>
       )}
 
-      <Dialog open={showAdd} onOpenChange={(o) => !o && setShowAdd(false)}>
+      <Dialog open={showAdd && canManage} onOpenChange={(o) => !o && closeAdd()}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Add B2B customer</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
@@ -651,7 +780,7 @@ export default function B2BCustomers() {
             {addError && <div className="bg-destructive/15 text-destructive p-3 rounded-md text-sm">{addError}</div>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
+            <Button variant="outline" onClick={closeAdd}>Cancel</Button>
             <Button onClick={submitAddCustomer} disabled={addSaving || !canSubmitAdd}>
               {addSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Create B2B customer

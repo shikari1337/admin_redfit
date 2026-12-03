@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { staffAPI } from '../services/api';
-import { ASSIGNABLE_ROLES, ROLE_LABELS } from '../lib/rbac';
+import { ASSIGNABLE_ROLES, ROLE_LABELS, effectivePermissionsFor } from '../lib/rbac';
 import PermissionPicker, { usePermissionCatalog, type Catalog } from '../components/PermissionPicker';
 import WarehouseAreaPicker, { type WarehouseAreaValue } from '../components/staff/WarehouseAreaPicker';
 import { useAuth } from '../contexts/AuthContext';
@@ -12,10 +12,14 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { StatCard, StatGrid } from '../components/erp';
-import { localeDate } from '../utils/date';
+import { localeDate, localeDateTime } from '../utils/date';
+import { SearchBox } from '../components/sales/ListChrome';
+import InfoTip from '../components/common/InfoTip';
+import { mailtoHref, phoneText, telHref } from '../lib/contactLinks';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
@@ -25,6 +29,7 @@ import {
 import {
   UserPlus, Pencil, UserX, Loader2, ShieldCheck, ShieldOff,
   Eye, EyeOff, AlertCircle, Info, KeyRound, History, RefreshCw,
+  Mail, Phone, LockKeyhole, Send,
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 
@@ -34,6 +39,11 @@ import { toast } from '@/hooks/use-toast';
  * signs in with (identity `store_staff`, DEC-061): the role and the extra grants come from the server's
  * catalogue (`GET /staff/permissions`), an account is never deleted (the sales and activity records key on
  * it) but deactivated, and every change lands on the store's activity log.
+ *
+ * USERS-1: each row shows the phone under the e-mail; a search box filters the list here (the server cannot
+ * search personal fields); a name opens the member's details beside the list (also by `?member=<id>`), with
+ * the actions the viewer may take there; and a password reset (DEC-109) either e-mails a one-time link or,
+ * only for a Growcord ID this store alone reaches, sets a new password now.
  */
 
 /** A message that used to be a blocking alert(): now a toast (the shell mounts the Toaster). */
@@ -87,6 +97,172 @@ function accessMessage(access: any): string | null {
 
 const isActive = (m: any) => m?.isActive !== false && m?.is_active !== false;
 
+/** The member's phone with its dial code (`phone_number`, `dial_code`; the camelCase aliases as a fallback). */
+const phoneOf = (m: any): { dial: string | null; phone: string | null } => ({
+  dial: m?.dial_code ?? m?.dialCode ?? null,
+  phone: m?.phone_number ?? m?.phoneNumber ?? null,
+});
+
+const listOf = (m: any, snake: string, camel: string): string[] => {
+  const v = m?.[snake] ?? m?.[camel];
+  return Array.isArray(v) ? v : [];
+};
+
+/** An owner account: its role or grants hold everything (`*`), as the server's owner guard reads it. */
+const isOwnerAccount = (m: any): boolean => effectivePermissionsFor(m?.role, m?.permissions ?? []).includes('*');
+
+/** A password call's refusal in words; a server without the USERS-1A routes answers 404. */
+function passwordErr(e: any, fallback: string): string {
+  const status = e?.response?.status;
+  if (status === 404 || status === 405 || e?.code === 'V2_BACKEND_GAP') return 'Not available yet on this server.';
+  return errText(e, fallback);
+}
+
+/** One label and value line of the detail panel. */
+const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div className="grid grid-cols-[8rem_1fr] gap-3 py-1.5 text-sm">
+    <dt className="text-muted-foreground">{label}</dt>
+    <dd className="min-w-0 break-words">{children}</dd>
+  </div>
+);
+
+/**
+ * Reset a staff member's password (USERS-1 D1, DEC-109): e-mail them a one-time reset link, or set a new
+ * password now. The second works only when their Growcord ID is this store's alone; the server refuses it
+ * otherwise and the reset link is offered. The password lives only in this dialog's state: it is never
+ * logged, and it goes when the dialog closes (the parent unmounts it).
+ */
+const ResetPasswordDialog: React.FC<{ member: any; onClose: () => void }> = ({ member, onClose }) => {
+  const id: string = member?._id || member?.id;
+  const [setting, setSetting] = useState(false);
+  const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState<'link' | 'set' | null>(null);
+  const [note, setNote] = useState<{ tone: 'ok' | 'warn' | 'bad'; text: string } | null>(null);
+  const [offerLink, setOfferLink] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const sendLink = async () => {
+    setBusy('link'); setNote(null);
+    try {
+      const r = await staffAPI.sendPasswordReset(id);
+      const sent = r?.sent !== false;
+      setNote({
+        tone: sent ? 'ok' : 'warn',
+        text: r?.detail || (sent ? `Reset link sent${r?.to ? ` to ${r.to}` : ''}.` : 'The reset link was not sent.'),
+      });
+      if (sent) { setDone(true); setSetting(false); setPassword(''); setOfferLink(false); }
+    } catch (e: any) {
+      setNote({ tone: 'bad', text: passwordErr(e, 'Could not send the reset link.') });
+    } finally { setBusy(null); }
+  };
+
+  const setNow = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password.length < 8) { setNote({ tone: 'bad', text: 'A password needs at least 8 characters.' }); return; }
+    setBusy('set'); setNote(null); setOfferLink(false);
+    try {
+      const r = await staffAPI.setPassword(id, password);
+      setPassword(''); setShow(false); setSetting(false); setDone(true);
+      setNote({ tone: 'ok', text: r?.detail || 'Password set.' });
+    } catch (err: any) {
+      const text = passwordErr(err, 'The password was not set.');
+      setNote({ tone: 'bad', text });
+      // A refusal (not this store's ID alone, the password policy, an owner's account): the link still works.
+      if (text !== 'Not available yet on this server.') setOfferLink(true);
+    } finally { setBusy(null); }
+  };
+
+  const noteClass = note?.tone === 'ok'
+    ? 'text-green-800 bg-green-50 border-green-200'
+    : note?.tone === 'warn' ? 'text-amber-900 bg-amber-50 border-amber-200' : 'text-red-700 bg-red-50 border-red-200';
+
+  return (
+    <Dialog open onOpenChange={(open: boolean) => { if (!open) onClose(); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <LockKeyhole className="h-5 w-5" /> Reset password
+          </DialogTitle>
+          <DialogDescription>
+            {member?.name || member?.email}{member?.name && member?.email ? ` (${member.email})` : ''}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 pt-1">
+          {!done && (
+            <>
+              <div className="space-y-2 rounded-md border p-3">
+                <div className="flex items-center gap-1 text-sm font-medium">
+                  E-mail them a reset link
+                  <InfoTip text="A one-time link goes to the e-mail of their Growcord ID. They choose the new password themselves." />
+                </div>
+                <Button size="sm" onClick={sendLink} disabled={!!busy} className="gap-2">
+                  {busy === 'link' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                  Send the link
+                </Button>
+              </div>
+              <div className="space-y-2 rounded-md border p-3">
+                <div className="flex items-center gap-1 text-sm font-medium">
+                  Set a new password now
+                  <InfoTip text="For someone without a working mailbox. It works only when their Growcord ID belongs to this store alone: no other store, no mailbox, no passkey and no Google or other social sign-in. Otherwise send the reset link." />
+                </div>
+                {!setting ? (
+                  <Button size="sm" variant="outline" onClick={() => { setSetting(true); setNote(null); }} disabled={!!busy}>
+                    Set a password
+                  </Button>
+                ) : (
+                  <form onSubmit={setNow} className="space-y-2">
+                    <Label htmlFor="staff-new-password">New password</Label>
+                    <div className="relative">
+                      <Input
+                        id="staff-new-password"
+                        type={show ? 'text' : 'password'}
+                        value={password}
+                        onChange={(ev) => setPassword(ev.target.value)}
+                        placeholder="At least 8 characters"
+                        autoComplete="new-password"
+                        className="pr-10"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShow((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        aria-label={show ? 'Hide password' : 'Show password'}
+                      >
+                        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button type="button" size="sm" variant="outline" onClick={() => { setSetting(false); setPassword(''); setShow(false); }}>
+                        Cancel
+                      </Button>
+                      <Button type="submit" size="sm" disabled={!!busy || password.length < 8} className="gap-2">
+                        {busy === 'set' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        Set password
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </>
+          )}
+          {note && <div className={`rounded border px-3 py-2 text-sm ${noteClass}`}>{note.text}</div>}
+          {offerLink && !done && (
+            <Button size="sm" variant="outline" onClick={sendLink} disabled={!!busy} className="gap-2">
+              {busy === 'link' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+              E-mail them a reset link instead
+            </Button>
+          )}
+          <div className="flex justify-end">
+            <Button variant="outline" onClick={onClose}>{done ? 'Done' : 'Close'}</Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 const Staff: React.FC = () => {
@@ -96,6 +272,8 @@ const Staff: React.FC = () => {
   const canManageStaff = hasPerm('staff.manage');
   const canDeleteStaff = hasPerm('staff.delete');
   const canReadLog = hasPerm('audit.read');
+  // An owner's account is reset only by an owner (the server's owner guard).
+  const viewerIsOwner = hasPerm('*');
   const { catalog } = usePermissionCatalog();
   const roleChoices: string[] = useMemo(
     () => (catalog?.roles?.length ? catalog.roles.map((r) => r.role) : [...ASSIGNABLE_ROLES]),
@@ -111,6 +289,28 @@ const Staff: React.FC = () => {
   const [showCreate, setShowCreate]       = useState(false);
   const [editingStaff, setEditingStaff]   = useState<any | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<any | null>(null);
+  const [resetTarget, setResetTarget] = useState<any | null>(null);
+
+  // Search (on this page: the list is small, and the server cannot search personal fields).
+  const [search, setSearch] = useState('');
+
+  // The detail panel follows `?member=<id>`, so a link can open it.
+  const [params, setParams] = useSearchParams();
+  const memberParam = params.get('member');
+  const openMember = (id: string) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    next.set('member', id);
+    return next;
+  }, { replace: true });
+  const closeMember = () => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    next.delete('member');
+    return next;
+  }, { replace: true });
+
+  // Facility and area names for the panel, read once when a member with a warehouse area is opened.
+  const [areas, setAreas] = useState<Awaited<ReturnType<typeof staffAPI.warehouseAreas>> | null>(null);
+  const areasAsked = React.useRef(false);
 
   // Create form
   const [createForm, setCreateForm] = useState({ name: '', email: '', password: '', role: 'staff', permissions: [] as string[] });
@@ -133,6 +333,47 @@ const Staff: React.FC = () => {
   };
 
   const idOf = (m: any): string => m?._id || m?.id;
+
+  /** Reset password: staff.manage, never your own account, an active one, an owner's only by an owner. */
+  const canReset = (m: any): boolean => canManageStaff && idOf(m) !== currentUser?._id && isActive(m)
+    && (!isOwnerAccount(m) || viewerIsOwner);
+
+  const q = search.trim().toLowerCase();
+  const shown = useMemo(() => (!q ? staff : staff.filter((m) => {
+    const { dial, phone } = phoneOf(m);
+    return [m.name, m.email, phone, phoneText(dial, phone), m.role, roleLabel(m.role)]
+      .filter(Boolean).join(' ').toLowerCase().includes(q);
+  })), [staff, q]);
+
+  const viewing = memberParam ? staff.find((m) => idOf(m) === memberParam) ?? null : null;
+
+  useEffect(() => {
+    if (!viewing || areasAsked.current) return;
+    const scoped = listOf(viewing, 'warehouse_access', 'warehouseAccess').length > 0
+      || listOf(viewing, 'warehouse_node_access', 'warehouseNodeAccess').length > 0;
+    if (!scoped) return;
+    areasAsked.current = true;
+    staffAPI.warehouseAreas().then(setAreas).catch(() => { /* the ids are shown instead */ });
+  }, [viewing]);
+
+  /** The warehouse area in words: facility names and area codes; empty lists mean everywhere. */
+  const areaWords = (m: any): string => {
+    const fac = listOf(m, 'warehouse_access', 'warehouseAccess');
+    const nodes = listOf(m, 'warehouse_node_access', 'warehouseNodeAccess');
+    if (!fac.length && !nodes.length) return 'Everywhere';
+    const f = fac.map((fid) => {
+      const hit = areas?.facilities?.find((x) => x.id === fid);
+      return hit ? (hit.name || hit.code) : fid.slice(0, 8);
+    });
+    const n = nodes.map((nid) => areas?.nodes?.find((x) => x.id === nid)?.code ?? nid.slice(0, 8));
+    return [...f, ...n].join(', ');
+  };
+
+  /** Sales channels in words; an empty list means every channel. */
+  const channelWords = (m: any): string => {
+    const ch = listOf(m, 'channel_access', 'channelAccess');
+    return ch.length ? ch.map((c) => c.replace(/[_-]+/g, ' ')).join(', ') : 'Every sales channel';
+  };
 
   // What to act on first: accounts that are on but have never signed in.
   const counts = useMemo(() => {
@@ -325,7 +566,14 @@ const Staff: React.FC = () => {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Team ({staff.length})</CardTitle>
-            <CardDescription>Edit a row to change the role, extra permissions or warehouse area.</CardDescription>
+            <CardDescription>Open a name for their details. Edit a row to change the role, extra permissions or warehouse area.</CardDescription>
+            {!loading && !loadError && staff.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                <SearchBox value={search} onChange={setSearch} placeholder="Name, e-mail, phone or role"
+                  label="Search the team" className="w-full sm:w-80" />
+                {q && <span className="text-sm tabular-nums text-muted-foreground">{shown.length} of {staff.length}</span>}
+              </div>
+            )}
           </CardHeader>
           <CardContent className="p-0">
             {loading ? (
@@ -346,6 +594,11 @@ const Staff: React.FC = () => {
                 <p className="text-sm font-medium">No staff members yet</p>
                 {canManageStaff && <p className="text-xs mt-1">Add the first one with Add staff.</p>}
               </div>
+            ) : shown.length === 0 ? (
+              <div className="px-6 py-12 text-center">
+                <p className="text-sm font-medium">Nobody matches that search</p>
+                <p className="mt-1 text-xs text-muted-foreground">Clear the search to see the whole team.</p>
+              </div>
             ) : (
               <div className="overflow-x-auto">
                 <Table>
@@ -356,15 +609,17 @@ const Staff: React.FC = () => {
                       <TableHead>Extra permissions</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Last sign-in</TableHead>
-                      <TableHead className="w-[150px]">Actions</TableHead>
+                      <TableHead className="w-[180px]">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {staff.map(member => {
+                    {shown.map(member => {
                       const id = idOf(member);
                       const isSaving = savingId === id;
                       const isCurrentUser = id === currentUser?._id;
                       const on = isActive(member);
+                      const { dial, phone } = phoneOf(member);
+                      const phoneShown = phoneText(dial, phone);
                       return (
                         <TableRow key={id} className="group">
                           <TableCell>
@@ -373,8 +628,15 @@ const Staff: React.FC = () => {
                                 {initials(member.name || member.email || '?')}
                               </div>
                               <div className="min-w-0">
-                                <p className="font-medium text-sm">{member.name || member.email}</p>
+                                <button
+                                  type="button"
+                                  onClick={() => openMember(id)}
+                                  className="text-left font-medium text-sm hover:text-primary hover:underline"
+                                >
+                                  {member.name || member.email}
+                                </button>
                                 <p className="text-xs text-muted-foreground break-all">{member.email}</p>
+                                {phoneShown && <p className="text-xs text-muted-foreground tabular-nums">{phoneShown}</p>}
                               </div>
                               {isCurrentUser && (
                                 <Badge variant="outline" className="text-[10px]">You</Badge>
@@ -438,6 +700,16 @@ const Staff: React.FC = () => {
                                         <TooltipContent>Edit role and access</TooltipContent>
                                       </Tooltip>
                                     )}
+                                    {canReset(member) && (
+                                      <Tooltip>
+                                        <TooltipTrigger asChild>
+                                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setResetTarget(member)} aria-label="Reset password">
+                                            <LockKeyhole className="h-3.5 w-3.5" />
+                                          </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>Reset password</TooltipContent>
+                                      </Tooltip>
+                                    )}
                                     {canManageStaff && on && (
                                       <Tooltip>
                                         <TooltipTrigger asChild>
@@ -490,6 +762,103 @@ const Staff: React.FC = () => {
             )}
           </CardContent>
         </Card>
+
+        {/* The member's details beside the list (USERS-1 S1), with the actions the viewer may take. */}
+        <Sheet open={!!viewing} onOpenChange={(open: boolean) => { if (!open) closeMember(); }}>
+          <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto">
+            {viewing && (() => {
+              const id = idOf(viewing);
+              const isSelf = id === currentUser?._id;
+              const on = isActive(viewing);
+              const { dial, phone } = phoneOf(viewing);
+              const phoneShown = phoneText(dial, phone);
+              const grants: string[] = viewing.permissions ?? [];
+              return (
+                <>
+                  <SheetHeader>
+                    <SheetTitle className="flex flex-wrap items-center gap-2">
+                      {viewing.name || viewing.email}
+                      {isSelf && <Badge variant="outline" className="text-[10px]">You</Badge>}
+                    </SheetTitle>
+                    <SheetDescription>{roleLabel(viewing.role)}, {on ? 'active' : 'switched off'}</SheetDescription>
+                  </SheetHeader>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {canManageStaff && !isSelf && (
+                      <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(viewing)}>
+                        <Pencil className="h-3.5 w-3.5" /> Edit access
+                      </Button>
+                    )}
+                    {canReset(viewing) && (
+                      <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setResetTarget(viewing)}>
+                        <LockKeyhole className="h-3.5 w-3.5" /> Reset password
+                      </Button>
+                    )}
+                    {canManageStaff && on && (
+                      <Button size="sm" variant="outline" className="gap-1.5" disabled={savingId === id} onClick={() => giveAccess(viewing)}>
+                        <KeyRound className="h-3.5 w-3.5" /> Check sign-in
+                      </Button>
+                    )}
+                    {canReadLog && (
+                      <Button size="sm" variant="outline" className="gap-1.5" asChild>
+                        <Link to={`/logs?actor_id=${encodeURIComponent(id)}`}><History className="h-3.5 w-3.5" /> What they changed</Link>
+                      </Button>
+                    )}
+                    {canDeleteStaff && !isSelf && on && (
+                      <Button size="sm" variant="outline" className="gap-1.5 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => setDeactivateTarget(viewing)}>
+                        <UserX className="h-3.5 w-3.5" /> Deactivate
+                      </Button>
+                    )}
+                  </div>
+
+                  <dl className="mt-5 divide-y">
+                    <Fact label="Name">{viewing.name || '-'}</Fact>
+                    <Fact label="E-mail">
+                      {viewing.email ? (
+                        <a href={mailtoHref(viewing.email)} className="inline-flex items-center gap-1 break-all text-primary hover:underline">
+                          <Mail className="h-3.5 w-3.5 shrink-0" />{viewing.email}
+                        </a>
+                      ) : '-'}
+                    </Fact>
+                    <Fact label="Phone">
+                      {phoneShown ? (
+                        <a href={telHref(dial, phone)} className="inline-flex items-center gap-1 tabular-nums text-primary hover:underline">
+                          <Phone className="h-3.5 w-3.5" />{phoneShown}
+                        </a>
+                      ) : '-'}
+                    </Fact>
+                    <Fact label="Role">{roleLabel(viewing.role)}</Fact>
+                    <Fact label="Extra permissions">
+                      {grants.length ? grants.map((g) => grantLabel(catalog, g)).join(', ') : 'None, only what the role gives'}
+                    </Fact>
+                    <Fact label="Warehouse area">{areaWords(viewing)}</Fact>
+                    <Fact label="Sales channels">{channelWords(viewing)}</Fact>
+                    <Fact label="Status">
+                      {canManageStaff && !isSelf ? (
+                        <span className="inline-flex items-center gap-2">
+                          <Switch
+                            checked={on}
+                            onCheckedChange={(v) => toggleActive(id, v)}
+                            disabled={savingId === id}
+                            aria-label={on ? 'Switch this account off' : 'Switch this account on'}
+                          />
+                          {on ? 'Active' : 'Off'}
+                        </span>
+                      ) : (on ? 'Active' : 'Off')}
+                    </Fact>
+                    <Fact label="Last sign-in">
+                      {(viewing.lastLogin || viewing.last_login) ? localeDateTime(viewing.lastLogin || viewing.last_login) : 'Never'}
+                    </Fact>
+                  </dl>
+                </>
+              );
+            })()}
+          </SheetContent>
+        </Sheet>
+
+        {resetTarget && (
+          <ResetPasswordDialog key={idOf(resetTarget)} member={resetTarget} onClose={() => setResetTarget(null)} />
+        )}
 
         {/* ── Create Staff Modal ─────────────────────────────────────────────── */}
         <Dialog open={showCreate} onOpenChange={open => { setShowCreate(open); if (!open) setCreateError(''); }}>

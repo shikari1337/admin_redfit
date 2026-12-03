@@ -6,13 +6,21 @@
  * returns the customer, their last 100 orders, their addresses, lifetime
  * totals, the store's tags and note, and where the store first met them (code
  * and label). `PATCH /customers/:id` changes only the store's tags and note.
- * `/users` is the STAFF table (staff.read/manage/delete), managed at Settings, Staff.
+ * The page is also served at `/users/:id` for old links; `/users` itself opens Settings, Staff (USERS-1 S3).
+ *
+ * Actions follow the customer's type and the viewer (USERS-1 S4): a new order needs orders.manage; a wholesale
+ * customer links to their account on the B2B page (b2b.read), a retail one can be made wholesale there
+ * (b2b.manage). Both B2B links also need the store's `b2b` module, by the same table the menu and the route
+ * guard read (`canOpenPath`).
  */
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { customersAPI } from '../services/api';
 import { fmtRupees } from '../lib/money';
 import { useAuth } from '../contexts/AuthContext';
+import { canOpenPath } from '../lib/routePermissions';
+import { B2B_PERMS } from '../lib/v2/business';
+import { mailtoHref, phoneText, telHref } from '../lib/contactLinks';
 import {
   User,
   Mail,
@@ -25,6 +33,7 @@ import {
   Pencil,
   X,
   Loader2,
+  Building2,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -191,7 +200,7 @@ const NotesCard: React.FC<{
 
 const UserDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { hasPerm } = useAuth();
+  const { hasPerm, canAccess } = useAuth();
   const [user, setUser] = useState<any>(null);
   const [orders, setOrders] = useState<any[]>([]);
   const [addresses, setAddresses] = useState<any[]>([]);
@@ -252,6 +261,15 @@ const UserDetail: React.FC = () => {
   const capped = orders.length >= 100;
   const lastOrder = orders[0]?.created_at ?? null;
   const canManage = hasPerm('customers.manage');
+  const canOrder = hasPerm('orders.manage');
+  // The B2B page as the menu shows it: b2b.read and the store's `b2b` module.
+  const b2bOpens = canOpenPath('/b2b', hasPerm, canAccess);
+  const customerKey = encodeURIComponent(String(id));
+  const b2bAction = !b2bOpens ? null
+    : b2b.is_b2b ? { to: `/b2b?tab=customers&customer=${customerKey}`, label: 'Wholesale account' }
+    : hasPerm(B2B_PERMS.manage) ? { to: `/b2b?tab=customers&add=${customerKey}`, label: 'Make them wholesale' }
+    : null;
+  const phoneShown = phoneText(user.dial_code, user.phone);
   const tags: string[] = Array.isArray(user.tags) ? user.tags : [];
   const notes: string | null = typeof user.notes === 'string' && user.notes ? user.notes : null;
 
@@ -263,13 +281,22 @@ const UserDetail: React.FC = () => {
       <ListHeader
         title={user.displayName || user.name || 'Unnamed customer'}
         purpose="Who they are, what they have bought, where they ship to and the wholesale terms they buy on."
-        action={
-          <Button size="sm" asChild>
-            <Link to={`/orders/new?customer=${encodeURIComponent(String(id))}`}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" /> New order for them
-            </Link>
-          </Button>
-        }
+        action={(canOrder || b2bAction) ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {b2bAction && (
+              <Button size="sm" variant="outline" asChild>
+                <Link to={b2bAction.to}><Building2 className="mr-1.5 h-3.5 w-3.5" /> {b2bAction.label}</Link>
+              </Button>
+            )}
+            {canOrder && (
+              <Button size="sm" asChild>
+                <Link to={`/orders/new?customer=${customerKey}`}>
+                  <Plus className="mr-1.5 h-3.5 w-3.5" /> New order for them
+                </Link>
+              </Button>
+            )}
+          </div>
+        ) : undefined}
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -294,8 +321,16 @@ const UserDetail: React.FC = () => {
               </div>
             </div>
             <dl className="space-y-1.5 text-sm">
-              {user.email && <div className="flex items-center gap-2 text-ink"><Mail className="h-3.5 w-3.5 text-ink-mute" />{user.email}</div>}
-              {user.phone && <div className="flex items-center gap-2 tabular-nums text-ink"><Phone className="h-3.5 w-3.5 text-ink-mute" />{user.dial_code ? `${user.dial_code} ` : ''}{user.phone}</div>}
+              {user.email && (
+                <a href={mailtoHref(user.email)} className="flex min-w-0 items-center gap-2 break-all text-ink hover:text-primary hover:underline">
+                  <Mail className="h-3.5 w-3.5 shrink-0 text-ink-mute" />{user.email}
+                </a>
+              )}
+              {phoneShown && (
+                <a href={telHref(user.dial_code, user.phone)} className="flex items-center gap-2 tabular-nums text-ink hover:text-primary hover:underline">
+                  <Phone className="h-3.5 w-3.5 text-ink-mute" />{phoneShown}
+                </a>
+              )}
               {user.gstin && <div className="font-mono text-xs text-ink-soft">GSTIN {user.gstin}</div>}
               {!user.email && !user.phone && <div className="text-xs text-ink-mute">No contact recorded</div>}
             </dl>
@@ -366,7 +401,7 @@ const UserDetail: React.FC = () => {
                 <div className="flex flex-col items-center justify-center py-8 text-center">
                   <ShoppingCart className="h-10 w-10 text-muted-foreground mb-4" />
                   <p className="text-sm font-medium text-ink">No orders yet</p>
-                  <p className="mt-1 text-xs text-ink-soft">Use "New order for them" above to key one in.</p>
+                  {canOrder && <p className="mt-1 text-xs text-ink-soft">Use "New order for them" above to key one in.</p>}
                 </div>
               ) : (
                 <Table>
