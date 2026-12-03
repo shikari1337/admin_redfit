@@ -111,15 +111,23 @@ const listOf = (m: any, snake: string, camel: string): string[] => {
 /** An owner account: its role or grants hold everything (`*`), as the server's owner guard reads it. */
 const isOwnerAccount = (m: any): boolean => effectivePermissionsFor(m?.role, m?.permissions ?? []).includes('*');
 
-/** A password call's refusal in words; a server without the USERS-1A routes answers 404. */
-function passwordErr(e: any, fallback: string): string {
+/**
+ * The password route is not on this server: a 404 or 405 with no v2 error code (a missing route), or a local
+ * backend gap. A 404 WITH a code (a staff account not found) is the server's own refusal.
+ */
+function routeMissing(e: any): boolean {
   const status = e?.response?.status;
-  if (status === 404 || status === 405 || e?.code === 'V2_BACKEND_GAP') return 'Not available yet on this server.';
-  return errText(e, fallback);
+  if (e?.code === 'V2_BACKEND_GAP') return true;
+  return (status === 404 || status === 405) && !e?.response?.data?.code;
+}
+
+/** A password call's refusal in words; a server without the USERS-1A routes answers a bare 404. */
+function passwordErr(e: any, fallback: string): string {
+  return routeMissing(e) ? 'Not available yet on this server.' : errText(e, fallback);
 }
 
 /** One label and value line of the detail panel. */
-const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+const Fact: React.FC<{ label: React.ReactNode; children: React.ReactNode }> = ({ label, children }) => (
   <div className="grid grid-cols-[8rem_1fr] gap-3 py-1.5 text-sm">
     <dt className="text-muted-foreground">{label}</dt>
     <dd className="min-w-0 break-words">{children}</dd>
@@ -166,10 +174,9 @@ const ResetPasswordDialog: React.FC<{ member: any; onClose: () => void }> = ({ m
       setPassword(''); setShow(false); setSetting(false); setDone(true);
       setNote({ tone: 'ok', text: r?.detail || 'Password set.' });
     } catch (err: any) {
-      const text = passwordErr(err, 'The password was not set.');
-      setNote({ tone: 'bad', text });
+      setNote({ tone: 'bad', text: passwordErr(err, 'The password was not set.') });
       // A refusal (not this store's ID alone, the password policy, an owner's account): the link still works.
-      if (text !== 'Not available yet on this server.') setOfferLink(true);
+      if (!routeMissing(err)) setOfferLink(true);
     } finally { setBusy(null); }
   };
 
@@ -212,6 +219,8 @@ const ResetPasswordDialog: React.FC<{ member: any; onClose: () => void }> = ({ m
                   </Button>
                 ) : (
                   <form onSubmit={setNow} className="space-y-2">
+                    {/* A password manager files any save under the staff member, never the viewer's own login. */}
+                    <input type="text" name="username" autoComplete="username" value={member?.email ?? ''} readOnly hidden />
                     <Label htmlFor="staff-new-password">New password</Label>
                     <div className="relative">
                       <Input
@@ -334,9 +343,12 @@ const Staff: React.FC = () => {
 
   const idOf = (m: any): string => m?._id || m?.id;
 
+  /** An owner's account is changed only by an owner (the server's owner guard on edit, on and off, deactivate). */
+  const ownerOk = (m: any): boolean => !isOwnerAccount(m) || viewerIsOwner;
+
   /** Reset password: staff.manage, never your own account, an active one, an owner's only by an owner. */
   const canReset = (m: any): boolean => canManageStaff && idOf(m) !== currentUser?._id && isActive(m)
-    && (!isOwnerAccount(m) || viewerIsOwner);
+    && ownerOk(m);
 
   const q = search.trim().toLowerCase();
   const shown = useMemo(() => (!q ? staff : staff.filter((m) => {
@@ -663,7 +675,7 @@ const Staff: React.FC = () => {
                             </Tooltip>
                           </TableCell>
                           <TableCell>
-                            {canManageStaff && !isCurrentUser ? (
+                            {canManageStaff && !isCurrentUser && ownerOk(member) ? (
                               <div className="flex items-center gap-2">
                                 <Switch
                                   checked={on}
@@ -690,7 +702,7 @@ const Staff: React.FC = () => {
                                 ? <Loader2 className="h-4 w-4 animate-spin text-primary" />
                                 : (
                                   <>
-                                    {canManageStaff && !isCurrentUser && (
+                                    {canManageStaff && !isCurrentUser && ownerOk(member) && (
                                       <Tooltip>
                                         <TooltipTrigger asChild>
                                           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(member)} aria-label="Edit access">
@@ -732,7 +744,7 @@ const Staff: React.FC = () => {
                                         <TooltipContent>What they changed</TooltipContent>
                                       </Tooltip>
                                     )}
-                                    {canDeleteStaff && !isCurrentUser && on && (
+                                    {canDeleteStaff && !isCurrentUser && on && ownerOk(member) && (
                                       <Tooltip>
                                         <TooltipTrigger asChild>
                                           <Button
@@ -784,7 +796,7 @@ const Staff: React.FC = () => {
                   </SheetHeader>
 
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {canManageStaff && !isSelf && (
+                    {canManageStaff && !isSelf && ownerOk(viewing) && (
                       <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(viewing)}>
                         <Pencil className="h-3.5 w-3.5" /> Edit access
                       </Button>
@@ -804,7 +816,7 @@ const Staff: React.FC = () => {
                         <Link to={`/logs?actor_id=${encodeURIComponent(id)}`}><History className="h-3.5 w-3.5" /> What they changed</Link>
                       </Button>
                     )}
-                    {canDeleteStaff && !isSelf && on && (
+                    {canDeleteStaff && !isSelf && on && ownerOk(viewing) && (
                       <Button size="sm" variant="outline" className="gap-1.5 text-red-600 hover:text-red-700 hover:bg-red-50" onClick={() => setDeactivateTarget(viewing)}>
                         <UserX className="h-3.5 w-3.5" /> Deactivate
                       </Button>
@@ -813,7 +825,12 @@ const Staff: React.FC = () => {
 
                   <dl className="mt-5 divide-y">
                     <Fact label="Name">{viewing.name || '-'}</Fact>
-                    <Fact label="E-mail">
+                    <Fact label={(
+                      <span className="inline-flex items-center gap-1">
+                        Signs in with
+                        <InfoTip text="The e-mail to type at sign-in. Use this address, not an older one they used before." />
+                      </span>
+                    )}>
                       {viewing.email ? (
                         <a href={mailtoHref(viewing.email)} className="inline-flex items-center gap-1 break-all text-primary hover:underline">
                           <Mail className="h-3.5 w-3.5 shrink-0" />{viewing.email}
@@ -834,7 +851,7 @@ const Staff: React.FC = () => {
                     <Fact label="Warehouse area">{areaWords(viewing)}</Fact>
                     <Fact label="Sales channels">{channelWords(viewing)}</Fact>
                     <Fact label="Status">
-                      {canManageStaff && !isSelf ? (
+                      {canManageStaff && !isSelf && ownerOk(viewing) ? (
                         <span className="inline-flex items-center gap-2">
                           <Switch
                             checked={on}
@@ -872,6 +889,8 @@ const Staff: React.FC = () => {
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleCreate} className="space-y-5 pt-2">
+              {/* A password manager files the first password under the new member, never the viewer's own login. */}
+              <input type="text" name="username" autoComplete="username" value={createForm.email} readOnly hidden />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="staff-name">Full name *</Label>

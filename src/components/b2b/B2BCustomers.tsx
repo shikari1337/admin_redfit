@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { b2bAPI, productsAPI, customersAPI } from '../../services/api';
 import { Button } from '@/components/ui/button';
@@ -155,25 +155,32 @@ export default function B2BCustomers() {
 
   const flash = (msg: string) => { setSuccess(msg); setTimeout(() => setSuccess(null), 3000); };
 
-  // `?customer=<id>`: open that account once the roster is in; one not on this page of the roster is read by id.
+  // `?customer=<id>`: tried ONCE, after the roster is in; an account not on this page of the roster is read by id.
+  // The key leaves the URL after the try, opened or not, so a Refresh or a save never tries it again.
+  const triedCustomer = useRef<string | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
-    if (!wantCustomer || loading || activeCustomer?.customer_id === wantCustomer) return;
+    if (!wantCustomer || loading || triedCustomer.current === wantCustomer) return;
+    triedCustomer.current = wantCustomer;
     const row = customers.find((c) => c.customer_id === wantCustomer);
-    if (row) { openCustomer(row); return; }
-    let live = true;
+    if (row) { openCustomer(row); dropParam('customer'); return; }
     b2bAPI.getCustomer(wantCustomer)
       .then((r: any) => {
         const a = r?.data ?? r;
-        if (!live) return;
-        // A customer who never had a wholesale account reads `is_b2b: false` and nothing else (AccountView).
-        if (a && typeof a === 'object' && (a.is_b2b === true || a.company_name)) {
+        if (!mounted.current) return;
+        // A suspended account reads `is_b2b: false` but keeps its terms. A pending applicant has a company name
+        // from the application and no terms: it never opens here, so Reactivate cannot grant it wholesale pricing.
+        const hasTerms = !!a && typeof a === 'object' && (!!a.b2b_tier || Number(a.credit_limit) > 0
+          || Number(a.credit_days) > 0 || !!a.price_list_id);
+        if (a && typeof a === 'object' && (a.is_b2b === true || hasTerms)) {
           openCustomer({ ...a, customer_id: String(a.customer_id ?? wantCustomer), company_name: a.company_name || 'Business account' });
         } else {
-          setError('That customer has no wholesale account.');
+          setError('That customer has no wholesale account. If they applied, their request is on the Applications tab.');
         }
       })
-      .catch((err: any) => { if (live) setError(err?.response?.data?.message || 'That wholesale account could not be opened.'); });
-    return () => { live = false; };
+      .catch((err: any) => { if (mounted.current) setError(err?.response?.data?.message || 'That wholesale account could not be opened.'); })
+      .finally(() => { if (mounted.current) dropParam('customer'); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantCustomer, loading]);
 
@@ -319,8 +326,10 @@ export default function B2BCustomers() {
         companyName: addForm.companyName.trim() || undefined,
         gstin: addForm.gstin.trim() || undefined,
         tier: addForm.tier || undefined,
-        credit_limit: Number(addForm.creditLimit) || 0,
-        credit_days: Number(addForm.creditDays) || 0,
+        // Sent only when typed above 0: the server keeps an account's current terms when a field is absent, so
+        // re-adding a suspended account never zeroes its credit (trade api/b2b.rs add_account).
+        credit_limit: Number(addForm.creditLimit) > 0 ? Number(addForm.creditLimit) : undefined,
+        credit_days: Number(addForm.creditDays) > 0 ? Number(addForm.creditDays) : undefined,
         price_list_id: addForm.priceListId || undefined,
       });
       // b2bAPI helpers return response.data, which the axios interceptor may

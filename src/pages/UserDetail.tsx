@@ -265,8 +265,12 @@ const UserDetail: React.FC = () => {
   // The B2B page as the menu shows it: b2b.read and the store's `b2b` module.
   const b2bOpens = canOpenPath('/b2b', hasPerm, canAccess);
   const customerKey = encodeURIComponent(String(id));
+  // A suspended wholesale account reads `is_b2b: false` but keeps its terms (tier, credit, price list): it opens
+  // the account, where Reactivate is, never Add (which would start it again). A pending applicant has no terms.
+  const suspended = !b2b.is_b2b && (!!b2b.b2b_tier || Number(b2b.credit_limit) > 0 || Number(b2b.credit_days) > 0
+    || !!b2b.price_list_id);
   const b2bAction = !b2bOpens ? null
-    : b2b.is_b2b ? { to: `/b2b?tab=customers&customer=${customerKey}`, label: 'Wholesale account' }
+    : (b2b.is_b2b || suspended) ? { to: `/b2b?tab=customers&customer=${customerKey}`, label: 'Wholesale account' }
     : hasPerm(B2B_PERMS.manage) ? { to: `/b2b?tab=customers&add=${customerKey}`, label: 'Make them wholesale' }
     : null;
   const phoneShown = phoneText(user.dial_code, user.phone);

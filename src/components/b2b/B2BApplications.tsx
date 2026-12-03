@@ -226,7 +226,7 @@ export default function B2BApplications() {
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
-          <ExportMenu filename="b2b-applications" columns={APPLICATION_CSV} rows={shownApps} canExport />
+          <ExportMenu filename="b2b-applications" columns={hasContacts ? APPLICATION_CSV : APPLICATION_CSV.filter((c) => c.key !== 'contact_email')} rows={shownApps} canExport />
           <Button size="sm" variant="outline" onClick={load}>Refresh</Button>
         </div>
       </div>
