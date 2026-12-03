@@ -112,13 +112,16 @@ const listOf = (m: any, snake: string, camel: string): string[] => {
 const isOwnerAccount = (m: any): boolean => effectivePermissionsFor(m?.role, m?.permissions ?? []).includes('*');
 
 /**
- * The password route is not on this server: a 404 or 405 with no v2 error code (a missing route), or a local
- * backend gap. A 404 WITH a code (a staff account not found) is the server's own refusal.
+ * The password route is not on this server: the API's own "No such route" answer (404 RESOURCE_NOT_FOUND,
+ * hosts/api/src/serve.rs not_found), a 404 or 405 with no code, or a local backend gap. A staff account that is
+ * not found answers identity.not_found: that is the server's own refusal and is shown as it is.
  */
 function routeMissing(e: any): boolean {
   const status = e?.response?.status;
+  const code = e?.response?.data?.code;
   if (e?.code === 'V2_BACKEND_GAP') return true;
-  return (status === 404 || status === 405) && !e?.response?.data?.code;
+  if (status === 404 && code === 'RESOURCE_NOT_FOUND') return true;
+  return (status === 404 || status === 405) && !code;
 }
 
 /** A password call's refusal in words; a server without the USERS-1A routes answers a bare 404. */
