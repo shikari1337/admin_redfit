@@ -6,10 +6,10 @@ import { errorText } from '../../services/api';
 import { v2call } from '@/lib/v2/http';
 import { formatDateTime } from '../../utils/date';
 import {
-  type NdrQueue as Queue, type NdrQueueItem, answeredWords, autoStateWords, kindWords, ndrQueueOf, sinceWords,
+  type NdrQueue as Queue, type NdrQueueItem, answeredWords, autoStateWords, ndrQueueOf, sinceWords,
 } from '@/lib/ndrQueue';
 import { NdrActionButtons } from './NdrActions';
-import type { NdrAction } from './shipmentFacts';
+import { type NdrAction, kindWords } from './shipmentFacts';
 
 /**
  * The failed deliveries waiting for an answer (lane NDR-ACT-1, owner 4 Dec 2026: "why rto are coming even just after 1

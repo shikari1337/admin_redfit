@@ -6,8 +6,9 @@
  * It throws on the first failure and prints "ndrQueue: N checks passed" otherwise. The app never imports it.
  */
 import {
-  NDR_AUTO_DEFAULTS, NDR_KIND_WORDS, answeredWords, autoStateWords, kindWords, ndrAutoOf, ndrQueueOf, sinceWords,
+  NDR_AUTO_DEFAULTS, answeredWords, autoStateWords, ndrAutoOf, ndrQueueOf, sinceWords,
 } from './ndrQueue';
+import { RETURN_KIND_WORDS, kindWords, returnAnsweredWords } from '../components/shipments/shipmentFacts';
 
 let checks = 0;
 function eq(actual: unknown, expected: unknown, what: string): void {
@@ -41,15 +42,20 @@ eq(ndrQueueOf(null).autoReattempt, false, 'no answer: the automatic re-attempt r
 
 // Words.
 eq(kindWords('not_attempted'), 'Courier did not try', 'the courier did not try');
-eq(kindWords('buyer_cancelled'), NDR_KIND_WORDS.buyer_cancelled, 'a code cancellation');
-eq(kindWords('something new'), NDR_KIND_WORDS.other, 'an unknown kind');
+eq(kindWords('buyer_cancelled'), RETURN_KIND_WORDS.buyer_cancelled, 'a code cancellation');
+eq(kindWords('something new'), RETURN_KIND_WORDS.other, 'an unknown kind');
+// Every kind THE classifier (ship domain/ndr.rs Kind::code) answers has its words.
+for (const k of ['not_reachable', 'not_available', 'future_date', 'not_attempted', 'refused', 'buyer_cancelled', 'address', 'out_of_area', 'other']) {
+  eq(typeof RETURN_KIND_WORDS[k], 'string', `words for ${k}`);
+}
+eq(returnAnsweredWords('auto'), 'answered automatically', 'a return answered only by the automatic re-attempt');
 eq(sinceWords(0), 'Failed less than an hour ago', 'under an hour');
 eq(sinceWords(1), 'Failed 1 hour ago', 'one hour');
 eq(sinceWords(30), 'Failed 30 hours ago', 'hours under two days');
 eq(sinceWords(73), 'Failed 3 days ago', 'days after two');
 eq(sinceWords(null), 'Failed, time not known', 'no time');
 eq(answeredWords({ answered: false, answeredBy: null }), null, 'nobody answered');
-eq(answeredWords({ answered: true, answeredBy: 'job' }), 'Answered by the automatic re-attempt', 'the job');
+eq(answeredWords({ answered: true, answeredBy: 'job' }), 'Answered automatically', 'the job');
 eq(answeredWords({ answered: true, answeredBy: 'customer' }), 'Answered by the buyer', 'the buyer');
 eq(answeredWords({ answered: true, answeredBy: 'courier panel' }), 'Answered on the courier\'s own panel', 'the courier panel');
 eq(answeredWords({ answered: true, answeredBy: 'asha@store.in' }), 'Answered by asha@store.in', 'a person of the store');
@@ -57,6 +63,7 @@ const fmt = (iso: string) => `at(${iso})`;
 eq(autoStateWords({ autoState: 'waiting', autoDueAt: 'T', autoWords: null, autoTries: 0 }, fmt), 'Automatic re-attempt at at(T) if nobody answers', 'waiting');
 eq(autoStateWords({ autoState: 'refused', autoDueAt: null, autoWords: 'Not allowed', autoTries: 1 }, fmt), 'The courier refused the automatic re-attempt: Not allowed', 'refused');
 eq(autoStateWords({ autoState: 'off', autoDueAt: 'T', autoWords: null, autoTries: 0 }, fmt), null, 'off says nothing on the row');
+eq(String(autoStateWords({ autoState: 'unsure', autoDueAt: null, autoWords: null, autoTries: 1 }, fmt)).includes('may have taken it'), true, 'unsure');
 eq(autoStateWords({ autoState: 'answered', autoDueAt: null, autoWords: null, autoTries: 0 }, fmt), null, 'answered says nothing more');
 
 // The setting, read as the backend reads it.
@@ -67,9 +74,9 @@ eq(ndrAutoOf({ reattempt: 'yes', afterHours: 0 }), { reattempt: false, afterHour
 
 // Every word shown is plain: no dashes, arrows or symbols.
 const shown = [
-  ...Object.values(NDR_KIND_WORDS),
+  ...Object.values(RETURN_KIND_WORDS),
   ...[0, 1, 30, 73].map(sinceWords),
-  ...['due', 'waiting', 'sent', 'refused', 'gave_up', 'not_eligible', 'not_offered']
+  ...['due', 'waiting', 'sent', 'refused', 'unsure', 'gave_up', 'not_eligible', 'not_offered']
     .map((s) => autoStateWords({ autoState: s, autoDueAt: 'T', autoWords: null, autoTries: 3 }, fmt) ?? ''),
 ];
 for (const w of shown) eq(/[–—→←·•%&]/.test(w), false, `plain words: ${w}`);

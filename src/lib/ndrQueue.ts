@@ -1,7 +1,8 @@
 /**
  * The failed delivery queue and the automatic re-attempt (lane NDR-ACT-1, owner 4 Dec 2026: "why rto are coming even
  * just after 1 delivery attempt ... setup all missing logics, backend, and ui"). Pure: the words and the reading of the
- * server's answers. The reads and the save live in components/shipments/NdrQueue.tsx and NdrAutoCard.tsx.
+ * server's answers. The reads and the save live in components/shipments/NdrQueue.tsx and NdrAutoCard.tsx. The kinds
+ * in words are the one list, components/shipments/shipmentFacts.ts RETURN_KIND_WORDS.
  *
  * - The queue is `GET /api/v2/ship/ndr/queue` (shipments.read; growcord-rs ship api/ndr_queue.rs): the store's open
  *   failed deliveries, the newest failed try first, each with the courier's words, the hours since, the kind, who
@@ -98,24 +99,6 @@ export function ndrQueueOf(d: any): NdrQueue {
   };
 }
 
-/**
- * What the courier's words say happened, in words (the kind codes of ship domain/ndr.rs Kind, the same codes as
- * RTO-REASON-1's return reasons where they mean the same).
- */
-export const NDR_KIND_WORDS: Record<string, string> = {
-  not_reachable: 'Buyer could not be reached',
-  not_available: 'Buyer not available',
-  future_date: 'Buyer asked for another day',
-  not_attempted: 'Courier did not try',
-  refused: 'Buyer refused the parcel',
-  buyer_cancelled: 'Buyer cancelled with the delivery code',
-  address: 'Address wrong or incomplete',
-  out_of_area: 'Outside the courier\'s delivery area',
-  other: 'Other reason',
-};
-
-export const kindWords = (kind: string | null | undefined): string => NDR_KIND_WORDS[String(kind ?? '')] ?? NDR_KIND_WORDS.other;
-
 /** How long ago the try failed, from the server's whole hours. */
 export function sinceWords(hours: number | null | undefined): string {
   if (hours === null || hours === undefined || !Number.isFinite(hours) || hours < 0) return 'Failed, time not known';
@@ -129,7 +112,7 @@ export function sinceWords(hours: number | null | undefined): string {
 export function answeredWords(i: Pick<NdrQueueItem, 'answered' | 'answeredBy'>): string | null {
   if (!i.answered) return null;
   const by = String(i.answeredBy ?? '').trim();
-  if (by === 'job') return 'Answered by the automatic re-attempt';
+  if (by === 'job') return 'Answered automatically';
   if (by === 'customer' || by.startsWith('customer')) return 'Answered by the buyer';
   if (by === 'courier panel') return 'Answered on the courier\'s own panel';
   if (!by || by === 'staff') return 'Answered by the team';
@@ -147,6 +130,8 @@ export function autoStateWords(i: Pick<NdrQueueItem, 'autoState' | 'autoDueAt' |
       return 'Automatic re-attempt sent to the courier';
     case 'refused':
       return `The courier refused the automatic re-attempt${i.autoWords ? `: ${i.autoWords}` : ''}`;
+    case 'unsure':
+      return 'The courier did not answer the automatic re-attempt in time and may have taken it: check the courier\'s panel or answer it yourself';
     case 'gave_up':
       return `The automatic re-attempt could not reach the courier after ${i.autoTries} tries: answer it yourself`;
     case 'not_eligible':
