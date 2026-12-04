@@ -17,8 +17,8 @@ import { fmtRupees } from '@/lib/money';
 import { formatDate, formatPickupWhen } from '../../utils/date';
 import ShipmentTimeline from './ShipmentTimeline';
 import {
-  chargeBasisText, chargeEditable, chargeHistory, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
-  ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, ndrPhoneOf, needsNdrAnswer, nextStep, providerLabel, providerOf,
+  chargeBasisText, chargeEditable, chargeHistory, courierUpdate, customerAnswerLine, hasCarrierDocuments, isRto, isTerminal,
+  RETURN_KIND_WORDS, returnAnsweredWords, returnFactsOf, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, ndrPhoneOf, needsNdrAnswer, nextStep, providerLabel, providerOf,
   pickupCancelText, pickupChangeable, shipmentAwb, shipmentBoxes, shipmentCharge, shipmentCod, shipmentCourier, shipmentTags,
 } from './shipmentFacts';
 import { NdrActionButtons, NdrActionDialog, type NdrTarget } from './NdrActions';
@@ -112,6 +112,8 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
   const answer = shipment ? ndrCustomerAnswerOf(shipment) : null;
   const ndrPhone = shipment ? ndrPhoneOf(shipment) : null;
   const failed = shipment?.status === 'ndr_failed_delivery';
+  // RTO-REASON-1: why a parcel coming back or back came back, read by Ship from its record and the courier's scans.
+  const returned = shipment && isRto(shipment.status) ? returnFactsOf(shipment) : null;
   const waiting = !!shipment && needsNdrAnswer(shipment);
   const said = shipment ? courierUpdate(shipment) : null;
   const tags = shipment ? shipmentTags(shipment) : [];
@@ -432,6 +434,44 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
                   <Link to={`/panel/orders/cod-recon?record=1&order=${encodeURIComponent(orders[0]._id || orders[0].id)}`} className="mt-1 inline-block text-blue-700 hover:underline">
                     Record or find its COD payout
                   </Link>
+                </div>
+              </>
+            )}
+
+            {/* Why it came back: each failed delivery try, the courier's words, and whether anyone answered */}
+            {returned && (
+              <>
+                <Separator />
+                <div>
+                  <h3 className="text-sm font-semibold mb-2">Why it came back</h3>
+                  <div className="text-sm space-y-1">
+                    <p><span className="text-muted-foreground">Reason: </span>{returned.reason || 'Not given'}</p>
+                    <p><span className="text-muted-foreground">Kind: </span>{RETURN_KIND_WORDS[returned.kind] ?? RETURN_KIND_WORDS.other}</p>
+                    <p><span className="text-muted-foreground">Delivery tries: </span>{returned.attempts}</p>
+                    {returned.attempts > 0 && (
+                      <p><span className="text-muted-foreground">Failed deliveries were </span>{returnAnsweredWords(returned.answered)}</p>
+                    )}
+                    {returned.firstFailedAt && safeDate(returned.firstFailedAt) && (
+                      <p><span className="text-muted-foreground">First failed: </span>{safeDate(returned.firstFailedAt)}</p>
+                    )}
+                    {returned.rtoAt && safeDate(returned.rtoAt) && (
+                      <p><span className="text-muted-foreground">Return started: </span>{safeDate(returned.rtoAt)}</p>
+                    )}
+                  </div>
+                  {returned.tries.length > 0 ? (
+                    <div className="mt-3 space-y-1.5">
+                      {returned.tries.map((t, i) => (
+                        <div key={i} className="text-xs border-l-2 border-red-200 pl-2">
+                          <span className="font-medium">Try {i + 1}</span>
+                          {t.at && safeDate(t.at) && <span className="text-muted-foreground">, {safeDate(t.at)}</span>}
+                          {': '}{t.reason || 'reason not given'}
+                          {t.location && <span className="text-muted-foreground">, at {t.location}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  ) : returned.attempts === 0 && (
+                    <p className="mt-2 text-xs text-muted-foreground">The courier recorded no failed delivery before sending it back.</p>
+                  )}
                 </div>
               </>
             )}

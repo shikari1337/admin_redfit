@@ -7,7 +7,7 @@ import ShipmentTimeline from '../shipments/ShipmentTimeline';
 import type { ReturnParcel } from '../returns/OrderReturns';
 import { TrackingLink, carrierOf, spaced } from '../returns/ReturnPickup';
 import { fmtRupees } from '../../lib/money';
-import { chargeLine, providerLabel, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier } from '../shipments/shipmentFacts';
+import { chargeLine, isRto, providerLabel, returnFactsOf, returnLine, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier } from '../shipments/shipmentFacts';
 
 interface FulfillmentLine {
   sku: string;
@@ -260,6 +260,8 @@ const OrderFulfillmentCard: React.FC<Props> = ({ fulfillment, shipments, sla, va
                 const courier = s.courier || (v ? shipmentCourier(v) : null);
                 const charge = v ? shipmentCharge(v) : null;
                 const cod = v ? shipmentCod(v) : null;
+                // RTO-REASON-1: why it came back, from Ship's reading of the parcel.
+                const returned = v && isRto(v.status ?? s.status) ? returnFactsOf(v) : null;
                 return (
                   <div key={s.id} className="border rounded-md px-3 py-2 text-sm">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -287,6 +289,11 @@ const OrderFulfillmentCard: React.FC<Props> = ({ fulfillment, shipments, sla, va
                           </span>
                         </span>
                         <span>Collect: <span className="font-medium text-foreground">{cod !== null ? fmtRupees(cod) : 'nothing (prepaid)'}</span></span>
+                      </div>
+                    )}
+                    {returned && (
+                      <div className="text-xs mt-1 text-red-800" title={returned.reason ? `Courier's words: ${returned.reason}` : undefined}>
+                        {returnLine(returned)}
                       </div>
                     )}
                     {Array.isArray(s.items) && s.items.length > 0 && (
