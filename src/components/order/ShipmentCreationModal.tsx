@@ -1765,7 +1765,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                           onClick={(e) => e.stopPropagation()}
                         >
                           <p>
-                            No Growcord Ship courier serves this PIN code.
+                            No Growcord Ship courier can take this parcel.
                             {gsOwnCount > 0 ? ' Your Shiprocket can.' : ''}
                           </p>
                           {gsOwnCount > 0 && hasShiprocket && selectedWarehouse?.shippingProviders?.shiprocket?.enabled && (
