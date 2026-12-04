@@ -5,6 +5,7 @@ import api, { shippingZonesAPI, pincodeZonesAPI, shippingAPI, getApiBase, errorT
 import ConnectionStatus, { type ConnState } from '../components/common/ConnectionStatus';
 import GrowcordShipCard from '../components/shipments/GrowcordShipCard';
 import LabelPrintCard from '../components/shipments/LabelPrintCard';
+import NdrAutoCard from '../components/shipments/NdrAutoCard';
 import ZoneRates from '../components/shipments/ZoneRates';
 import GoogleShippingCard from '../components/shipments/GoogleShippingCard';
 import { useAuth } from '../contexts/AuthContext';
@@ -577,6 +578,9 @@ const ShippingSettings: React.FC = () => {
 
       {/* The store's label setting: what every Print labels window starts from (owner 26 Nov 2026). */}
       <LabelPrintCard canManage={canManage} />
+
+      {/* Failed deliveries: the automatic re-attempt when nobody answers (NDR-ACT-1, off until switched on). */}
+      <NdrAutoCard canManage={canManage} />
 
       <form onSubmit={handleSubmit} className="space-y-6 pb-12">
         {/* Shipping Fees & COD */}
