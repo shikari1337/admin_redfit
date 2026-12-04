@@ -33,6 +33,23 @@ const CHIP: Record<Tone, string> = {
   red: 'bg-red-100 text-red-700',
 };
 
+/**
+ * What staff do in the ERP for an order cancelled after it reached the ERP (ORDER-LIFE-1, owner decision D4). A parcel
+ * that came back is entered as a sales return only once the warehouse has it: the ERP sets the shop's stock every hour,
+ * so an early return puts units on sale that are not on the shelf. A parcel the courier lost is never a sales return.
+ */
+function erpCancelWords(kind: string | null): string {
+  if (kind === 'return') {
+    return 'The parcel came back by courier after the order reached the ERP. Once the warehouse has received the parcel, '
+      + 'enter a sales return against its ERP bill in the ERP (cancel the bill if the ERP never billed it), then press I cancelled it in the ERP.';
+  }
+  if (kind === 'lost') {
+    return 'The courier lost or damaged the parcel after the order reached the ERP. Cancel its ERP bill in the ERP and write the units off there; '
+      + 'do not enter a sales return, which would put units on sale that nobody has. Then press I cancelled it in the ERP.';
+  }
+  return 'The order was cancelled after it reached the ERP. Cancel its ERP bill in the ERP, then press I cancelled it in the ERP.';
+}
+
 /** Each state in plain words: the chip, and the sentence under it. */
 function describe(p: OrderErpPush): { label: string; tone: Tone; text: string } {
   switch (p.state) {
@@ -200,7 +217,7 @@ const OrderErpInvoiceCard: React.FC<Props> = ({ orderId }) => {
             <p className="text-sm text-slate-700">{d.text}</p>
             {push.needs_erp_cancel && (
               <div className="space-y-1.5">
-                <p className="text-sm text-amber-700">The order was cancelled after it reached the ERP. Cancel its ERP bill in the ERP, then press I cancelled it in the ERP.</p>
+                <p className="text-sm text-amber-700">{erpCancelWords(push.erp_cancel_kind)}</p>
                 {push.push_id && (
                   <Button
                     size="sm" variant="outline" className="h-8"
