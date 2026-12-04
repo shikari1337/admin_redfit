@@ -46,6 +46,12 @@ interface ShipmentTabsProps {
   statusCounts: StatusCounts;
   /** A board's own line for a tab, in place of the usual one (a carrier's board explains its Pending Orders count). */
   hints?: Partial<Record<TabType, string>>;
+  /**
+   * True once the server's counts have come (the board read's statusCounts, every tab, never this page's rows). Then
+   * every tab shows its number, a 0 too (owner, 4 Dec 2026: "in all status tabs show count"); before that only a
+   * number above 0 shows, so no tab reads 0 while the first read is on its way.
+   */
+  countsLoaded?: boolean;
 }
 
 /** What a person does on each tab, in one line under the tabs. */
@@ -61,7 +67,7 @@ const TAB_HINTS: Record<TabType, string> = {
   rto_failed: 'The courier could not bring these back. Take it up with the courier.',
 };
 
-const ShipmentTabs: React.FC<ShipmentTabsProps> = ({ activeTab, onTabChange, statusCounts, hints }) => {
+const ShipmentTabs: React.FC<ShipmentTabsProps> = ({ activeTab, onTabChange, statusCounts, hints, countsLoaded = false }) => {
   const tabs: { id: TabType; label: string; count: number; group?: string }[] = [
     { id: 'pending_orders', label: 'Pending Orders', count: statusCounts.pending_orders },
     { id: 'ready_to_pick', label: 'Ready to Pick', count: statusCounts.ready_to_pick },
@@ -85,9 +91,9 @@ const ShipmentTabs: React.FC<ShipmentTabsProps> = ({ activeTab, onTabChange, sta
               className="px-3 text-xs gap-1.5"
             >
               {tab.label}
-              {tab.count > 0 && (
+              {(countsLoaded || tab.count > 0) && (
                 <Badge variant={activeTab === tab.id ? 'default' : 'secondary'} className="px-1.5 py-0 min-w-5 justify-center text-[10px]">
-                  {tab.count}
+                  {(Number(tab.count) || 0).toLocaleString('en-IN')}
                 </Badge>
               )}
             </TabsTrigger>

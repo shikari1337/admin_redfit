@@ -9,8 +9,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { api, shipmentsAPI, warehousesAPI, shippingAPI, errorText } from '../services/api';
 import { isOnFloor, ON_FLOOR_WORDS, remainingByLineKey } from '../lib/bulkShip';
 import { FaSync, FaSpinner, FaLink, FaFileUpload } from 'react-icons/fa';
-import { ShipmentTabs, ShipmentFilters, ShipmentTable, PendingOrdersTable, PickupModal, BulkActionsBar, ReconcileModal, ShipmentDetailDrawer, ActNow, NdrActionDialog } from '../components/shipments';
+import { ShipmentTabs, ShipmentFilters, ShipmentTable, PendingOrdersTable, PickupModal, BulkActionsBar, PickupAllButton, ReconcileModal, ShipmentDetailDrawer, ActNow, NdrActionDialog } from '../components/shipments';
 import type { TabType, StatusCounts, ReconcileResultData, NdrTarget } from '../components/shipments';
+import type { PickupAllFilters } from '../components/shipments/PickupAllButton';
 import { TAB_STATUS, TAB_TYPES } from '../components/shipments/ShipmentTabs';
 import ShipmentCreationModal, { type ShipProviderId } from '../components/order/ShipmentCreationModal';
 import OrderBulkBar from '../components/order/OrderBulkBar';
@@ -104,6 +105,8 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
     rto_delivered: 0,
     rto_failed: 0,
   });
+  // PICKUP-ALL-1: true once a board read brought the server's counts, so every tab shows its number (a 0 too).
+  const [countsLoaded, setCountsLoaded] = useState(false);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, pages: 0 });
   // The shipping charges of every shipment the tab and filters match (the board's own sum, not this page's).
   const [chargeTotals, setChargeTotals] = useState<{ total: number | null; counted: number; unknown: number } | null>(null);
@@ -218,6 +221,22 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
     }
   };
 
+  /** The board's tab and filters as the list read sends them (no page); also what Ask pickup for all reads. */
+  const boardFilters = (): PickupAllFilters => {
+    const f: PickupAllFilters = {};
+    if (activeTab === 'ready_to_pick') {
+      f.tab = 'ready_to_pick';
+    } else if (statusFilter) {
+      f.status = statusFilter;
+    }
+    if (warehouseFilter) f.warehouseId = warehouseFilter;
+    if (providerFilter) f.shippingProvider = providerFilter;
+    if (startDate) f.startDate = startDate;
+    if (endDate) f.endDate = endDate;
+    if (query) f.q = query;
+    return f;
+  };
+
   const fetchShipments = async () => {
     const seq = ++fetchSeq.current;
     const stale = () => seq !== fetchSeq.current;
@@ -252,23 +271,15 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           const counts = countsResp?.statusCounts || countsResp?.data?.statusCounts;
           if (counts && !stale()) {
             setStatusCounts(prev => ({ ...prev, ...counts }));
+            setCountsLoaded(true);
           }
         } catch {}
       } else {
         const params: any = {
           page: pagination.page,
           limit: pagination.limit,
+          ...boardFilters(),
         };
-        if (activeTab === 'ready_to_pick') {
-          params.tab = 'ready_to_pick';
-        } else if (statusFilter) {
-          params.status = statusFilter;
-        }
-        if (warehouseFilter) params.warehouseId = warehouseFilter;
-        if (providerFilter) params.shippingProvider = providerFilter;
-        if (startDate) params.startDate = startDate;
-        if (endDate) params.endDate = endDate;
-        if (query) params.q = query;
 
         // The board searches when the server takes `q`; a server without board search refuses the unknown field
         // (400), so the board is read again without it and the page it returns is searched here instead.
@@ -304,6 +315,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         const counts = response?.statusCounts || response?.data?.statusCounts;
         if (counts) {
           setStatusCounts(prev => ({ ...prev, ...counts }));
+          setCountsLoaded(true);
         }
         const ct = response?.chargeTotals;
         setChargeTotals(ct && typeof ct === 'object'
@@ -817,6 +829,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         activeTab={activeTab}
         onTabChange={setActiveTab}
         statusCounts={statusCounts}
+        countsLoaded={countsLoaded}
         hints={carrierName ? {
           pending_orders: `Orders with nothing booked yet. An order has no carrier until it is booked, so this number counts every order waiting, not only ${carrierName} ones. ${canBulkShip ? 'Tick several to book them together, or create a shipment for each.' : 'Create a shipment for each.'}`,
         } : undefined}
@@ -884,6 +897,17 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
               )}
               <Link to="/panel/orders/cod-recon" className="ml-auto text-blue-700 hover:underline">COD payouts</Link>
             </div>
+          )}
+
+          {/* PICKUP-ALL-1: one pickup ask for every parcel the tab and filters match, on every page, not only the ticked. */}
+          {activeTab === 'ready_to_pick' && hasPerm('shipments.manage') && (
+            <PickupAllButton
+              total={Number(pagination.total) || 0}
+              filters={(() => { const f = boardFilters(); if (searchLocal) delete f.q; return f; })()}
+              localQuery={searchLocal && query ? query : undefined}
+              providerNames={providerNames}
+              onDone={() => { setSelectedShipments([]); fetchShipments(); }}
+            />
           )}
 
           {/* Bulk actions: booked parcels waiting for their pickup (pickup itself only while none is booked). */}

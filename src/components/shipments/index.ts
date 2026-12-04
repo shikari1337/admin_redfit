@@ -4,6 +4,7 @@ export { default as ShipmentTable } from './ShipmentTable';
 export { default as PendingOrdersTable } from './PendingOrdersTable';
 export { default as PickupModal } from './PickupModal';
 export { default as BulkActionsBar } from './BulkActionsBar';
+export { default as PickupAllButton } from './PickupAllButton';
 export { default as CreateShipmentModal } from './CreateShipmentModal';
 export { default as ReconcileModal } from './ReconcileModal';
 export { default as ShipmentDetailDrawer } from './ShipmentDetailDrawer';

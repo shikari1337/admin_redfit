@@ -36,7 +36,7 @@ const notDeliveredOf = (o: any): NotDelivered | null =>
     : null;
 const parcelsText = (n: number) => `${n.toLocaleString('en-IN')} parcel${n === 1 ? '' : 's'}`;
 
-/** The board's tabs, in the order a parcel moves; their counts are on the Shipments page (one board read). */
+/** The board's tabs, in the order a parcel moves, each with its count from the same board read (PICKUP-ALL-1). */
 const TABS: Array<{ tab: TabType; label: string }> = [
   { tab: 'pending_orders', label: 'Orders to book' },
   { tab: 'ready_to_pick', label: 'Waiting for pickup' },
@@ -53,7 +53,7 @@ const TABS: Array<{ tab: TabType; label: string }> = [
  * freight comes off with Add money, the account, the latest parcels with the charges so far, cash on delivery still
  * with Growcord Ship, the COD and parcel value not delivered yet (the board read's own totals), open weight disputes,
  * and bookings no courier took (refunded, listed apart, never shown as live parcels). Six reads, once, when the page
- * opens; the counts by status are on the Shipments page.
+ * opens; the counts by status come with the board read (owner, 4 Dec 2026: "in all status tabs show count").
  */
 const GrowshipOverview: React.FC = () => {
   const { hasPerm } = useAuth();
@@ -67,6 +67,8 @@ const GrowshipOverview: React.FC = () => {
   const [recentTotal, setRecentTotal] = useState<number | null>(null);
   const [charges, setCharges] = useState<{ total: number | null; counted: number; unknown: number } | null>(null);
   const [notDelivered, setNotDelivered] = useState<NotDelivered | null>(null);
+  // The board's count of each tab, Growcord Ship's parcels only (the read names the carrier).
+  const [tabCounts, setTabCounts] = useState<Partial<Record<TabType, number>> | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [codPayers, setCodPayers] = useState<CodPayer[] | null>(null);
   const [notTaken, setNotTaken] = useState<GsConsignment[]>([]);
@@ -88,6 +90,8 @@ const GrowshipOverview: React.FC = () => {
           setCharges({ total: ct.total == null ? null : Number(ct.total), counted: Number(ct.counted) || 0, unknown: Number(ct.unknown) || 0 });
         }
         setNotDelivered(notDeliveredOf(r?.onTheWay));
+        const sc = r?.statusCounts;
+        if (sc && typeof sc === 'object') setTabCounts(sc);
       })
       // A failed read again keeps the parcels already shown (a first read that fails shows none) and says why.
       .catch((e) => { setRecent((prev) => prev ?? []); setListError(errorText(e, 'The parcels could not be read.')); });
@@ -189,10 +193,16 @@ const GrowshipOverview: React.FC = () => {
         {listError && <p className="text-sm text-red-600">{listError}</p>}
         <div className="flex flex-wrap gap-2">
           {TABS.map((t) => (
-            <Link key={t.tab} to={`/growship/shipments?tab=${t.tab}`} className={btn({ variant: 'outline', size: 'sm' })}>{t.label}</Link>
+            <Link key={t.tab} to={`/growship/shipments?tab=${t.tab}`} className={btn({ variant: 'outline', size: 'sm' })}>
+              {t.label}{tabCounts ? ` (${(Number(tabCounts[t.tab]) || 0).toLocaleString('en-IN')})` : ''}
+            </Link>
           ))}
         </div>
-        <p className="text-xs text-gray-500">How many are in each is on the Shipments page.</p>
+        <p className="text-xs text-gray-500">
+          {tabCounts
+            ? 'Growcord Ship parcels in each. Orders to book counts every order with nothing booked yet, for any carrier.'
+            : 'How many are in each is on the Shipments page.'}
+        </p>
       </section>
 
       {/* One column on a phone and three on a wide screen (two rows), so no amount is cut off or pushes the page sideways. */}
