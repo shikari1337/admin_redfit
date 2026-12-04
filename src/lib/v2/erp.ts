@@ -260,7 +260,16 @@ export interface OrderErpPush {
   self_billed: boolean;
   /** Cancelled after it reached the ERP; the ERP bill must be cancelled in the ERP. */
   needs_erp_cancel: boolean;
+  /**
+   * ORDER-LIFE-1: what the ERP bill needs once `needs_erp_cancel`: `cancel`; `return` (the parcel came back by courier:
+   * a sales return once the warehouse has it); `lost` (the courier lost or damaged it: cancel and write off, never a
+   * sales return). Null (an older server, or a row marked before the kind existed) reads as `cancel`.
+   */
+  erp_cancel_kind: ErpCancelKind | null;
 }
+
+/** What a cancelled order's ERP bill needs (ORDER-LIFE-1); a word this admin does not know yet arrives as itself. */
+export type ErpCancelKind = 'cancel' | 'return' | 'lost' | string;
 
 export interface ErpCanonicalField {
   key: string;
@@ -679,6 +688,7 @@ export function readOrderPush(value: unknown, orderId: string): OrderErpPush {
     error: strOrNull(o.error),
     self_billed: o.self_billed === true,
     needs_erp_cancel: o.needs_erp_cancel === true,
+    erp_cancel_kind: strOrNull(o.erp_cancel_kind),
   };
 }
 
