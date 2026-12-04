@@ -12,6 +12,16 @@ import type { CourierRate } from '../components/order/ShipmentCreationModal';
 /** The order statuses a booking takes (`POST /shipments/book`, ship api/shipping.rs create_shipment). */
 export const BOOKABLE = ['confirmed', 'processing'];
 
+/**
+ * The WMS floor is picking or packing the order (B2B-SHIP-1, owner D-D, 4 Dec 2026): the server's `on_floor`, on the
+ * Orders to ship list, the Orders list and the order page (the WMS contract's one test). Its packing bench books the
+ * waybill when the parcel is sealed, so every screen that books by hand marks the order and asks first.
+ */
+export const isOnFloor = (o: any): boolean => (o?.onFloor ?? o?.on_floor) === true;
+
+/** What the ask says, the same on every screen. */
+export const ON_FLOOR_WORDS = 'The warehouse is picking or packing this order, and its packing bench books the waybill when the parcel is sealed. Book it here only if the warehouse will not ship it, or the order gets two waybills.';
+
 /** What happened when the order was sent. `skip` and `unknown` are never sent again. */
 export interface Outcome { ok: boolean; text: string; skip?: boolean; unknown?: boolean }
 

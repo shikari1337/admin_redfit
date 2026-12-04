@@ -5,7 +5,7 @@ import {
 } from 'react-icons/fa';
 import Modal from './Modal';
 import { api, ordersAPI, packagesAPI, shipmentsAPI, shippingAPI, warehousesAPI, BOXES_COD_NOTE, takesSeveralBoxes } from '../../services/api';
-import { BOOKABLE, bookOrder, boxLabel, boxOf, defaultBoxOf, evenBoxes, listOf, orderWeightKg, unwrap } from '../../lib/bulkShip';
+import { BOOKABLE, ON_FLOOR_WORDS, bookOrder, boxLabel, boxOf, defaultBoxOf, evenBoxes, isOnFloor, listOf, orderWeightKg, unwrap } from '../../lib/bulkShip';
 
 /**
  * Bulk actions for the Orders list, and Create shipments alone on the Growcord Ship board's Pending Orders
@@ -198,6 +198,9 @@ const OrderBulkBar: React.FC<Props> = ({
   const boxesGo = takesSeveralBoxes(chosenProvider);
   // Orders whose booking got no answer here: never sent again from this screen (read the page again to retry).
   const [unknownIds, setUnknownIds] = useState<string[]>([]);
+  // Orders already on the WMS floor are left out of Create shipments unless the person ticks to book them here too
+  // (B2B-SHIP-1, owner D-D, 4 Dec 2026: ask before booking; the packing bench books them at the seal).
+  const [floorToo, setFloorToo] = useState(false);
   // Where the parcels leave from and the box they go in (null until read): the first warehouse in use and the store's
   // default box, as Bulk shipment and the create window start.
   const [warehouses, setWarehouses] = useState<any[] | null>(null);
@@ -283,6 +286,7 @@ const OrderBulkBar: React.FC<Props> = ({
         // The booking takes confirmed or processing orders only (lib/bulkShip BOOKABLE); said before anything runs.
         else if (st && !BOOKABLE.includes(st)) why = `order is ${st.replace(/_/g, ' ')}; only confirmed or processing orders are booked`;
         else if (unknownIds.includes(o._id)) why = 'the last booking got no answer. Open the order to see whether it was booked; if not, read the page again to book it';
+        else if (isOnFloor(o) && !floorToo) why = 'on the warehouse floor: its packing bench books the waybill when the parcel is sealed. Tick "Book orders on the floor here too" to book it here';
         else if (shipBlock) why = shipBlock;
       } else if (action === 'codrebook' && rebookIdsOf(o).length === 0) {
         why = 'nothing to correct, or the courier already has the parcel';
@@ -291,7 +295,8 @@ const OrderBulkBar: React.FC<Props> = ({
       else run.push(o);
     }
     return { run, skip };
-  }, [selected, action, target, unknownIds, shipBlock]);
+  }, [selected, action, target, unknownIds, shipBlock, floorToo]);
+  const floorCount = useMemo(() => selected.filter(isOnFloor).length, [selected]);
 
   const close = () => {
     if (running) return;
@@ -301,6 +306,7 @@ const OrderBulkBar: React.FC<Props> = ({
     setFlagReason('');
     // The next Create shipments starts on this screen's carrier again (Shiprocket, or Growcord Ship on its board).
     setShipProvider(startProvider);
+    setFloorToo(false);
   };
 
   const perform = async (o: BulkOrderRow): Promise<RunResult> => {
@@ -723,6 +729,17 @@ const OrderBulkBar: React.FC<Props> = ({
                     and each box's own weight is added. An order already part shipped is skipped. {BOXES_COD_NOTE}</>
                 )}
               </span>
+            </div>
+          )}
+          {!results && action === 'ship' && floorCount > 0 && (
+            <div className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <p>
+                {plural(floorCount, 'selected order is', 'selected orders are')} on the warehouse floor. {ON_FLOOR_WORDS}
+              </p>
+              <label className="mt-2 flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={floorToo} onChange={(e) => setFloorToo(e.target.checked)} />
+                Book orders on the floor here too
+              </label>
             </div>
           )}
           {!results && action === 'ship' && shipProvider === 'shiprocket' && (

@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import StatusBadge from '@/components/order/StatusBadge';
 import { formatDate } from '../../utils/date';
+import { isOnFloor, ON_FLOOR_WORDS } from '@/lib/bulkShip';
 
 interface PendingOrder {
   _id: string;
@@ -34,6 +35,8 @@ interface PendingOrder {
   orderStatus?: string;
   /** The buyer's name on the order (the board's pending list carries it beside the address). */
   customerName?: string;
+  /** The WMS floor is picking or packing it (B2B-SHIP-1, owner D-D): its packing bench books the waybill. */
+  onFloor?: boolean;
   createdAt?: string;
   [k: string]: any;
 }
@@ -110,9 +113,15 @@ const PendingOrdersTable: React.FC<PendingOrdersTableProps> = ({ orders, onCreat
                     </Link>
                   </div>
                   {/* Where the order itself stands (confirmed, processing...), so an order on hold is not booked by mistake. */}
-                  {(order.orderStatus || order.order_status) && (
-                    <div className="mt-1">
-                      <StatusBadge status={order.orderStatus || order.order_status} type="order" className="text-[10px]" />
+                  {(order.orderStatus || order.order_status || isOnFloor(order)) && (
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      {(order.orderStatus || order.order_status) && (
+                        <StatusBadge status={order.orderStatus || order.order_status} type="order" className="text-[10px]" />
+                      )}
+                      {/* Already being picked or packed in the warehouse (owner D-D): Create Shipment asks first. */}
+                      {isOnFloor(order) && (
+                        <Badge variant="outline" className="text-[10px]" title={ON_FLOOR_WORDS}>On the floor</Badge>
+                      )}
                     </div>
                   )}
                 </TableCell>

@@ -15,7 +15,7 @@ import { shipmentAwb } from '../../components/shipments/shipmentFacts';
 import { downloadCsv } from '@/lib/csv';
 import { GS_SHEET_HEADERS, growshipAPI, paiseToRupees, type GsAccount, type GsBulkRun } from '@/lib/v2/growship';
 import {
-  bookOrder, boxLabel, evenBoxes, liveParcels, listOf, orderNo, orderWeightKg, pickOffers, pickedBy, pooled, recheckOrder, unwrap, type Outcome, type PickBy,
+  ON_FLOOR_WORDS, bookOrder, boxLabel, evenBoxes, isOnFloor, liveParcels, listOf, orderNo, orderWeightKg, pickOffers, pickedBy, pooled, recheckOrder, unwrap, type Outcome, type PickBy,
 } from '@/lib/bulkShip';
 
 const GS = 'growcord_ship' as const;
@@ -244,6 +244,8 @@ const GrowshipBulk: React.FC = () => {
   const total = Math.round(bookable.reduce((s, id) => s + (priceOf(id) ?? 0), 0) * 100) / 100;
   const unpriced = open.filter((id) => priceOf(id) === null).length;
   const ordersShort = bookable.length ? shortfall(wallet, account, total) : 0;
+  // Ticked orders already on the WMS floor (B2B-SHIP-1, owner D-D): Book names them and asks first.
+  const onFloorBookable = bookable.filter((id) => isOnFloor(rows.find((o) => o._id === id)));
 
   /**
    * Weight in kg from an order's lines (each unit's weight, 0.5 kg when the product has none) and the box (lib/bulkShip).
@@ -532,7 +534,10 @@ const GrowshipBulk: React.FC = () => {
                 </Btn>
                 {canBook && (
                   <Btn disabled={!bookable.length || !!running || !warehouseId || ordersShort !== 0} onClick={() => {
-                    if (window.confirm(`Book ${bookable.length} parcel${bookable.length === 1 ? '' : 's'} with Growcord Ship for about ${fmtRupees(total)}? Freight comes off your wallet.`)) void book();
+                    const floorWords = onFloorBookable.length
+                      ? ` ${onFloorBookable.length} of them ${onFloorBookable.length === 1 ? 'is' : 'are'} on the warehouse floor (${onFloorBookable.map((id) => orderNo(rows.find((o) => o._id === id))).join(', ')}). ${ON_FLOOR_WORDS}`
+                      : '';
+                    if (window.confirm(`Book ${bookable.length} parcel${bookable.length === 1 ? '' : 's'} with Growcord Ship for about ${fmtRupees(total)}? Freight comes off your wallet.${floorWords}`)) void book();
                   }}>
                     {running === 'book' ? <Loader2 className="animate-spin" /> : null}
                     Book {bookable.length}
@@ -595,6 +600,7 @@ const GrowshipBulk: React.FC = () => {
                         <Td>
                           <Link to={`/orders/${o._id}`} className="font-medium text-blue-700 hover:underline">{orderNo(o)}</Link>
                           <div className="text-xs text-gray-500">{o.customerName || o.customer_name || a.fullName || ''}</div>
+                          {isOnFloor(o) && <div className="mt-0.5" title={ON_FLOOR_WORDS}><Chip tone="amber">On the floor</Chip></div>}
                         </Td>
                         <Td className="text-xs">{[a.district || a.city, a.pincode].filter(Boolean).join(', ')}</Td>
                         <Td>{o.paymentMethod === 'cod' ? <Chip tone="amber">COD</Chip> : <Chip tone="neutral">Prepaid</Chip>}</Td>

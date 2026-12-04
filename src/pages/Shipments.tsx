@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { api, shipmentsAPI, warehousesAPI, shippingAPI, errorText } from '../services/api';
-import { remainingByLineKey } from '../lib/bulkShip';
+import { isOnFloor, ON_FLOOR_WORDS, remainingByLineKey } from '../lib/bulkShip';
 import { FaSync, FaSpinner, FaLink, FaFileUpload } from 'react-icons/fa';
 import { ShipmentTabs, ShipmentFilters, ShipmentTable, PendingOrdersTable, PickupModal, BulkActionsBar, ReconcileModal, ShipmentDetailDrawer, ActNow, NdrActionDialog } from '../components/shipments';
 import type { TabType, StatusCounts, ReconcileResultData, NdrTarget } from '../components/shipments';
@@ -620,6 +620,8 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   const openCreateFor = async (orderId: string) => {
     const row = pendingOrders.find(o => o._id === orderId);
     if (!row) return;
+    // Already on the warehouse floor (B2B-SHIP-1, owner D-D): its packing bench books the waybill, so ask first.
+    if (isOnFloor(row) && !window.confirm(`${row.orderId ?? 'This order'} is on the warehouse floor. ${ON_FLOOR_WORDS} Book it here anyway?`)) return;
     setOpeningOrder(orderId);
     try {
       const res: any = await api.get(`/orders/${orderId}`);

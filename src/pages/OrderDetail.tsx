@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { ordersAPI, shippingAPI, paymentsAPI, shipmentsAPI, invoicesAPI } from '../services/api';
-import { remainingByLineKey } from '../lib/bulkShip';
+import { isOnFloor, ON_FLOOR_WORDS, remainingByLineKey } from '../lib/bulkShip';
 import { formatDate } from '../utils/date';
 import { fmtRupees, fmtCurrencyMinor } from '../lib/money';
 import { providerLabel, shipmentCharge } from '../components/shipments/shipmentFacts';
@@ -1281,7 +1281,10 @@ const OrderDetail: React.FC = () => {
 
             {canAccess('shipping') && hasPerm('shipments.manage') && ['confirmed', 'processing', 'shipped'].includes(order.orderStatus) && (
               <Button variant="default" size="sm" className="h-7 shrink-0 bg-blue-600 text-white hover:bg-blue-500"
-                onClick={() => setShowShipmentModal(true)} disabled={sendingToShiprocket}>
+                // Already on the warehouse floor (B2B-SHIP-1, owner D-D): its packing bench books the waybill, so ask first.
+                onClick={() => { if (!isOnFloor(order) || window.confirm(`This order is on the warehouse floor. ${ON_FLOOR_WORDS} Book it here anyway?`)) setShowShipmentModal(true); }}
+                title={isOnFloor(order) ? `On the floor. ${ON_FLOOR_WORDS}` : undefined}
+                disabled={sendingToShiprocket}>
                 <FaTruck className="mr-1.5 h-3.5 w-3.5" /> {sendingToShiprocket ? 'Creating…' : order.shippingProvider ? 'Reship' : 'Ship'}
               </Button>
             )}
