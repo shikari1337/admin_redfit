@@ -11,6 +11,8 @@
  *   by the ship job ship_ndr_auto.
  */
 
+import { type ComplaintRef, complaintRefOf } from './fakeAttempt';
+
 /** One failed delivery as the queue lists it. */
 export interface NdrQueueItem {
   id: string;
@@ -37,6 +39,10 @@ export interface NdrQueueItem {
   autoWords: string | null;
   autoTries: number;
   orders: Array<{ id: string; orderId: string | null; customerName: string | null }>;
+  /** The fake attempt complaint on the latest try (FAKE-ATTEMPT-1), or null. */
+  complaint: ComplaintRef | null;
+  /** The server suggests reporting the latest try as fake (the courier did not try, or the buyer said nobody came). */
+  fakeSuggested: boolean;
 }
 
 export interface NdrQueue {
@@ -90,6 +96,8 @@ export function ndrQueueOf(d: any): NdrQueue {
       orders: (Array.isArray(i?.orders) ? i.orders : []).map((o: any) => ({
         id: str(o?.id) ?? '', orderId: str(o?.order_id), customerName: str(o?.customer_name),
       })),
+      complaint: complaintRefOf(i?.complaint),
+      fakeSuggested: i?.fakeSuggested === true || i?.fake_suggested === true,
     })).filter((i) => i.id),
     total: int(d?.total) ?? 0,
     waiting: int(d?.waiting) ?? 0,

@@ -22,6 +22,7 @@ import { cancelShipmentAsked } from '../components/shipments/cancelShipment';
 import { fmtRupees } from '@/lib/money';
 import { NOT_TAKEN_TEXT, notTakenBookings, notTakenMatcher, type GsConsignment } from '@/lib/v2/growship';
 import NdrQueue from '../components/shipments/NdrQueue';
+import FakeAttemptList, { FailedDeliverySwitch, useComplaintCounts, type FailedDeliveryView } from '../components/shipments/FakeAttemptList';
 
 interface ShipmentsProps {
   /**
@@ -119,6 +120,10 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   // the Act now tile), and a number raised after an answer so the queue is read again.
   const [ndrWaiting, setNdrWaiting] = useState<number | null>(null);
   const [ndrReads, setNdrReads] = useState(0);
+  // FAKE-ATTEMPT-1: the Failed Delivery tab shows the queue or the fake attempts reported, each with its count; the
+  // open count is read only while that tab shows the queue (the list gives its own counts when open).
+  const [ndrView, setNdrView] = useState<FailedDeliveryView>('queue');
+  const [fakeCounts, setFakeCounts] = useComplaintCounts(activeTab === 'ndr_failed_delivery' && ndrView === 'queue', providerFilter || undefined, ndrReads);
   // The search box: what is typed, and what was applied after a short pause (sent to the board as `q`).
   const [searchText, setSearchText] = useState('');
   const [query, setQuery] = useState('');
@@ -886,8 +891,12 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         </>
       ) : (
         <>
-          {/* NDR-ACT-1: the failed deliveries waiting for an answer, newest try first, above the table (kept). */}
+          {/* FAKE-ATTEMPT-1: the queue (as before, first) or the fake attempts reported, with their counts. */}
           {activeTab === 'ndr_failed_delivery' && (
+            <FailedDeliverySwitch view={ndrView} onView={setNdrView} waiting={ndrWaiting} counts={fakeCounts} />
+          )}
+          {/* NDR-ACT-1: the failed deliveries waiting for an answer, newest try first, above the table (kept). */}
+          {activeTab === 'ndr_failed_delivery' && ndrView === 'queue' && (
             <NdrQueue
               rows={shipments}
               canManage={hasPerm('shipments.manage')}
@@ -896,6 +905,18 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
               refreshKey={ndrReads}
               onWaiting={setNdrWaiting}
               provider={providerFilter || undefined}
+              onComplaint={() => { fetchShipments(); setNdrReads((n) => n + 1); }}
+            />
+          )}
+          {activeTab === 'ndr_failed_delivery' && ndrView === 'fake' && (
+            <FakeAttemptList
+              canManage={hasPerm('shipments.manage')}
+              onOpen={setDetailShipmentId}
+              provider={providerFilter || undefined}
+              providerNames={providerNames}
+              refreshKey={ndrReads}
+              onCounts={setFakeCounts}
+              onChanged={() => setNdrReads((n) => n + 1)}
             />
           )}
 

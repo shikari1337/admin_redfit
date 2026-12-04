@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Loader2, PhoneCall, RotateCcw } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { errorText } from '../../services/api';
 import { v2call } from '@/lib/v2/http';
@@ -8,7 +9,9 @@ import { formatDateTime } from '../../utils/date';
 import {
   type NdrQueue as Queue, type NdrQueueItem, answeredWords, autoStateWords, ndrQueueOf, sinceWords,
 } from '@/lib/ndrQueue';
+import { fakeReportAllowed, isOpenComplaint } from '@/lib/fakeAttempt';
 import { NdrActionButtons } from './NdrActions';
+import { ComplaintChip, FakeAttemptDialog, ReportFakeButton, type FakeTarget } from './FakeAttempt';
 import { type NdrAction, kindWords } from './shipmentFacts';
 
 /**
@@ -17,7 +20,8 @@ import { type NdrAction, kindWords } from './shipmentFacts';
  * first, the courier's words, how long ago, what kind of failure it was, a courier that did not try at all, who
  * answered, and what the automatic re-attempt will do. Read from `GET /api/v2/ship/ndr/queue` only while the tab is
  * open. The answer buttons are the board's own (NdrActionButtons, NdrActionDialog) on the board's row of the parcel;
- * a parcel not on the board's page opens its drawer.
+ * a parcel not on the board's page opens its drawer. FAKE-ATTEMPT-1: each row reports its latest try as a fake attempt
+ * (marked "Likely fake" when the server suggests it) and shows the complaint's state once reported.
  */
 interface Props {
   /** The board's rows on this tab: a parcel found here gets its answer buttons. */
@@ -33,13 +37,16 @@ interface Props {
   onWaiting?: (waiting: number) => void;
   /** One carrier's failed deliveries only (the board's carrier filter, or the Growcord Ship board). */
   provider?: string;
+  /** Called after a fake attempt was reported here (the board reads again, and with it this queue); else the queue reads again itself. */
+  onComplaint?: () => void;
 }
 
 const PAGE = 50;
 const fmtTime = (iso: string) => formatDateTime(iso, '');
 
-const NdrQueue: React.FC<Props> = ({ rows, canManage, onAnswer, onOpen, refreshKey, onWaiting, provider }) => {
+const NdrQueue: React.FC<Props> = ({ rows, canManage, onAnswer, onOpen, refreshKey, onWaiting, provider, onComplaint }) => {
   const [queue, setQueue] = useState<Queue | null>(null);
+  const [fakeTarget, setFakeTarget] = useState<FakeTarget | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [loading, setLoading] = useState(true);
@@ -107,7 +114,7 @@ const NdrQueue: React.FC<Props> = ({ rows, canManage, onAnswer, onOpen, refreshK
       {queue && queue.items.length > 0 && (
         <ul className="divide-y">
           {queue.items.map((i) => (
-            <QueueRow key={i.id} item={i} row={rowOf(i.id)} canManage={canManage} onAnswer={onAnswer} onOpen={onOpen} />
+            <QueueRow key={i.id} item={i} row={rowOf(i.id)} canManage={canManage} onAnswer={onAnswer} onOpen={onOpen} onReport={setFakeTarget} />
           ))}
         </ul>
       )}
@@ -122,12 +129,38 @@ const NdrQueue: React.FC<Props> = ({ rows, canManage, onAnswer, onOpen, refreshK
           )}
         </div>
       )}
+
+      <FakeAttemptDialog
+        target={fakeTarget}
+        onClose={() => setFakeTarget(null)}
+        onDone={() => { if (onComplaint) onComplaint(); else read(); }}
+      />
     </div>
   );
 };
 
-const QueueRow: React.FC<{ item: NdrQueueItem; row: any | null; canManage: boolean; onAnswer: Props['onAnswer']; onOpen: Props['onOpen'] }> = ({ item: i, row, canManage, onAnswer, onOpen }) => {
+/** The row's latest try, as the report dialog shows it. */
+const fakeTargetOf = (i: NdrQueueItem): FakeTarget | null => (i.attempts && i.attempts > 0 ? {
+  shipmentId: i.id,
+  label: i.shipmentNumber,
+  awb: i.awb,
+  attempt: i.attempts,
+  tryAt: i.failedAt,
+  reason: i.reason,
+  kind: i.kind,
+  courierNoTry: i.kind === 'not_attempted',
+  viaGrowcordShip: i.provider === 'growcord_ship',
+  buyerAnswer: i.answer && /^customer/.test(i.answeredBy ?? '') ? i.answer.replace(/_/g, ' ') : null,
+} : null);
+
+const QueueRow: React.FC<{
+  item: NdrQueueItem; row: any | null; canManage: boolean; onAnswer: Props['onAnswer']; onOpen: Props['onOpen']; onReport: (t: FakeTarget) => void;
+}> = ({ item: i, row, canManage, onAnswer, onOpen, onReport }) => {
   const order = i.orders[0];
+  const openComplaint = !!i.complaint && isOpenComplaint(i.complaint.status);
+  const fake = fakeTargetOf(i);
+  const canReport = canManage && !!fake && i.provider !== 'manual' && fakeReportAllowed(i.status) && !openComplaint;
+  const likelyFake = i.fakeSuggested && !openComplaint;
   const answered = answeredWords(i);
   const auto = autoStateWords(i, fmtTime);
   const old = (i.hoursSince ?? 0) >= 24 && !i.answered;
@@ -149,7 +182,12 @@ const QueueRow: React.FC<{ item: NdrQueueItem; row: any | null; canManage: boole
           {i.failedAt && fmtTime(i.failedAt) && <span className="text-muted-foreground">, {fmtTime(i.failedAt)}</span>}
         </p>
         <p><span className="text-muted-foreground">Courier says: </span>{i.reason || 'No reason given'}</p>
-        <p className="text-xs"><span className="text-muted-foreground">Kind: </span>{kindWords(i.kind)}</p>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <span><span className="text-muted-foreground">Kind: </span>{kindWords(i.kind)}</span>
+          {likelyFake && (
+            <Badge variant="warn" title="The courier marked it not attempted, or the buyer said nobody came: report it if the courier did not really try">Likely fake</Badge>
+          )}
+        </p>
         {i.courierNoTry > 0 && (
           <p className="flex items-center gap-1.5 text-xs font-medium text-amber-800">
             <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
@@ -162,15 +200,22 @@ const QueueRow: React.FC<{ item: NdrQueueItem; row: any | null; canManage: boole
           </p>
         )}
         {auto && <p className="text-xs text-muted-foreground">{auto}</p>}
+        {i.complaint && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-muted-foreground">Fake attempt: </span>
+            <ComplaintChip complaint={{ ...i.complaint, via: i.complaint.via ?? (i.provider === 'growcord_ship' ? 'growcord_ship' : 'own') }} />
+          </div>
+        )}
       </div>
-      <div className="shrink-0">
+      <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
         {canManage && row && !i.answered ? (
-          <NdrActionButtons shipment={row} onPick={(a) => onAnswer(row, a)} />
+          <NdrActionButtons shipment={row} onPick={(a) => onAnswer(row, a)} className="sm:justify-end" />
         ) : (
           <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => onOpen(i.id)}>
             {canManage && !i.answered ? 'Answer' : 'Open'}
           </Button>
         )}
+        {canReport && fake && <ReportFakeButton suggested={i.fakeSuggested} onClick={() => onReport(fake)} />}
       </div>
     </li>
   );

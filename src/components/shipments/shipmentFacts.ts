@@ -283,7 +283,16 @@ export function ndrRefusal(s: any, action: NdrAction): string | null {
 
 const text = (v: unknown): string | null => (typeof v === 'string' || typeof v === 'number' ? str(v) : null);
 
-export interface NdrAttempt { attempt: number | null; reason: string | null; at: string | null; action: string | null }
+export interface NdrAttempt {
+  attempt: number | null;
+  reason: string | null;
+  at: string | null;
+  action: string | null;
+  /** The try's kind as Ship classified it (ship ndr.rs attempt_entry `kind`, RETURN_KIND_WORDS), null when not stored. */
+  kind: string | null;
+  /** The courier marked this try as not attempted (`courierNoTry`, or the kind not_attempted). */
+  courierNoTry: boolean;
+}
 
 export interface NdrDetails {
   reason: string | null;
@@ -314,13 +323,15 @@ export function ndrDetailsOf(s: any): NdrDetails | null {
       num(d.courierNoTry) ?? 0,
       hist.filter((h: any) => h && typeof h === 'object' && (h.courierNoTry === true || h.kind === 'not_attempted')).length,
     ),
-    history: hist.map((h: any) => (typeof h === 'string'
-      ? { attempt: null, reason: str(h), at: null, action: null }
+    history: hist.map((h: any): NdrAttempt => (typeof h === 'string'
+      ? { attempt: null, reason: str(h), at: null, action: null, kind: null, courierNoTry: false }
       : {
         attempt: num(h?.attempt ?? h?.attempts),
         reason: text(h?.reason ?? h?.remarks),
         at: text(h?.raisedAt ?? h?.raised_at ?? h?.at ?? h?.date),
         action: text(h?.action ?? h?.actionTaken ?? h?.action_taken),
+        kind: text(h?.kind),
+        courierNoTry: h?.courierNoTry === true || h?.courier_no_try === true || h?.kind === 'not_attempted',
       })),
   };
 }

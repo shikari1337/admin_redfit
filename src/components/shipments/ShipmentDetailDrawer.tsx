@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AlertTriangle } from 'lucide-react';
 import { shipmentsAPI, errorText } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 import {
   Sheet,
   SheetContent,
@@ -18,10 +20,12 @@ import { formatDate, formatPickupWhen } from '../../utils/date';
 import ShipmentTimeline from './ShipmentTimeline';
 import {
   chargeBasisText, chargeEditable, chargeHistory, courierUpdate, customerAnswerLine, hasCarrierDocuments, isRto, isTerminal,
-  RETURN_KIND_WORDS, returnAnsweredWords, returnFactsOf, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, ndrPhoneOf, needsNdrAnswer, nextStep, providerLabel, providerOf,
+  kindWords, RETURN_KIND_WORDS, returnAnsweredWords, returnFactsOf, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, ndrPhoneOf, needsNdrAnswer, nextStep, providerLabel, providerOf,
   pickupCancelText, pickupChangeable, shipmentAwb, shipmentBoxes, shipmentCharge, shipmentCod, shipmentCourier, shipmentTags,
 } from './shipmentFacts';
 import { NdrActionButtons, NdrActionDialog, type NdrTarget } from './NdrActions';
+import { ComplaintChip, FakeAttemptDialog, ReportFakeButton, fakeAttemptAPI, type FakeTarget } from './FakeAttempt';
+import { type Complaint, complaintForAttempt, fakeReportAllowed, isOpenComplaint } from '@/lib/fakeAttempt';
 import PickupModal from './PickupModal';
 import GrowshipParcelPanel from '../growship/GrowshipParcelPanel';
 
@@ -91,6 +95,11 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
   const [busyDoc, setBusyDoc] = useState<string | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
   const [docNote, setDocNote] = useState<string | null>(null);
+  // FAKE-ATTEMPT-1: the parcel's fake attempt complaints (one per reported try), and the try picked to report.
+  const { hasPerm } = useAuth();
+  const canManage = hasPerm('shipments.manage');
+  const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [fakeTarget, setFakeTarget] = useState<FakeTarget | null>(null);
 
   const load = useCallback((id: string) => {
     setLoading(true); setLoadError(null);
@@ -102,13 +111,24 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
 
   useEffect(() => {
     setEditing(false); setAmount(''); setReason(''); setSaveError(null); setNdrTarget(null);
-    setPickupOpen(false); setDocError(null); setDocNote(null);
+    setPickupOpen(false); setDocError(null); setDocNote(null); setFakeTarget(null); setComplaints([]);
     if (!shipmentId) { setShipment(null); return; }
     load(shipmentId);
   }, [shipmentId, load]);
 
   const milestones: Record<string, string> = shipment?.milestones ?? {};
   const ndr = shipment ? ndrDetailsOf(shipment) : null;
+  const tries = ndr?.history.length ?? 0;
+  // The complaints are read only for a parcel with failed tries on screen, and again whenever the parcel is read again
+  // (after a report too).
+  useEffect(() => {
+    if (!shipmentId || !shipment || tries === 0) return;
+    let live = true;
+    fakeAttemptAPI.forShipment(shipmentId)
+      .then((l) => { if (live) setComplaints(l); })
+      .catch(() => { if (live) setComplaints([]); });
+    return () => { live = false; };
+  }, [shipmentId, shipment, tries]);
   const answer = shipment ? ndrCustomerAnswerOf(shipment) : null;
   const ndrPhone = shipment ? ndrPhoneOf(shipment) : null;
   const failed = shipment?.status === 'ndr_failed_delivery';
@@ -514,14 +534,50 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
 
                   {ndr && ndr.history.length > 0 && (
                     <div className="mt-3 space-y-1.5">
-                      {ndr.history.map((h, i) => (
-                        <div key={i} className="text-xs border-l-2 border-slate-200 pl-2">
-                          <span className="font-medium">Attempt {h.attempt ?? i + 1}</span>
-                          {': '}{h.reason || 'reason not given'}
-                          {h.action && <span>, answered: {h.action}</span>}
-                          {h.at && safeDate(h.at) && <span className="text-muted-foreground">, {safeDate(h.at)}</span>}
-                        </div>
-                      ))}
+                      {ndr.history.map((h, i) => {
+                        // FAKE-ATTEMPT-1: the try's kind, the courier's no-try mark, its complaint, and the report button.
+                        const complaint = h.attempt !== null ? complaintForAttempt(complaints, h.attempt) : null;
+                        const canReport = canManage && h.attempt !== null && !manual && fakeReportAllowed(shipment.status)
+                          && !(complaint && isOpenComplaint(complaint.status));
+                        const showKind = !!h.kind && !(h.courierNoTry && h.kind === 'not_attempted');
+                        return (
+                          <div key={i} className="text-xs border-l-2 border-slate-200 pl-2">
+                            <span className="font-medium">Attempt {h.attempt ?? i + 1}</span>
+                            {': '}{h.reason || 'reason not given'}
+                            {h.action && <span>, answered: {h.action}</span>}
+                            {h.at && safeDate(h.at) && <span className="text-muted-foreground">, {safeDate(h.at)}</span>}
+                            {(showKind || h.courierNoTry || complaint || canReport) && (
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                {showKind && <span className="text-muted-foreground">{kindWords(h.kind)}</span>}
+                                {h.courierNoTry && (
+                                  <span className="inline-flex items-center gap-1 font-medium text-amber-800">
+                                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+                                    Courier did not try
+                                  </span>
+                                )}
+                                {complaint && <ComplaintChip complaint={complaint} />}
+                                {canReport && h.attempt !== null && (
+                                  <ReportFakeButton
+                                    suggested={h.courierNoTry}
+                                    onClick={() => setFakeTarget({
+                                      shipmentId: String(shipment._id ?? shipment.id ?? shipmentId ?? ''),
+                                      label: shipment.shipmentNumber ?? shipment.shipment_number ?? null,
+                                      awb,
+                                      attempt: h.attempt as number,
+                                      tryAt: h.at,
+                                      reason: h.reason,
+                                      kind: h.kind,
+                                      courierNoTry: h.courierNoTry,
+                                      viaGrowcordShip: provider === 'growcord_ship',
+                                      buyerAnswer: answer ? customerAnswerLine(answer) : null,
+                                    })}
+                                  />
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -592,6 +648,12 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
         <NdrActionDialog
           target={ndrTarget}
           onClose={() => setNdrTarget(null)}
+          onDone={() => { if (shipmentId) load(shipmentId); onChanged?.(); }}
+        />
+        {/* FAKE-ATTEMPT-1: a try reported as fake; the parcel (a re-attempt may move it) and its complaints are read again. */}
+        <FakeAttemptDialog
+          target={fakeTarget}
+          onClose={() => setFakeTarget(null)}
           onDone={() => { if (shipmentId) load(shipmentId); onChanged?.(); }}
         />
         <PickupModal

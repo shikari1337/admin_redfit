@@ -26,6 +26,7 @@ const q = ndrQueueOf({
       reason: 'Door step delivery not attempted', attempts: 2, failed_at: '2026-12-04T06:00:00.000Z', hours_since: 3,
       kind: 'not_attempted', courier_no_try: 1, answered: false, auto_state: 'waiting', auto_due_at: '2026-12-04T18:00:00.000Z',
       auto_tries: 0, orders: [{ id: 'o1', order_id: 'SM-100', customer_name: 'Asha' }],
+      complaint: { id: 'c1', status: 'raised', courier_ref: 'T-1' }, fake_suggested: true,
     },
     { id: '', reason: 'dropped: no id' },
     { id: 'b', kind: null, answered: true, answered_by: 'job', answer: 'reattempt', auto_state: 'sent' },
@@ -36,6 +37,9 @@ eq(q.items.length, 2, 'an item with no id is dropped');
 eq(q.items[0].orders[0].orderId, 'SM-100', 'the order number');
 eq(q.items[0].courierNoTry, 1, 'the courier did not try once');
 eq(q.items[1].kind, 'other', 'no kind reads as other');
+// FAKE-ATTEMPT-1: the complaint on the latest try and the server's suggestion.
+eq(q.items[0].complaint, { id: 'c1', status: 'raised', courierRef: 'T-1', via: null, outcome: null }, 'the complaint on the row');
+eq([q.items[0].fakeSuggested, q.items[1].fakeSuggested, q.items[1].complaint], [true, false, null], 'suggested, and none');
 eq([q.waiting, q.autoReattempt, q.autoAfterHours], [1, true, 12], 'the counts and the setting');
 eq(ndrQueueOf(null).items, [], 'no answer is an empty queue');
 eq(ndrQueueOf(null).autoReattempt, false, 'no answer: the automatic re-attempt reads as off');
