@@ -14,11 +14,16 @@ export const v2http: AxiosInstance = axios.create({ baseURL: V2_API_URL, timeout
 /**
  * MENU-ROLE-2 (3 Dec: one admin session made 698 refusals in 92 minutes, the bell and the order lists polling on): a
  * login this store refuses as staff (`identity.staff_required`, `access.forbidden_kind`) stops calling the store. The
- * refusal is confirmed first with the store's own profile (`GET /identity/staff/me` answering 403), so a refusal that
- * belongs to one route never stops the panel. Then no store call leaves this page (sign-in and sign-out calls under
- * `/identity/` still do), and `admin:store-refused` tells the page to say so with a Sign out (AccessNotice).
+ * refusal is confirmed first with the store's own profile (`GET /identity/staff/me` answering 403 with one of those two
+ * codes), so a refusal that belongs to one route never stops the panel. Then no store call leaves this page (sign-in
+ * and sign-out calls under `/identity/` still do), and `admin:store-refused` tells the page to say so, in fixed plain
+ * words, with a Sign out (AccessNotice).
  */
 const STAFF_REFUSALS = new Set(['identity.staff_required', 'access.forbidden_kind']);
+/** What the notice says: always these plain words, never the server's message (written for developers). */
+const STORE_REFUSED = 'This Growcord ID is not on the staff of this store.';
+const codeOf = (e: AxiosError | null | undefined): string =>
+  String((e?.response?.data as { code?: unknown } | undefined)?.code ?? '');
 let refusedHere: string | null = null;
 let confirming: Promise<void> | null = null;
 
@@ -33,13 +38,12 @@ v2http.interceptors.request.use((cfg) => {
 });
 
 v2http.interceptors.response.use(undefined, (error: AxiosError) => {
-  const code = String((error.response?.data as { code?: unknown } | undefined)?.code ?? '');
-  if (error.response?.status === 403 && STAFF_REFUSALS.has(code) && !refusedHere && !confirming
+  if (error.response?.status === 403 && STAFF_REFUSALS.has(codeOf(error)) && !refusedHere && !confirming
     && !String(error.config?.url ?? '').includes('/identity/')) {
     confirming = v2http.get('/api/v2/identity/staff/me').then(() => undefined, (e: AxiosError) => {
-      if (e.response?.status !== 403) return;
-      const said = (e.response?.data as { message?: unknown } | undefined)?.message;
-      refusedHere = typeof said === 'string' && said ? said : 'This Growcord ID is not on the staff of this store.';
+      // Only the store's own staff refusal confirms it; any other 403 (a suspended product, say) is not this notice.
+      if (e.response?.status !== 403 || !STAFF_REFUSALS.has(codeOf(e))) return;
+      refusedHere = STORE_REFUSED;
       window.dispatchEvent(new CustomEvent('admin:store-refused', { detail: { message: refusedHere } }));
     }).finally(() => { confirming = null; });
   }
