@@ -132,7 +132,7 @@ export const WalletCard: React.FC<{
   if (!hasPerm('billing.read')) {
     return (
       <SectionCard title="Wallet">
-        <p className="text-sm text-gray-600">Growcord Ship freight comes off the store wallet. Seeing its balance needs the billing.read permission.</p>
+        <p className="text-sm text-gray-600">Growcord Ship freight comes off your organisation's one wallet. Seeing its balance needs the billing.read permission.</p>
       </SectionCard>
     );
   }
@@ -141,7 +141,7 @@ export const WalletCard: React.FC<{
   return (
     <SectionCard
       title={<span className="flex items-center gap-2"><WalletIcon className="h-4 w-4 text-gray-500" /> Wallet</span>}
-      description="Growcord Ship freight is taken from this balance when a parcel is booked."
+      description="Your organisation's one wallet: every store of it spends from here. Growcord Ship freight is taken from it when a parcel is booked."
       action={<Link to="/growship/wallet" className="text-sm text-blue-700 hover:underline">Wallet history</Link>}
     >
       {wallet === undefined && <p className="text-sm text-gray-500">Reading the balance...</p>}
