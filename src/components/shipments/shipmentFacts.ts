@@ -453,19 +453,28 @@ export function returnAnsweredWords(answered: string): string {
 
 const triesWords = (n: number): string => (n === 1 ? '1 try' : `${n} tries`);
 
+/** How the line opens, by where the parcel is: still on its way back, back, or lost on the way back. */
+function returnLead(status?: string | null): string {
+  if (status === 'rto_in_transit') return 'Coming back';
+  if (status === 'rto_failed') return 'Lost on the way back';
+  return 'Returned';
+}
+
 /**
- * One line on a parcel that came back: "Returned: Consignee Uncontactable, 1 try, not answered". A courier that did
- * not try says so; a parcel that never failed a delivery says that instead.
+ * One line on a parcel that came back: "Returned: Consignee Uncontactable, 1 try, not answered" ("Coming back:" while
+ * on its way, "Lost on the way back:" when lost). A courier that did not try says so; a parcel that never failed a
+ * delivery says that instead.
  */
-export function returnLine(f: ReturnFacts): string {
+export function returnLine(f: ReturnFacts, status?: string | null): string {
+  const lead = returnLead(status);
   const who = returnAnsweredWords(f.answered);
-  if (f.attempts <= 0 && f.kind === 'none') return 'Returned: no failed delivery on record';
+  if (f.attempts <= 0 && f.kind === 'none') return `${lead}: no failed delivery on record`;
   if (f.kind === 'not_attempted') {
     return f.attempts > 1
-      ? `Returned: courier did not try on the last of ${triesWords(f.attempts)}, ${who}`
-      : `Returned: courier did not try, ${who}`;
+      ? `${lead}: courier did not try on the last of ${triesWords(f.attempts)}, ${who}`
+      : `${lead}: courier did not try, ${who}`;
   }
-  return `Returned: ${f.reason || 'reason not given'}, ${triesWords(f.attempts)}, ${who}`;
+  return `${lead}: ${f.reason || 'reason not given'}, ${triesWords(f.attempts)}, ${who}`;
 }
 
 /* ── Context the board carries ─────────────────────────────────────────────────────────────── */

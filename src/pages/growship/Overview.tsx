@@ -275,7 +275,7 @@ const GrowshipOverview: React.FC = () => {
                       {refused ? <Chip tone="neutral">{NOT_TAKEN_TEXT}</Chip> : s.status ? <StatusBadge status={s.status} type="shipment" className="text-xs" /> : null}
                       {!refused && returned && (
                         <div className="text-xs text-red-800 mt-1 max-w-[220px]" title={returned.reason ? `Courier's words: ${returned.reason}` : undefined}>
-                          {returnLine(returned)}
+                          {returnLine(returned, s.status)}
                         </div>
                       )}
                     </Td>

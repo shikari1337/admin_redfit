@@ -293,7 +293,7 @@ const OrderFulfillmentCard: React.FC<Props> = ({ fulfillment, shipments, sla, va
                     )}
                     {returned && (
                       <div className="text-xs mt-1 text-red-800" title={returned.reason ? `Courier's words: ${returned.reason}` : undefined}>
-                        {returnLine(returned)}
+                        {returnLine(returned, v?.status ?? s.status)}
                       </div>
                     )}
                     {Array.isArray(s.items) && s.items.length > 0 && (

@@ -488,7 +488,8 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
                   </h3>
                   <div className="text-sm space-y-1">
                     <p><span className="text-muted-foreground">Reason: </span>{ndr?.reason || 'Not given'}</p>
-                    <p><span className="text-muted-foreground">Attempts: </span>{ndr?.attempts ?? 'Not given'}</p>
+                    {/* RTO-REASON-1 review: one attempt count on the board and here (Ship's return_facts, else the record's). */}
+                    <p><span className="text-muted-foreground">Attempts: </span>{returnFactsOf(shipment)?.attempts ?? ndr?.attempts ?? 'Not given'}</p>
                     <p><span className="text-muted-foreground">Raised: </span>{safeDate(ndr?.raisedAt) || 'Not given'}</p>
                     {ndr?.actionTaken && <p><span className="text-muted-foreground">Last answer sent: </span>{ndr.actionTaken}</p>}
                     {ndrPhone && <p><span className="text-muted-foreground">Delivery phone given: </span><span className="tabular-nums">{ndrPhone}</span></p>}

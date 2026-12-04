@@ -279,7 +279,7 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                     )}
                     {returned && (
                       <div className="text-xs text-red-800 mt-1 max-w-[200px]" title={returned.reason ? `Courier's words: ${returned.reason}` : undefined}>
-                        {returnLine(returned)}
+                        {returnLine(returned, shipment.status)}
                       </div>
                     )}
                     {failed && answer && (
