@@ -3,7 +3,7 @@ import { RotateCcw, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { errorText, settingsRegistryAPI } from '../../services/api';
-import { NDR_AUTO_DEFAULTS, NDR_AUTO_HOURS, NDR_AUTO_KEY, ndrAutoOf, type NdrAutoSetting } from '@/lib/ndrQueue';
+import { NDR_AUTO_DEFAULTS, NDR_AUTO_HOLD_HOURS, NDR_AUTO_HOURS, NDR_AUTO_KEY, ndrAutoOf, type NdrAutoSetting } from '@/lib/ndrQueue';
 
 /**
  * Failed deliveries, a store setting (lane NDR-ACT-1, owner 4 Dec 2026): whether the courier is asked to try a failed
@@ -72,7 +72,7 @@ const NdrAutoCard: React.FC<{ canManage: boolean }> = ({ canManage }) => {
               Ask the courier to try again when nobody answers
             </label>
             <label className="block text-sm">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">Ask after no answer for (hours, 1 to 72)</span>
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Ask after no answer for (hours, {NDR_AUTO_HOURS.min} to {NDR_AUTO_HOURS.max})</span>
               <input
                 type="number"
                 min={NDR_AUTO_HOURS.min}
@@ -86,7 +86,8 @@ const NdrAutoCard: React.FC<{ canManage: boolean }> = ({ canManage }) => {
             <div className="space-y-1 text-xs text-muted-foreground">
               <p>Asked only when the buyer could not be reached, was not available, asked for another day, or the courier did not try. Each failed try is asked once.</p>
               <p>Never asked when the buyer refused the parcel, cancelled it with the delivery code, or the address is wrong or outside the courier's area: those wait for your team.</p>
-              <p>Some couriers take no request to try again online. Their failed deliveries are marked in the list for your team.</p>
+              <p>Some couriers take no request to try again online, including some couriers behind Growcord Ship. Their failed deliveries are marked in the list for your team.</p>
+              <p>A try that failed more than {NDR_AUTO_HOLD_HOURS} hours ago is never asked: the courier is already sending it back.</p>
             </div>
           </fieldset>
         )}

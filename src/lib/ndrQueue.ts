@@ -138,6 +138,8 @@ export function autoStateWords(i: Pick<NdrQueueItem, 'autoState' | 'autoDueAt' |
       return 'Needs a person: never re-attempted on its own';
     case 'not_offered':
       return 'This courier takes no re-attempt online: answer on the courier\'s own panel';
+    case 'too_old':
+      return 'Failed more than 72 hours ago, so it is not asked automatically: answer it yourself';
     default:
       return null;
   }
@@ -155,9 +157,11 @@ export interface NdrAutoSetting {
 }
 
 export const NDR_AUTO_DEFAULTS: NdrAutoSetting = { reattempt: false, afterHours: 12 };
-export const NDR_AUTO_HOURS = { min: 1, max: 72 } as const;
+export const NDR_AUTO_HOURS = { min: 1, max: 48 } as const;
+/** A try that failed longer ago is never asked automatically: the courier is already sending it back (ship ndr.rs AUTO_HOLD_HOURS). */
+export const NDR_AUTO_HOLD_HOURS = 72;
 
-/** A stored value read as the backend reads it (ship domain/ndr.rs AutoSetting::of): off unless true, hours 1 to 72. */
+/** A stored value read as the backend reads it (ship domain/ndr.rs AutoSetting::of): off unless true, hours 1 to 48. */
 export function ndrAutoOf(v: unknown): NdrAutoSetting {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   const reattempt = o.reattempt === true || (typeof o.reattempt === 'string' && o.reattempt.trim().toLowerCase() === 'true');

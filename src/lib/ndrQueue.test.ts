@@ -1,6 +1,6 @@
 /**
  * Tests for lib/ndrQueue.ts (lane NDR-ACT-1): the queue answer read safely, the words each state shows, and the
- * store setting read as the backend reads it (ship domain/ndr.rs AutoSetting::of: off unless true, hours 1 to 72).
+ * store setting read as the backend reads it (ship domain/ndr.rs AutoSetting::of: off unless true, hours 1 to 48).
  * The admin has no test runner, so this file runs on its own:
  *   npx esbuild src/lib/ndrQueue.test.ts --bundle --platform=node --outfile=<scratch>/ndrQueue.test.js && node <scratch>/ndrQueue.test.js
  * It throws on the first failure and prints "ndrQueue: N checks passed" otherwise. The app never imports it.
@@ -69,14 +69,15 @@ eq(autoStateWords({ autoState: 'answered', autoDueAt: null, autoWords: null, aut
 // The setting, read as the backend reads it.
 eq(ndrAutoOf(undefined), NDR_AUTO_DEFAULTS, 'unset: off, 12 hours');
 eq(ndrAutoOf({ reattempt: true, afterHours: 6 }), { reattempt: true, afterHours: 6 }, 'set');
-eq(ndrAutoOf({ reattempt: 'true', afterHours: '200' }), { reattempt: true, afterHours: 72 }, 'text, hours capped');
+eq(ndrAutoOf({ reattempt: 'true', afterHours: '200' }), { reattempt: true, afterHours: 48 }, 'text, hours capped');
+eq(String(autoStateWords({ autoState: 'too_old', autoDueAt: null, autoWords: null, autoTries: 0 }, fmt)).includes('72 hours'), true, 'too old');
 eq(ndrAutoOf({ reattempt: 'yes', afterHours: 0 }), { reattempt: false, afterHours: 1 }, 'only true switches it on; at least 1 hour');
 
 // Every word shown is plain: no dashes, arrows or symbols.
 const shown = [
   ...Object.values(RETURN_KIND_WORDS),
   ...[0, 1, 30, 73].map(sinceWords),
-  ...['due', 'waiting', 'sent', 'refused', 'unsure', 'gave_up', 'not_eligible', 'not_offered']
+  ...['due', 'waiting', 'sent', 'refused', 'unsure', 'gave_up', 'not_eligible', 'not_offered', 'too_old']
     .map((s) => autoStateWords({ autoState: s, autoDueAt: 'T', autoWords: null, autoTries: 3 }, fmt) ?? ''),
 ];
 for (const w of shown) eq(/[–—→←·•%&]/.test(w), false, `plain words: ${w}`);
