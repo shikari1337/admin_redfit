@@ -362,6 +362,10 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
   const [gsRates, setGsRates] = useState<CourierRate[]>([]);
   const [loadingGsRates, setLoadingGsRates] = useState(false);
   const [gsRatesError, setGsRatesError] = useState<string | null>(null);
+  // GS-OWN-SR-1: Growcord Ship answered the rates question, and how many couriers the store's OWN Shiprocket offers
+  // for the same parcel in that answer (`own_shiprocket`; none when the store has no own Shiprocket connected).
+  const [gsAnswered, setGsAnswered] = useState(false);
+  const [gsOwnCount, setGsOwnCount] = useState(0);
   // Whose Shiprocket account priced the Shiprocket rates: the store's own ('store') or Growcord's ('platform').
   const [srAccountSource, setSrAccountSource] = useState<string | null>(null);
   const [hasShiprocket, setHasShiprocket] = useState(false);
@@ -482,6 +486,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
     if (!selectedWarehouseId || !orderId) {
       setCourierRates([]);
       setGsRates([]);
+      setGsAnswered(false);
       setDelhiveryRates([]);
       setSelectedCourierId(null);
       setSelectedDelhiveryType(null);
@@ -493,7 +498,11 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
     if (!selectedWarehouseId || !orderId) return;
     const setRates = provider === 'growcord_ship' ? setGsRates : setCourierRates;
     const setLoading = provider === 'growcord_ship' ? setLoadingGsRates : setLoadingRates;
-    if (provider === 'growcord_ship') setGsRatesError(null);
+    if (provider === 'growcord_ship') {
+      setGsRatesError(null);
+      setGsAnswered(false);
+      setGsOwnCount(0);
+    }
     
     // Backend calculates weight from order items automatically
     // Weight and dimensions are optional - backend uses defaults if not provided
@@ -523,6 +532,11 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
       if (provider === 'shiprocket') {
         const source = (response as any)?.account_source ?? (response as any)?.data?.account_source;
         setSrAccountSource(typeof source === 'string' ? source : null);
+      }
+      if (provider === 'growcord_ship') {
+        const own = (response as any)?.own_shiprocket ?? (response as any)?.data?.own_shiprocket;
+        setGsOwnCount(Array.isArray(own) ? own.length : 0);
+        setGsAnswered(true);
       }
       const sortedRates = courierRatesOf(response);
       if (sortedRates.length > 0) {
@@ -770,6 +784,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
     setCourierRates([]);
     setGsRates([]);
     setGsRatesError(null);
+    setGsAnswered(false);
     setDelhiveryRates([]);
     setSelectedCourierId(null);
     setSelectedDelhiveryType(null);
@@ -825,7 +840,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
   /** The provider's name as the server lists it. */
   const providerName = (id?: string | null) => (shippingProviders ?? []).find((p) => p.id === id)?.name || (id === 'manual' ? 'A parcel entered by hand' : String(id ?? 'This provider'));
   /** A change to the boxes changes every price: the rates read so far no longer hold. */
-  const dropRates = () => { setCourierRates([]); setGsRates([]); setDelhiveryRates([]); setSelectedCourierId(null); setSelectedDelhiveryType(null); };
+  const dropRates = () => { setCourierRates([]); setGsRates([]); setGsAnswered(false); setDelhiveryRates([]); setSelectedCourierId(null); setSelectedDelhiveryType(null); };
   const setExtra = (i: number, patch: Partial<{ boxId: string; weight: string; length: string; breadth: string; height: string }>) => {
     setExtraBoxes((list) => list.map((x, j) => (j === i ? { ...x, ...patch } : x)));
     dropRates();
@@ -1758,6 +1773,29 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                         error={gsRatesError}
                         emptyText=""
                       />
+                      {gsAnswered && !loadingGsRates && !gsRatesError && gsRates.length === 0 && (
+                        <div
+                          className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <p>
+                            No Growcord Ship courier can take this parcel.
+                            {gsOwnCount > 0 ? ' Your Shiprocket can.' : ''}
+                          </p>
+                          {gsOwnCount > 0 && hasShiprocket && selectedWarehouse?.shippingProviders?.shiprocket?.enabled && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onShippingProviderChange('shiprocket');
+                                fetchCourierRates();
+                              }}
+                              className="mt-2 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+                            >
+                              Use your Shiprocket
+                            </button>
+                          )}
+                        </div>
+                      )}
                       <div className="mt-3" onClick={(e) => e.stopPropagation()}>
                         <label className="block text-sm font-medium text-gray-700">
                           Waybill already issued by this courier (optional)
