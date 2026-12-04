@@ -4,6 +4,7 @@ import { saveBlob } from '../../lib/saveBlob';
 import DownloadsPanel from './DownloadsPanel';
 import WhichSheetStrip from './WhichSheetStrip';
 import { useAuth } from '../../contexts/AuthContext';
+import { RECEIVE_WORDS } from '../../lib/rbac';
 import { useInventoryLock } from '../../hooks/useInventoryLock';
 import { Btn, SectionCard } from '../erp';
 
@@ -240,7 +241,9 @@ const BatchBulkBar: React.FC<{ onImported?: () => void }> = ({ onImported }) => 
               <span className="font-mono">receive</span> (new units in),{' '}
               <span className="font-mono">assign</span> (label stock you already hold) or{' '}
               <span className="font-mono">set</span> (a physical count). Re-importing an untouched
-              export changes nothing. The full guide is on the file's Instructions sheet.
+              export changes nothing. The full guide is on the file's Instructions sheet.{' '}
+              {RECEIVE_WORDS} Without it, <span className="font-mono">receive</span> rows are refused and the
+              other rows still apply.
             </p>
           </div>
         </li>

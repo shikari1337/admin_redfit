@@ -6,6 +6,7 @@ import {
 import { api, searchAPI, blobErrorMessage, type SearchResult } from '../../services/api';
 import { payload } from '@/lib/unwrap';
 import { useAuth } from '../../contexts/AuthContext';
+import { mayReceive, RECEIVE_WORDS } from '../../lib/rbac';
 import { Page, PageHeader, Btn } from '../../components/erp';
 import InfoTip from '../../components/common/InfoTip';
 
@@ -57,7 +58,7 @@ const GoodsInLabels: React.FC = () => {
   const canAdjust = hasPerm('inventory.adjust');
   // MENU-ROLE-2 (owner 4 Dec 2026): receiving units now is the supervisor's, a receiving purchaser's or a manager's
   // (growcord-rs wms api/labels.rs prepare_lot, WMS_RECEIVE); labelling stock already on the shelf stays open.
-  const canReceive = ['warehouse.count_approve', 'purchasing.receive', 'warehouse.manage', 'inventory.manage'].some((p) => hasPerm(p));
+  const canReceive = mayReceive(hasPerm);
 
   const [q, setQ] = useState(''); const [hits, setHits] = useState<SearchResult[]>([]);
   const [sku, setSku] = useState<SearchResult | null>(null);
@@ -310,7 +311,7 @@ const GoodsInLabels: React.FC = () => {
                   </label>
                 ))}
                 {!canReceive && (
-                  <p className="text-[11px] text-slate-500">Receiving stock needs the supervisor's grant, Purchasing: receive, or Warehouse: manage. Stock already on the shelf can be labelled here.</p>
+                  <p className="text-[11px] text-slate-500">{RECEIVE_WORDS} Stock already on the shelf can be labelled here.</p>
                 )}
                 {!hasBarcode && (
                   <label className="flex items-center gap-2 text-sm text-slate-700">

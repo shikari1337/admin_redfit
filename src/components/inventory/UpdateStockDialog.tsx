@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { inventoryAPI, batchesAPI } from '../../services/api';
 import { useInventoryLock } from '../../hooks/useInventoryLock';
 import { useAuth } from '../../contexts/AuthContext';
+import { mayReceive, RECEIVE_WORDS } from '../../lib/rbac';
 import { todayIso } from '../../utils/date';
 import { movementLabel } from './ledgerLabels';
 import { fmtMinor } from '../../lib/money';
@@ -136,6 +137,9 @@ export default function UpdateStockDialog({
 }: UpdateStockDialogProps) {
   const { hasPerm, canAccess } = useAuth();
   const canAdjust = hasPerm('inventory.adjust');
+  // Receiving into a lot (POST /purchasing/batches, mode receive) follows the receive rule (MENU-ROLE-2, owner 4 Dec
+  // 2026; growcord-rs make api/purchasing/batches.rs create): offered only to a login holding it. Every other path stays.
+  const canReceiveLot = mayReceive(hasPerm);
   // DEC-069: while the ERP keeps stock, every tab that moves a quantity is locked. Labelling
   // loose units as a lot and editing a lot's details leave on-hand alone, so they stay open.
   const stockLock = useInventoryLock();
@@ -156,7 +160,7 @@ export default function UpdateStockDialog({
   // One form state per tab, so switching tabs never loses what was typed —
   // and all of it reset when the dialog opens for a different SKU.
   const blankRcv = () => ({
-    intoLot: true, batchNumber: '', qty: '', mrp: '', sellingPrice: '', b2bPrice: '', mfgDate: '', expiryDate: '',
+    intoLot: canReceiveLot, batchNumber: '', qty: '', mrp: '', sellingPrice: '', b2bPrice: '', mfgDate: '', expiryDate: '',
     purchaseDate: todayIso(), purchaseRef: '', supplierBatchRef: '', unitCost: '', note: '',
   });
   const blankLbl = () => ({ batchNumber: '', qty: '', mrp: '', sellingPrice: '', b2bPrice: '', mfgDate: '', expiryDate: '', supplierBatchRef: '' });
@@ -204,7 +208,7 @@ export default function UpdateStockDialog({
     const first = lots.find((l) => l.id === initialLotId) ?? lots[0];
     // A SKU already kept in lots receives into a lot; one that never was receives
     // loose (the non-pharma case) — either can be switched.
-    setRcv((r) => ({ ...r, intoLot: lotsEnabled && lots.length > 0, mrp: r.mrp || (sku.mrp ? String(sku.mrp) : '') }));
+    setRcv((r) => ({ ...r, intoLot: lotsEnabled && lots.length > 0 && canReceiveLot, mrp: r.mrp || (sku.mrp ? String(sku.mrp) : '') }));
     setRem((r) => ({ ...r, source: initialLotId ?? (first ? first.id : loose > 0 ? 'loose' : '') }));
     setCnt((c) => ({ ...c, lotId: first?.id ?? '', qty: first ? String(first.qty_on_hand) : '' }));
     if (first) {
@@ -439,14 +443,19 @@ export default function UpdateStockDialog({
                   With simple SKU stock, received units simply add to the total. */}
               {batchesOn && (
                 <div className="flex gap-2 text-sm">
-                  <Button type="button" size="sm" variant={rcv.intoLot ? 'default' : 'outline'}
-                    onClick={() => setRcv({ ...rcv, intoLot: true })} disabled={!lotsEnabled}>Into a lot (batch)</Button>
+                  {canReceiveLot && (
+                    <Button type="button" size="sm" variant={rcv.intoLot ? 'default' : 'outline'}
+                      onClick={() => setRcv({ ...rcv, intoLot: true })} disabled={!lotsEnabled}>Into a lot (batch)</Button>
+                  )}
                   <Button type="button" size="sm" variant={!rcv.intoLot ? 'default' : 'outline'}
                     onClick={() => setRcv({ ...rcv, intoLot: false })}>As loose stock (no batch)</Button>
                 </div>
               )}
               {batchesOn && !lotsEnabled && (
                 <p className="text-xs text-muted-foreground">Lots need the Purchasing module, which is off for this store.</p>
+              )}
+              {batchesOn && lotsEnabled && !canReceiveLot && (
+                <p className="text-xs text-muted-foreground">{RECEIVE_WORDS} Receiving into a lot is not offered to your login.</p>
               )}
               <div className="grid grid-cols-2 gap-3">
                 {rcv.intoLot && (

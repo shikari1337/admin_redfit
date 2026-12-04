@@ -174,6 +174,17 @@ export function hasPermIn(perms: string[], perm: string): boolean {
   return perms.includes('*') || perms.includes(perm);
 }
 
+/**
+ * Who may receive new stock (MENU-ROLE-2, owner 4 Dec 2026): the supervisor's grant, a receiving purchaser, or a
+ * manager. The server's one rule is growcord-rs wms contract `receive::RECEIVE`, applied by WMS lot labels, Make's batch
+ * create and Commerce's Batches sheet import. Labelling, counting or correcting stock already on hand stays open.
+ */
+export const RECEIVE_PERMS = ['warehouse.count_approve', 'purchasing.receive', 'warehouse.manage', 'inventory.manage'] as const;
+/** The words for a login without the rule, the same as the server's refusal. */
+export const RECEIVE_WORDS = "Receiving stock needs the supervisor's grant, Purchasing: receive, or Warehouse: manage.";
+/** Whether this login may receive. The server still decides. */
+export const mayReceive = (hasPerm: (perm: string) => boolean): boolean => RECEIVE_PERMS.some((p) => hasPerm(p));
+
 /** The panels. Each is a separate shell: own base path, nav, home. */
 export type WorkspaceKey = 'commerce' | 'orders' | 'inventory' | 'purchasing' | 'accounting' | 'marketing';
 
