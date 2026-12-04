@@ -15,9 +15,14 @@ export const BOOKABLE = ['confirmed', 'processing'];
 /**
  * The WMS floor is picking or packing the order (B2B-SHIP-1, owner D-D, 4 Dec 2026): the server's `on_floor`, on the
  * Orders to ship list, the Orders list and the order page (the WMS contract's one test). Its packing bench books the
- * waybill when the parcel is sealed, so every screen that books by hand marks the order and asks first.
+ * waybill when the parcel is sealed, so every screen that books by hand marks the order and asks first. Only while
+ * the order still waits for its booking: confirmed or processing ([`BOOKABLE`]) with no shipment. The server's flag
+ * stays true after the floor has sealed and shipped it, so a Reship after a return is never asked (review 1 fix 3).
  */
-export const isOnFloor = (o: any): boolean => (o?.onFloor ?? o?.on_floor) === true;
+export const isOnFloor = (o: any): boolean =>
+  (o?.onFloor ?? o?.on_floor) === true
+  && BOOKABLE.includes(String(o?.orderStatus ?? o?.order_status ?? ''))
+  && !(o?.shipmentId ?? o?.shipment_id);
 
 /** What the ask says, the same on every screen. */
 export const ON_FLOOR_WORDS = 'The warehouse is picking or packing this order, and its packing bench books the waybill when the parcel is sealed. Book it here only if the warehouse will not ship it, or the order gets two waybills.';

@@ -43,6 +43,7 @@ import OrderLinesTable, { type BasketLine } from '../components/sales/OrderLines
 import BulkAddFromSheet from '../components/sales/BulkAddFromSheet';
 import { EMAIL_INVALID_MESSAGE, isEmailShape, ownEmailOrEmpty } from '@/lib/email';
 import { COD_FEE_LABEL } from '@/lib/orderMoney';
+import { isOnApprovedCredit } from '@/lib/orderPayment';
 
 /** A labelled field — one shape for every input on this page. */
 const Field: React.FC<{
@@ -346,8 +347,9 @@ const ManualOrderCreate: React.FC = () => {
   // ── Created ──
   if (created) {
     // An order on credit carries the due date of the buyer's terms and needs no pay link (it ships before payment).
+    // The desk's own choice decides too, so an answer without its due date never offers the link (review 1 fix 2).
     const dueDate: string | null = created.dueDate ?? created.due_date ?? null;
-    const onCredit = created.paymentMethod !== 'cod' && !!dueDate;
+    const onCredit = paymentMethod === 'credit' || isOnApprovedCredit(created) || (created.paymentMethod !== 'cod' && !!dueDate);
     const payLink = onCredit ? null : created.payLink;
     return (
       <div className="mx-auto max-w-2xl space-y-4">
@@ -358,7 +360,7 @@ const ManualOrderCreate: React.FC = () => {
           <CardContent className="space-y-4 pt-5">
             <p className="text-sm text-ink-soft">
               Total <span className="font-bold tabular-nums text-ink">{money(created.total)}</span>,{' '}
-              {created.paymentMethod === 'cod' ? 'Cash on delivery' : onCredit ? `On credit, due ${dueDate}` : 'Prepaid'}
+              {created.paymentMethod === 'cod' ? 'Cash on delivery' : onCredit ? (dueDate ? `On credit, due ${dueDate}` : 'On credit') : 'Prepaid'}
               {created.orderStatus === 'on_hold' && ', on hold'}
             </p>
             {payLink && (
