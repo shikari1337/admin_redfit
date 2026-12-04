@@ -4,6 +4,8 @@ import Modal from './Modal';
 import api, { shippingAPI, packagesAPI, walletAPI, BOXES_COD_NOTE, oneBoxRefusal, takesSeveralBoxes, type ParcelBox } from '../../services/api';
 import { boxLabel, itemUnitWeightKg, lineKeyOf } from '../../lib/bulkShip';
 import { toMoney } from '../../lib/v2/money';
+import { fmtRupees } from '../../lib/money';
+import { canSpend, storeWalletOf, type StoreWallet } from '../growship/WalletCard';
 import InfoTip from '../common/InfoTip';
 
 interface Warehouse {
@@ -445,10 +447,10 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
    *  provider in an open window, so the balance and Add money sit beside its couriers (owner 26 Nov 2026: "add option
    *  to add money"). Add money opens the Wallet page's Razorpay recharge in a new tab, so this window keeps its parcel. */
   /** `undefined` while asking; `null` when the balance cannot be read (no billing.read): the link stays. */
-  const [gsWallet, setGsWallet] = useState<{ balance: number } | null | undefined>(undefined);
+  const [gsWallet, setGsWallet] = useState<StoreWallet | null | undefined>(undefined);
   const loadGsWallet = () => {
     walletAPI.get()
-      .then((w: any) => setGsWallet(w && w.balance != null && Number.isFinite(Number(w.balance)) ? { balance: Number(w.balance) } : null))
+      .then((w: any) => setGsWallet(storeWalletOf(w)))
       .catch(() => setGsWallet(null));
   };
   useEffect(() => {
@@ -1714,8 +1716,20 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                             <span className="text-gray-700">
                               Wallet balance:{' '}
                               <span className="font-semibold text-gray-900">
-                                {gsWallet ? `₹${gsWallet.balance.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'checking'}
+                                {gsWallet ? fmtRupees(gsWallet.balance) : 'checking'}
                               </span>
+                              {gsWallet && gsWallet.cod_waiting > 0 && (
+                                <>
+                                  {'. COD waiting to be paid: '}
+                                  <span className="font-semibold text-gray-900">{fmtRupees(gsWallet.cod_waiting)}</span>
+                                </>
+                              )}
+                              {gsWallet && (
+                                <>
+                                  {'. Can spend now: '}
+                                  <span className="font-semibold text-gray-900">{fmtRupees(canSpend(gsWallet))}</span>
+                                </>
+                              )}
                             </span>
                           )}
                           <a

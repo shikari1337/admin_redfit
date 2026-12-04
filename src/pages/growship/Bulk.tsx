@@ -9,7 +9,7 @@ import {
   Page, PageHeader, SectionCard, StatCard, StatGrid, TableShell, THead, Th, TBody, Tr, Td, EmptyRow, Btn, TabBar,
   Field, SelectInput, TextInput, Chip,
 } from '../../components/erp';
-import { WalletCard, WalletRechargeBox, useStoreWallet, type StoreWallet } from '../../components/growship/WalletCard';
+import { WalletCard, WalletRechargeBox, canSpend, useStoreWallet, type StoreWallet } from '../../components/growship/WalletCard';
 import { courierRatesOf, type CourierRate } from '../../components/order/ShipmentCreationModal';
 import { shipmentAwb } from '../../components/shipments/shipmentFacts';
 import { downloadCsv } from '@/lib/csv';
@@ -72,15 +72,16 @@ function rowsOf(rows: Array<Record<string, any>> | null | undefined): Pick<Sheet
 
 
 /**
- * How much more the wallet needs for `need` rupees: 0 when it covers it, when Growcord Ship does not take freight
- * from the wallet (another billing mode), or when the wallet may go below zero; null while the balance is read.
+ * How much more the wallet needs for `need` rupees: 0 when what it can spend covers it (the balance plus the COD
+ * waiting to be paid, DEC-119), when Growcord Ship does not take freight from the wallet (another billing mode), or
+ * when Growcord set the wallet to go below zero; null while the balance is read.
  */
 function shortfall(wallet: StoreWallet | null | undefined, account: GsAccount | null | undefined, need: number): number | null {
   const mode = account?.plan?.billing_mode ?? account?.shipper?.billing_mode;
   if (mode && mode !== 'prepaid_wallet') return 0;
   if (wallet === undefined) return null;
   if (wallet === null || wallet.allow_negative) return 0;
-  return Math.max(0, Math.round((need - wallet.balance) * 100) / 100);
+  return Math.max(0, Math.round((need - canSpend(wallet)) * 100) / 100);
 }
 
 /** "Add Rs X to book all", with Add money beside it. */

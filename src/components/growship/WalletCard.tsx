@@ -9,11 +9,47 @@ import { Btn, SectionCard, TextInput } from '../erp';
 
 /** The store's Growcord wallet (`GET /wallet`, platform WalletView). Money in rupees. */
 export interface StoreWallet {
+  /** May be below zero: a debit may go down to minus the COD waiting to be paid to the store (DEC-119). */
   balance: number;
   low_balance_threshold: number | null;
   is_low: boolean;
   allow_negative: boolean;
   is_active: boolean;
+  /** COD collected on the store's Growcord Ship parcels and not yet paid out to it (0 from a server without it). */
+  cod_waiting: number;
+  /** What the store can spend now: the balance plus the COD waiting (the balance from a server without it). */
+  can_spend: number;
+}
+
+/** What a wallet can spend now (WALLET-NEG-1): its `can_spend`, else its balance. */
+export function canSpend(wallet: StoreWallet): number {
+  return Number.isFinite(wallet.can_spend) ? wallet.can_spend : wallet.balance;
+}
+
+/** Balance, COD waiting to be paid and can spend, in plain words, one line each (DEC-119). */
+export const WalletFigures: React.FC<{ wallet: StoreWallet; className?: string }> = ({ wallet, className }) => (
+  <div className={className ?? 'mt-1 space-y-0.5 text-xs text-gray-600'}>
+    {wallet.cod_waiting > 0 && <div>COD waiting to be paid: <span className="font-medium tabular-nums text-gray-900">{fmtRupees(wallet.cod_waiting)}</span></div>}
+    <div>Can spend now: <span className="font-medium tabular-nums text-gray-900">{fmtRupees(canSpend(wallet))}</span></div>
+    {wallet.cod_waiting > 0 && <div>The wallet may go below zero, down to minus the COD waiting to be paid.</div>}
+  </div>
+);
+
+/** A wallet answer (rupees, Money already turned into rupees by the v2 adapter) as the screens read it. */
+export function storeWalletOf(w: any): StoreWallet | null {
+  const balance = Number(w?.balance);
+  if (!Number.isFinite(balance)) return null;
+  const cod = Number(w?.cod_waiting);
+  const spend = Number(w?.can_spend);
+  return {
+    balance,
+    low_balance_threshold: w?.low_balance_threshold == null ? null : Number(w.low_balance_threshold),
+    is_low: !!w?.is_low,
+    allow_negative: !!w?.allow_negative,
+    is_active: w?.is_active !== false,
+    cod_waiting: Number.isFinite(cod) && cod > 0 ? cod : 0,
+    can_spend: Number.isFinite(spend) ? spend : balance,
+  };
 }
 
 /**
@@ -27,16 +63,10 @@ export function useStoreWallet(enabled = true) {
     if (!enabled) { setWallet(null); return; }
     walletAPI.get()
       .then((w: any) => {
-        const balance = Number(w?.balance);
-        if (!Number.isFinite(balance)) { setWallet(null); setError('The wallet answered without a balance.'); return; }
+        const read = storeWalletOf(w);
+        if (!read) { setWallet(null); setError('The wallet answered without a balance.'); return; }
         setError(null);
-        setWallet({
-          balance,
-          low_balance_threshold: w?.low_balance_threshold == null ? null : Number(w.low_balance_threshold),
-          is_low: !!w?.is_low,
-          allow_negative: !!w?.allow_negative,
-          is_active: w?.is_active !== false,
-        });
+        setWallet(read);
       })
       .catch((e) => { setWallet(null); setError(errorText(e, 'The wallet could not be read.')); });
   }, [enabled]);
@@ -106,8 +136,8 @@ export const WalletCard: React.FC<{
       </SectionCard>
     );
   }
-  const short = wallet && needed != null && needed > 0 && !wallet.allow_negative ? Math.max(0, needed - wallet.balance) : 0;
-  const low = !!wallet && (wallet.is_low || wallet.balance <= 0);
+  const short = wallet && needed != null && needed > 0 && !wallet.allow_negative ? Math.max(0, Math.round((needed - canSpend(wallet)) * 100) / 100) : 0;
+  const low = !!wallet && (wallet.is_low || canSpend(wallet) <= 0);
   return (
     <SectionCard
       title={<span className="flex items-center gap-2"><WalletIcon className="h-4 w-4 text-gray-500" /> Wallet</span>}
@@ -121,12 +151,13 @@ export const WalletCard: React.FC<{
           <div>
             <div className="text-xs text-gray-500">Balance</div>
             <div className={`text-3xl font-bold tabular-nums ${low ? 'text-red-700' : 'text-gray-900'}`}>{fmtRupees(wallet.balance)}</div>
+            <WalletFigures wallet={wallet} />
             {wallet.low_balance_threshold != null && (
               <div className="mt-1 text-xs text-gray-500">Low balance alert below {fmtRupees(wallet.low_balance_threshold)}.</div>
             )}
             {needed != null && needed > 0 && (
               <div className={`mt-1 text-sm ${short > 0 ? 'text-red-700' : 'text-emerald-700'}`}>
-                {short > 0 ? `Short by ${fmtRupees(short)} for these bookings (${fmtRupees(needed)}).` : `Covers these bookings (${fmtRupees(needed)}).`}
+                {short > 0 ? `Short by ${fmtRupees(short)} for these bookings (${fmtRupees(needed)}).` : `Can spend enough for these bookings (${fmtRupees(needed)}).`}
               </div>
             )}
           </div>
@@ -141,7 +172,7 @@ export const WalletCard: React.FC<{
       {wallet && wallet.is_active && low && (
         <p className="mt-3 flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          The balance is low. A Growcord Ship booking is refused when the wallet cannot cover its freight. Add money before booking.
+          The balance is low. A Growcord Ship booking is refused when the wallet cannot spend enough for its freight. Add money before booking.
         </p>
       )}
     </SectionCard>
