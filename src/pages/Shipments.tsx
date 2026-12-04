@@ -11,7 +11,7 @@ import { isOnFloor, ON_FLOOR_WORDS, remainingByLineKey } from '../lib/bulkShip';
 import { FaSync, FaSpinner, FaLink, FaFileUpload } from 'react-icons/fa';
 import { ShipmentTabs, ShipmentFilters, ShipmentTable, PendingOrdersTable, PickupModal, BulkActionsBar, PickupAllButton, ReconcileModal, ShipmentDetailDrawer, ActNow, NdrActionDialog } from '../components/shipments';
 import type { TabType, StatusCounts, ReconcileResultData, NdrTarget } from '../components/shipments';
-import type { PickupAllFilters } from '../components/shipments/PickupAllButton';
+import { usePickupAllRunning, type PickupAllFilters } from '../components/shipments/PickupAllButton';
 import { TAB_STATUS, TAB_TYPES } from '../components/shipments/ShipmentTabs';
 import ShipmentCreationModal, { type ShipProviderId } from '../components/order/ShipmentCreationModal';
 import OrderBulkBar from '../components/order/OrderBulkBar';
@@ -107,6 +107,8 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   });
   // PICKUP-ALL-1: true once a board read brought the server's counts, so every tab shows its number (a 0 too).
   const [countsLoaded, setCountsLoaded] = useState(false);
+  // While Ask pickup for all is sending, tick and schedule is held back, so the same parcels are not asked twice.
+  const pickupAllRunning = usePickupAllRunning();
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, pages: 0 });
   // The shipping charges of every shipment the tab and filters match (the board's own sum, not this page's).
   const [chargeTotals, setChargeTotals] = useState<{ total: number | null; counted: number; unknown: number } | null>(null);
@@ -835,6 +837,20 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         } : undefined}
       />
 
+      {/* PICKUP-ALL-1: one pickup ask for every parcel the tab and filters match, on every page, not only the ticked.
+          Mounted on every tab (review 1 F1): away from Ready to Pick it shows only a run still sending, and when a run
+          ends the board on screen and its counts are read again. */}
+      {hasPerm('shipments.manage') && (
+        <PickupAllButton
+          active={activeTab === 'ready_to_pick'}
+          total={activeTab === 'ready_to_pick' ? Number(pagination.total) || 0 : 0}
+          filters={(() => { const f = boardFilters(); if (searchLocal) delete f.q; return f; })()}
+          localQuery={searchLocal && query ? query : undefined}
+          providerNames={providerNames}
+          onDone={() => { setSelectedShipments([]); fetchShipments(); }}
+        />
+      )}
+
       {/* Tab Content */}
       {activeTab === 'pending_orders' ? (
         <>
@@ -899,21 +915,10 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
             </div>
           )}
 
-          {/* PICKUP-ALL-1: one pickup ask for every parcel the tab and filters match, on every page, not only the ticked. */}
-          {activeTab === 'ready_to_pick' && hasPerm('shipments.manage') && (
-            <PickupAllButton
-              total={Number(pagination.total) || 0}
-              filters={(() => { const f = boardFilters(); if (searchLocal) delete f.q; return f; })()}
-              localQuery={searchLocal && query ? query : undefined}
-              providerNames={providerNames}
-              onDone={() => { setSelectedShipments([]); fetchShipments(); }}
-            />
-          )}
-
           {/* Bulk actions: booked parcels waiting for their pickup (pickup itself only while none is booked). */}
           <BulkActionsBar
             selectedCount={selectedShipments.length}
-            onBulkPickup={activeTab === 'ready_to_pick' ? () => setShowBulkPickupModal(true) : undefined}
+            onBulkPickup={activeTab === 'ready_to_pick' && !pickupAllRunning ? () => setShowBulkPickupModal(true) : undefined}
             onBulkDownloadLabel={handleBulkDownloadLabel}
             onBulkDownloadManifest={handleBulkDownloadManifest}
           />

@@ -83,7 +83,7 @@ const ShipmentTabs: React.FC<ShipmentTabsProps> = ({ activeTab, onTabChange, sta
   return (
     <div className="mb-6">
       <Tabs value={activeTab} onValueChange={(value) => onTabChange(value as TabType)} className="w-full overflow-x-auto pb-4">
-        <TabsList className="h-10 px-1 border border-border flex-wrap">
+        <TabsList className="h-auto min-h-10 px-1 border border-border flex-wrap justify-start">
           {tabs.map((tab) => (
             <TabsTrigger
               key={tab.id}
