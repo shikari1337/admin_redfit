@@ -24,6 +24,8 @@ export interface NdrQueueItem {
   /** The courier's words for the failed try. */
   reason: string | null;
   attempts: number | null;
+  /** The latest try's number in the parcel's failed delivery history (FAKE-ATTEMPT-1: the try a report names). */
+  attempt: number | null;
   failedAt: string | null;
   /** Whole hours since the try failed. */
   hoursSince: number | null;
@@ -81,6 +83,7 @@ export function ndrQueueOf(d: any): NdrQueue {
       status: str(i?.status),
       reason: str(i?.reason),
       attempts: int(i?.attempts),
+      attempt: int(i?.attempt),
       failedAt: str(i?.failed_at),
       hoursSince: int(i?.hours_since),
       kind: str(i?.kind) ?? 'other',

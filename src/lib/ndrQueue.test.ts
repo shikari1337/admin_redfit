@@ -23,7 +23,7 @@ const q = ndrQueueOf({
   items: [
     {
       id: 'a', shipment_number: 'SH-1', awb: '123', courier: 'Delhivery', provider: 'shiprocket', status: 'ndr_failed_delivery',
-      reason: 'Door step delivery not attempted', attempts: 2, failed_at: '2026-12-04T06:00:00.000Z', hours_since: 3,
+      reason: 'Door step delivery not attempted', attempts: 2, attempt: 3, failed_at: '2026-12-04T06:00:00.000Z', hours_since: 3,
       kind: 'not_attempted', courier_no_try: 1, answered: false, auto_state: 'waiting', auto_due_at: '2026-12-04T18:00:00.000Z',
       auto_tries: 0, orders: [{ id: 'o1', order_id: 'SM-100', customer_name: 'Asha' }],
       complaint: { id: 'c1', status: 'raised', courier_ref: 'T-1' }, fake_suggested: true,
@@ -40,6 +40,7 @@ eq(q.items[1].kind, 'other', 'no kind reads as other');
 // FAKE-ATTEMPT-1: the complaint on the latest try and the server's suggestion.
 eq(q.items[0].complaint, { id: 'c1', status: 'raised', courierRef: 'T-1', via: null, outcome: null }, 'the complaint on the row');
 eq([q.items[0].fakeSuggested, q.items[1].fakeSuggested, q.items[1].complaint], [true, false, null], 'suggested, and none');
+eq([q.items[0].attempt, q.items[1].attempt], [3, null], 'the latest try\'s number, apart from the count');
 eq([q.waiting, q.autoReattempt, q.autoAfterHours], [1, true, 12], 'the counts and the setting');
 eq(ndrQueueOf(null).items, [], 'no answer is an empty queue');
 eq(ndrQueueOf(null).autoReattempt, false, 'no answer: the automatic re-attempt reads as off');

@@ -5,13 +5,17 @@
  * components/shipments/FakeAttempt.tsx (the report dialog, the chip) and FakeAttemptList.tsx (the list).
  *
  * The server (growcord-rs ship, store session; plan .runs/FAKE-ATTEMPT-1/PLAN.md "Store API"), all under /api/v2/ship:
- * - POST /shipments/{id}/ndr/fake-attempt {attempt, note?, reattempt, proofImageUrl?} answers 201 {complaint}; 409 when
- *   that try already has an open complaint; 400 when the try does not exist or the parcel is delivered or returned.
+ * - GET /shipments/{id}/ndr/fake-attempt/text?attempt=&note= answers {text, via, byHand, reattemptInEscalation}: the
+ *   exact words a report would send (the note is part of them) and how it would be raised, shown before Confirm.
+ * - POST /shipments/{id}/ndr/fake-attempt {attempt, note?, reattempt, proofImageUrl?} answers 201 {complaint,
+ *   reattempt: {asked, ok, inEscalation, message} | null}; 409 when that try already has an open complaint; 400 when the
+ *   try does not exist or the parcel is delivered, returned, cancelled or on its way back (any rto status).
  * - GET /shipments/{id}/complaints answers {items}.
  * - GET /ndr/complaints?status=open|needs_hand|raised|closed|all&carrier=&page=&limit= answers {items, total, counts}.
  * - POST /ndr/complaints/{cid}/raised {courierRef?, note?}: a person raised it on the courier's panel.
- * - POST /ndr/complaints/{cid}/close {outcome, note?}.
- * - The failed delivery queue's items carry complaint {id, status, courierRef} (or null) and fakeSuggested.
+ * - POST /ndr/complaints/{cid}/close {outcome, note?}. Neither for a Growcord Ship parcel's complaint (409).
+ * - The failed delivery queue's items carry attempt (the latest try's number), complaint {id, status, courier_ref, via,
+ *   outcome} (or null) and fake_suggested.
  * The complaint's words are written by the server from the try; screens never write them.
  */
 
@@ -53,6 +57,8 @@ export interface Complaint {
   closedAt: string | null;
   lastError: string | null;
   reattemptAsked: boolean;
+  /** The re-attempt goes inside the complaint itself (the store's own Shiprocket escalation); none sent apart. */
+  reattemptInEscalation: boolean;
 }
 
 /** The complaint as the failed delivery queue names it on a row. */
@@ -136,6 +142,54 @@ export function complaintOf(v: unknown): Complaint | null {
     closedAt: str(field(o, 'closedAt')),
     lastError: str(field(o, 'lastError')),
     reattemptAsked: field(o, 'reattemptAsked') === true,
+    reattemptInEscalation: field(o, 'reattemptInEscalation') === true,
+  };
+}
+
+/** The words a report would send and how it would be raised, read before the person confirms. */
+export interface ComplaintTextPreview {
+  text: string;
+  via: ComplaintVia;
+  /** By hand on the courier's own panel (the store's own account only); null otherwise. */
+  byHand: ComplaintByHand | null;
+  /** The complaint itself asks the courier to deliver again: no separate re-attempt box. */
+  reattemptInEscalation: boolean;
+}
+
+/** The preview answer read safely; null when it carries no words. */
+export function complaintTextOf(v: unknown): ComplaintTextPreview | null {
+  const o = obj(v);
+  const text = o && typeof o.text === 'string' && o.text.trim() ? o.text : null;
+  if (!o || !text) return null;
+  const via = viaOf(o.via) ?? 'own';
+  return {
+    text,
+    via,
+    byHand: via === 'growcord_ship' ? null : byHandOf(field(o, 'byHand')),
+    reattemptInEscalation: field(o, 'reattemptInEscalation') === true,
+  };
+}
+
+/** What became of the re-attempt asked with a report: sent, taken by the courier, inside the escalation, in words. */
+export interface ReattemptOutcome { asked: boolean; ok: boolean; inEscalation: boolean; message: string | null }
+
+export function reattemptOutcomeOf(v: unknown): ReattemptOutcome | null {
+  const o = obj(v);
+  if (!o) return null;
+  return {
+    asked: o.asked === true,
+    ok: o.ok === true,
+    inEscalation: field(o, 'inEscalation') === true,
+    message: str(o.message),
+  };
+}
+
+/** A report's answer: the complaint, and the re-attempt's outcome (null when none was asked). */
+export function reportReplyOf(d: unknown): { complaint: Complaint | null; reattempt: ReattemptOutcome | null } {
+  const o = obj(d);
+  return {
+    complaint: complaintOf(o && o.complaint !== undefined ? o.complaint : d),
+    reattempt: reattemptOutcomeOf(o?.reattempt),
   };
 }
 
@@ -183,11 +237,14 @@ export function complaintForAttempt(list: Complaint[], attempt: number): Complai
   return mine.find((c) => isOpenComplaint(c.status)) ?? mine[0] ?? null;
 }
 
-/** Parcel statuses whose tries can no longer be reported (the server answers 400 on them). */
-const DONE = ['delivered', 'cancelled', 'returned', 'rto_delivered'];
+/** Parcel statuses whose tries can no longer be reported (the server answers 400 on them, and on every rto status). */
+const DONE = ['delivered', 'cancelled', 'returned'];
 
-/** Whether a try on a parcel in this status may be reported as fake. */
-export const fakeReportAllowed = (shipmentStatus: string | null | undefined): boolean => !DONE.includes(String(shipmentStatus ?? ''));
+/** Whether a try on a parcel in this status may be reported as fake: not delivered, returned, cancelled, nor any rto. */
+export function fakeReportAllowed(shipmentStatus: string | null | undefined): boolean {
+  const s = String(shipmentStatus ?? '').trim().toLowerCase();
+  return !DONE.includes(s) && !s.startsWith('rto');
+}
 
 /** The outcomes a person closes a complaint with, in words. */
 export const COMPLAINT_OUTCOMES: Array<{ key: ComplaintOutcome; label: string }> = [
@@ -289,5 +346,8 @@ export function fakeAttemptBody(attempt: number, reattempt: boolean, note: strin
 /** A proof link the courier can open: an http or https address. */
 export const proofUrlOk = (url: string): boolean => /^https?:\/\/\S+$/i.test(url.trim());
 
-/** What the dialog says about the complaint's words before they exist. */
-export const FAKE_TEXT_NOTE = 'Growcord writes the complaint for the courier from this try: the AWB, when it failed, the courier\'s words and your note. You see the words once you confirm.';
+/** What the dialog says above the complaint's words, read from the server before Confirm. */
+export const FAKE_TEXT_NOTE = 'The courier gets these words, written from this try. Your note is added to them.';
+
+/** What the dialog says in place of the re-attempt box when the complaint itself asks for another try. */
+export const REATTEMPT_IN_ESCALATION_NOTE = 'The complaint itself asks the courier to deliver again, so no separate re-attempt is sent.';

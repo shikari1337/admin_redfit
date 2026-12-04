@@ -250,8 +250,9 @@ const ComplaintRow: React.FC<{ c: Complaint; canManage: boolean; onOpen: (id: st
   const open = c.status !== 'closed';
   // Raised by hand: a complaint this store raises on its own courier account (the server moves needs_hand to raised).
   const canRaise = canManage && own && c.status === 'needs_hand';
-  // Closed with what the courier came to: never while it is being sent, nor while Growcord Ship is raising it.
-  const canClose = canManage && open && !inFlight(c.status) && !(c.via === 'growcord_ship' && c.status === 'needs_hand');
+  // Closed with what the courier came to: never while it is being sent, and never for a Growcord Ship parcel (Growcord
+  // Ship raises and closes those; the server answers 409).
+  const canClose = canManage && own && open && !inFlight(c.status);
   const kind = c.tryKind ? kindWords(c.tryKind) : null;
 
   const start = (m: 'raised' | 'close') => { setMode(m); setRef(c.courierRef ?? ''); setNote(''); setOutcome('upheld'); setError(null); };
@@ -295,7 +296,7 @@ const ComplaintRow: React.FC<{ c: Complaint; canManage: boolean; onOpen: (id: st
           {c.note && <p className="text-xs"><span className="text-muted-foreground">Note: </span>{c.note}</p>}
           <p className="text-xs text-muted-foreground">
             Reported{c.reportedBy ? ` by ${c.reportedBy}` : ''}{fmtTime(c.reportedAt) ? `, ${fmtTime(c.reportedAt)}` : ''}
-            {c.reattemptAsked ? ', a re-attempt asked too' : ''}
+            {c.reattemptAsked ? ', a re-attempt asked too' : c.reattemptInEscalation ? ', the complaint asks the courier to deliver again' : ''}
           </p>
           {(c.courierRef || c.raisedAt) && c.status !== 'raised' && (
             <p className="text-xs"><span className="text-muted-foreground">Raised: </span>{[c.courierRef ? `ref ${c.courierRef}` : null, fmtTime(c.raisedAt) || null].filter(Boolean).join(', ')}</p>

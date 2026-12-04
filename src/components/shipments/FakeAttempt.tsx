@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Copy, ExternalLink, Flag, Loader2, Upload } from 'lucide-react';
 import {
   Dialog,
@@ -17,8 +17,9 @@ import { errorText, uploadAPI } from '../../services/api';
 import { v2call } from '@/lib/v2/http';
 import { formatDateTime } from '../../utils/date';
 import {
-  type Complaint, type ComplaintList, type ComplaintOutcome, type FakeAttemptBody,
-  FAKE_TEXT_NOTE, complaintChip, complaintListOf, complaintOf, fakeAttemptBody, proofUrlOk,
+  type Complaint, type ComplaintByHand, type ComplaintList, type ComplaintOutcome, type ComplaintTextPreview, type FakeAttemptBody, type ReattemptOutcome,
+  FAKE_TEXT_NOTE, REATTEMPT_IN_ESCALATION_NOTE, complaintChip, complaintListOf, complaintOf, complaintTextOf, fakeAttemptBody,
+  proofUrlOk, reportReplyOf,
 } from '@/lib/fakeAttempt';
 import { kindWords } from './shipmentFacts';
 
@@ -34,10 +35,23 @@ const fmtTime = (iso: string | null | undefined) => (iso ? formatDateTime(iso, '
 
 /** The complaint routes (lib/fakeAttempt.ts names each). */
 export const fakeAttemptAPI = {
-  /** Reports one try as fake; answers the complaint (null when the server sent none back). */
-  report: async (shipmentId: string, body: FakeAttemptBody): Promise<Complaint | null> => {
+  /**
+   * The exact words a report of this try would send (the note is part of them) and how it would be raised, before the
+   * person confirms. Null when the server sent no words.
+   */
+  preview: async (shipmentId: string, attempt: number, note: string): Promise<ComplaintTextPreview | null> => {
+    const d = await v2call<any>('GET', `${SHIP}/shipments/${encodeURIComponent(shipmentId)}/ndr/fake-attempt/text`, {
+      params: { attempt, ...(note ? { note } : {}) },
+    });
+    return complaintTextOf(d);
+  },
+  /**
+   * Reports one try as fake; answers the complaint and what became of the re-attempt (its words carry the courier's
+   * refusal). The envelope's data keeps both (v2call unwraps only {success, data}).
+   */
+  report: async (shipmentId: string, body: FakeAttemptBody): Promise<{ complaint: Complaint | null; reattempt: ReattemptOutcome | null }> => {
     const d = await v2call<any>('POST', `${SHIP}/shipments/${encodeURIComponent(shipmentId)}/ndr/fake-attempt`, { data: body });
-    return complaintOf(d?.complaint ?? d);
+    return reportReplyOf(d);
   },
   /** Every complaint on one parcel. */
   forShipment: async (shipmentId: string): Promise<Complaint[]> => {
@@ -125,7 +139,7 @@ export interface FakeTarget {
   /** The shipment number, for the dialog's heading. */
   label: string | null;
   awb: string | null;
-  /** The try's number, as the parcel's failed delivery history numbers it. */
+  /** The try's number, as the parcel's failed delivery history numbers it (the queue's `attempt`, never its count). */
   attempt: number;
   tryAt: string | null;
   /** The courier's words for the try. */
@@ -137,6 +151,23 @@ export interface FakeTarget {
   /** What the buyer answered, in words, when known. */
   buyerAnswer?: string | null;
 }
+
+/** The steps and the panel link for raising it on the courier's own panel (from the server's carrier catalogue). */
+const ByHandSteps: React.FC<{ byHand: ComplaintByHand }> = ({ byHand }) => (
+  <>
+    {byHand.steps.length > 0 && (
+      <ol className="list-decimal space-y-0.5 pl-4 text-slate-800">
+        {byHand.steps.map((s, i) => <li key={i}>{s}</li>)}
+      </ol>
+    )}
+    {byHand.panelUrl && (
+      <a href={byHand.panelUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline">
+        <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+        Open the courier's panel
+      </a>
+    )}
+  </>
+);
 
 /** The complaint's words, the courier's panel and its steps, or that Growcord Ship raises it. */
 export const ComplaintHandBox: React.FC<{ complaint: Complaint }> = ({ complaint: c }) => {
@@ -157,17 +188,7 @@ export const ComplaintHandBox: React.FC<{ complaint: Complaint }> = ({ complaint
           <p className="mt-1 whitespace-pre-line break-words rounded border bg-white p-2 text-slate-800">{c.text}</p>
         </div>
       )}
-      {c.byHand && c.byHand.steps.length > 0 && (
-        <ol className="list-decimal space-y-0.5 pl-4 text-slate-800">
-          {c.byHand.steps.map((s, i) => <li key={i}>{s}</li>)}
-        </ol>
-      )}
-      {c.byHand?.panelUrl && (
-        <a href={c.byHand.panelUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline">
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-          Open the courier's panel
-        </a>
-      )}
+      {c.byHand && <ByHandSteps byHand={c.byHand} />}
     </div>
   );
 };
@@ -180,10 +201,15 @@ interface FakeAttemptDialogProps {
   onDone?: (complaint: Complaint | null) => void;
 }
 
+/** How long the note rests before its words are read again. */
+const PREVIEW_PAUSE_MS = 500;
+
 /**
- * The report: the try, the courier's words, a note, the re-attempt box (ticked), an optional proof image and Confirm.
- * The server's refusals (409: already reported; 400: no such try, or the parcel is delivered or returned) show as
- * they come.
+ * The report: the try, the courier's words, the exact complaint words read from the server (again, after a short pause,
+ * when the note changes, since the note is part of them), a note, the re-attempt box (ticked; replaced by a line when the
+ * complaint itself asks for another try), an optional proof image and Confirm. Confirm waits until the words on screen
+ * are the ones for the note typed. The server's refusals (409: already reported; 400: no such try, or the parcel is
+ * delivered, returned, cancelled or on its way back) show as they come.
  */
 export const FakeAttemptDialog: React.FC<FakeAttemptDialogProps> = ({ target, onClose, onDone }) => {
   const [note, setNote] = useState('');
@@ -193,14 +219,50 @@ export const FakeAttemptDialog: React.FC<FakeAttemptDialogProps> = ({ target, on
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ complaint: Complaint | null } | null>(null);
+  const [done, setDone] = useState<{ complaint: Complaint | null; reattempt: ReattemptOutcome | null } | null>(null);
+  // The words read from the server, and the note (trimmed) they were written with.
+  const [preview, setPreview] = useState<ComplaintTextPreview | null>(null);
+  const [previewFor, setPreviewFor] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewReads, setPreviewReads] = useState(0);
+  const previewSeq = useRef(0);
 
   // A fresh form for every try.
   useEffect(() => {
     if (!target) return;
     setNote(''); setReattempt(true); setProofUrl(''); setUploading(false); setUploadError(null);
     setSubmitting(false); setError(null); setDone(null);
+    setPreview(null); setPreviewFor(null); setPreviewError(null);
   }, [target]);
+
+  // The words, read when the dialog opens and again after the note rests (the note is part of them).
+  const wanted = note.trim();
+  useEffect(() => {
+    if (!target || done) return;
+    const mine = ++previewSeq.current;
+    setPreviewLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const p = await fakeAttemptAPI.preview(target.shipmentId, target.attempt, wanted);
+        if (mine !== previewSeq.current) return;
+        if (!p) throw new Error('The server gave no complaint words for this try.');
+        setPreview(p); setPreviewFor(wanted); setPreviewError(null);
+      } catch (e) {
+        if (mine !== previewSeq.current) return;
+        setPreviewError(errorText(e, 'The complaint words could not be read.'));
+      } finally {
+        if (mine === previewSeq.current) setPreviewLoading(false);
+      }
+    }, previewFor === null ? 0 : PREVIEW_PAUSE_MS);
+    return () => clearTimeout(timer);
+    // previewFor only picks the pause; reading again when it changes would loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, wanted, previewReads, done]);
+
+  const inEscalation = preview?.reattemptInEscalation === true;
+  // Confirm only once the words on screen are the ones for the note typed.
+  const wordsReady = !!preview && previewFor === wanted && !previewLoading && !previewError;
 
   // The proof goes up through the media upload every image field uses (POST /upload, the store's media).
   const upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -221,13 +283,14 @@ export const FakeAttemptDialog: React.FC<FakeAttemptDialogProps> = ({ target, on
   };
 
   const submit = async () => {
-    if (!target) return;
+    if (!target || !wordsReady) return;
     if (proofUrl.trim() && !proofUrlOk(proofUrl)) { setError('The proof link must start with http:// or https://.'); return; }
     setSubmitting(true); setError(null);
     try {
-      const complaint = await fakeAttemptAPI.report(target.shipmentId, fakeAttemptBody(target.attempt, reattempt, note, proofUrl));
-      setDone({ complaint });
-      onDone?.(complaint);
+      // Where the complaint itself asks for another try, no separate re-attempt is sent.
+      const reply = await fakeAttemptAPI.report(target.shipmentId, fakeAttemptBody(target.attempt, reattempt && !inEscalation, note, proofUrl));
+      setDone(reply);
+      onDone?.(reply.complaint);
     } catch (e) {
       setError(errorText(e, 'The fake attempt could not be reported.'));
     } finally {
@@ -237,6 +300,7 @@ export const FakeAttemptDialog: React.FC<FakeAttemptDialogProps> = ({ target, on
 
   const t = target;
   const c = done?.complaint ?? null;
+  const rx = done?.reattempt ?? null;
   const showKind = !!(t && t.kind && !(t.courierNoTry && t.kind === 'not_attempted'));
 
   return (
@@ -259,19 +323,24 @@ export const FakeAttemptDialog: React.FC<FakeAttemptDialogProps> = ({ target, on
                     <p className="font-medium">Fake attempt reported for attempt {t.attempt}</p>
                     {c && <ComplaintChip complaint={c} />}
                     <p className="text-xs">
-                      {t.viaGrowcordShip
+                      {t.viaGrowcordShip || preview?.via === 'growcord_ship'
                         ? 'Growcord Ship raises it with the courier. Follow it under Failed Delivery, Fake attempts.'
-                        : 'It goes to the courier shortly. Follow it under Failed Delivery, Fake attempts.'}
+                        : preview?.byHand
+                          ? 'This courier takes complaints on its own panel only: it waits under Failed Delivery, Fake attempts, with the words and the steps, for you to raise it there.'
+                          : 'It goes to the courier shortly. Follow it under Failed Delivery, Fake attempts.'}
                     </p>
-                    {reattempt && c && (
-                      <p className="text-xs">
-                        {c.reattemptAsked
-                          ? 'A re-attempt was asked too.'
-                          : 'The re-attempt was not asked: answer the failed delivery with Re-attempt.'}
-                      </p>
-                    )}
+                    {rx && (rx.ok || rx.inEscalation) && rx.message && <p className="text-xs">{rx.message}</p>}
                   </div>
                 </div>
+                {/* The courier's own words when it did not take the re-attempt (the server carries them in reattempt.message). */}
+                {rx && !rx.ok && !rx.inEscalation && (
+                  <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="status">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                    <span>
+                      {rx.message || 'The re-attempt was not asked.'} Answer the failed delivery with Re-attempt, or call the courier.
+                    </span>
+                  </div>
+                )}
                 {c && <ComplaintHandBox complaint={c} />}
               </div>
             ) : (
@@ -292,26 +361,67 @@ export const FakeAttemptDialog: React.FC<FakeAttemptDialogProps> = ({ target, on
                   {t.buyerAnswer && <p><span className="text-muted-foreground">Buyer answered: </span>{t.buyerAnswer}</p>}
                 </div>
 
-                <p className="text-xs text-muted-foreground">{FAKE_TEXT_NOTE}</p>
+                {/* The exact words the courier gets, read from the server (review 1: seen before Confirm). */}
+                <div className="grid gap-1.5">
+                  <p className="text-xs font-medium text-slate-800">The complaint the courier gets</p>
+                  <p className="text-xs text-muted-foreground">{FAKE_TEXT_NOTE}</p>
+                  {preview ? (
+                    <p className={`whitespace-pre-line break-words rounded border bg-white p-2 text-xs text-slate-800 ${previewFor !== wanted || previewLoading ? 'opacity-60' : ''}`}>
+                      {preview.text}
+                    </p>
+                  ) : previewLoading ? (
+                    <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Reading the complaint words...
+                    </p>
+                  ) : null}
+                  {preview && (previewLoading || previewFor !== wanted) && !previewError && (
+                    <p className="text-xs text-muted-foreground">Updating the words with your note...</p>
+                  )}
+                  {previewError && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-red-700" role="alert">
+                      <span>{previewError}</span>
+                      <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => setPreviewReads((n) => n + 1)}>
+                        Try again
+                      </Button>
+                    </div>
+                  )}
+                  {preview && preview.via === 'own' && preview.byHand && (
+                    <div className="space-y-1.5 rounded-md border border-amber-200 bg-amber-50/60 p-2 text-xs">
+                      <p className="font-medium text-amber-950">
+                        This courier takes complaints on its own panel only. After you confirm, it waits under Fake attempts for you to raise it there:
+                      </p>
+                      <ByHandSteps byHand={preview.byHand} />
+                    </div>
+                  )}
+                  {preview && preview.via === 'growcord_ship' && (
+                    <p className="text-xs text-muted-foreground">Growcord Ship raises it with the courier on its own account.</p>
+                  )}
+                </div>
 
                 <div className="grid gap-1.5">
                   <Label htmlFor="fake-note">What happened</Label>
                   <Textarea
                     id="fake-note"
                     rows={3}
+                    maxLength={1000}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="Optional, for example: the buyer was home all day and got no call"
                   />
                 </div>
 
-                <label className="flex items-start gap-2 text-sm">
-                  <input type="checkbox" className="mt-0.5" checked={reattempt} onChange={(e) => setReattempt(e.target.checked)} />
-                  <span>
-                    Also ask a re-attempt
-                    <span className="block text-xs text-muted-foreground">The courier is asked to try delivering again, as the Re-attempt answer does.</span>
-                  </span>
-                </label>
+                {/* Where the complaint itself asks the courier to deliver again, there is no separate re-attempt to ask. */}
+                {preview && (inEscalation ? (
+                  <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-700">{REATTEMPT_IN_ESCALATION_NOTE}</p>
+                ) : (
+                  <label className="flex items-start gap-2 text-sm">
+                    <input type="checkbox" className="mt-0.5" checked={reattempt} onChange={(e) => setReattempt(e.target.checked)} />
+                    <span>
+                      Also ask a re-attempt
+                      <span className="block text-xs text-muted-foreground">The courier is asked to try delivering again, as the Re-attempt answer does.</span>
+                    </span>
+                  </label>
+                ))}
 
                 <div className="grid gap-1.5">
                   <Label htmlFor="fake-proof">Proof image</Label>
@@ -347,7 +457,12 @@ export const FakeAttemptDialog: React.FC<FakeAttemptDialogProps> = ({ target, on
               ) : (
                 <>
                   <Button type="button" variant="ghost" onClick={onClose} disabled={submitting}>Cancel</Button>
-                  <Button type="button" onClick={submit} disabled={submitting || uploading}>
+                  <Button
+                    type="button"
+                    onClick={submit}
+                    disabled={submitting || uploading || !wordsReady}
+                    title={wordsReady ? undefined : 'Wait for the complaint words to show'}
+                  >
                     {submitting ? 'Reporting...' : 'Confirm'}
                   </Button>
                 </>

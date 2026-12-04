@@ -139,12 +139,12 @@ const NdrQueue: React.FC<Props> = ({ rows, canManage, onAnswer, onOpen, refreshK
   );
 };
 
-/** The row's latest try, as the report dialog shows it. */
-const fakeTargetOf = (i: NdrQueueItem): FakeTarget | null => (i.attempts && i.attempts > 0 ? {
+/** The row's latest try, as the report dialog shows it: the queue's `attempt` (the try's number), never the count. */
+const fakeTargetOf = (i: NdrQueueItem): FakeTarget | null => (i.attempt && i.attempt > 0 ? {
   shipmentId: i.id,
   label: i.shipmentNumber,
   awb: i.awb,
-  attempt: i.attempts,
+  attempt: i.attempt,
   tryAt: i.failedAt,
   reason: i.reason,
   kind: i.kind,

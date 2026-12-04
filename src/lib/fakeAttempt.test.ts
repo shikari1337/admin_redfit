@@ -6,8 +6,9 @@
  * It throws on the first failure and prints "fakeAttempt: N checks passed" otherwise. The app never imports it.
  */
 import {
-  COMPLAINT_FILTERS, COMPLAINT_OUTCOMES, FAKE_TEXT_NOTE, complaintChip, complaintCountsOf, complaintForAttempt, complaintListOf,
-  complaintOf, complaintRefOf, delhiveryAwbBatches, fakeAttemptBody, fakeReportAllowed, isOpenComplaint, proofUrlOk,
+  COMPLAINT_FILTERS, COMPLAINT_OUTCOMES, FAKE_TEXT_NOTE, REATTEMPT_IN_ESCALATION_NOTE, complaintChip, complaintCountsOf,
+  complaintForAttempt, complaintListOf, complaintOf, complaintRefOf, complaintTextOf, delhiveryAwbBatches, fakeAttemptBody,
+  fakeReportAllowed, isOpenComplaint, proofUrlOk, reportReplyOf,
 } from './fakeAttempt';
 
 let checks = 0;
@@ -67,6 +68,24 @@ eq(complaintForAttempt(list, 3), null, 'no complaint on that try');
 eq(fakeReportAllowed('ndr_failed_delivery'), true, 'a failed delivery');
 eq(fakeReportAllowed('delivered'), false, 'delivered');
 eq(fakeReportAllowed('rto_delivered'), false, 'returned');
+eq(fakeReportAllowed('rto_in_transit'), false, 'on its way back: any rto is refused');
+eq(fakeReportAllowed('rto_failed'), false, 'lost on the way back');
+eq(fakeReportAllowed('returned'), false, 'returned to the store');
+eq(fakeReportAllowed('out_for_delivery'), true, 'still on its way');
+
+// The words before Confirm (GET .../ndr/fake-attempt/text), as complaints.rs ComplaintTextView answers them.
+eq(complaintTextOf({ text: 'Fake delivery attempt on AWB 1.', via: 'own', byHand: { panelUrl: 'https://one.delhivery.com', steps: ['Support'] }, reattemptInEscalation: false }),
+  { text: 'Fake delivery attempt on AWB 1.', via: 'own', byHand: { panelUrl: 'https://one.delhivery.com', steps: ['Support'] }, reattemptInEscalation: false }, 'the words and the panel');
+eq(complaintTextOf({ text: 'x', via: 'growcord_ship', byHand: { panelUrl: 'https://x', steps: ['a'] }, reattemptInEscalation: false })?.byHand, null, 'never a panel for Growcord Ship');
+eq(complaintTextOf({ text: 'x', via: 'own', byHand: null, reattemptInEscalation: true })?.reattemptInEscalation, true, 'the re-attempt goes inside the escalation');
+eq(complaintTextOf({ text: '  ' }), null, 'no words: nothing to confirm');
+
+// The report's answer: {complaint, reattempt}; the courier's refusal words in reattempt.message.
+const rr = reportReplyOf({ complaint: { id: 'c9', status: 'queued', reattemptInEscalation: false },
+  reattempt: { asked: true, ok: false, inEscalation: false, message: 'The courier did not take the re-attempt: NDR closed.' } });
+eq([rr.complaint?.id, rr.reattempt], ['c9', { asked: true, ok: false, inEscalation: false, message: 'The courier did not take the re-attempt: NDR closed.' }], 'the complaint and the refusal words');
+eq(reportReplyOf({ complaint: { id: 'c8' }, reattempt: null }).reattempt, null, 'no re-attempt asked');
+eq(reportReplyOf({ id: 'c7', status: 'queued' }).complaint?.id, 'c7', 'a bare complaint still reads');
 
 // The chips.
 eq(complaintChip({ status: 'raised', courierRef: 'T-1' }).label, 'Raised with the courier, ref T-1', 'raised with its reference');
@@ -97,6 +116,7 @@ eq(proofUrlOk('ftp://x'), false, 'not a web link');
 // Every word shown is plain: no dashes, arrows or symbols.
 const shown = [
   FAKE_TEXT_NOTE,
+  REATTEMPT_IN_ESCALATION_NOTE,
   ...COMPLAINT_FILTERS.flatMap((f) => [f.label, f.title]),
   ...COMPLAINT_OUTCOMES.map((o) => o.label),
   ...['queued', 'sending', 'raised', 'needs_hand', 'failed', 'answered', 'closed'].flatMap((s) => {
