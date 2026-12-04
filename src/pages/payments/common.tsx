@@ -240,7 +240,8 @@ export const TxnTable: React.FC<{
 
 /* ── the payment detail drawer ────────────────────────────────────────────── */
 
-const Row: React.FC<{ k: React.ReactNode; children: React.ReactNode; mono?: boolean }> = ({ k, children, mono }) => (
+/** One label and value line of a detail drawer (also the Growcord Ship COD statement drawer). */
+export const Row: React.FC<{ k: React.ReactNode; children: React.ReactNode; mono?: boolean }> = ({ k, children, mono }) => (
   <div className="grid grid-cols-[9.5rem_1fr] gap-2 py-1.5 text-sm">
     <dt className="text-gray-500">{k}</dt>
     <dd className={cn('min-w-0 break-words text-gray-900', mono && 'font-mono text-xs')}>{children}</dd>
