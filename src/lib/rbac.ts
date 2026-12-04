@@ -86,7 +86,9 @@ const ROLE_PERMISSIONS: Record<ErpRole, string[]> = {
                   // stays with `admin` alone, because issuing a scope exposes this
                   // organisation's data outward and arming auto-accept lets another
                   // company's documents write here with no human reading them.
-                  'partner.manage'],
+                  'partner.manage',
+                  // MENU-ROLE-2 (owner 4 Dec 2026): receives goods on Goods in.
+                  'purchasing.receive'],
   warehouse_manager: ['inventory.adjust', 'inventory.manage', 'orders.read',
                       'shipments.manage', 'returns.manage', 'reports.read',
                       'purchasing.receive', 'products.read', 'settings.read',
@@ -112,7 +114,13 @@ const ROLE_PERMISSIONS: Record<ErpRole, string[]> = {
   // deciding that stock is worthless is the manager's call. `orders.read`
   // because raising the day's picking wave reads the order book.
   warehouse_supervisor: ['warehouse.operate', 'warehouse.count_approve',
-                         'orders.read', 'products.read', 'reports.read'],
+                         'orders.read', 'products.read', 'reports.read',
+                         // WMS-UX-2 (owner 3 Dec 2026): sees who is in and decides
+                         // his own team's leave.
+                         'hr.read', 'hr.approve',
+                         // MENU-ROLE-2 (owner 4 Dec 2026): reads stock, batches
+                         // and reorder, and runs Dispatch.
+                         'inventory.read', 'shipments.read', 'shipments.manage'],
   // "read + pack": `warehouse.read` to see the floor, and the pack/dispatch
   // routes they already reach through `shipments.manage`. Deliberately NOT
   // `warehouse.operate` — that would also hand them picking, counting and

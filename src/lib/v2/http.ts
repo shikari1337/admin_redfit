@@ -11,6 +11,41 @@ import { storeKeyNow } from './tenant';
 
 export const v2http: AxiosInstance = axios.create({ baseURL: V2_API_URL, timeout: 120000 });
 
+/**
+ * MENU-ROLE-2 (3 Dec: one admin session made 698 refusals in 92 minutes, the bell and the order lists polling on): a
+ * login this store refuses as staff (`identity.staff_required`, `access.forbidden_kind`) stops calling the store. The
+ * refusal is confirmed first with the store's own profile (`GET /identity/staff/me` answering 403), so a refusal that
+ * belongs to one route never stops the panel. Then no store call leaves this page (sign-in and sign-out calls under
+ * `/identity/` still do), and `admin:store-refused` tells the page to say so with a Sign out (AccessNotice).
+ */
+const STAFF_REFUSALS = new Set(['identity.staff_required', 'access.forbidden_kind']);
+let refusedHere: string | null = null;
+let confirming: Promise<void> | null = null;
+
+/** The refusal sentence once this store has refused the login as staff; `null` while it has not. */
+export function storeRefusal(): string | null {
+  return refusedHere;
+}
+
+v2http.interceptors.request.use((cfg) => {
+  if (refusedHere && !String(cfg.url ?? '').includes('/identity/')) throw new AxiosError(refusedHere, AxiosError.ERR_CANCELED, cfg);
+  return cfg;
+});
+
+v2http.interceptors.response.use(undefined, (error: AxiosError) => {
+  const code = String((error.response?.data as { code?: unknown } | undefined)?.code ?? '');
+  if (error.response?.status === 403 && STAFF_REFUSALS.has(code) && !refusedHere && !confirming
+    && !String(error.config?.url ?? '').includes('/identity/')) {
+    confirming = v2http.get('/api/v2/identity/staff/me').then(() => undefined, (e: AxiosError) => {
+      if (e.response?.status !== 403) return;
+      const said = (e.response?.data as { message?: unknown } | undefined)?.message;
+      refusedHere = typeof said === 'string' && said ? said : 'This Growcord ID is not on the staff of this store.';
+      window.dispatchEvent(new CustomEvent('admin:store-refused', { detail: { message: refusedHere } }));
+    }).finally(() => { confirming = null; });
+  }
+  return Promise.reject(error);
+});
+
 v2http.interceptors.request.use(async (cfg) => {
   // Signing out: no call leaves this page (it would go without a token and answer 401).
   if (isSigningOut()) throw new AxiosError('Signing out', AxiosError.ERR_CANCELED, cfg);

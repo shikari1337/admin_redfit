@@ -12,6 +12,8 @@
  */
 import React, { useEffect, useState } from 'react';
 import { Lock, ShieldAlert, X } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { storeRefusal } from '@/lib/v2/http';
 
 interface Denial {
   code: string;
@@ -29,6 +31,15 @@ const TITLES: Record<string, string> = {
 
 export const AccessNotice: React.FC = () => {
   const [denial, setDenial] = useState<Denial | null>(null);
+  // MENU-ROLE-2: the store refused this login as staff (lib/v2/http.ts); its calls have stopped, and this stays up.
+  const [refused, setRefused] = useState<string | null>(storeRefusal);
+  const { logout } = useAuth();
+
+  useEffect(() => {
+    const onRefused = (e: Event) => setRefused((e as CustomEvent<{ message?: string }>).detail?.message ?? storeRefusal());
+    window.addEventListener('admin:store-refused', onRefused);
+    return () => window.removeEventListener('admin:store-refused', onRefused);
+  }, []);
 
   useEffect(() => {
     const onDenied = (e: Event) => {
@@ -39,6 +50,31 @@ export const AccessNotice: React.FC = () => {
     window.addEventListener('admin:access-denied', onDenied);
     return () => window.removeEventListener('admin:access-denied', onDenied);
   }, []);
+
+  if (refused) {
+    return (
+      <div role="alert" className="fixed bottom-6 right-6 z-[100] w-full max-w-sm rounded-xl border border-amber-200 bg-white p-4 shadow-lg">
+        <div className="flex gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-50">
+            <ShieldAlert className="h-5 w-5 text-amber-600" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-gray-900">Not on this store's staff</p>
+            <p className="mt-1 text-sm text-gray-600">{refused}</p>
+            <p className="mt-2 text-xs text-gray-500">
+              This panel has stopped asking the store. Ask the owner to add you as staff, then sign in again.
+            </p>
+            <button
+              onClick={() => void logout()}
+              className="mt-3 rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-800"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!denial) return null;
 

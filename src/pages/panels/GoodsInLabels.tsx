@@ -55,6 +55,9 @@ const errOf = (e: any) => e?.response?.data?.message ?? e?.message ?? 'Something
 const GoodsInLabels: React.FC = () => {
   const { hasPerm } = useAuth();
   const canAdjust = hasPerm('inventory.adjust');
+  // MENU-ROLE-2 (owner 4 Dec 2026): receiving units now is the supervisor's, a receiving purchaser's or a manager's
+  // (growcord-rs wms api/labels.rs prepare_lot, WMS_RECEIVE); labelling stock already on the shelf stays open.
+  const canReceive = ['warehouse.count_approve', 'purchasing.receive', 'warehouse.manage', 'inventory.manage'].some((p) => hasPerm(p));
 
   const [q, setQ] = useState(''); const [hits, setHits] = useState<SearchResult[]>([]);
   const [sku, setSku] = useState<SearchResult | null>(null);
@@ -74,7 +77,7 @@ const GoodsInLabels: React.FC = () => {
   const [lotId, setLotId] = useState('');
   const [carried, setCarried] = useState('');
   const [mrp, setMrp] = useState(''); const [mfg, setMfg] = useState(''); const [exp, setExp] = useState('');
-  const [stockAction, setStockAction] = useState<'receive' | 'assign' | 'none'>('receive');
+  const [stockAction, setStockAction] = useState<'receive' | 'assign' | 'none'>(canReceive ? 'receive' : 'assign');
   const [needBarcode, setNeedBarcode] = useState(false);
   const [busy, setBusy] = useState(false);
   // 5. print
@@ -126,7 +129,7 @@ const GoodsInLabels: React.FC = () => {
   useEffect(() => { setCounts(isPack ? [String(factor)] : ['']); setCheckResult(null); }, [unitId]); // eslint-disable-line
   // "Only print" exists for a number the goods carry. A number we generate must
   // be backed by a batch record, so leaving "carried" resets that choice.
-  useEffect(() => { if (lotMode !== 'carried' && stockAction === 'none') setStockAction('receive'); }, [lotMode]); // eslint-disable-line
+  useEffect(() => { if (lotMode !== 'carried' && stockAction === 'none') setStockAction(canReceive ? 'receive' : 'assign'); }, [lotMode]); // eslint-disable-line
   useEffect(() => {
     if (lotMode === 'existing' && lot) { setMrp(lot.mrp != null ? String(lot.mrp) : ''); setMfg(dateOnly(lot.mfg_date)); setExp(dateOnly(lot.expiry_date)); }
   }, [lotMode, lotId]); // eslint-disable-line
@@ -298,7 +301,7 @@ const GoodsInLabels: React.FC = () => {
               <div className="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3">
                 <div className="text-xs font-semibold text-slate-700">Stock</div>
                 {([
-                  ['receive', `Receiving now: add ${pieces || 'the'} pieces to stock`],
+                  ...(canReceive ? [['receive', `Receiving now: add ${pieces || 'the'} pieces to stock`] as const] : []),
                   ['assign', 'Already on the shelf: just label them as this lot'],
                   ...(lotMode === 'carried' ? [['none', 'Only print, no batch record'] as const] : []),
                 ] as Array<readonly [string, string]>).map(([k, t]) => (
@@ -306,6 +309,9 @@ const GoodsInLabels: React.FC = () => {
                     <input type="radio" checked={stockAction === k} onChange={() => setStockAction(k as any)} />{t}
                   </label>
                 ))}
+                {!canReceive && (
+                  <p className="text-[11px] text-slate-500">Receiving stock needs the supervisor's grant, Purchasing: receive, or Warehouse: manage. Stock already on the shelf can be labelled here.</p>
+                )}
                 {!hasBarcode && (
                   <label className="flex items-center gap-2 text-sm text-slate-700">
                     <input type="checkbox" checked={needBarcode} onChange={(e) => setNeedBarcode(e.target.checked)} />
