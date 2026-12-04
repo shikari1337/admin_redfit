@@ -12,7 +12,7 @@ import {
 import StatusBadge from '../../components/order/StatusBadge';
 import { WalletCard, useStoreWallet } from '../../components/growship/WalletCard';
 import type { TabType } from '../../components/shipments';
-import { canCancelShipment, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentValue } from '../../components/shipments/shipmentFacts';
+import { canCancelShipment, isRto, returnFactsOf, returnLine, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentValue } from '../../components/shipments/shipmentFacts';
 import { cancelShipmentAsked } from '../../components/shipments/cancelShipment';
 import {
   NOT_TAKEN_TEXT, growshipAPI, isNotEnabled, notTakenBookings, notTakenMatcher, type GsAccount, type GsConsignment,
@@ -263,13 +263,22 @@ const GrowshipOverview: React.FC = () => {
                 const refused = notTakenOf(s);
                 const value = shipmentValue(s);
                 const cod = shipmentCod(s);
+                // RTO-REASON-1: why a parcel came back, from Ship's reading of it.
+                const returned = isRto(s.status) ? returnFactsOf(s) : null;
                 return (
                   <Tr key={s._id || s.id}>
                     <Td muted>{formatDate(s.createdAt ?? s.created_at, 'dd MMM, HH:mm', '')}</Td>
                     <Td>{order ? <Link to={`/orders/${order._id || order.id}`} className="text-blue-700 hover:underline">{order.orderId || order.order_id}</Link> : (s.shipmentNumber || '')}</Td>
                     <Td className="font-mono text-xs">{shipmentAwb(s) || <span className="text-gray-400">None yet</span>}</Td>
                     <Td>{shipmentCourier(s) || ''}</Td>
-                    <Td>{refused ? <Chip tone="neutral">{NOT_TAKEN_TEXT}</Chip> : s.status ? <StatusBadge status={s.status} type="shipment" className="text-xs" /> : null}</Td>
+                    <Td>
+                      {refused ? <Chip tone="neutral">{NOT_TAKEN_TEXT}</Chip> : s.status ? <StatusBadge status={s.status} type="shipment" className="text-xs" /> : null}
+                      {!refused && returned && (
+                        <div className="text-xs text-red-800 mt-1 max-w-[220px]" title={returned.reason ? `Courier's words: ${returned.reason}` : undefined}>
+                          {returnLine(returned, s.status)}
+                        </div>
+                      )}
+                    </Td>
                     <Td num>
                       {value.order !== null ? fmtRupees(value.order) : value.parcel !== null ? fmtRupees(value.parcel) : ''}
                       {value.partial && value.parcel !== null && (

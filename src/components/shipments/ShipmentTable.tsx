@@ -31,8 +31,8 @@ import { fmtRupees } from '@/lib/money';
 import { formatDate, formatPickupWhen } from '../../utils/date';
 import {
   type NdrAction, canCancelShipment, chargeBasisText, chargeLine, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
-  ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
-  shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentOrderTotals, shipmentTags, shipmentValue,
+  isRto, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
+  returnFactsOf, returnLine, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentOrderTotals, shipmentTags, shipmentValue,
 } from './shipmentFacts';
 import { NdrActionButtons } from './NdrActions';
 
@@ -200,6 +200,11 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
               const ndr = ndrDetailsOf(shipment);
               const answer = ndrCustomerAnswerOf(shipment);
               const failed = shipment.status === 'ndr_failed_delivery';
+              // RTO-REASON-1: why it came back (or keeps failing), read by Ship from the parcel's own record and scans.
+              const facts = returnFactsOf(shipment);
+              const returned = isRto(shipment.status) ? facts : null;
+              const failedReason = ndr?.reason || facts?.reason || null;
+              const failedTries = Math.max(ndr?.attempts ?? 0, facts?.attempts ?? 0);
               // A failed delivery leads with its answers; a courier that takes none online says so.
               const ndrActs = failed && onNdrAction ? ndrActionsFor(shipment) : [];
               return (
@@ -266,10 +271,15 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                       </>
                     ) : (<>
                     <StatusBadge status={shipment.status} type="shipment" />
-                    {failed && ndr && (
+                    {failed && (ndr || failedTries > 0) && (
                       <div className="text-xs text-muted-foreground mt-1 max-w-[200px]">
-                        {ndr.reason || 'Reason not given'}
-                        {ndr.attempts != null && `, attempt ${ndr.attempts}`}
+                        {failedReason || 'Reason not given'}
+                        {failedTries > 0 && `, attempt ${failedTries}`}
+                      </div>
+                    )}
+                    {returned && (
+                      <div className="text-xs text-red-800 mt-1 max-w-[200px]" title={returned.reason ? `Courier's words: ${returned.reason}` : undefined}>
+                        {returnLine(returned, shipment.status)}
                       </div>
                     )}
                     {failed && answer && (

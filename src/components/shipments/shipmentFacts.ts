@@ -385,6 +385,98 @@ export function ndrOutcome(res: any, action: NdrAction): { notified: boolean; te
   return { notified, text: `Saved, the courier was not told: ${reason || 'the server gave no reason'}`, detail };
 }
 
+/* ── Why it came back (RTO-REASON-1) ───────────────────────────────────────────────────────── */
+
+/** The statuses of a parcel coming back, back, or lost on the way back. */
+export const RTO_STATUSES = ['rto_in_transit', 'rto_delivered', 'rto_failed'];
+
+export const isRto = (status?: string | null): boolean => RTO_STATUSES.includes(String(status || ''));
+
+/**
+ * What kind of failed delivery sent it back (ship `domain::return_facts::kind_of`, from the courier's words):
+ * refused, buyer_cancelled (the buyer gave the code to cancel), not_reachable, not_attempted (the courier did not
+ * try), address, future_date, other, or none (no failed delivery on record).
+ */
+export type ReturnKind = 'refused' | 'buyer_cancelled' | 'not_reachable' | 'not_attempted' | 'address' | 'future_date' | 'other' | 'none';
+
+export interface ReturnTry { at: string | null; reason: string | null; location: string | null }
+
+export interface ReturnFacts {
+  /** The last failed delivery's reason, in the courier's words. */
+  reason: string | null;
+  kind: ReturnKind | string;
+  /** Delivery tries, each counted once. */
+  attempts: number;
+  tries: ReturnTry[];
+  /** Who answered the failed deliveries: none, buyer or staff. */
+  answered: string;
+  firstFailedAt: string | null;
+  rtoAt: string | null;
+}
+
+/** Why a parcel came back, as Ship read it from the parcel (`return_facts`); null when the server sent none. */
+export function returnFactsOf(s: any): ReturnFacts | null {
+  const f = s?.returnFacts ?? s?.return_facts;
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+  const tries = Array.isArray(f.tries) ? f.tries : [];
+  return {
+    reason: text(f.reason),
+    kind: text(f.kind) ?? 'none',
+    attempts: num(f.attempts) ?? 0,
+    tries: tries
+      .filter((t: any) => t && typeof t === 'object')
+      .map((t: any) => ({ at: text(t.at), reason: text(t.reason), location: text(t.location) })),
+    answered: text(f.answered) ?? 'none',
+    firstFailedAt: text(f.firstFailedAt ?? f.first_failed_at),
+    rtoAt: text(f.rtoAt ?? f.rto_at),
+  };
+}
+
+/** Each kind in words, for the shipment drawer. */
+export const RETURN_KIND_WORDS: Record<string, string> = {
+  refused: 'Buyer refused the parcel',
+  buyer_cancelled: 'Buyer cancelled with the delivery code',
+  not_reachable: 'Buyer not reachable or not available',
+  not_attempted: 'Courier did not try',
+  address: 'Address problem',
+  future_date: 'Buyer asked for a later day',
+  other: 'Other',
+  none: 'No failed delivery on record',
+};
+
+/** Who answered the failed deliveries, in words. */
+export function returnAnsweredWords(answered: string): string {
+  if (answered === 'staff') return 'answered by staff';
+  if (answered === 'buyer') return 'answered by buyer';
+  return 'not answered';
+}
+
+const triesWords = (n: number): string => (n === 1 ? '1 try' : `${n} tries`);
+
+/** How the line opens, by where the parcel is: still on its way back, back, or lost on the way back. */
+function returnLead(status?: string | null): string {
+  if (status === 'rto_in_transit') return 'Coming back';
+  if (status === 'rto_failed') return 'Lost on the way back';
+  return 'Returned';
+}
+
+/**
+ * One line on a parcel that came back: "Returned: Consignee Uncontactable, 1 try, not answered" ("Coming back:" while
+ * on its way, "Lost on the way back:" when lost). A courier that did not try says so; a parcel that never failed a
+ * delivery says that instead.
+ */
+export function returnLine(f: ReturnFacts, status?: string | null): string {
+  const lead = returnLead(status);
+  const who = returnAnsweredWords(f.answered);
+  if (f.attempts <= 0 && f.kind === 'none') return `${lead}: no failed delivery on record`;
+  if (f.kind === 'not_attempted') {
+    return f.attempts > 1
+      ? `${lead}: courier did not try on the last of ${triesWords(f.attempts)}, ${who}`
+      : `${lead}: courier did not try, ${who}`;
+  }
+  return `${lead}: ${f.reason || 'reason not given'}, ${triesWords(f.attempts)}, ${who}`;
+}
+
 /* ── Context the board carries ─────────────────────────────────────────────────────────────── */
 
 const words = (code: string): string => code.split(/[_\s-]+/).filter(Boolean).map((w, i) => (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join(' ');
