@@ -24,6 +24,10 @@ interface WalletBalance {
   is_low: boolean;
   allow_negative: boolean;
   is_active: boolean;
+  /** COD collected on the store's Growcord Ship parcels and not yet paid out to it (DEC-119; absent on an older server). */
+  cod_waiting?: number;
+  /** The balance plus the COD waiting to be paid: what the store can spend now (absent on an older server). */
+  can_spend?: number;
 }
 
 interface WalletTransaction {
@@ -224,6 +228,17 @@ const WalletPage: React.FC = () => {
                     : 'The low-balance alert level is set when the first money is added.'}
                   {wallet.allow_negative ? ' The balance may go below zero.' : ''}
                 </p>
+              )}
+              {wallet && (
+                <div className="mt-2 space-y-0.5 text-sm">
+                  {Number(wallet.cod_waiting) > 0 && (
+                    <div>COD waiting to be paid: <span className="font-medium tabular-nums">{fmtMoney(wallet.cod_waiting, wallet.currency)}</span></div>
+                  )}
+                  <div>Can spend now: <span className="font-medium tabular-nums">{fmtMoney(Number.isFinite(Number(wallet.can_spend)) ? wallet.can_spend : wallet.balance, wallet.currency)}</span></div>
+                  {Number(wallet.cod_waiting) > 0 && (
+                    <p className="text-xs text-muted-foreground">The balance may go below zero, down to minus the COD waiting to be paid.</p>
+                  )}
+                </div>
               )}
             </div>
             {canManageBilling && (
