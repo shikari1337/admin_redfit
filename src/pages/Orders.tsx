@@ -26,6 +26,7 @@ import { useToast } from "@/hooks/use-toast"; // Assuming useToast is available,
 import { FaCheckCircle } from 'react-icons/fa';
 import OrderBulkBar from '../components/order/OrderBulkBar';
 import { Pagination } from '@/components/erp';
+import { confirmWaitsForPayment, isOnApprovedCredit } from '@/lib/orderPayment';
 
 /**
  * THE OPTIONAL COLUMNS.
@@ -813,7 +814,8 @@ const Orders: React.FC = () => {
                 const channelCode = order.salesChannel ?? order.sales_channel;
                 const poRef = String(order.notes ?? '').match(/PO Ref:\s*([^\n]+)/i)?.[1]?.trim();
                 const canConfirm = canManageOrders && order.orderStatus === 'pending';
-                const confirmBlocked = order.paymentMethod === 'prepaid' && order.paymentStatus !== 'completed';
+                // An unpaid prepaid order waits for its money; one on the buyer's approved credit does not (B2B-SHIP-1).
+                const confirmBlocked = confirmWaitsForPayment(order);
                 const canShip = canAccess('shipping') && canManageShipments
                   && (order.orderStatus === 'confirmed' || order.orderStatus === 'processing');
                 const flagged = order.isFlagged ?? order.is_flagged;
@@ -924,7 +926,9 @@ const Orders: React.FC = () => {
                           <Button
                             variant="default"
                             size="sm"
-                            title={confirmBlocked ? 'Confirm (waiting for payment)' : 'Confirm order'}
+                            title={confirmBlocked ? 'Confirm (waiting for payment)'
+                              : isOnApprovedCredit(order) && order.paymentStatus !== 'completed' ? 'Confirm order (on credit, due by the buyer\'s terms)'
+                              : 'Confirm order'}
                             aria-label={`Confirm order ${order.orderId ?? ''}`}
                             className="h-8 w-8 shrink-0 rounded-full p-0"
                             onClick={() => handleConfirmOrder(order._id)}

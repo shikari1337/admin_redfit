@@ -67,6 +67,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { COD_FEE_LABEL } from "@/lib/orderMoney";
+import { confirmWaitsForPayment, isOnApprovedCredit } from "@/lib/orderPayment";
 
 /**
  * Staff ids this order already names, to their names (ORDER-FLAG-1): the timeline shows a person
@@ -1258,7 +1259,8 @@ const OrderDetail: React.FC = () => {
 
             {hasPerm('orders.manage') && order.orderStatus === 'pending' && (
               <Button variant="default" size="sm" className="h-7 shrink-0 bg-emerald-600 text-white hover:bg-emerald-500"
-                onClick={handleConfirmOrder} disabled={confirmingOrder || (order.paymentMethod === 'prepaid' && order.paymentStatus !== 'completed')}>
+                onClick={handleConfirmOrder} disabled={confirmingOrder || confirmWaitsForPayment(order)}
+                title={isOnApprovedCredit(order) && order.paymentStatus !== 'completed' ? 'On the buyer\'s approved credit: confirm now, it is due by their terms' : undefined}>
                 <FaCheckCircle className="mr-1.5 h-3.5 w-3.5" /> {confirmingOrder ? 'Confirming…' : 'Confirm'}
               </Button>
             )}

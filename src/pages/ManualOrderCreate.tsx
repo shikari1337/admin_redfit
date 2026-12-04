@@ -102,7 +102,9 @@ const ManualOrderCreate: React.FC = () => {
   const searchBoxRef = useRef<HTMLDivElement | null>(null);
 
   // ── Order-level ──
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'prepaid'>('cod');
+  // 'credit' = On credit (B2B-SHIP-1, owner D-B): stored prepaid and unpaid with the due date of the buyer's agreed
+  // terms; the server refuses it for a buyer not under Books credit control or on hold.
+  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'prepaid' | 'credit'>('cod');
   const [orderDiscount, setOrderDiscount] = useState('');
   const [discountReason, setDiscountReason] = useState('');
   const [shippingCost, setShippingCost] = useState('');
@@ -343,7 +345,10 @@ const ManualOrderCreate: React.FC = () => {
 
   // ── Created ──
   if (created) {
-    const payLink = created.payLink;
+    // An order on credit carries the due date of the buyer's terms and needs no pay link (it ships before payment).
+    const dueDate: string | null = created.dueDate ?? created.due_date ?? null;
+    const onCredit = created.paymentMethod !== 'cod' && !!dueDate;
+    const payLink = onCredit ? null : created.payLink;
     return (
       <div className="mx-auto max-w-2xl space-y-4">
         <Card>
@@ -353,7 +358,7 @@ const ManualOrderCreate: React.FC = () => {
           <CardContent className="space-y-4 pt-5">
             <p className="text-sm text-ink-soft">
               Total <span className="font-bold tabular-nums text-ink">{money(created.total)}</span>,{' '}
-              {created.paymentMethod === 'cod' ? 'Cash on delivery' : 'Prepaid'}
+              {created.paymentMethod === 'cod' ? 'Cash on delivery' : onCredit ? `On credit, due ${dueDate}` : 'Prepaid'}
               {created.orderStatus === 'on_hold' && ', on hold'}
             </p>
             {payLink && (
@@ -550,12 +555,16 @@ const ManualOrderCreate: React.FC = () => {
               <CardTitle className="text-base">Payment &amp; delivery</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 pt-3">
-              <Field label="Payment method">
-                <Select value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as 'cod' | 'prepaid')}>
+              <Field label="Payment method"
+                hint={paymentMethod === 'credit'
+                  ? 'Only for a buyer under credit control in Books, with agreed payment terms and not on hold. The order can be confirmed and shipped before payment; it is due by their terms and the courier collects nothing.'
+                  : undefined}>
+                <Select value={paymentMethod} onValueChange={(v) => setPaymentMethod(v as 'cod' | 'prepaid' | 'credit')}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="cod">Cash on delivery</SelectItem>
                     <SelectItem value="prepaid">Prepaid, send a pay link</SelectItem>
+                    <SelectItem value="credit">On credit, by the buyer's agreed terms</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
