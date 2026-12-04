@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { api, exportsAPI } from '../../services/api';
+import { Link } from 'react-router-dom';
+import { api, exportsAPI, ordersAPI } from '../../services/api';
 import { payload } from '../../lib/unwrap';
 import {
   Page, PageHeader, SectionCard, Btn, StatusChip,
@@ -10,7 +11,7 @@ import {
 import InfoTip from '../../components/common/InfoTip';
 import type { Tone } from '../../components/erp';
 import { todayIso, isoDaysFromToday } from '../../utils/date';
-import { FileText, Plus, Download, Trash2, ShoppingCart, Send, Clock, CheckCircle2, PenLine, Upload } from 'lucide-react';
+import { FileText, Plus, Download, Trash2, ShoppingCart, Send, Clock, CheckCircle2, PenLine, Upload, Copy } from 'lucide-react';
 import CustomerPicker, { type PickedCustomer, type AccountChoice } from '../../components/sales/CustomerPicker';
 
 /**
@@ -162,8 +163,11 @@ const Quotations: React.FC = () => {
   // ── Detail ──
   const [detail, setDetail] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  // The order a convert just made, with its review and pay link (B2B-SHIP-1, owner D-C, 4 Dec 2026: a converted
+  // quotation is prepaid and unpaid, so the buyer pays through this link; the warehouse takes the order once paid).
+  const [madeOrder, setMadeOrder] = useState<{ id: string; number: string; payLink: string | null } | null>(null);
   const openDetail = async (id: string) => {
-    setErr(''); setMsg('');
+    setErr(''); setMsg(''); setMadeOrder(null);
     try { setDetail(payload<any>(await api.get(`/quotations/${id}`))); setView('detail'); }
     catch (e: any) { setErr(e?.response?.data?.message ?? e.message); }
   };
@@ -180,6 +184,15 @@ const Quotations: React.FC = () => {
       // convert returns { order, quotation }
       setDetail(data?.quotation ?? data);
       setMsg(okMsg + (data?.order ? ` (${data.order.order_id ?? data.order.order_number})` : ''));
+      if (path === 'convert' && data?.order) {
+        const id = String(data.order.id ?? data.order._id ?? '');
+        const number = String(data.order.order_id ?? data.order.order_number ?? '');
+        setMadeOrder({ id, number, payLink: null });
+        // The link is the order's own (GET /orders/{id}/pay-link); a failed read leaves the order page to give it.
+        ordersAPI.getPayLink(number || id)
+          .then((r: any) => setMadeOrder({ id, number, payLink: r?.url ?? r?.data?.url ?? null }))
+          .catch(() => undefined);
+      }
     } catch (e: any) { setErr(e?.response?.data?.message ?? e.message); }
     finally { setBusy(false); await refreshDetail(); }
   };
@@ -573,13 +586,24 @@ const Quotations: React.FC = () => {
           </div>
           {q.converted_order_id && (
             <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-              Converted to an order. {q.b2b_tier ? `B2B (${q.b2b_tier}).` : ''}
+              Converted to an order. {q.b2b_tier ? `B2B (${q.b2b_tier}).` : ''}{' '}
+              <Link to={`/orders/${q.converted_order_id}`} className="font-medium underline underline-offset-2">Open the order</Link>
+            </div>
+          )}
+          {madeOrder?.payLink && madeOrder.id === String(q.converted_order_id ?? '') && (
+            <div className="mt-3 rounded-lg border border-line bg-surface-2 px-3 py-2">
+              <p className="mb-1 text-sm font-semibold text-ink">Review and pay link for {madeOrder.number || 'the order'}</p>
+              <p className="mb-1 text-xs text-ink-soft">The order is prepaid and unpaid: send the buyer this link. The warehouse takes the order once it is paid.</p>
+              <p className="break-all font-mono text-xs text-ink-soft">{madeOrder.payLink}</p>
+              <Btn variant="outline" className="mt-2" onClick={() => { void navigator.clipboard.writeText(madeOrder.payLink ?? ''); setMsg('Pay link copied.'); }}>
+                <Copy className="h-4 w-4" /> Copy link
+              </Btn>
             </div>
           )}
         </SectionCard>
 
         {canConvert && (
-          <SectionCard title="Ready to order?" description="The customer accepted this quote. Turn it into a real order with the quoted prices, in one click.">
+          <SectionCard title="Ready to order?" description="The customer accepted this quote. Turn it into a real order with the quoted prices, in one click. The order is prepaid: the buyer pays through its pay link, and the warehouse takes it once paid.">
             <Btn variant="success" size="lg" onClick={() => act('convert', 'Order created from quotation')} disabled={busy}>
               <ShoppingCart className="h-5 w-5" /> {busy ? 'Converting…' : 'Convert to order'}
             </Btn>
