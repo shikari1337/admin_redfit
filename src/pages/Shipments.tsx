@@ -20,6 +20,7 @@ import { isTerminal, pickupCancelText, providerLabel, providerOf, shipmentAwb, s
 import { cancelShipmentAsked } from '../components/shipments/cancelShipment';
 import { fmtRupees } from '@/lib/money';
 import { NOT_TAKEN_TEXT, notTakenBookings, notTakenMatcher, type GsConsignment } from '@/lib/v2/growship';
+import NdrQueue from '../components/shipments/NdrQueue';
 
 interface ShipmentsProps {
   /**
@@ -109,6 +110,10 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   const [openingOrder, setOpeningOrder] = useState<string | null>(null);
   // A failed delivery's answer picked on a row (the dialog asks what it needs and says whether the courier was told).
   const [ndrTarget, setNdrTarget] = useState<NdrTarget | null>(null);
+  // NDR-ACT-1: how many failed deliveries wait for an answer (read by the queue on the Failed Delivery tab, said on
+  // the Act now tile), and a number raised after an answer so the queue is read again.
+  const [ndrWaiting, setNdrWaiting] = useState<number | null>(null);
+  const [ndrReads, setNdrReads] = useState(0);
   // The search box: what is typed, and what was applied after a short pause (sent to the board as `q`).
   const [searchText, setSearchText] = useState('');
   const [query, setQuery] = useState('');
@@ -764,6 +769,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         onOpen={setActiveTab}
         hasCarrier={!providersKnown || providers.length > 0}
         toBookHint={carrierName ? 'Every order with nothing booked yet, for any carrier' : undefined}
+        ndrWaiting={ndrWaiting}
       />
 
       {/* Filters - ABOVE the tabs */}
@@ -851,6 +857,19 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         </>
       ) : (
         <>
+          {/* NDR-ACT-1: the failed deliveries waiting for an answer, newest try first, above the table (kept). */}
+          {activeTab === 'ndr_failed_delivery' && (
+            <NdrQueue
+              rows={shipments}
+              canManage={hasPerm('shipments.manage')}
+              onAnswer={(shipment, action) => setNdrTarget({ shipment, action })}
+              onOpen={setDetailShipmentId}
+              refreshKey={ndrReads}
+              onWaiting={setNdrWaiting}
+              provider={providerFilter || undefined}
+            />
+          )}
+
           {/* What the parcels in this view cost to ship: the board's sum over every shipment the tab and filters match. */}
           {chargeTotals && chargeTotals.counted > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border bg-white px-4 py-2.5 text-sm">
@@ -1044,14 +1063,14 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
       <ShipmentDetailDrawer
         shipmentId={detailShipmentId}
         onClose={() => setDetailShipmentId(null)}
-        onChanged={() => fetchShipments()}
+        onChanged={() => { fetchShipments(); setNdrReads((n) => n + 1); }}
         providerNames={providerNames}
       />
 
       <NdrActionDialog
         target={ndrTarget}
         onClose={() => setNdrTarget(null)}
-        onDone={() => fetchShipments()}
+        onDone={() => { fetchShipments(); setNdrReads((n) => n + 1); }}
       />
     </div>
   );

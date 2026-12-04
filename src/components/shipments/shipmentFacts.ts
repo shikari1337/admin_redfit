@@ -294,6 +294,8 @@ export interface NdrDetails {
   actionTaken: string | null;
   lastCheckedAt: string | null;
   history: NdrAttempt[];
+  /** How many tries the courier marked as not attempted (NDR-ACT-1), for the store to raise with the courier. */
+  courierNoTry: number;
 }
 
 /** The failed-delivery record (`ndr_details`), read the same for every carrier; null when there is none. */
@@ -308,6 +310,10 @@ export function ndrDetailsOf(s: any): NdrDetails | null {
     resolvedAt: text(d.resolvedAt ?? d.resolved_at),
     actionTaken: text(d.actionTaken ?? d.action_taken),
     lastCheckedAt: text(d.lastCheckedAt ?? d.last_checked_at),
+    courierNoTry: Math.max(
+      num(d.courierNoTry) ?? 0,
+      hist.filter((h: any) => h && typeof h === 'object' && (h.courierNoTry === true || h.kind === 'not_attempted')).length,
+    ),
     history: hist.map((h: any) => (typeof h === 'string'
       ? { attempt: null, reason: str(h), at: null, action: null }
       : {
@@ -393,11 +399,14 @@ export const RTO_STATUSES = ['rto_in_transit', 'rto_delivered', 'rto_failed'];
 export const isRto = (status?: string | null): boolean => RTO_STATUSES.includes(String(status || ''));
 
 /**
- * What kind of failed delivery sent it back (ship `domain::return_facts::kind_of`, from the courier's words):
- * refused, buyer_cancelled (the buyer gave the code to cancel), not_reachable, not_attempted (the courier did not
- * try), address, future_date, other, or none (no failed delivery on record).
+ * What kind of failed delivery it was, from the courier's words (ship `domain::ndr::kind_of`, THE classifier, which
+ * `return_facts::kind_of` and the failed delivery queue both answer): refused, buyer_cancelled (the buyer gave the
+ * code to cancel), not_reachable, not_available, not_attempted (the courier did not try), address, out_of_area,
+ * future_date, other, or none (no failed delivery on record).
  */
-export type ReturnKind = 'refused' | 'buyer_cancelled' | 'not_reachable' | 'not_attempted' | 'address' | 'future_date' | 'other' | 'none';
+export type ReturnKind =
+  | 'refused' | 'buyer_cancelled' | 'not_reachable' | 'not_available' | 'not_attempted' | 'address' | 'out_of_area'
+  | 'future_date' | 'other' | 'none';
 
 export interface ReturnTry { at: string | null; reason: string | null; location: string | null }
 
@@ -408,7 +417,7 @@ export interface ReturnFacts {
   /** Delivery tries, each counted once. */
   attempts: number;
   tries: ReturnTry[];
-  /** Who answered the failed deliveries: none, buyer or staff. */
+  /** Who answered the failed deliveries: none, buyer, staff, or auto (only the automatic re-attempt). */
   answered: string;
   firstFailedAt: string | null;
   rtoAt: string | null;
@@ -432,22 +441,28 @@ export function returnFactsOf(s: any): ReturnFacts | null {
   };
 }
 
-/** Each kind in words, for the shipment drawer. */
+/** Each kind in words: the one list for the shipment drawer, the board's return line and the failed delivery queue. */
 export const RETURN_KIND_WORDS: Record<string, string> = {
   refused: 'Buyer refused the parcel',
   buyer_cancelled: 'Buyer cancelled with the delivery code',
-  not_reachable: 'Buyer not reachable or not available',
+  not_reachable: 'Buyer could not be reached',
+  not_available: 'Buyer not available',
   not_attempted: 'Courier did not try',
   address: 'Address problem',
+  out_of_area: 'Outside the courier\'s delivery area',
   future_date: 'Buyer asked for a later day',
   other: 'Other',
   none: 'No failed delivery on record',
 };
 
+/** A kind in words (an unknown kind reads as Other). */
+export const kindWords = (kind: string | null | undefined): string => RETURN_KIND_WORDS[String(kind ?? '')] ?? RETURN_KIND_WORDS.other;
+
 /** Who answered the failed deliveries, in words. */
 export function returnAnsweredWords(answered: string): string {
   if (answered === 'staff') return 'answered by staff';
   if (answered === 'buyer') return 'answered by buyer';
+  if (answered === 'auto') return 'answered automatically';
   return 'not answered';
 }
 

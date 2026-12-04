@@ -491,6 +491,12 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
                     {/* RTO-REASON-1 review: one attempt count on the board and here (Ship's return_facts, else the record's). */}
                     <p><span className="text-muted-foreground">Attempts: </span>{returnFactsOf(shipment)?.attempts ?? ndr?.attempts ?? 'Not given'}</p>
                     <p><span className="text-muted-foreground">Raised: </span>{safeDate(ndr?.raisedAt) || 'Not given'}</p>
+                    {/* NDR-ACT-1: tries the courier marked as not attempted, for the store to raise with the courier. */}
+                    {ndr && ndr.courierNoTry > 0 && (
+                      <p className="font-medium text-amber-800">
+                        Courier did not try{ndr.courierNoTry > 1 ? ` (${ndr.courierNoTry} times)` : ''}: raise it with the courier
+                      </p>
+                    )}
                     {ndr?.actionTaken && <p><span className="text-muted-foreground">Last answer sent: </span>{ndr.actionTaken}</p>}
                     {ndrPhone && <p><span className="text-muted-foreground">Delivery phone given: </span><span className="tabular-nums">{ndrPhone}</span></p>}
                     {ndr?.lastCheckedAt && <p className="text-xs text-muted-foreground">Checked with the courier {safeDate(ndr.lastCheckedAt)}</p>}
