@@ -6,7 +6,8 @@
  *
  * Every answer is an `Owner` view (`views/door.rs`): sell side only. Money fields (`sell_price`, `gst`,
  * `sell_with_gst`, `final_sell`, `cod_amount`, a wallet leg's `amount`) arrive in rupees through `v2call`;
- * the opaque JSON parts (`charges[].amount_minor`, `charge_totals`, a rate card's `pricing`) stay in paise.
+ * the opaque JSON parts (`charges[].amount_minor`, `charge_totals`, a rate card's `pricing`) stay in paise. The COD
+ * statements (COD-PAY-1) are read with `keepMoney`: their money stays the wire's `{minor, currency}`.
  *
  * The platform wallet (`/api/v2/platform/wallet`, walletAPI in services/api.ts) is the money Growcord Ship
  * freight comes off (`domain/booking.rs:494`, category `shipping`). Ship keeps its own copy of each
@@ -15,7 +16,7 @@
  */
 import { v2call } from './http';
 import { shipmentAwb } from '../../components/shipments/shipmentFacts';
-import { toMoney } from './money';
+import { toMoney, type Money } from './money';
 import { isoDate } from '../../utils/date';
 
 const SHIP = '/api/v2/ship';
@@ -246,6 +247,80 @@ export interface GsBulkRun {
   finished_at?: string | null;
 }
 
+/**
+ * One parcel of a COD statement (COD-PAY-1 Line): the cash collected for it, what Growcord Ship charged the store for
+ * it, how much of that the wallet already paid, what was deducted from the cash, and the net. Money as on the wire.
+ */
+export interface GsCodLine {
+  consignment_id?: string | null;
+  awb?: string | null;
+  reference?: string | null;
+  /** YYYY-MM-DD. */
+  delivered_on?: string | null;
+  cod_amount?: Money | null;
+  collected?: Money | null;
+  charge?: Money | null;
+  wallet_paid?: Money | null;
+  deducted?: Money | null;
+  net?: Money | null;
+}
+
+/**
+ * One money step of a COD statement (COD-PAY-1 Move): `label` is the plain words to show. `kind` wallet_cover,
+ * invoice_setoff, wallet_topup or bank_payout; `status` pending or done; `tds` is the TDS the store deducts on an
+ * invoice it settles.
+ */
+export interface GsCodMove {
+  id: string;
+  seq?: number | null;
+  kind?: string | null;
+  label?: string | null;
+  amount?: Money | null;
+  tds?: Money | null;
+  invoice_number?: string | null;
+  status?: string | null;
+  done_at?: string | null;
+}
+
+/**
+ * A COD statement as the store sees it (COD-PAY-1 OwnerStatement, growcord-rs .runs/COD-PAY-1/API.md "The store"):
+ * approved (being paid) or paid. collected minus deducted is net_due; charges is wallet_paid plus deducted. Only what
+ * Growcord Ship charged the store, never a courier's cost. `lines` and `moves` come with the one-statement read only.
+ * Money stays the wire's `{minor, currency}` (read with keepMoney).
+ */
+export interface GsCodStatement {
+  id: string;
+  cycle?: string | null;
+  /** YYYY-MM-DD, both included. */
+  period_from?: string | null;
+  period_to?: string | null;
+  as_of?: string | null;
+  currency?: string | null;
+  /** approved or paid. */
+  status?: string | null;
+  parcels?: number | null;
+  collected?: Money | null;
+  charges?: Money | null;
+  wallet_paid?: Money | null;
+  deducted?: Money | null;
+  net_due?: Money | null;
+  wallet_cover?: Money | null;
+  invoices?: Money | null;
+  invoices_tds?: Money | null;
+  topup?: Money | null;
+  /** What goes, or went, to the store's bank. */
+  bank?: Money | null;
+  approved_at?: string | null;
+  /** The bank transfer's reference (UTR), once paid. */
+  paid_reference?: string | null;
+  /** YYYY-MM-DD, once paid. */
+  paid_on?: string | null;
+  paid_at?: string | null;
+  terms_version?: string | null;
+  lines?: GsCodLine[] | null;
+  moves?: GsCodMove[] | null;
+}
+
 /* ── the door ───────────────────────────────────────────────────────────── */
 
 export const growshipAPI = {
@@ -355,6 +430,17 @@ export const growshipAPI = {
   /** Moves a pickup visit to another day or slot: the visit cancelled and a new one asked in one step. */
   movePickup: (id: string, b: { pickup_date: string; slot?: string; notes?: string; reason?: string }): Promise<any> =>
     v2call('POST', `${SHIP}/pickups/${seg(id)}/move`, { data: b }),
+
+  /**
+   * The store's COD statements (COD-PAY-1): approved and paid ones, without their parcels and money steps. Money is
+   * kept as `{minor, currency}`, unlike the rest of this door.
+   */
+  codStatements: async (f: { limit?: number; offset?: number } = {}): Promise<GsPage<GsCodStatement>> =>
+    pageOf<GsCodStatement>(await v2call('GET', `${SHIP}/cod-statements`, { params: f, keepMoney: true })),
+
+  /** One COD statement whole: its parcels (`lines`) and money steps (`moves`). Money kept as `{minor, currency}`. */
+  codStatement: (id: string): Promise<GsCodStatement> =>
+    v2call<GsCodStatement>('GET', `${SHIP}/cod-statements/${seg(id)}`, { keepMoney: true }),
 };
 
 /**
