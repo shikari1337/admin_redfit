@@ -2077,6 +2077,9 @@ export interface FulfilmentGuidanceParcel {
   payment?: string | null;
   cod_amount?: string | null;
   order_due?: string | null;
+  /** Review 1 S5: the order was sent by hand (an entry with a tracking number), or booked in admin Ship with a shipment no box carries yet. */
+  sent_by_hand?: boolean | null;
+  admin_booked?: boolean | null;
 }
 
 export interface FulfilmentGuidance {

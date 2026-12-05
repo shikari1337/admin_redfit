@@ -7,6 +7,7 @@ import { ordersAPI } from '../../services/api';
 import type { FulfilmentGuidance, FulfilmentGuidanceLine, FulfilmentGuidanceParcel } from '../../services/api';
 import { localeDateTime } from '../../utils/date';
 import { ConfirmDialog } from '@/pages/panels/erp/shared';
+import { fmtRupees } from '@/lib/money';
 
 /**
  * THE WAREHOUSE CARD — "where is this order, physically?"
@@ -45,23 +46,23 @@ const kg = (g?: number | null) => (g == null ? null : `${(Number(g) / 1000).toFi
  * A box sealed with no courier booking (`booking_state` `none`) gets no label by itself: it reads "Not booked" in the
  * warning colour, never "self delivery" (an order sent by hand reads `manual`). A box with fewer units than the order
  * is a part box: its label collects only its part, so printing it asks one confirm that names what is not in it, and a
- * booked part box beside a box that is not booked shows one red line with the fix. An older server sends none of
- * these fields and the card reads as before, without the self delivery words.
+ * booked part box beside a box that is not booked shows one red line with the fix. An order sent by hand or booked
+ * in admin Ship (review 1 S5: `sent_by_hand`, `admin_booked`) never reads "Not booked". An older server sends none of
+ * these fields and the card reads as before, without the self delivery words. Amounts: `fmtRupees` (lib/money).
  */
-const rs = (v?: string | null): string | null => {
-  const n = Number(v);
-  return v && Number.isFinite(n) ? `Rs ${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : null;
-};
+const rupeesOf = (v?: string | null): string | null =>
+  v && Number.isFinite(Number(v)) ? fmtRupees(v) : null;
 const hasCourier = (p: FulfilmentGuidanceParcel) => !!(p.awb || p.shipment_number);
-/** Sealed, NOT booked: no shipment and the floor's booking state `none`. */
-const notBooked = (p: FulfilmentGuidanceParcel) => !hasCourier(p) && p.booking_state === 'none';
+/** Sealed, NOT booked: no shipment, the floor's booking state `none`, not sent by hand and not booked in admin. */
+const notBooked = (p: FulfilmentGuidanceParcel) =>
+  !hasCourier(p) && p.booking_state === 'none' && !p.sent_by_hand && !p.admin_booked;
 /** Fewer units than the order asks (Ship's part rule): the label is a part label. */
 const isPart = (p: FulfilmentGuidanceParcel) =>
   p.units != null && p.order_units != null && p.units > 0 && p.units < p.order_units;
-/** "This label collects Rs 160 of Rs 560." for a cash on delivery box with a booking; null otherwise. */
+/** "This label collects ₹160.00 of ₹560.00." for a cash on delivery box with a booking; null otherwise. */
 const collects = (p: FulfilmentGuidanceParcel): string | null => {
-  const got = rs(p.cod_amount);
-  const due = rs(p.order_due);
+  const got = rupeesOf(p.cod_amount);
+  const due = rupeesOf(p.order_due);
   return p.payment === 'cod' && got && due ? `This label collects ${got} of ${due}.` : null;
 };
 /** Where a box with no booking is booked: the floor's Needs a person for an order on the floor, else Ship here. */
@@ -79,9 +80,11 @@ function partLines(p: FulfilmentGuidanceParcel, all: FulfilmentGuidanceParcel[])
   if (cod) lines.push(cod);
   const unbooked = all.filter((o) => o.id !== p.id && notBooked(o));
   if (unbooked.length) {
-    lines.push(`Box ${unbooked.map((o) => o.parcel_code).join(', ')} of this order is sealed and not booked, so its items are on no label.`);
+    const codes = unbooked.map((o) => o.parcel_code).join(', ');
+    lines.push(`Box ${codes} of this order is sealed and not booked, so its items are on no label.`);
+    lines.push(`Fix: book box ${codes} too, ${bookWhere(unbooked[0])}.`);
   }
-  lines.push('Fix: add the missing items to this box and book again. Print this part label only if the order goes in more than one box on purpose.');
+  lines.push('Print this part label only if the order goes in more than one box on purpose, or a person decided to send it without the missing items.');
   return lines;
 }
 
@@ -89,7 +92,11 @@ function BookingBadge({ p }: { p: FulfilmentGuidanceParcel }) {
   if (p.awb) return <Badge variant="secondary" className="text-[10px]">{p.awb}</Badge>;
   if (p.shipment_number) return <Badge variant="secondary" className="text-[10px]">{p.shipment_number}</Badge>;
   switch (p.booking_state) {
-    case 'none': return <Badge variant="warn" className="text-[10px]">Not booked</Badge>;
+    case 'none':
+      // Review 1 S5: sent by hand, or booked in admin Ship with a shipment no box carries yet, is never "Not booked".
+      if (p.sent_by_hand) return <Badge variant="neutral" className="text-[10px]">Sent by hand</Badge>;
+      if (p.admin_booked) return <Badge variant="info" className="text-[10px]">Booked in admin Ship</Badge>;
+      return <Badge variant="warn" className="text-[10px]">Not booked</Badge>;
     case 'waiting':
     case 'booking': return <Badge variant="info" className="text-[10px]">Booking the courier</Badge>;
     case 'failed': return <Badge variant="bad" className="text-[10px]">Courier booking failed</Badge>;
