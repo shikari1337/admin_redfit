@@ -59,6 +59,26 @@ export function providerLabel(code: string | null | undefined, names?: Record<st
   return c.split(/[_\s-]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
+/**
+ * Couriers asked for the collection with the booking itself, so a parcel needs no pickup of its own: on Growcord Ship
+ * (or a store's own account with them) Xpressbees (`request_auto_pickup`), Shadowfax and Amazon Shipping answer a
+ * pickup ask with "already scheduled" and call nobody (growcord-rs ship carriers/xpressbees.rs schedule_pickup,
+ * shadowfax.rs schedule_pickup, amazon_shipping.rs schedule_pickup). The same courier through Shiprocket is not: there
+ * the pickup is asked from Shiprocket.
+ */
+const COLLECTS_WITH_BOOKING = /xpressbees|shadowfax|amazon/i;
+export function collectsWithBooking(s: any): boolean {
+  const provider = providerOf(s);
+  if (provider === 'manual' || provider === 'shiprocket') return false;
+  if (COLLECTS_WITH_BOOKING.test(provider)) return true;
+  return provider === 'growcord_ship' && COLLECTS_WITH_BOOKING.test(shipmentCourier(s) ?? '');
+}
+
+/** When the courier collected the parcel, when the row carries it (`picked_up_at`, Growcord Ship's tracking); else null. */
+export function pickedUpAtOf(s: any): string | null {
+  return str(s?.picked_up_at ?? s?.pickedUpAt ?? s?.pickup?.pickedUpAt ?? s?.pickup?.picked_up_at);
+}
+
 const num = (v: unknown): number | null => {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(v);

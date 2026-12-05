@@ -28,11 +28,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import StatusBadge, { getStatusLabel } from '@/components/order/StatusBadge';
 import { fmtRupees } from '@/lib/money';
-import { formatDate, formatPickupWhen } from '../../utils/date';
+import { formatDate, formatDateTime, formatPickupWhen } from '../../utils/date';
 import {
-  type NdrAction, canCancelShipment, chargeBasisText, chargeLine, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
+  type NdrAction, canCancelShipment, chargeBasisText, chargeLine, collectsWithBooking, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
   isRto, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
-  returnFactsOf, returnLine, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentOrderTotals, shipmentTags, shipmentValue,
+  pickedUpAtOf, returnFactsOf, returnLine, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentOrderTotals, shipmentTags, shipmentValue,
 } from './shipmentFacts';
 import { NdrActionButtons } from './NdrActions';
 
@@ -186,6 +186,7 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
             shipments.map((shipment) => {
               const provider = providerOf(shipment);
               const manual = provider === 'manual';
+              const pickedUpAt = pickedUpAtOf(shipment);
               const awb = shipmentAwb(shipment);
               const courier = shipmentCourier(shipment);
               const cod = shipmentCod(shipment);
@@ -339,6 +340,8 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                     )}
                   </TableCell>
                   <TableCell>
+                    {/* FU-ADMIN-5DEC: never a raw pickup or manifest id here (a Growcord Ship visit id is a uuid);
+                        both stay in the parcel's drawer. The picked up time once the courier has the parcel. */}
                     {shipment.pickup?.scheduledDate || shipment.pickup?.scheduledFor ? (
                       <div className="text-sm">
                         {/* The carrier's confirmed date and time when it gave one; our slot is only a preference. */}
@@ -346,18 +349,22 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                         {shipment.pickup.pickupTimeSlot && (
                           <div className="text-xs text-muted-foreground mt-0.5">preferred {shipment.pickup.pickupTimeSlot}</div>
                         )}
-                        {(shipment.pickup.pickupId || shipment.pickup.manifestId) && (
-                          <div className="text-xs text-muted-foreground mt-0.5 font-mono">
-                            {[shipment.pickup.pickupId, shipment.pickup.manifestId].filter(Boolean).join(', ')}
-                          </div>
+                        {pickedUpAt && (
+                          <div className="text-xs text-green-700 mt-0.5">Picked up {formatDateTime(pickedUpAt, '')}</div>
                         )}
                         {shipment.pickup.pickupException && (
                           <div className="text-xs text-red-600 mt-0.5">{shipment.pickup.pickupException}</div>
                         )}
                       </div>
+                    ) : pickedUpAt && !manual ? (
+                      <span className="text-sm">Picked up {formatDateTime(pickedUpAt, '')}</span>
                     ) : (
                       <span className="text-sm text-muted-foreground">
-                        {manual ? 'Not needed (own carrier)' : isTerminal(shipment.status) || shipment.status !== 'pending' ? 'None' : 'Not scheduled'}
+                        {manual
+                          ? 'Not needed (own carrier)'
+                          : shipment.status !== 'cancelled' && collectsWithBooking(shipment)
+                            ? 'Collected with booking'
+                            : isTerminal(shipment.status) || shipment.status !== 'pending' ? 'None' : 'Not scheduled'}
                       </span>
                     )}
                   </TableCell>
