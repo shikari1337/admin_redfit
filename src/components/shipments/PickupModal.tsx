@@ -17,7 +17,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { isoDaysFromToday, storeMinutesNow, todayIso } from '../../utils/date';
+import { formatCarrierWhen, isoDaysFromToday, storeMinutesNow, todayIso } from '../../utils/date';
+import { shipmentsAPI } from '../../services/api';
 
 /**
  * The pickup slots, each with the minute of the day it ends. On the store's today a slot that ends less than
@@ -32,6 +33,9 @@ const SLOTS: ReadonlyArray<{ value: string; label: string; endMin: number }> = [
   { value: '06:00 PM - 09:00 PM', label: 'Night: 06:00 PM - 09:00 PM', endMin: 21 * 60 },
 ];
 const SAME_DAY_LEAD_MIN = 30;
+
+/** The same slot words however they are spaced or cased ("03:00 PM - 06:00 PM"). */
+const slotKey = (w: string) => w.replace(/\s+/g, '').toUpperCase();
 
 /** The slots over for `date` (only on the store's today, or any day before it). */
 function slotsOver(date: string): Set<string> {
@@ -74,6 +78,36 @@ const PickupModal: React.FC<PickupModalProps> = ({
   isSubmitting,
   isMove = false,
 }) => {
+  // PICKUP-ALL-1 FU2: a new pickup starts on the store's own next pickup day (its same day cut-off, pickup days and
+  // holidays), read from the WMS once each time the window opens (services/api.ts nextPickup); the rule is never
+  // copied here. A day or slot the person already picked is kept. If the read fails the window keeps the day it
+  // opened with, as before. Moving a booked pickup keeps its own day.
+  const dayPicked = React.useRef(false);
+  const slotPicked = React.useRef(false);
+  const [nextDay, setNextDay] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!isOpen || isMove) return undefined;
+    dayPicked.current = false;
+    slotPicked.current = false;
+    setNextDay(null);
+    let live = true;
+    shipmentsAPI.nextPickup()
+      .then((n) => {
+        const raw = n?.date;
+        const day = typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+        if (!live || !day || day < todayIso() || dayPicked.current) return;
+        onDateChange(day);
+        setNextDay(day);
+        const words = n?.slot ? String(n.slot) : '';
+        const match = words ? SLOTS.find((x) => slotKey(x.value) === slotKey(words)) : undefined;
+        if (match && !slotPicked.current) onTimeSlotChange(match.value);
+      })
+      .catch(() => { /* the day the window opened with stays */ });
+    return () => { live = false; };
+    // Once per opening; the setters are the caller's state setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, isMove]);
+
   // Slots already over for the chosen day. When every slot of today is over the day moves to tomorrow; a chosen slot
   // that is over moves to the next open one. Nothing is changed while the window is closed.
   const over = slotsOver(pickupDate);
@@ -118,16 +152,21 @@ const PickupModal: React.FC<PickupModalProps> = ({
               id="pickupDate"
               type="date"
               value={pickupDate}
-              onChange={(e) => onDateChange(e.target.value)}
+              onChange={(e) => { dayPicked.current = true; onDateChange(e.target.value); }}
               required
               min={todayIso()}
             />
+            {nextDay && nextDay === pickupDate && nextDay > todayIso() && (
+              <p className="text-xs text-amber-700">
+                Starts on the store's next pickup day, {formatCarrierWhen(nextDay, nextDay)}: today's pickup cutoff has passed, or today is not a pickup day. You can pick another day.
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">The courier's slot preference below is recorded on the shipment; the carrier books by date.</p>
           </div>
 
           <div className="grid gap-2">
             <Label htmlFor="timeSlot">Time Slot *</Label>
-            <Select value={pickupTimeSlot} onValueChange={onTimeSlotChange}>
+            <Select value={pickupTimeSlot} onValueChange={(v) => { slotPicked.current = true; onTimeSlotChange(v); }}>
               <SelectTrigger id="timeSlot">
                 <SelectValue placeholder="Select Time Slot" />
               </SelectTrigger>
