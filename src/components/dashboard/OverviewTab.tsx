@@ -59,11 +59,11 @@ const FUNNEL_SHIPPING: Array<[string, string]> = [
   ['shipped', 'Shipped'], ['left_warehouse', 'Left the warehouse'], ['delivered', 'Delivered'],
 ];
 
-/** Narrowing funnel: one hue, each step's share of the first, and of the step before. */
 /** What the shipping panel's two courier cost tiles count (GET /api/v2/insights/panels/shipping). */
 const FORWARD_COST_TIP = 'What the parcels created in this period cost to send: the charge Growcord Ship billed, otherwise the courier quote saved when each was booked, or the amount entered for a manual parcel. Cancelled parcels and return pickups are left out.';
 const RTO_COST_TIP = 'For the parcels on their way back or back with you: the return charge the courier quoted when each was booked, otherwise its forward cost. It is a quote, not a bill.';
 
+/** Narrowing funnel: one hue, each step's share of the first, and of the step before. */
 const FunnelBars: React.FC<{ steps: Array<[string, string]>; values: Record<string, number> }> = ({ steps, values }) => (
   <div className="space-y-2">
     {steps.map(([key, label], i) => {
