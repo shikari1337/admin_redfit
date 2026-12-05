@@ -278,8 +278,14 @@ export interface GsCodMove {
   amount?: Money | null;
   tds?: Money | null;
   invoice_number?: string | null;
+  /** pending, done or void (a failed set-off or top-up a person moved to the bank). */
   status?: string | null;
+  /** When the step was recorded as done (a bank step: when a person recorded the transfer, not the transfer day). */
   done_at?: string | null;
+  /** A bank step: the day the transfer was made, YYYY-MM-DD (ship views/door.rs CodMoveOwnerView paid_on). */
+  paid_on?: string | null;
+  /** Why the step is void. */
+  void_reason?: string | null;
 }
 
 /**

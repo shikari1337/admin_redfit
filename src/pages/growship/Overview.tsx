@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Truck, Upload, Calculator, Receipt, AlertTriangle, XCircle } from 'lucide-react';
+import { Truck, Upload, Calculator, Receipt, AlertTriangle, XCircle, Banknote } from 'lucide-react';
 import { api, shipmentsAPI, errorText } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { payload } from '@/lib/unwrap';
@@ -18,6 +18,8 @@ import {
   NOT_TAKEN_TEXT, growshipAPI, isNotEnabled, notTakenBookings, notTakenMatcher, type GsAccount, type GsConsignment,
 } from '@/lib/v2/growship';
 import { codPayoutsAPI, type CodPayer } from '../payments/data';
+import { GROWSHIP_COD_STATEMENTS } from '../../lib/menu';
+import { moduleOn, permitted } from '../../components/menu/menuAccess';
 
 const GS = 'growcord_ship' as const;
 
@@ -52,12 +54,16 @@ const TABS: Array<{ tab: TabType; label: string }> = [
  * Growcord Ship at a glance (owner 26 Nov 2026: a Growcord Ship menu with the complete panel): the wallet its
  * freight comes off with Add money, the account, the latest parcels with the charges so far, cash on delivery still
  * with Growcord Ship, the COD and parcel value not delivered yet (the board read's own totals), open weight disputes,
- * and bookings no courier took (refunded, listed apart, never shown as live parcels). Six reads, once, when the page
- * opens; the counts by status come with the board read (owner, 4 Dec 2026: "in all status tabs show count").
+ * and bookings no courier took (refunded, listed apart, never shown as live parcels). Seven reads, once, when the page
+ * opens; the counts by status come with the board read (owner, 4 Dec 2026: "in all status tabs show count"). The
+ * seventh is one COD statement (limit 1): the COD statements link shows only when the store has one (COD-PAY-1).
  */
 const GrowshipOverview: React.FC = () => {
-  const { hasPerm } = useAuth();
+  const { hasPerm, canAccess } = useAuth();
   const canBilling = hasPerm('billing.read');
+  // COD-PAY-1 review 2: the COD statements page is linked only once the store has a statement (its own gate first).
+  const canCodStatements = permitted(GROWSHIP_COD_STATEMENTS, { hasPerm, canAccess }) && moduleOn(GROWSHIP_COD_STATEMENTS, { hasPerm, canAccess });
+  const [codStatements, setCodStatements] = useState(0);
   const { wallet, error: walletError, reload: reloadWallet } = useStoreWallet(canBilling);
 
   const [account, setAccount] = useState<GsAccount | null | undefined>(undefined);
@@ -120,6 +126,13 @@ const GrowshipOverview: React.FC = () => {
         .catch((e) => { setCodPayers([]); setCodError(errorText(e, 'Cash on delivery could not be read.')); });
     }
 
+    // One statement is enough to know there is one; a failed read shows no link.
+    if (canCodStatements) {
+      growshipAPI.codStatements({ limit: 1, offset: 0 })
+        .then((p) => setCodStatements(p.total))
+        .catch(() => setCodStatements(0));
+    }
+
     api.get('/weight-disputes/summary')
       .then((r) => setDisputes(payload<any>(r)?.totals ?? null))
       .catch(() => setDisputes(null));
@@ -144,6 +157,11 @@ const GrowshipOverview: React.FC = () => {
             <Link to="/growship/bulk" className={btn({ variant: 'primary' })}><Upload /> Bulk shipment</Link>
             <Link to="/growship/rates" className={btn({ variant: 'outline' })}><Calculator /> Rate calculator</Link>
             <Link to="/growship/billing" className={btn({ variant: 'outline' })}><Receipt /> Billing</Link>
+            {codStatements > 0 && (
+              <Link to={GROWSHIP_COD_STATEMENTS.to} title={GROWSHIP_COD_STATEMENTS.tip} className={btn({ variant: 'outline' })}>
+                <Banknote /> {GROWSHIP_COD_STATEMENTS.label}
+              </Link>
+            )}
           </>
         }
       />

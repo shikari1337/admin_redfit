@@ -161,8 +161,8 @@ export const GROWSHIP_FAILED_DELIVERY = { to: '/growship/failed-delivery', opens
 /**
  * GROWCORD SHIP's pages, as tabs on top of its one sidebar entry (pages/growship/GrowshipLayout.tsx), each with its
  * own gate (EXTRA_ROUTES below) and found by name in the command search. Billing and charges opens with either
- * shipments.read (its gate before the tabs) or billing.read; the Wallet needs billing.read; COD statements needs
- * shipments.read. In the order of the
+ * shipments.read (its gate before the tabs) or billing.read; the Wallet needs billing.read. COD statements is not a
+ * tab (GROWSHIP_COD_STATEMENTS below). In the order of the
  * day's work (owner 27 Nov 2026: "improvise menu option in panel"): book, then answer failed deliveries and returns,
  * then the money. Failed delivery is the board on its Failed Delivery tab and RTO the returns page (App.tsx redirects).
  */
@@ -174,9 +174,18 @@ export const GROWSHIP_TABS: MenuItem[] = [
   { label: 'RTO', to: '/growship/rto', perm: 'shipments.read', modules: ['shipping'], tip: 'Parcels coming back, and putting them away.' },
   { label: 'Wallet', to: '/growship/wallet', perm: 'billing.read', modules: ['shipping'], tip: 'Balance, add money, and the freight taken and refunded for each parcel.' },
   { label: 'Billing and charges', to: '/growship/billing', perm: ['shipments.read', 'billing.read'], modules: ['shipping'], tip: 'What each parcel cost: freight, COD fee, return charges, GST and the final amount.' },
-  // COD-PAY-1: Growcord Ship's own COD statements, read through its door on shipments.read (the door's own gate).
-  { label: 'COD statements', to: '/growship/cod', perm: 'shipments.read', modules: ['shipping'], tip: 'Cash Growcord Ship collected on delivery for your parcels: what it deducted and what it paid you, statement by statement.' },
 ];
+
+/**
+ * COD-PAY-1: Growcord Ship's own COD statements, read through its door on shipments.read (the door's own gate). Not a
+ * tab and not in the command search (COD-PAY-1 review 2: a tab showed every shipping store an empty page while no
+ * store has a statement). The Overview links to it only when its one read of the statements finds one
+ * (pages/growship/Overview.tsx); the route and this gate stay (EXTRA_ROUTES), so that link and an old link open it.
+ */
+export const GROWSHIP_COD_STATEMENTS: MenuItem = {
+  label: 'COD statements', to: '/growship/cod', perm: 'shipments.read', modules: ['shipping'],
+  tip: 'Cash Growcord Ship collected on delivery for your parcels: what it deducted and what it paid you, statement by statement.',
+};
 
 /**
  * Under More, under small headings: the less daily pages. Rate calculator is Growcord Ship's own page; the others live
@@ -572,8 +581,8 @@ export const EXTRA_ROUTES: Array<{ path: string; perm?: string | string[]; modul
   { path: '/pages', perm: 'content.manage', modules: ['page_builder'] },
   { path: '/analytics', perm: 'reports.read', modules: ['analytics'] },
   // Growcord Ship's tabs (the sidebar shows only /growship): each page keeps its own gate, from GROWSHIP_TABS and
-  // GROWSHIP_MORE, the one list the tabs and the command search read too.
-  ...[...GROWSHIP_TABS, ...GROWSHIP_MORE]
+  // GROWSHIP_MORE, the one list the tabs and the command search read too; COD statements, reached from the Overview.
+  ...[...GROWSHIP_TABS, ...GROWSHIP_MORE, GROWSHIP_COD_STATEMENTS]
     .filter((t) => t.to !== '/growship')
     .map((t) => ({ path: t.to, perm: t.perm, modules: t.modules })),
 ];

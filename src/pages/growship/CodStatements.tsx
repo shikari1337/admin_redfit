@@ -9,7 +9,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Banknote } from 'lucide-react';
 import { errorText } from '../../services/api';
-import { formatDateTime } from '../../utils/date';
+import { formatDateTime, formatDay } from '../../utils/date';
 import { dayText } from '@/lib/v2/erp';
 import type { Money } from '@/lib/v2/money';
 import { growshipAPI, gsStatusText, isNotEnabled, type GsCodLine, type GsCodMove, type GsCodStatement } from '@/lib/v2/growship';
@@ -34,6 +34,22 @@ const periodText = (s: GsCodStatement): string => {
   const to = day(s.period_to);
   return from && to && from !== to ? `${from} to ${to}` : from || to;
 };
+/**
+ * The day a paid statement was paid (COD-PAY-1 review 2): the statement's own paid_on (the bank transfer's day), else
+ * the latest bank step's paid_on, else the day it was marked paid, as the statement mail says it (growcord-rs ship
+ * db/ship/cod_payouts.rs unsent, paid_on_words). Never a step's done_at, which is when a person recorded it.
+ */
+const paidDay = (s: GsCodStatement): string => {
+  if (s.paid_on) return day(s.paid_on);
+  const bank = (s.moves ?? [])
+    .filter((m) => m.kind === 'bank_payout' && m.status === 'done' && m.paid_on)
+    .map((m) => String(m.paid_on))
+    .sort();
+  if (bank.length) return day(bank[bank.length - 1]);
+  return formatDay(s.paid_at, '');
+};
+/** A step's day: a bank step the day the transfer was made (paid_on), any other step when it was done. */
+const stepDay = (m: GsCodMove): string => (m.paid_on ? day(m.paid_on) : formatDateTime(m.done_at, ''));
 const readError = (e: unknown, fallback: string): string =>
   (isNotEnabled(e) ? 'Growcord Ship is not switched on for this store yet.' : errorText(e, fallback));
 
@@ -45,6 +61,7 @@ const STATUS: Record<string, { text: string; tone: Tone }> = {
 const MOVE_STATUS: Record<string, { text: string; tone: Tone }> = {
   done: { text: 'Done', tone: 'green' },
   pending: { text: 'Waiting', tone: 'amber' },
+  void: { text: 'Paid to bank instead', tone: 'neutral' },
 };
 const StateChip: React.FC<{ of: Record<string, { text: string; tone: Tone }>; status?: string | null }> = ({ of, status }) => {
   const s = of[String(status ?? '')];
@@ -90,7 +107,7 @@ const StatementDrawer: React.FC<{ id: string | null; onClose: () => void }> = ({
                 <Row k="Parcels">{count(s.parcels)}</Row>
                 {s.approved_at && <Row k="Approved on">{formatDateTime(s.approved_at, '')}</Row>}
                 {paid && s.paid_reference && <Row k="Bank reference" mono>{s.paid_reference}</Row>}
-                {paid && s.paid_on && <Row k="Paid on">{day(s.paid_on)}</Row>}
+                {paid && paidDay(s) && <Row k="Paid on">{paidDay(s)}</Row>}
                 {s.terms_version && <Row k="Terms version">{s.terms_version}</Row>}
               </dl>
 
@@ -114,7 +131,7 @@ const StatementDrawer: React.FC<{ id: string | null; onClose: () => void }> = ({
                 <TableShell>
                   <table className="w-full text-sm">
                     <THead>
-                      <Th>Step</Th><Th num>Amount</Th><Th>Invoice</Th><Th>Status</Th><Th>Date</Th>
+                      <Th>Step</Th><Th num>Amount</Th><Th>Invoice</Th><Th>Status</Th><Th>Paid or done on</Th>
                     </THead>
                     <TBody>
                       {moves.length === 0 && <EmptyRow colSpan={5}>No money step yet.</EmptyRow>}
@@ -126,8 +143,11 @@ const StatementDrawer: React.FC<{ id: string | null; onClose: () => void }> = ({
                             {nonZero(m.tds) && <div className="text-[11px] text-gray-500">TDS you deduct: {amount(m.tds)}</div>}
                           </Td>
                           <Td className="font-mono text-xs">{m.invoice_number ?? ''}</Td>
-                          <Td><StateChip of={MOVE_STATUS} status={m.status} /></Td>
-                          <Td muted className="whitespace-nowrap">{formatDateTime(m.done_at, '')}</Td>
+                          <Td>
+                            <StateChip of={MOVE_STATUS} status={m.status} />
+                            {m.status === 'void' && m.void_reason && <div className="mt-0.5 text-[11px] text-gray-500">{m.void_reason}</div>}
+                          </Td>
+                          <Td muted className="whitespace-nowrap">{stepDay(m)}</Td>
                         </Tr>
                       ))}
                     </TBody>
