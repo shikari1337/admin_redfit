@@ -19,6 +19,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { formatCarrierWhen, isoDaysFromToday, storeMinutesNow, todayIso } from '../../utils/date';
 import { shipmentsAPI } from '../../services/api';
+import { useAuth } from '../../contexts/AuthContext';
 
 /**
  * The pickup slots, each with the minute of the day it ends. On the store's today a slot that ends less than
@@ -81,12 +82,15 @@ const PickupModal: React.FC<PickupModalProps> = ({
   // PICKUP-ALL-1 FU2: a new pickup starts on the store's own next pickup day (its same day cut-off, pickup days and
   // holidays), read from the WMS once each time the window opens (services/api.ts nextPickup); the rule is never
   // copied here. A day or slot the person already picked is kept. If the read fails the window keeps the day it
-  // opened with, as before. Moving a booked pickup keeps its own day.
+  // opened with, as before. Moving a booked pickup keeps its own day. Read only by those its gate lets in
+  // (shipments.read and the WMS module), so a store without the WMS sees no access notice for it.
+  const { hasPerm, canAccess } = useAuth();
+  const canReadNext = hasPerm('shipments.read') && canAccess('wms');
   const dayPicked = React.useRef(false);
   const slotPicked = React.useRef(false);
   const [nextDay, setNextDay] = React.useState<string | null>(null);
   React.useEffect(() => {
-    if (!isOpen || isMove) return undefined;
+    if (!isOpen || isMove || !canReadNext) return undefined;
     dayPicked.current = false;
     slotPicked.current = false;
     setNextDay(null);
