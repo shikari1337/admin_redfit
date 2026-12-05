@@ -15,8 +15,9 @@ import type { TabType } from '../../components/shipments';
 import { canCancelShipment, isRto, returnFactsOf, returnLine, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentValue } from '../../components/shipments/shipmentFacts';
 import { cancelShipmentAsked } from '../../components/shipments/cancelShipment';
 import {
-  NOT_TAKEN_TEXT, bookedElsewhereOf, bookedElsewhereText, growshipAPI, isNotEnabled, notTakenBookings, notTakenMatcher,
-  orderNumberOf, type BookedElsewhere, type GsAccount, type GsConsignment,
+  ELSEWHERE_CHECKING_TEXT, ELSEWHERE_UNKNOWN_HINT, ELSEWHERE_UNKNOWN_TEXT, NOT_TAKEN_TEXT, bookedElsewhereText,
+  elsewhereStates, growshipAPI, isNotEnabled, notTakenBookings, notTakenMatcher, orderNumberOf, type Elsewhere,
+  type GsAccount, type GsConsignment,
 } from '@/lib/v2/growship';
 import { codPayoutsAPI, type CodPayer } from '../payments/data';
 import { GROWSHIP_COD_STATEMENTS } from '../../lib/menu';
@@ -83,9 +84,9 @@ const GrowshipOverview: React.FC = () => {
   const [listError, setListError] = useState<string | null>(null);
   const [codPayers, setCodPayers] = useState<CodPayer[] | null>(null);
   const [notTaken, setNotTaken] = useState<GsConsignment[]>([]);
-  // SHIP-FALLBACK-1: the booking each shown row's order has now on another account (the bench books the store's own
-  // Shiprocket by itself when Growcord Ship cannot), by consignment id; null while unread or none.
-  const [elsewhere, setElsewhere] = useState<Record<string, BookedElsewhere | null>>({});
+  // SHIP-FALLBACK-1: what each shown row's order has now on another account (the bench books the store's own
+  // Shiprocket by itself when Growcord Ship cannot), by consignment id; absent while its look-up runs (review 1 N8).
+  const [elsewhere, setElsewhere] = useState<Record<string, Elsewhere>>({});
   const [codError, setCodError] = useState<string | null>(null);
   const [disputes, setDisputes] = useState<any | null>(null);
   // Cancel is offered to whoever may change a parcel (POST /shipments/:id/status takes shipments.manage).
@@ -131,12 +132,13 @@ const GrowshipOverview: React.FC = () => {
           return Promise.all(
             orders.map((q) =>
               shipmentsAPI.getAll({ q, page: 1, limit: 10 })
-                .then((r: any) => (Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : []))
-                .catch(() => [] as any[]),
+                .then((r: any): any[] => (Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : []))
+                // Review 1 N8: a failed look-up reads "Could not check", never "book again".
+                .catch((): any[] | null => null),
             ),
           ).then((found) => {
-            const rows = found.flat();
-            setElsewhere(Object.fromEntries(shown.map((c) => [c.id, bookedElsewhereOf(c, rows)])));
+            const byOrder = new Map(orders.map((q, i): [string, any[] | null] => [q, found[i]]));
+            setElsewhere(elsewhereStates(shown, byOrder));
           });
         })
         .catch(() => setNotTaken([]));
@@ -376,22 +378,30 @@ const GrowshipOverview: React.FC = () => {
               <THead><Th>Tried</Th><Th>Order</Th><Th>To</Th><Th>State</Th><Th num>Amount</Th></THead>
               <TBody>
                 {notTaken.slice(0, NOT_TAKEN_SHOWN).map((c) => {
-                  const booked = elsewhere[c.id] ?? null;
+                  // Absent while the look-up runs (review 1 N8).
+                  const state: Elsewhere | undefined = elsewhere[c.id];
                   return (
                     <Tr key={c.id}>
                       <Td muted>{formatDate(c.created_at, 'dd MMM, HH:mm', '')}</Td>
                       <Td>{c.shipper_reference || c.consignment_number || ''}</Td>
                       <Td className="text-xs">{c.destination_pincode || ''}</Td>
                       <Td>
-                        {booked ? (
+                        {state === undefined ? (
+                          <Chip tone="neutral">{ELSEWHERE_CHECKING_TEXT}</Chip>
+                        ) : state === 'unknown' ? (
                           <>
-                            <Chip tone="green">{bookedElsewhereText(booked)}</Chip>
+                            <Chip tone="amber">{ELSEWHERE_UNKNOWN_TEXT}</Chip>
+                            <div className="text-xs text-gray-500 mt-1">{ELSEWHERE_UNKNOWN_HINT}</div>
+                          </>
+                        ) : state === 'none' ? (
+                          <Chip tone="neutral">{NOT_TAKEN_TEXT}</Chip>
+                        ) : (
+                          <>
+                            <Chip tone="green">{bookedElsewhereText(state)}</Chip>
                             <div className="text-xs text-gray-500 mt-1">
-                              {[booked.courier, `AWB ${booked.awb}`].filter(Boolean).join(', ')}
+                              {[state.courier, `AWB ${state.awb}`].filter(Boolean).join(', ')}
                             </div>
                           </>
-                        ) : (
-                          <Chip tone="neutral">{NOT_TAKEN_TEXT}</Chip>
                         )}
                       </Td>
                       <Td num className="text-gray-500">{c.sell_with_gst != null ? `${fmtRupees(c.sell_with_gst)} back` : ''}</Td>

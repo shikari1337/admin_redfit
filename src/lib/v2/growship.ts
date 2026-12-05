@@ -15,7 +15,7 @@
  * is how a wallet line is matched to its parcel here.
  */
 import { v2call } from './http';
-import { shipmentAwb, shipmentCourier } from '../../components/shipments/shipmentFacts';
+import { providerOf, shipmentAwb, shipmentCourier } from '../../components/shipments/shipmentFacts';
 import { toMoney, type Money } from './money';
 import { isoDate } from '../../utils/date';
 
@@ -666,8 +666,13 @@ export function orderNumberOf(c: GsConsignment): string {
 
 /** What the store's board holds now for the order of a booking no courier took (SHIP-FALLBACK-1). */
 export interface BookedElsewhere {
-  /** The board row's provider (`shiprocket` for the store's own Shiprocket). */
+  /** The board row's provider (`shiprocket`: the store's own Shiprocket or Growcord's platform one, `accountSource`). */
   provider: string;
+  /**
+   * Whose account booked it, as the booking recorded it (`providerData.account_source`, growcord-rs
+   * `domain/provider.rs`): `store` is the store's own account, `platform` Growcord's; null when not recorded.
+   */
+  accountSource: string | null;
   courier: string | null;
   awb: string;
 }
@@ -687,15 +692,48 @@ export function bookedElsewhereOf(c: GsConsignment, rows: any[]): BookedElsewher
   for (const s of rows) {
     const o = Array.isArray(s?.orders) ? s.orders[0] : null;
     const number = String(o?.orderId ?? o?.order_id ?? '').trim();
-    const provider = String(s?.shippingProvider ?? s?.shipping_provider ?? '');
+    const provider = providerOf(s);
     const awb = shipmentAwb(s);
     if (number !== order || !awb || provider === 'growcord_ship' || NOT_A_BOOKING.has(String(s?.status ?? ''))) continue;
-    return { provider, courier: shipmentCourier(s), awb };
+    const data = s?.providerData ?? s?.provider_data ?? {};
+    const source = String(data?.account_source ?? data?.accountSource ?? '').trim();
+    return { provider, accountSource: source || null, courier: shipmentCourier(s), awb };
   }
   return null;
 }
 
-/** The card's words for a row booked on another account since (SHIP-FALLBACK-1). */
+/**
+ * The card's words for a row booked on another account since (SHIP-FALLBACK-1). Review 1 N7: "your own" only for the
+ * store's own account; a booking on Growcord's platform Shiprocket, or one that did not record whose, reads
+ * "Booked on Shiprocket".
+ */
 export function bookedElsewhereText(b: BookedElsewhere): string {
-  return b.provider === 'shiprocket' ? 'Booked on your own Shiprocket' : 'Booked on another courier';
+  if (b.provider !== 'shiprocket') return 'Booked on another courier';
+  return b.accountSource === 'store' ? 'Booked on your own Shiprocket' : 'Booked on Shiprocket';
 }
+
+/**
+ * What the card knows of a shown row's order now (SHIP-FALLBACK-1 review 1 N8): a booking on another account, `none`
+ * (its board look-up found none), or `unknown` (the look-up failed, or the row has no order number to look up).
+ */
+export type Elsewhere = BookedElsewhere | 'none' | 'unknown';
+
+/**
+ * Each shown row's state from its order's board look-ups: `found` maps an order number to the rows its look-up found,
+ * or to null when that look-up failed. A booking found wins; a row whose look-up failed or never ran is `unknown`, so
+ * a failed look-up never reads as "book again". PURE.
+ */
+export function elsewhereStates(shown: GsConsignment[], found: Map<string, any[] | null>): Record<string, Elsewhere> {
+  const rows = Array.from(found.values()).flatMap((r) => r ?? []);
+  const out: Record<string, Elsewhere> = {};
+  for (const c of shown) {
+    const order = orderNumberOf(c);
+    out[c.id] = bookedElsewhereOf(c, rows) ?? (order && found.get(order) ? 'none' : 'unknown');
+  }
+  return out;
+}
+
+/** The card's words while a row's look-up runs, and when it could not run (review 1 N8). */
+export const ELSEWHERE_CHECKING_TEXT = 'Checking';
+export const ELSEWHERE_UNKNOWN_TEXT = 'Could not check';
+export const ELSEWHERE_UNKNOWN_HINT = "Look on the order's page before booking it again.";
