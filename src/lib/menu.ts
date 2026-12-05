@@ -62,6 +62,12 @@ export interface MenuItem {
    * the command search. Each keeps its own gate, and a person sees only those they may open.
    */
   palette?: MenuItem[];
+  /**
+   * Pages inside this item reached only by a link from one of its pages (Growcord Ship's COD statements, from the
+   * Overview): whereIs names them, so the breadcrumb reads "Growcord Ship / COD statements", but they are not in the
+   * flyout, the tabs or the command search. Each keeps its own gate (EXTRA_ROUTES).
+   */
+  linked?: MenuItem[];
   /** The tab group this page sits in inside its area (Settings: Store, Selling and so on). */
   section?: string;
   /** Sits under More in its area's tabs: a rarely used page, or one that opens full screen. */
@@ -181,6 +187,7 @@ export const GROWSHIP_TABS: MenuItem[] = [
  * tab and not in the command search (COD-PAY-1 review 2: a tab showed every shipping store an empty page while no
  * store has a statement). The Overview links to it only when its one read of the statements finds one
  * (pages/growship/Overview.tsx); the route and this gate stay (EXTRA_ROUTES), so that link and an old link open it.
+ * The Growcord Ship row lists it as `linked`, so the breadcrumb names it.
  */
 export const GROWSHIP_COD_STATEMENTS: MenuItem = {
   label: 'COD statements', to: '/growship/cod', perm: 'shipments.read', modules: ['shipping'],
@@ -299,6 +306,7 @@ export const MENU: MenuGroup[] = [
       label: 'Growcord Ship', to: '/growship', icon: Ship, perm: ['shipments.read', 'billing.read'], modules: ['shipping'],
       tip: 'Book, track and pay for parcels with Growcord Ship: wallet, bulk booking, charges and rates.',
       palette: [...GROWSHIP_TABS, ...GROWSHIP_MORE],
+      linked: [GROWSHIP_COD_STATEMENTS],
     },
   ]),
 
@@ -637,7 +645,7 @@ export function whereIs(pathname: string, opts: { menuOnly?: boolean } = {}): Me
     for (const sub of group.subs) {
       for (const row of sub.items) {
         consider(row, { row, group }, true);
-        for (const child of [...(row.children ?? []), ...(row.palette ?? [])]) consider(child, { row, group }, true);
+        for (const child of [...(row.children ?? []), ...(row.palette ?? []), ...(row.linked ?? [])]) consider(child, { row, group }, true);
       }
     }
   }
