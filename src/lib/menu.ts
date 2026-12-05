@@ -62,6 +62,12 @@ export interface MenuItem {
    * the command search. Each keeps its own gate, and a person sees only those they may open.
    */
   palette?: MenuItem[];
+  /**
+   * Pages inside this item reached only by a link from one of its pages (Growcord Ship's COD statements, from the
+   * Overview): whereIs names them, so the breadcrumb reads "Growcord Ship / COD statements", but they are not in the
+   * flyout, the tabs or the command search. Each keeps its own gate (EXTRA_ROUTES).
+   */
+  linked?: MenuItem[];
   /** The tab group this page sits in inside its area (Settings: Store, Selling and so on). */
   section?: string;
   /** Sits under More in its area's tabs: a rarely used page, or one that opens full screen. */
@@ -161,7 +167,8 @@ export const GROWSHIP_FAILED_DELIVERY = { to: '/growship/failed-delivery', opens
 /**
  * GROWCORD SHIP's pages, as tabs on top of its one sidebar entry (pages/growship/GrowshipLayout.tsx), each with its
  * own gate (EXTRA_ROUTES below) and found by name in the command search. Billing and charges opens with either
- * shipments.read (its gate before the tabs) or billing.read; the Wallet needs billing.read. In the order of the
+ * shipments.read (its gate before the tabs) or billing.read; the Wallet needs billing.read. COD statements is not a
+ * tab (GROWSHIP_COD_STATEMENTS below). In the order of the
  * day's work (owner 27 Nov 2026: "improvise menu option in panel"): book, then answer failed deliveries and returns,
  * then the money. Failed delivery is the board on its Failed Delivery tab and RTO the returns page (App.tsx redirects).
  */
@@ -174,6 +181,18 @@ export const GROWSHIP_TABS: MenuItem[] = [
   { label: 'Wallet', to: '/growship/wallet', perm: 'billing.read', modules: ['shipping'], tip: 'Balance, add money, and the freight taken and refunded for each parcel.' },
   { label: 'Billing and charges', to: '/growship/billing', perm: ['shipments.read', 'billing.read'], modules: ['shipping'], tip: 'What each parcel cost: freight, COD fee, return charges, GST and the final amount.' },
 ];
+
+/**
+ * COD-PAY-1: Growcord Ship's own COD statements, read through its door on shipments.read (the door's own gate). Not a
+ * tab and not in the command search (COD-PAY-1 review 2: a tab showed every shipping store an empty page while no
+ * store has a statement). The Overview links to it only when its one read of the statements finds one
+ * (pages/growship/Overview.tsx); the route and this gate stay (EXTRA_ROUTES), so that link and an old link open it.
+ * The Growcord Ship row lists it as `linked`, so the breadcrumb names it.
+ */
+export const GROWSHIP_COD_STATEMENTS: MenuItem = {
+  label: 'COD statements', to: '/growship/cod', perm: 'shipments.read', modules: ['shipping'],
+  tip: 'Cash Growcord Ship collected on delivery for your parcels: what it deducted and what it paid you, statement by statement.',
+};
 
 /**
  * Under More, under small headings: the less daily pages. Rate calculator is Growcord Ship's own page; the others live
@@ -287,6 +306,7 @@ export const MENU: MenuGroup[] = [
       label: 'Growcord Ship', to: '/growship', icon: Ship, perm: ['shipments.read', 'billing.read'], modules: ['shipping'],
       tip: 'Book, track and pay for parcels with Growcord Ship: wallet, bulk booking, charges and rates.',
       palette: [...GROWSHIP_TABS, ...GROWSHIP_MORE],
+      linked: [GROWSHIP_COD_STATEMENTS],
     },
   ]),
 
@@ -569,8 +589,8 @@ export const EXTRA_ROUTES: Array<{ path: string; perm?: string | string[]; modul
   { path: '/pages', perm: 'content.manage', modules: ['page_builder'] },
   { path: '/analytics', perm: 'reports.read', modules: ['analytics'] },
   // Growcord Ship's tabs (the sidebar shows only /growship): each page keeps its own gate, from GROWSHIP_TABS and
-  // GROWSHIP_MORE, the one list the tabs and the command search read too.
-  ...[...GROWSHIP_TABS, ...GROWSHIP_MORE]
+  // GROWSHIP_MORE, the one list the tabs and the command search read too; COD statements, reached from the Overview.
+  ...[...GROWSHIP_TABS, ...GROWSHIP_MORE, GROWSHIP_COD_STATEMENTS]
     .filter((t) => t.to !== '/growship')
     .map((t) => ({ path: t.to, perm: t.perm, modules: t.modules })),
 ];
@@ -625,7 +645,7 @@ export function whereIs(pathname: string, opts: { menuOnly?: boolean } = {}): Me
     for (const sub of group.subs) {
       for (const row of sub.items) {
         consider(row, { row, group }, true);
-        for (const child of [...(row.children ?? []), ...(row.palette ?? [])]) consider(child, { row, group }, true);
+        for (const child of [...(row.children ?? []), ...(row.palette ?? []), ...(row.linked ?? [])]) consider(child, { row, group }, true);
       }
     }
   }

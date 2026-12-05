@@ -59,6 +59,20 @@ export function providerLabel(code: string | null | undefined, names?: Record<st
   return c.split(/[_\s-]+/).filter(Boolean).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
+/**
+ * The courier collects this parcel with its booking, so it needs no pickup of its own: only when the row says so
+ * (`pickup.collectsWithBooking === true`, in the pickup json beside scheduledDate, sent by the backend from a later
+ * build). Never guessed from the courier's name here: an account can book without the pickup.
+ */
+export function collectsWithBooking(s: any): boolean {
+  return s?.pickup?.collectsWithBooking === true;
+}
+
+/** When the courier collected the parcel, when the row carries it (`picked_up_at`, Growcord Ship's tracking); else null. */
+export function pickedUpAtOf(s: any): string | null {
+  return str(s?.picked_up_at ?? s?.pickedUpAt ?? s?.pickup?.pickedUpAt ?? s?.pickup?.picked_up_at);
+}
+
 const num = (v: unknown): number | null => {
   if (v === null || v === undefined || v === '') return null;
   const n = Number(v);

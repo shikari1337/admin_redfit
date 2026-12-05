@@ -3520,6 +3520,21 @@ export const shipmentsAPI = {
     const response = await api.post('/shipments/schedule-pickup-bulk', { shipmentIds, ...data });
     return response.data;
   },
+  /**
+   * The store's next pickup day and slot (PICKUP-ALL-1 FU2; WMS GET /floor/pickups/next, NextPickupView): today while
+   * the store's same day cut-off has not passed and today is a pickup day, else its next pickup day, by its own pickup
+   * days and holidays. The rule lives in the WMS only; `slot` is the slot's words ("03:00 PM - 06:00 PM"), absent when
+   * the store lists none.
+   */
+  nextPickup: async (params: { courier?: string; date?: string } = {}): Promise<{
+    date?: string | null;
+    slot?: string | null;
+    slot_label?: string | null;
+    after_cutoff?: boolean | null;
+  } | null> => {
+    const response = await api.get('/wms/floor/pickups/next', { params });
+    return response.data?.data ?? response.data ?? null;
+  },
   generateAWB: async (id: string) => {
     const response = await api.post(`/shipments/${id}/generate-awb`);
     return response.data;

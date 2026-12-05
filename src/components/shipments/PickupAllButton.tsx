@@ -11,8 +11,11 @@ import { providerLabel, providerOf, shipmentAwb, shipmentMatches } from './shipm
  * PICKUP-ALL-1 (owner, 4 Dec 2026: "schedule all pickup asap ... add option for bulk pickup in growship all at once,
  * not just the shown on page"): asks the courier to collect EVERY parcel the tab and filters match, on every page.
  *
- * The board is read page by page at its largest page (growcord-rs ship api/shipments.rs BOARD_CAPS, 100 a page). The
- * parcels are then grouped by carrier and warehouse, the way pickup-bulk groups them (api/shipments.rs pickup_bulk),
+ * The board is read page by page, asking for its largest page (growcord-rs ship api/shipments.rs BOARD_CAPS, 100 a
+ * page) and counting pages at the size the server answered (it clamps a larger one); the read stops on an empty page
+ * or once the answered total is reached (PICKUP-ALL-1 FU4). When fewer parcels were read than that total, the confirm
+ * and the summary say how many of how many (FU3). The window starts on the store's next pickup day (PickupModal, FU2).
+ * The parcels are then grouped by carrier and warehouse, the way pickup-bulk groups them (api/shipments.rs pickup_bulk),
  * and each group goes in ONE pickup-bulk call, so a courier is asked once per place and day, never once per page.
  * One call takes at most 200 parcels (api/shipments.rs MAX_BULK); a group larger than that is not asked here and the
  * summary says so. The date and slot come from the pickup window the ticked parcels use (PickupModal: no slot that is
@@ -140,19 +143,25 @@ const PickupAllButton: React.FC<Props> = ({ active, total, filters, localQuery, 
     const out: any[] = [];
     const seen = new Set<string>();
     let expected = total;
+    // The page size the server answered (it clamps the one asked for); pages are counted at that size.
+    let pageSize = PAGE_SIZE;
     for (let page = 1; page <= MAX_PAGES; page += 1) {
       setRun({ progress: `Reading the parcels: ${seen.size.toLocaleString('en-IN')} of ${expected.toLocaleString('en-IN')}` });
       const r: any = await shipmentsAPI.getAll({ ...filters, page, limit: PAGE_SIZE });
       const rows = rowsOf(r);
-      const t = Number((r?.pagination ?? r?.data?.pagination)?.total);
+      const pg = r?.pagination ?? r?.data?.pagination;
+      const t = Number(pg?.total);
       if (Number.isFinite(t)) expected = t;
+      const l = Number(pg?.limit);
+      if (Number.isFinite(l) && l > 0) pageSize = l;
+      if (rows.length === 0) break;
       for (const s of rows) {
         const id = idOf(s);
         if (!id || seen.has(id)) continue;
         seen.add(id);
         if (!localQuery || shipmentMatches(s, localQuery)) out.push(s);
       }
-      if (rows.length < PAGE_SIZE || page * PAGE_SIZE >= expected) break;
+      if (seen.size >= expected || page * pageSize >= expected) break;
     }
     return { rows: out, read: seen.size, expected };
   };
@@ -179,7 +188,11 @@ const PickupAllButton: React.FC<Props> = ({ active, total, filters, localQuery, 
         if (g) { g.ids.push(idOf(s)); g.names.push(nameOf(s)); }
         else groups.push({ key, provider, warehouse: w.name, ids: [idOf(s)], names: [nameOf(s)] });
       }
-      if (read < expected) skipped.push(`${plural(expected - read, 'parcel was', 'parcels were')} not read this time (the list changed while it was read). Press again after this run for the rest.`);
+      // FU3: fewer unique parcels read than the board answered (the list moved while it was read).
+      const partRead = read < expected
+        ? `${read.toLocaleString('en-IN')} of ${plural(expected, 'parcel was', 'parcels were')} read; press again after this run for the rest.`
+        : '';
+      if (partRead) skipped.push(partRead);
       if (manual) skipped.push(`${plural(manual, 'parcel goes', 'parcels go')} by your own carrier: there is no courier pickup to ask for.`);
       if (noRef.length) skipped.push(`${plural(noRef.length, 'parcel has', 'parcels have')} no waybill yet, so the courier cannot be asked: ${noRef.join(', ')}`);
       const tooBig = groups.filter((g) => g.ids.length > MAX_PER_CALL);
@@ -196,7 +209,8 @@ const PickupAllButton: React.FC<Props> = ({ active, total, filters, localQuery, 
       // Review 1 F2: the day and slot are named, so a day left on today by habit is seen before anything is sent.
       const ok = window.confirm(
         `Ask the courier to collect ${plural(count, 'parcel', 'parcels')} on ${dayWords(date)}, ${slot.replace(/\s+-\s+/, ' to ')}?` +
-        (notAsked ? `\n\n${plural(notAsked, 'parcel is', 'parcels are')} left out (the summary says why).` : ''),
+        (notAsked ? `\n\n${plural(notAsked, 'parcel is', 'parcels are')} left out (the summary says why).` : '') +
+        (partRead ? `\n\n${partRead}` : ''),
       );
       if (!ok) return;
       const result: Summary = { asked: 0, already: 0, failed: [], skipped, days: [], hints: [] };

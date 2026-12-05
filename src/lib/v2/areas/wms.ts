@@ -197,4 +197,8 @@ export const WMS_ROUTES: V2Route[] = [
   { m: 'GET', from: '/warehouses/:id/stock-summary', row: 'wms warehouses.ts:101', to: '/api/v2/wms/facilities/{id}/stock-summary' },
   { m: 'GET', from: '/warehouses/:id/stock', row: 'wms warehouses.ts:92', to: '/api/v2/wms/facilities/{id}/stock', qs: ['limit','offset'] },
   { m: 'GET', from: '/outlets/:id/movements', row: 'wms outlets (new, MENU-1)', to: '/api/v2/wms/outlets/{id}/movements', qs: ['limit','offset'] },
+  // FU-ADMIN-5DEC (PICKUP-ALL-1 FU2): the store's next pickup day and slot by its own cut-off, pickup days and holidays
+  // (wms api/order_floor/dispatch.rs next, NextPickupView {date, slot, slot_label, cutoff, after_cutoff, slots});
+  // shipments.read. The pickup window (components/shipments/PickupModal.tsx) starts on it.
+  { m: 'GET', from: '/wms/floor/pickups/next', row: 'wms GET /api/v2/wms/floor/pickups/next', to: '/api/v2/wms/floor/pickups/next', qs: ['courier','date'] },
 ];
