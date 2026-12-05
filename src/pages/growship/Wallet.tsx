@@ -303,7 +303,7 @@ const GrowshipWallet: React.FC = () => {
       <PageHeader
         icon={WalletIcon}
         title="Wallet"
-        description="Growcord Ship freight is taken from this wallet when a parcel is booked."
+        description="Your organisation's one wallet: every store of it spends from here. Growcord Ship freight is taken from it when a parcel is booked."
         actions={<Link to="/settings/wallet" className="text-sm text-blue-700 hover:underline">Whole wallet and service prices</Link>}
       />
 

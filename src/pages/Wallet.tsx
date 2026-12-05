@@ -178,7 +178,7 @@ const WalletPage: React.FC = () => {
         </Button>
         <h1 className="text-3xl font-bold text-foreground">Wallet</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Your prepaid balance for metered services: SMS, WhatsApp, email, shipping labels and AI generation.
+          Your organisation's one prepaid wallet: every store of it pays from here for SMS, WhatsApp, email, shipping labels and AI generation.
         </p>
       </div>
 
