@@ -4,8 +4,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Boxes, MapPin, PackageCheck, Printer, RefreshCw, Loader2, AlertTriangle } from 'lucide-react';
 import { ordersAPI } from '../../services/api';
-import type { FulfilmentGuidance, FulfilmentGuidanceLine } from '../../services/api';
+import type { FulfilmentGuidance, FulfilmentGuidanceLine, FulfilmentGuidanceParcel } from '../../services/api';
 import { localeDateTime } from '../../utils/date';
+import { ConfirmDialog } from '@/pages/panels/erp/shared';
+import { fmtRupees } from '@/lib/money';
 
 /**
  * THE WAREHOUSE CARD — "where is this order, physically?"
@@ -39,12 +41,79 @@ interface Props {
 
 const kg = (g?: number | null) => (g == null ? null : `${(Number(g) / 1000).toFixed(3)} kg`);
 
+/*
+ * ── ONE BOX PER ORDER (BENCH-ONE-BOX-1, owner 5 Dec 2026, order SM-14399) ──
+ * A box sealed with no courier booking (`booking_state` `none`) gets no label by itself: it reads "Not booked" in the
+ * warning colour, never "self delivery" (an order sent by hand reads `manual`). A box with fewer units than the order
+ * is a part box: its label collects only its part, so printing it asks one confirm that names what is not in it, and a
+ * booked part box beside a box that is not booked shows one red line with the fix. An order sent by hand or booked
+ * in admin Ship (review 1 S5: `sent_by_hand`, `admin_booked`) never reads "Not booked". An older server sends none of
+ * these fields and the card reads as before, without the self delivery words. Amounts: `fmtRupees` (lib/money).
+ */
+const rupeesOf = (v?: string | null): string | null =>
+  v && Number.isFinite(Number(v)) ? fmtRupees(v) : null;
+const hasCourier = (p: FulfilmentGuidanceParcel) => !!(p.awb || p.shipment_number);
+/** Sealed, NOT booked: no shipment, the floor's booking state `none`, not sent by hand and not booked in admin. */
+const notBooked = (p: FulfilmentGuidanceParcel) =>
+  !hasCourier(p) && p.booking_state === 'none' && !p.sent_by_hand && !p.admin_booked;
+/** Fewer units than the order asks (Ship's part rule): the label is a part label. */
+const isPart = (p: FulfilmentGuidanceParcel) =>
+  p.units != null && p.order_units != null && p.units > 0 && p.units < p.order_units;
+/** "This label collects ₹160.00 of ₹560.00." for a cash on delivery box with a booking; null otherwise. */
+const collects = (p: FulfilmentGuidanceParcel): string | null => {
+  const got = rupeesOf(p.cod_amount);
+  const due = rupeesOf(p.order_due);
+  return p.payment === 'cod' && got && due ? `This label collects ${got} of ${due}.` : null;
+};
+/** Where a box with no booking is booked: the floor's Needs a person for an order on the floor, else Ship here. */
+const bookWhere = (p: FulfilmentGuidanceParcel) =>
+  p.on_floor ? 'on the floor: Needs a person, Sealed, not booked' : 'by creating the shipment on this order';
+
+/** The warning of a part label, one sentence per line. */
+function partLines(p: FulfilmentGuidanceParcel, all: FulfilmentGuidanceParcel[]): string[] {
+  const lines = [`Box ${p.parcel_code} holds ${p.units} of the ${p.order_units} items of this order: its label is a part label.`];
+  const missing = p.missing ?? [];
+  if (missing.length) {
+    lines.push(`Not in this box: ${missing.map((m) => `${m.sku}${m.name && m.name !== m.sku ? ` ${m.name}` : ''} (${m.qty})`).join(', ')}.`);
+  }
+  const cod = collects(p);
+  if (cod) lines.push(cod);
+  const unbooked = all.filter((o) => o.id !== p.id && notBooked(o));
+  if (unbooked.length) {
+    const codes = unbooked.map((o) => o.parcel_code).join(', ');
+    lines.push(`Box ${codes} of this order is sealed and not booked, so its items are on no label.`);
+    lines.push(`Fix: book box ${codes} too, ${bookWhere(unbooked[0])}.`);
+  }
+  lines.push('Print this part label only if the order goes in more than one box on purpose, or a person decided to send it without the missing items.');
+  return lines;
+}
+
+function BookingBadge({ p }: { p: FulfilmentGuidanceParcel }) {
+  if (p.awb) return <Badge variant="secondary" className="text-[10px]">{p.awb}</Badge>;
+  if (p.shipment_number) return <Badge variant="secondary" className="text-[10px]">{p.shipment_number}</Badge>;
+  switch (p.booking_state) {
+    case 'none':
+      // Review 1 S5: sent by hand, or booked in admin Ship with a shipment no box carries yet, is never "Not booked".
+      if (p.sent_by_hand) return <Badge variant="neutral" className="text-[10px]">Sent by hand</Badge>;
+      if (p.admin_booked) return <Badge variant="info" className="text-[10px]">Booked in admin Ship</Badge>;
+      return <Badge variant="warn" className="text-[10px]">Not booked</Badge>;
+    case 'waiting':
+    case 'booking': return <Badge variant="info" className="text-[10px]">Booking the courier</Badge>;
+    case 'failed': return <Badge variant="bad" className="text-[10px]">Courier booking failed</Badge>;
+    case 'held': return <Badge variant="bad" className="text-[10px]">Courier booked it, not attached</Badge>;
+    case 'manual': return <Badge variant="neutral" className="text-[10px]">Sent by hand</Badge>;
+    default: return <Badge variant="outline" className="text-[10px]">no courier booked</Badge>;
+  }
+}
+
 const WarehouseFulfilmentCard: React.FC<Props> = ({ orderId, wmsUrl }) => {
   const [data, setData] = useState<FulfilmentGuidance | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [printing, setPrinting] = useState<string | null>(null);
   const [printError, setPrintError] = useState<string | null>(null);
+  /** BENCH-ONE-BOX-1: the part box whose label waits for one confirm. */
+  const [partAsk, setPartAsk] = useState<FulfilmentGuidanceParcel | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,6 +135,7 @@ const WarehouseFulfilmentCard: React.FC<Props> = ({ orderId, wmsUrl }) => {
   const sealed = (data?.parcels ?? []).filter((p) => p.status !== 'packing');
 
   const print = async (parcelId: string) => {
+    setPartAsk(null);
     setPrinting(parcelId);
     setPrintError(null);
     const problem = await ordersAPI.openParcelLabel(parcelId);
@@ -132,22 +202,20 @@ const WarehouseFulfilmentCard: React.FC<Props> = ({ orderId, wmsUrl }) => {
           <div className="space-y-2">
             {sealed.map((p) => {
               const net = p.weight_g != null && p.tare_g != null ? p.weight_g - p.tare_g : null;
+              const unbookedBeside = sealed.filter((o) => o.id !== p.id && notBooked(o));
               return (
                 <div key={p.id} className="rounded-md border p-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-semibold">{p.parcel_code}</span>
-                    {p.awb
-                      ? <Badge variant="secondary" className="text-[10px]">{p.awb}</Badge>
-                      : p.shipment_number
-                        ? <Badge variant="secondary" className="text-[10px]">{p.shipment_number}</Badge>
-                        : <Badge variant="outline" className="text-[10px]">no courier (self delivery)</Badge>}
+                    <BookingBadge p={p} />
+                    {isPart(p) && <Badge variant="warn" className="text-[10px]">Part: {p.units} of {p.order_units} items</Badge>}
                     <span className="ml-auto">
                       <Button
                         variant="outline"
                         size="sm"
                         className="h-7 gap-1 text-xs"
                         disabled={printing === p.id}
-                        onClick={() => void print(p.id)}
+                        onClick={() => (isPart(p) ? setPartAsk(p) : void print(p.id))}
                       >
                         {printing === p.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Printer className="h-3 w-3" />}
                         {(p.label_print_count ?? 0) > 0 ? 'Reprint label' : 'Print label'}
@@ -167,11 +235,39 @@ const WarehouseFulfilmentCard: React.FC<Props> = ({ orderId, wmsUrl }) => {
                       ? `, label printed ${p.label_print_count} times${p.label_printed_at ? `, last ${localeDateTime(p.label_printed_at)}` : ''}`
                       : ''}
                   </div>
+                  {notBooked(p) && (
+                    <p className="mt-1 flex items-start gap-1.5 text-xs text-warn-ink">
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      Sealed and not booked: no courier label comes by itself. Book it {bookWhere(p)}.
+                    </p>
+                  )}
+                  {isPart(p) && hasCourier(p) && unbookedBeside.length > 0 && (
+                    <p className="mt-1 flex items-start gap-1.5 text-xs font-semibold text-destructive">
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      {[
+                        `Part label: this box holds ${p.units} of ${p.order_units} items.`,
+                        collects(p),
+                        `Box ${unbookedBeside.map((o) => o.parcel_code).join(', ')} is sealed and not booked, so its items are on no label.`,
+                        `Fix: book ${unbookedBeside.map((o) => o.parcel_code).join(', ')} ${bookWhere(unbookedBeside[0])}.`,
+                      ].filter(Boolean).join(' ')}
+                    </p>
+                  )}
                 </div>
               );
             })}
           </div>
         )}
+        <ConfirmDialog
+          open={partAsk !== null}
+          title={`Part label: box ${partAsk?.parcel_code ?? ''} does not hold the whole order`}
+          confirmLabel="Print the part label"
+          danger
+          busy={printing !== null}
+          onClose={() => setPartAsk(null)}
+          onConfirm={() => { if (partAsk) void print(partAsk.id); }}
+        >
+          {partAsk && partLines(partAsk, sealed).map((l) => <p key={l}>{l}</p>)}
+        </ConfirmDialog>
         {printError && (
           <p className="flex items-start gap-1.5 text-xs text-destructive">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />

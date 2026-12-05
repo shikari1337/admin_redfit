@@ -2060,6 +2060,26 @@ export interface FulfilmentGuidanceParcel {
   shipment_number: string | null;
   label_print_count: number | null;
   label_printed_at: string | null;
+  /**
+   * BENCH-ONE-BOX-1 (owner 5 Dec 2026, order SM-14399). Absent from an older server.
+   * `booking_state`: the floor's courier booking of the box: `none` (sealed, NOT booked: nothing books it by itself),
+   * `waiting` / `booking` (being booked), `failed`, `held`, `manual` (sent by hand), `attached` (it has a shipment).
+   */
+  booking_state?: string | null;
+  /** Units in this box, and units the order asks for: fewer is a part box (its label is a part label). */
+  units?: number | null;
+  order_units?: number | null;
+  /** The order lines not all in this box: units missing from it, units of the line in other boxes. */
+  missing?: Array<{ sku: string; name: string; qty: number; elsewhere: number }> | null;
+  /** The floor by order line works this order (its boxes are packed and booked on the Bench). */
+  on_floor?: boolean | null;
+  /** `cod` or `prepaid`; for cash on delivery what this box's booking collects and what the order is due (rupees as text). */
+  payment?: string | null;
+  cod_amount?: string | null;
+  order_due?: string | null;
+  /** Review 1 S5: the order was sent by hand (an entry with a tracking number), or booked in admin Ship with a shipment no box carries yet. */
+  sent_by_hand?: boolean | null;
+  admin_booked?: boolean | null;
 }
 
 export interface FulfilmentGuidance {
