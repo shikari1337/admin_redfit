@@ -16,6 +16,7 @@ import {
 import { SERIES, fmtBucket } from '../panelAnalytics/vizTheme';
 import { useInView } from '../panelAnalytics/useInView';
 import { fmtRupees } from '@/lib/money';
+import InfoTip from '@/components/common/InfoTip';
 import { cssVar } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
@@ -59,6 +60,10 @@ const FUNNEL_SHIPPING: Array<[string, string]> = [
 ];
 
 /** Narrowing funnel: one hue, each step's share of the first, and of the step before. */
+/** What the shipping panel's two courier cost tiles count (GET /api/v2/insights/panels/shipping). */
+const FORWARD_COST_TIP = 'What the parcels created in this period cost to send: the charge Growcord Ship billed, otherwise the courier quote saved when each was booked, or the amount entered for a manual parcel. Cancelled parcels and return pickups are left out.';
+const RTO_COST_TIP = 'For the parcels on their way back or back with you: the return charge the courier quoted when each was booked, otherwise its forward cost. It is a quote, not a bill.';
+
 const FunnelBars: React.FC<{ steps: Array<[string, string]>; values: Record<string, number> }> = ({ steps, values }) => (
   <div className="space-y-2">
     {steps.map(([key, label], i) => {
@@ -420,6 +425,14 @@ export const OverviewTab: React.FC = () => {
                   sub={`${sc.ndr_failed_delivery} shipments${shipping.ndr_rate > 5 ? ', above 5%, worth a look' : ''}`} />
                 <KpiTile className="col-span-2 lg:col-span-1" label="Returned to you" value={fmtPct(shipping.rto_rate)}
                   sub={`${rtoCount} shipments came back${shipping.rto_rate > 5 ? ', above 5%, worth a look' : ''}`} />
+                <KpiTile label={<>Forward cost <InfoTip text={FORWARD_COST_TIP} /></>}
+                  value={fmtRupees(Number(shipping.forward_cost ?? 0))}
+                  sub={Number(shipping.unpriced_shipments ?? 0) > 0
+                    ? `${Number(shipping.unpriced_shipments).toLocaleString('en-IN')} ${Number(shipping.unpriced_shipments) === 1 ? 'shipment has' : 'shipments have'} no charge saved`
+                    : 'To send the parcels'} />
+                <KpiTile label={<>RTO cost <InfoTip text={RTO_COST_TIP} /></>}
+                  value={fmtRupees(Number(shipping.rto_cost ?? 0))}
+                  sub="To bring parcels back, as quoted" />
               </div>
             </div>
           )}
