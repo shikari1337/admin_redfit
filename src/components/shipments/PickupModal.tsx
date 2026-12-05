@@ -160,7 +160,7 @@ const PickupModal: React.FC<PickupModalProps> = ({
               required
               min={todayIso()}
             />
-            {nextDay && nextDay === pickupDate && nextDay > todayIso() && (
+            {nextDay && nextDay === pickupDate && nextDay > todayIso() && !isMove && (
               <p className="text-xs text-amber-700">
                 Starts on the store's next pickup day, {formatCarrierWhen(nextDay, nextDay)}: today's pickup cutoff has passed, or today is not a pickup day. You can pick another day.
               </p>
