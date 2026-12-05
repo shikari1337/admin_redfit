@@ -35,17 +35,18 @@ const periodText = (s: GsCodStatement): string => {
   return from && to && from !== to ? `${from} to ${to}` : from || to;
 };
 /**
- * The day a paid statement was paid (COD-PAY-1 review 2): the statement's own paid_on (the bank transfer's day), else
- * the latest bank step's paid_on, else the day it was marked paid, as the statement mail says it (growcord-rs ship
- * db/ship/cod_payouts.rs unsent, paid_on_words). Never a step's done_at, which is when a person recorded it.
+ * The day a paid statement was paid (COD-PAY-1 review 2), as the statement mail says it (growcord-rs ship
+ * db/ship/cod_payouts.rs unsent, paid_on_words): the latest done bank step's paid_on (the last transfer's day), else
+ * the statement's own paid_on (set at the first transfer), else the day it was marked paid. Never a step's done_at,
+ * which is when a person recorded it.
  */
 const paidDay = (s: GsCodStatement): string => {
-  if (s.paid_on) return day(s.paid_on);
   const bank = (s.moves ?? [])
     .filter((m) => m.kind === 'bank_payout' && m.status === 'done' && m.paid_on)
     .map((m) => String(m.paid_on))
     .sort();
   if (bank.length) return day(bank[bank.length - 1]);
+  if (s.paid_on) return day(s.paid_on);
   return formatDay(s.paid_at, '');
 };
 /** A step's day: a bank step the day the transfer was made (paid_on), any other step when it was done. */
