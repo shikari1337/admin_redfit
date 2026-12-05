@@ -15,13 +15,16 @@ import type { TabType } from '../../components/shipments';
 import { canCancelShipment, isRto, returnFactsOf, returnLine, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentValue } from '../../components/shipments/shipmentFacts';
 import { cancelShipmentAsked } from '../../components/shipments/cancelShipment';
 import {
-  NOT_TAKEN_TEXT, growshipAPI, isNotEnabled, notTakenBookings, notTakenMatcher, type GsAccount, type GsConsignment,
+  NOT_TAKEN_TEXT, bookedElsewhereOf, bookedElsewhereText, growshipAPI, isNotEnabled, notTakenBookings, notTakenMatcher,
+  orderNumberOf, type BookedElsewhere, type GsAccount, type GsConsignment,
 } from '@/lib/v2/growship';
 import { codPayoutsAPI, type CodPayer } from '../payments/data';
 import { GROWSHIP_COD_STATEMENTS } from '../../lib/menu';
 import { moduleOn, permitted } from '../../components/menu/menuAccess';
 
 const GS = 'growcord_ship' as const;
+/** Bookings no courier took shown on the card (each one's order is looked up on the board). */
+const NOT_TAKEN_SHOWN = 5;
 
 /** Growcord Ship parcels booked at a courier and not delivered yet (the board read's `onTheWay`, GS-COD-OTW-1), rupees. */
 interface NotDelivered {
@@ -57,6 +60,8 @@ const TABS: Array<{ tab: TabType; label: string }> = [
  * and bookings no courier took (refunded, listed apart, never shown as live parcels). Seven reads, once, when the page
  * opens; the counts by status come with the board read (owner, 4 Dec 2026: "in all status tabs show count"). The
  * seventh is one COD statement (limit 1): the COD statements link shows only when the store has one (COD-PAY-1).
+ * SHIP-FALLBACK-1: then one board read per order of the bookings no courier took shown (at most five), so a row the
+ * bench already booked on the store's own Shiprocket says so.
  */
 const GrowshipOverview: React.FC = () => {
   const { hasPerm, canAccess } = useAuth();
@@ -78,6 +83,9 @@ const GrowshipOverview: React.FC = () => {
   const [listError, setListError] = useState<string | null>(null);
   const [codPayers, setCodPayers] = useState<CodPayer[] | null>(null);
   const [notTaken, setNotTaken] = useState<GsConsignment[]>([]);
+  // SHIP-FALLBACK-1: the booking each shown row's order has now on another account (the bench books the store's own
+  // Shiprocket by itself when Growcord Ship cannot), by consignment id; null while unread or none.
+  const [elsewhere, setElsewhere] = useState<Record<string, BookedElsewhere | null>>({});
   const [codError, setCodError] = useState<string | null>(null);
   const [disputes, setDisputes] = useState<any | null>(null);
   // Cancel is offered to whoever may change a parcel (POST /shipments/:id/status takes shipments.manage).
@@ -111,8 +119,28 @@ const GrowshipOverview: React.FC = () => {
   };
 
   useEffect(() => {
-    // Bookings no courier took: refunded at once, so they are listed apart and never read as live parcels.
-    if (hasPerm('shipments.read')) notTakenBookings(20).then(setNotTaken).catch(() => setNotTaken([]));
+    // Bookings no courier took: refunded at once, so they are listed apart and never read as live parcels. Each shown
+    // row's order is looked up on the board once (at most five reads), so a row the bench already booked on the store's
+    // own Shiprocket says so and is never booked again by hand (SHIP-FALLBACK-1).
+    if (hasPerm('shipments.read')) {
+      notTakenBookings(20)
+        .then((list) => {
+          setNotTaken(list);
+          const shown = list.slice(0, NOT_TAKEN_SHOWN);
+          const orders = Array.from(new Set(shown.map(orderNumberOf).filter(Boolean)));
+          return Promise.all(
+            orders.map((q) =>
+              shipmentsAPI.getAll({ q, page: 1, limit: 10 })
+                .then((r: any) => (Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : []))
+                .catch(() => [] as any[]),
+            ),
+          ).then((found) => {
+            const rows = found.flat();
+            setElsewhere(Object.fromEntries(shown.map((c) => [c.id, bookedElsewhereOf(c, rows)])));
+          });
+        })
+        .catch(() => setNotTaken([]));
+    }
 
     growshipAPI.account()
       .then((a) => setAccount(a))
@@ -340,22 +368,36 @@ const GrowshipOverview: React.FC = () => {
       {notTaken.length > 0 && (
         <SectionCard
           title="Bookings no courier took"
-          description="Growcord Ship gave the money back at once. These are not parcels: book the order again when ready."
+          description="Growcord Ship gave the money back at once. These are not Growcord Ship parcels. A row the warehouse already booked on another courier says so; book any other order again when ready."
           flush
         >
           <TableShell className="rounded-none border-0 shadow-none">
             <table className="w-full text-sm">
               <THead><Th>Tried</Th><Th>Order</Th><Th>To</Th><Th>State</Th><Th num>Amount</Th></THead>
               <TBody>
-                {notTaken.slice(0, 5).map((c) => (
-                  <Tr key={c.id}>
-                    <Td muted>{formatDate(c.created_at, 'dd MMM, HH:mm', '')}</Td>
-                    <Td>{c.shipper_reference || c.consignment_number || ''}</Td>
-                    <Td className="text-xs">{c.destination_pincode || ''}</Td>
-                    <Td><Chip tone="neutral">{NOT_TAKEN_TEXT}</Chip></Td>
-                    <Td num className="text-gray-500">{c.sell_with_gst != null ? `${fmtRupees(c.sell_with_gst)} back` : ''}</Td>
-                  </Tr>
-                ))}
+                {notTaken.slice(0, NOT_TAKEN_SHOWN).map((c) => {
+                  const booked = elsewhere[c.id] ?? null;
+                  return (
+                    <Tr key={c.id}>
+                      <Td muted>{formatDate(c.created_at, 'dd MMM, HH:mm', '')}</Td>
+                      <Td>{c.shipper_reference || c.consignment_number || ''}</Td>
+                      <Td className="text-xs">{c.destination_pincode || ''}</Td>
+                      <Td>
+                        {booked ? (
+                          <>
+                            <Chip tone="green">{bookedElsewhereText(booked)}</Chip>
+                            <div className="text-xs text-gray-500 mt-1">
+                              {[booked.courier, `AWB ${booked.awb}`].filter(Boolean).join(', ')}
+                            </div>
+                          </>
+                        ) : (
+                          <Chip tone="neutral">{NOT_TAKEN_TEXT}</Chip>
+                        )}
+                      </Td>
+                      <Td num className="text-gray-500">{c.sell_with_gst != null ? `${fmtRupees(c.sell_with_gst)} back` : ''}</Td>
+                    </Tr>
+                  );
+                })}
               </TBody>
             </table>
           </TableShell>

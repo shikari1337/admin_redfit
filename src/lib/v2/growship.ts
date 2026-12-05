@@ -15,7 +15,7 @@
  * is how a wallet line is matched to its parcel here.
  */
 import { v2call } from './http';
-import { shipmentAwb } from '../../components/shipments/shipmentFacts';
+import { shipmentAwb, shipmentCourier } from '../../components/shipments/shipmentFacts';
 import { toMoney, type Money } from './money';
 import { isoDate } from '../../utils/date';
 
@@ -654,4 +654,48 @@ export function notTakenMatcher(list: GsConsignment[]): (shipment: any) => GsCon
     const num = String(pd?.carrier_order_id ?? pd?.carrierOrderId ?? '');
     return (id && byId.get(id)) || (num && byNumber.get(num)) || null;
   };
+}
+
+/**
+ * The order number a Growcord Ship booking was made under: its reference without a second parcel's `-P2` or a
+ * rebooking's `-R1` (growcord-rs `carriers/growcord_ship.rs` parcel_reference, `domain/cod_rebook.rs`).
+ */
+export function orderNumberOf(c: GsConsignment): string {
+  return String(c.shipper_reference ?? '').trim().replace(/-[PR]\d+$/i, '');
+}
+
+/** What the store's board holds now for the order of a booking no courier took (SHIP-FALLBACK-1). */
+export interface BookedElsewhere {
+  /** The board row's provider (`shiprocket` for the store's own Shiprocket). */
+  provider: string;
+  courier: string | null;
+  awb: string;
+}
+
+/** Board statuses that are no booking (Ship's spent set, the part a fresh booking can be in). */
+const NOT_A_BOOKING = new Set(['cancelled', 'canceled', 'failed']);
+
+/**
+ * SHIP-FALLBACK-1 (owner, 5 Dec 2026, on this card: "make sure shiprocket is used if growship is not available"): the
+ * live booking with a waybill the store's board holds for the order of a booking no courier took, on another account
+ * than Growcord Ship (the warehouse bench books the store's own Shiprocket by itself when Growcord Ship cannot,
+ * GS-OWN-SR-1), else null. `rows` are board rows found for that order number. PURE.
+ */
+export function bookedElsewhereOf(c: GsConsignment, rows: any[]): BookedElsewhere | null {
+  const order = orderNumberOf(c);
+  if (!order) return null;
+  for (const s of rows) {
+    const o = Array.isArray(s?.orders) ? s.orders[0] : null;
+    const number = String(o?.orderId ?? o?.order_id ?? '').trim();
+    const provider = String(s?.shippingProvider ?? s?.shipping_provider ?? '');
+    const awb = shipmentAwb(s);
+    if (number !== order || !awb || provider === 'growcord_ship' || NOT_A_BOOKING.has(String(s?.status ?? ''))) continue;
+    return { provider, courier: shipmentCourier(s), awb };
+  }
+  return null;
+}
+
+/** The card's words for a row booked on another account since (SHIP-FALLBACK-1). */
+export function bookedElsewhereText(b: BookedElsewhere): string {
+  return b.provider === 'shiprocket' ? 'Booked on your own Shiprocket' : 'Booked on another courier';
 }
