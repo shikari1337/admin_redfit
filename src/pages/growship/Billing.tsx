@@ -8,12 +8,12 @@ import {
 import { readMovesSince } from '@/lib/growshipWalletRead';
 import { fmtRupees } from '@/lib/money';
 import { downloadCsv, type CsvColumn } from '@/lib/csv';
-import { formatDate } from '../../utils/date';
+import { formatDate, todayIso } from '../../utils/date';
 import { addDays } from '../../components/dashboard/periods';
 import {
   Page, PageHeader, SectionCard, StatCard, StatGrid, TableShell, THead, Th, TBody, Tr, Td, EmptyRow, Btn, FilterBar, Chip,
 } from '../../components/erp';
-import { DEFAULT_FROM, DEFAULT_TO, RangeFields } from '../payments/common';
+import { PeriodSortBar, usePeriodFilter } from '../../hooks/usePeriodFilter';
 import {
   chargeSplit, finalAmount, growshipAPI, gsStatusText, gramsText, isCancelled, neverCharged, readConsignments, readWalletLegs,
   type GsChargeSplit, type GsConsignment, type GsWalletLeg,
@@ -48,7 +48,13 @@ const GrowshipBilling: React.FC = () => {
   // The parcels are Growcord Ship's own record (shipments.read); the refunds are the wallet's (billing.read, the page gate).
   const canShip = hasPerm('shipments.read');
   const canBilling = hasPerm('billing.read');
-  const [range, setRange] = useState({ from: DEFAULT_FROM(), to: DEFAULT_TO() });
+  // GS-DATES-1 (owner 6 Dec 2026): the period and the order of the parcels, kept in the address; This month, newest
+  // first. All time has no first day (the parcels are read to the cap, the wallet back to its own) and ends today.
+  const period = usePeriodFilter();
+  const today = todayIso();
+  const range = useMemo(() => ({ from: period.from, to: period.to || today }), [period.from, period.to, today]);
+  /** A week before the period, to link a refund to a charge across its start; '' when the period has no start. */
+  const pairFrom = range.from ? addDays(range.from, -PAIR_DAYS) : '';
   /** Parcel id to what the wallet got back for it, in rupees (a refunded booking is not paid). */
   const [refundOf, setRefundOf] = useState<Map<string, number>>(new Map());
   const [rows, setRows] = useState<GsConsignment[] | null>(null);
@@ -79,10 +85,10 @@ const GrowshipBilling: React.FC = () => {
       // record of the movements is read for the period with the same week each side (a refund pairs with its charge
       // within it), at the wallet's own cap, not only its newest 200 (GS-AUDIT-P).
       const [shipLegs, back] = await Promise.all([
-        readWalletLegs({ from: addDays(range.from, -PAIR_DAYS), to: addDays(range.to, PAIR_DAYS) }, MOVES_CAP)
+        readWalletLegs({ from: pairFrom, to: addDays(range.to, PAIR_DAYS) }, MOVES_CAP)
           .catch(() => ({ legs: [] as GsWalletLeg[], capped: false })),
         canBilling
-          ? readMovesSince('', addDays(range.from, -PAIR_DAYS), { cap: MOVES_CAP }).catch(() => null)
+          ? readMovesSince('', pairFrom, { cap: MOVES_CAP }).catch(() => null)
           : Promise.resolve(null),
       ]);
       const legs = shipLegs.legs;
@@ -123,7 +129,13 @@ const GrowshipBilling: React.FC = () => {
       : refunded(c) > 0 ? `Refunded ${fmtRupees(refunded(c))} to the wallet.` : '');
 
   const all = rows ?? [];
-  const shown = all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // GS-DATES-1: the table and the file list the parcels by the day they were booked, in the order picked; `all` stays
+  // newest first, as read (the totals and the wallet check do not depend on the order).
+  const sorted = useMemo(() => {
+    const at = (c: GsConsignment) => Date.parse(String(c.created_at ?? '')) || 0;
+    return [...(rows ?? [])].sort(period.sort === 'oldest' ? (a, b) => at(a) - at(b) : (a, b) => at(b) - at(a));
+  }, [rows, period.sort]);
+  const shown = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
 
   /** The charge lines of the given parcels, three at a time, each read once. */
@@ -146,7 +158,7 @@ const GrowshipBilling: React.FC = () => {
     }));
   };
   // Only the parcels on screen are read whole.
-  useEffect(() => { void readDetails(shown.map((c) => c.id)); }, [rows, page]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void readDetails(shown.map((c) => c.id)); }, [rows, page, period.sort]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const splitIn = (m: Record<string, GsConsignment>, c: GsConsignment): GsChargeSplit | null => (m[c.id] ? chargeSplit(m[c.id].charges) : null);
   /**
@@ -266,7 +278,7 @@ const GrowshipBilling: React.FC = () => {
         setFileNote(`Charge lines are in the file for the newest ${LINES_CAP} parcels only; the other ${all.length - LINES_CAP} have their booking figures without the split. Choose fewer days for the rest.`);
       }
     }
-    downloadCsv(`growcord-ship-charges-${range.from}-to-${range.to}`, columnsFor(known.current, walletCheckIn(known.current)), all);
+    downloadCsv(`growcord-ship-charges-${range.from || 'start'}-to-${range.to}`, columnsFor(known.current, walletCheckIn(known.current)), sorted);
   };
 
   return (
@@ -287,7 +299,12 @@ const GrowshipBilling: React.FC = () => {
 
       <SectionCard title="Period" description="Parcels booked between these dates.">
         <FilterBar>
-          <RangeFields from={range.from} to={range.to} onChange={setRange} />
+          <PeriodSortBar
+            filter={period}
+            label="Booked"
+            onChange={() => setPage(1)}
+            tip="The parcels booked in this period, newest or oldest first; the CSV files follow the same order. CSV with charge lines reads the lines of the newest parcels whatever the order."
+          />
           <div className="flex flex-wrap items-end gap-2">
             <Btn variant="outline" disabled={!all.length || !!fileBusy} onClick={() => download(false)}><FileDown /> CSV</Btn>
             <Btn variant="outline" disabled={!all.length || !!fileBusy} onClick={() => download(true)} title={`Reads the charge lines of the newest ${LINES_CAP} parcels first, so it takes longer`}>

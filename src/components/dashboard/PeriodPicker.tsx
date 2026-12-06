@@ -16,11 +16,13 @@ export const PeriodPicker: React.FC<{
   range: PanelRange;
   custom: PanelRange | null;
   onChange: (key: string, custom?: PanelRange) => void;
-}> = ({ value, range, custom, onChange }) => {
+  /** The last day the custom range may pick (YYYY-MM-DD); absent means today, '' means no limit (days asked ahead). */
+  maxDay?: string;
+}> = ({ value, range, custom, onChange, maxDay }) => {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<PanelRange>(custom ?? {});
   const wrap = useRef<HTMLDivElement>(null);
-  const today = todayIso();
+  const lastDay = maxDay ?? todayIso();
 
   useEffect(() => {
     if (!open) return;
@@ -75,11 +77,11 @@ export const PeriodPicker: React.FC<{
             onSubmit={(e) => { e.preventDefault(); if (draftOk) { onChange('custom', draft); setOpen(false); } }}>
             <div className="mb-1.5 text-[11px] font-semibold text-gray-400">Custom range</div>
             <div className="flex items-center gap-2">
-              <input type="date" aria-label="From" max={today} value={draft.from ?? ''}
+              <input type="date" aria-label="From" max={lastDay || undefined} value={draft.from ?? ''}
                 onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value || undefined }))}
                 className="min-w-0 flex-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700" />
               <span className="text-xs text-gray-400">to</span>
-              <input type="date" aria-label="To" max={today} value={draft.to ?? ''}
+              <input type="date" aria-label="To" max={lastDay || undefined} value={draft.to ?? ''}
                 onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value || undefined }))}
                 className="min-w-0 flex-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700" />
             </div>

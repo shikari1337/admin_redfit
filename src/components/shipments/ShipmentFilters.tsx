@@ -42,6 +42,11 @@ interface ShipmentFiltersProps {
   notApplied?: boolean;
   /** One carrier's board (the Growcord Ship menu): the carrier filter shows it and cannot be changed here. */
   providerLocked?: boolean;
+  /**
+   * A date control shown in place of the Booked from and Booked to fields (GS-DATES-1: the Growcord Ship board's period
+   * and sort). Absent: the two fields, as before.
+   */
+  dateControl?: React.ReactNode;
 }
 
 const ShipmentFilters: React.FC<ShipmentFiltersProps> = ({
@@ -62,6 +67,7 @@ const ShipmentFilters: React.FC<ShipmentFiltersProps> = ({
   searchNote,
   notApplied = false,
   providerLocked = false,
+  dateControl,
 }) => {
   return (
     <Card className="mb-6 border-none shadow-sm bg-white">
@@ -143,25 +149,29 @@ const ShipmentFilters: React.FC<ShipmentFiltersProps> = ({
             </Select>
           </div>
 
-          <div className="space-y-1.5">
-            <Label>Booked from</Label>
-            <Input
-              type="date"
-              value={startDate}
-              onChange={(e) => onStartDateChange(e.target.value)}
-              max={endDate || undefined}
-            />
-          </div>
+          {dateControl ?? (
+            <>
+              <div className="space-y-1.5">
+                <Label>Booked from</Label>
+                <Input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => onStartDateChange(e.target.value)}
+                  max={endDate || undefined}
+                />
+              </div>
 
-          <div className="space-y-1.5">
-            <Label>Booked to</Label>
-            <Input
-              type="date"
-              value={endDate}
-              onChange={(e) => onEndDateChange(e.target.value)}
-              min={startDate || undefined}
-            />
-          </div>
+              <div className="space-y-1.5">
+                <Label>Booked to</Label>
+                <Input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => onEndDateChange(e.target.value)}
+                  min={startDate || undefined}
+                />
+              </div>
+            </>
+          )}
         </div>
       </CardContent>
     </Card>
