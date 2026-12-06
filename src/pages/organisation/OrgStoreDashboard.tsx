@@ -1,8 +1,9 @@
 /**
  * A STORE's dashboard inside the organisation (INTL-ADMIN-1), for a country store above all: the same organisation
  * reads narrowed to this store (sales over the period, open work, newest orders, catalogue, buyers, its own price
- * rows), its serving warehouse in the home store (WMS), the settings group International read only, and the way
- * into the admin pages where its orders, stock and dispatch are worked (the home store's).
+ * rows), its domains (every period; added and ended by the organisation, lane B), its serving warehouse in the home
+ * store (WMS), the settings group International read only, and the way into the admin pages where its orders, stock
+ * and dispatch are worked (the home store's). The header names the organisation (review 1 N8).
  *
  * Route `/organisation/stores/:storeId`. A store this session does not reach says so; nothing is guessed.
  */
@@ -13,13 +14,14 @@ import { Btn, Page, PageHeader, SectionCard, StatCard, StatGrid } from '@/compon
 import { Loading, Notice, useLoad } from '@/pages/panels/erp/shared';
 import { rangeLabel } from '@/components/dashboard/periods';
 import { fmtNumber } from '@/lib/money';
-import { mergeUnread, orgApi, type OrgStore } from '@/lib/v2/org';
-import { homeStoreOf, useOrgFigures, useOrgPeriod, useStoreNames } from '@/hooks/useOrganisation';
+import { mergeUnread, orgApi, type OrgStore, type OrgStores } from '@/lib/v2/org';
+import { homeStoreOf, useOrgFigures, useOrgMembership, useOrgPeriod, useStoreNames } from '@/hooks/useOrganisation';
 import { useOrgScope } from '@/hooks/useOrgScope';
-import { DomainLine, ReadFailure, UnreadNotice } from '@/components/organisation/OrgParts';
+import { OrgNameText, ReadFailure, StoreHostsLine, UnreadNotice } from '@/components/organisation/OrgParts';
 import { countryName, formLabel, moneyText, waitText } from '@/components/organisation/orgWords';
 import { OrdersTable, PeriodControl, ReadFailures } from '@/components/organisation/OrgTables';
 import { ServingWarehouseCard } from '@/components/organisation/ServingWarehouses';
+import { StoreDomains } from '@/components/organisation/StoreDomains';
 import { IntlSettingsGroups } from '@/components/organisation/IntlSettingsGroups';
 import { ORG_PATH } from '@/components/organisation/ScopeSwitcher';
 
@@ -60,8 +62,10 @@ const WorkHere: React.FC<{ store: OrgStore; stores: readonly OrgStore[]; current
   return <p className="text-sm text-gray-600">This store&apos;s pages are worked in its own admin.</p>;
 };
 
-const StoreBody: React.FC<{ store: OrgStore; stores: OrgStore[]; current: OrgStore | null }> = ({ store, stores, current }) => {
+const StoreBody: React.FC<{ store: OrgStore; org: OrgStores; current: OrgStore | null }> = ({ store, org, current }) => {
+  const stores = org.stores;
   const period = useOrgPeriod();
+  const { canManage, manageWhy } = useOrgMembership(org);
   const f = useOrgFigures(store.store_id, period, true);
   const prices = useLoad(() => orgApi.prices(store.store_id), [store.store_id]);
   const registry = useLoad(orgApi.international, []);
@@ -94,7 +98,7 @@ const StoreBody: React.FC<{ store: OrgStore; stores: OrgStore[]; current: OrgSto
             <Fact k="Regulatory mode">{store.regulatory_mode ?? 'Not set'}</Fact>
             <Fact k="Status">{store.status}</Fact>
             <Fact k="Read">{store.openable ? 'Yes' : 'No: its registry facts do not open, so it is listed but never read'}</Fact>
-            <Fact k="Domain"><DomainLine /></Fact>
+            <Fact k="Live addresses"><StoreHostsLine store={store} /></Fact>
           </dl>
           <WorkHere store={store} stores={stores} current={current} />
         </div>
@@ -119,6 +123,8 @@ const StoreBody: React.FC<{ store: OrgStore; stores: OrgStore[]; current: OrgSto
         <OrdersTable orders={f.orders} scope={{ stores, current }} nameOf={nameOf} showStore={false} />
       </SectionCard>
 
+      <StoreDomains store={store} canManage={canManage} manageWhy={manageWhy} />
+
       <ServingWarehouseCard store={store} current={current} />
 
       <IntlSettingsGroups registry={registry} store={store} />
@@ -136,7 +142,9 @@ const OrgStoreDashboard: React.FC = () => {
       <PageHeader
         icon={Store}
         title={store?.name ?? 'Store'}
-        description={store ? [formLabel(store.form), store.country ? countryName(store.country) : '', store.currency ?? ''].filter(Boolean).join(', ') : 'A store of the organisation.'}
+        description={store && scope.kind === 'on'
+          ? <>{[formLabel(store.form), store.country ? countryName(store.country) : '', store.currency ?? ''].filter(Boolean).join(', ')}<OrgNameText org={scope.data} before=". Organisation: " /></>
+          : 'A store of the organisation.'}
         actions={back}
       />
       {scope.kind === 'loading' && <Loading label="Reading the organisation's stores" />}
@@ -144,7 +152,7 @@ const OrgStoreDashboard: React.FC = () => {
       {scope.kind === 'on' && !store && (
         <Notice tone="warn">This is not a store of the organisation that this session reaches.</Notice>
       )}
-      {scope.kind === 'on' && store && <StoreBody key={store.store_id} store={store} stores={scope.data.stores} current={scope.current} />}
+      {scope.kind === 'on' && store && <StoreBody key={store.store_id} store={store} org={scope.data} current={scope.current} />}
     </Page>
   );
 };

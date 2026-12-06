@@ -3,12 +3,13 @@
  * 2026: "single dashboard to manage organisaition devel dashbaorrd, store level dashbaord connected to wms (org
  * level)").
  *
- *   Stores          each store this session reaches: form (home or country), country, currency, status, domain,
- *                   catalogue and buyers
+ *   Stores          each store this session reaches: form (home or country), country, currency, status, its live
+ *                   addresses (`hosts`, lane B; "Domain: set by Growcord" on a server without them), catalogue, buyers
  *   Figures         per store and in total over the period: orders, paid, cancelled, gross, paid amount (in the
  *                   currency the answer gives), and the open work now: awaiting dispatch and its oldest age
  *   Newest orders   across the stores, each with its store
- *   Warehouses      each country store's serving warehouse in the home store, and WMS
+ *   Warehouses      one section (OrgWarehouses.tsx): stock by warehouse and the floor by store from the WMS overview,
+ *                   else each country store's serving warehouse; and WMS
  *
  * Every read is the organisation's (`lib/v2/org.ts`); a store a read could not read is listed, never hidden. With
  * the server's switch off the page says "Not switched on yet".
@@ -25,10 +26,10 @@ import { fmtNumber } from '@/lib/money';
 import { moneyTotals, type OrgStore } from '@/lib/v2/org';
 import { useOrgFigures, useOrgPeriod, useStoreNames, type OrgFigures } from '@/hooks/useOrganisation';
 import { useOrgScope } from '@/hooks/useOrgScope';
-import { DomainLine, FormChip, ReadFailure, UnreadNotice } from '@/components/organisation/OrgParts';
+import { FormChip, OrgNameText, ReadFailure, StoreHostsLine, UnreadNotice } from '@/components/organisation/OrgParts';
 import { countryName, moneyListText, moneyText, waitText } from '@/components/organisation/orgWords';
 import { OrdersTable, PeriodControl, ReadFailures, figure } from '@/components/organisation/OrgTables';
-import { WarehousesSection } from '@/components/organisation/ServingWarehouses';
+import { WarehousesSection } from '@/components/organisation/OrgWarehouses';
 import { orgStorePath } from '@/components/organisation/ScopeSwitcher';
 
 const TITLE = 'Organisation';
@@ -70,7 +71,7 @@ const StoresTable: React.FC<{ stores: readonly OrgStore[]; current: OrgStore | n
             <Td muted>{countryName(s.country)}</Td>
             <Td muted>{s.currency ?? 'Not set'}</Td>
             <Td><StatusChip status={s.status} /></Td>
-            <Td><DomainLine /></Td>
+            <Td><StoreHostsLine store={s} /></Td>
             <Td num>{figure(f.products, s.store_id, (r) => `${fmtNumber(r.products_active)} of ${fmtNumber(r.products)}`)}</Td>
             <Td num>{figure(f.products, s.store_id, (r) => (r.listed_packs === null || r.listed_packs === undefined ? <span className="text-gray-400">Not counted</span> : fmtNumber(r.listed_packs)))}</Td>
             <Td num>{figure(f.customers, s.store_id, (r) => fmtNumber(r.buyers))}</Td>
@@ -162,7 +163,7 @@ const OrganisationDashboard: React.FC = () => {
   const scope = useOrgScope();
   return (
     <Page>
-      <PageHeader icon={Building2} title={TITLE} description={ABOUT} />
+      <PageHeader icon={Building2} title={<>{TITLE}{scope.kind === 'on' && <OrgNameText org={scope.data} before=": " />}</>} description={ABOUT} />
       {scope.kind === 'loading' && <Loading label="Reading the organisation's stores" />}
       {scope.kind === 'failed' && <ReadFailure error={scope.error} what="The organisation dashboard" onRetry={scope.retry} />}
       {scope.kind === 'on' && (

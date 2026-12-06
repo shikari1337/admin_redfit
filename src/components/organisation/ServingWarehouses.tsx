@@ -5,7 +5,8 @@
  * warehouse.manage or inventory.manage, by a person, with a reason of 10 to 300 characters. A change clears the row
  * in force with the new reason; nothing is deleted.
  *
- *   WarehousesSection     the organisation dashboard: every country store and its serving warehouse, and WMS
+ *   ServingTable          every country store and its serving warehouse (the organisation dashboard's Warehouses
+ *                         section shows it when the organisation overview, OrgWarehouses.tsx, does not answer)
  *   ServingWarehouseCard  a store dashboard: its serving warehouse, and Set warehouse for staff who may
  *
  * The rows are the home store's (this admin's store, `X-Store-Key`), so both read only when this admin's store is a
@@ -17,20 +18,18 @@ import { ExternalLink, Warehouse } from 'lucide-react';
 import {
   Btn, Chip, EmptyRow, Field, SectionCard, SelectInput, TableShell, TBody, Td, Th, THead, Tr,
 } from '@/components/erp';
-import InfoTip from '@/components/common/InfoTip';
 import { Loading, Notice, ReasonDialog, useLoad } from '@/pages/panels/erp/shared';
 import { useAuth } from '@/contexts/AuthContext';
 import { productUrl } from '@/lib/menu';
 import { warehousesAPI } from '@/services/api';
-import { formatDateTime } from '@/utils/date';
 import { orgApi, SERVING_REASON, type OrgStore, type ServingWarehouse } from '@/lib/v2/org';
 import { OrgFailure, ReadFailure } from './OrgParts';
-import { countryName } from './orgWords';
+import { countryName, wallTimeText } from './orgWords';
 import { orgStorePath } from './ScopeSwitcher';
 
-const NOT_SET = 'No warehouse set: orders of this store are not picked';
+export const NOT_SET = 'No warehouse set: orders of this store are not picked';
 
-function useWarehousePerms(): { canRead: boolean; canManage: boolean } {
+export function useWarehousePerms(): { canRead: boolean; canManage: boolean } {
   const { hasPerm } = useAuth();
   return {
     canRead: hasPerm('warehouse.read') || hasPerm('inventory.read'),
@@ -44,7 +43,7 @@ function wmsLink(): string | null {
   return /^https?:\/\//.test(url) ? url : null;
 }
 
-const OpenWms: React.FC = () => {
+export const OpenWms: React.FC = () => {
   const href = wmsLink();
   if (!href) return null;
   return (
@@ -66,9 +65,13 @@ function blockedReason(current: OrgStore | null, canRead: boolean): string | nul
   return null;
 }
 
-/* ── the organisation dashboard's section ────────────────────────────────── */
+/* ── the organisation dashboard's table (the overview's fallback) ─────────── */
 
-export const WarehousesSection: React.FC<{ stores: readonly OrgStore[]; current: OrgStore | null }> = ({ stores, current }) => {
+/**
+ * Every country store and its serving warehouse, from this home store's own route (`/wms/serving-warehouses`): the
+ * organisation dashboard's Warehouses section shows it when the organisation overview does not answer.
+ */
+export const ServingTable: React.FC<{ stores: readonly OrgStore[]; current: OrgStore | null }> = ({ stores, current }) => {
   const { canRead, canManage } = useWarehousePerms();
   const blocked = blockedReason(current, canRead);
   const serving = useLoad(orgApi.servingWarehouses, [], !blocked);
@@ -78,58 +81,50 @@ export const WarehousesSection: React.FC<{ stores: readonly OrgStore[]; current:
     [serving.data],
   );
 
+  if (blocked) return <Notice tone="info" className="m-4">{blocked}</Notice>;
+  if (serving.loading) return <Loading label="Reading the serving warehouses" className="px-5" />;
+  if (serving.error) return <ReadFailure error={serving.error} what="Serving warehouses" onRetry={() => void serving.reload()} className="m-4" />;
+  if (serving.data && !serving.data.ready) {
+    return <Notice tone="warn" className="m-4">The serving warehouse table is not ready in this store yet (its database update has not run). Every country store is unpicked until it is.</Notice>;
+  }
   return (
-    <SectionCard
-      title={<span className="inline-flex items-center gap-1.5">Warehouses for country stores<InfoTip text="The one warehouse of the home store that picks and ships each country store's orders. A country store with none set is not picked." /></span>}
-      description="Connected to WMS: each country store's orders are picked only from its serving warehouse."
-      action={<OpenWms />}
-      flush
-    >
-      {blocked ? (
-        <Notice tone="info" className="m-4">{blocked}</Notice>
-      ) : serving.loading ? (
-        <Loading label="Reading the serving warehouses" className="px-5" />
-      ) : serving.error ? (
-        <ReadFailure error={serving.error} what="Serving warehouses" onRetry={() => void serving.reload()} className="m-4" />
-      ) : serving.data && !serving.data.ready ? (
-        <Notice tone="warn" className="m-4">The serving warehouse table is not ready in this store yet (its database update has not run). Every country store is unpicked until it is.</Notice>
-      ) : (
-        <TableShell className="rounded-none border-0 shadow-none">
-          <table className="w-full text-sm">
-            <THead>
-              <Th>Country store</Th>
-              <Th>Country</Th>
-              <Th>Serving warehouse</Th>
-              <Th>Reason</Th>
-              <Th>Set</Th>
-              <Th><span className="sr-only">Open</span></Th>
-            </THead>
-            <TBody>
-              {countryStores.length === 0 && <EmptyRow colSpan={6}>No country stores in this organisation yet.</EmptyRow>}
-              {countryStores.map((s) => {
-                const row = byStore.get(s.store_id);
-                return (
-                  <Tr key={s.store_id}>
-                    <Td><Link to={orgStorePath(s.store_id)} className="font-medium text-gray-900 hover:underline">{s.name}</Link></Td>
-                    <Td muted>{countryName(s.country)}</Td>
-                    <Td>{row ? servingName(row) : <Chip tone="amber">{NOT_SET}</Chip>}</Td>
-                    <Td muted className="max-w-xs truncate" title={row?.reason ?? undefined}>{row?.reason ?? ''}</Td>
-                    <Td muted className="whitespace-nowrap">{row?.set_at ? formatDateTime(row.set_at) : ''}</Td>
-                    <Td className="text-right">
-                      <Link to={orgStorePath(s.store_id)} className="text-xs font-medium text-brand-700 hover:underline">
-                        {canManage ? (row ? 'Change' : 'Set warehouse') : 'Open'}
-                      </Link>
-                    </Td>
-                  </Tr>
-                );
-              })}
-            </TBody>
-          </table>
-        </TableShell>
-      )}
-    </SectionCard>
+    <TableShell className="rounded-none border-0 shadow-none">
+      <table className="w-full text-sm">
+        <THead>
+          <Th>Country store</Th>
+          <Th>Country</Th>
+          <Th>Serving warehouse</Th>
+          <Th>Reason</Th>
+          <Th>Set</Th>
+          <Th><span className="sr-only">Open</span></Th>
+        </THead>
+        <TBody>
+          {countryStores.length === 0 && <EmptyRow colSpan={6}>No country stores in this organisation yet.</EmptyRow>}
+          {countryStores.map((s) => {
+            const row = byStore.get(s.store_id);
+            return (
+              <Tr key={s.store_id}>
+                <Td><Link to={orgStorePath(s.store_id)} className="font-medium text-gray-900 hover:underline">{s.name}</Link></Td>
+                <Td muted>{countryName(s.country)}</Td>
+                <Td>{row ? servingName(row) : <Chip tone="amber">{NOT_SET}</Chip>}</Td>
+                <Td muted className="max-w-xs truncate" title={row?.reason ?? undefined}>{row?.reason ?? ''}</Td>
+                <Td muted className="whitespace-nowrap">{wallTimeText(row?.set_at)}</Td>
+                <Td className="text-right"><SetLink storeId={s.store_id} set={!!row} canManage={canManage} /></Td>
+              </Tr>
+            );
+          })}
+        </TBody>
+      </table>
+    </TableShell>
   );
 };
+
+/** The way to a country store's Set warehouse form (its store dashboard), worded for what this person may do. */
+export const SetLink: React.FC<{ storeId: string; set: boolean; canManage: boolean }> = ({ storeId, set, canManage }) => (
+  <Link to={orgStorePath(storeId)} className="text-xs font-medium text-brand-700 hover:underline">
+    {canManage ? (set ? 'Change' : 'Set warehouse') : 'Open'}
+  </Link>
+);
 
 /* ── a store dashboard's card ────────────────────────────────────────────── */
 
@@ -203,7 +198,7 @@ export const ServingWarehouseCard: React.FC<{ store: OrgStore; current: OrgStore
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
               <dt className="text-gray-500">Warehouse</dt><dd className="font-medium text-gray-900">{servingName(row)}</dd>
               <dt className="text-gray-500">Reason</dt><dd className="text-gray-800">{row.reason ?? ''}</dd>
-              <dt className="text-gray-500">Set</dt><dd className="text-gray-800">{row.set_at ? formatDateTime(row.set_at) : ''}</dd>
+              <dt className="text-gray-500">Set</dt><dd className="text-gray-800">{wallTimeText(row.set_at)}</dd>
             </dl>
           ) : (
             <Notice tone="warn">{NOT_SET}.</Notice>
