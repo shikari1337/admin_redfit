@@ -29,6 +29,7 @@ import { whereIs, type MenuItem } from '../lib/menu';
 import { MY_ATTENDANCE_LABEL, MY_ATTENDANCE_TIP, myAttendanceHref } from './MyAttendanceLink';
 import { areaKey, entryHint, tabSections, type NavEntry, type VisibleGroup } from './menu/menuAccess';
 import { prefetchGroup } from './menu/prefetch';
+import { OrgNavItem } from './organisation/OrgNavItem';
 
 export interface AppSidebarProps {
   userPerms: { role?: string; permissions?: string[]; name?: string; email?: string };
@@ -294,6 +295,8 @@ export function AppSidebar({ userPerms, onLogout, storeName, groups, pinned, rec
               </kbd>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          {/* The organisation dashboard (INTL-ADMIN-1): only when the organisation routes answer for this session. */}
+          <OrgNavItem onNavigate={onNavigate} />
         </SidebarMenu>
       </SidebarHeader>
 

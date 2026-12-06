@@ -37,6 +37,7 @@ import { useNavMemory } from './menu/navMemory';
 import { Banners, CommandPalette, HotkeySheet, useShellHotkeys, useDocumentTitle } from './menu/ShellChrome';
 import { ProductTabs } from './ProductTabs';
 import { MyAttendanceLink } from './MyAttendanceLink';
+import { ScopeSwitcher } from './organisation/ScopeSwitcher';
 import { Toaster } from '@/components/ui/toaster';
 import { Search } from 'lucide-react';
 
@@ -157,6 +158,8 @@ const Layout: React.FC = () => {
               {/* Every staff login's own punch, attendance, leave and payslips, in Growcord People (PEOPLE-2P). */}
               <MyAttendanceLink />
               <NotificationBell />
+              {/* Organisation or one of its stores (INTL-ADMIN-1); renders nothing unless the organisation routes answer. */}
+              <ScopeSwitcher />
               {!getDomainStore() && <StoreSwitcher />}
             </div>
           </div>
