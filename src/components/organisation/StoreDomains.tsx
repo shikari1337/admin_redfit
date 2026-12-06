@@ -1,8 +1,9 @@
 /**
  * A store's domains, set by the organisation (INTL-LAUNCH lane B, B1; owner 6 Dec 2026: "each country individual store
  * with domain conigriatable"). Every period of the store's addresses (host, path, language, role, from, to, live or
- * not), "Add domain" (host, role, an optional path prefix, language and start) and "End" on an address that has not
- * ended, with a confirmation naming it.
+ * not), "Add domain" (host, role, an optional path prefix, language and start) and "End" on an address serving now,
+ * with a confirmation naming it. A scheduled address (its start still ahead) has no End: the organisation's close
+ * sets its end to now, before its start, which the server can only refuse; Growcord withdraws one (review 1 R-S1).
  *
  * Writes need `settings.manage` in the organisation membership and a session reaching every store (the server is the
  * authority and refuses anyone else with its code); the form shows only to such a session (`canManage`). Every
@@ -24,19 +25,17 @@ import { HOST_ROLES, orgApi, type HostRoute, type NewHost, type OrgStore } from 
 import { OrgFailure, ReadFailure } from './OrgParts';
 import { addressText, languageName, roleWords } from './orgWords';
 
-/** Where an address is in its life: serving, not started, or ended (the server's `live`, then its dates). */
+/** Where an address is in its life: serving, scheduled (its start ahead), or ended (the server's `live`, then its dates). */
 function stateOf(r: HostRoute, now: number): { label: string; tone: 'green' | 'amber' | 'neutral' } {
   if (r.live) return { label: 'Live', tone: 'green' };
-  const ends = r.valid_to ? Date.parse(r.valid_to) : NaN;
-  if (Number.isFinite(ends) && ends <= now) return { label: 'Ended', tone: 'neutral' };
-  return { label: 'Not started', tone: 'amber' };
+  if (scheduled(r, now)) return { label: 'Scheduled', tone: 'amber' };
+  return { label: 'Ended', tone: 'neutral' };
 }
 
-/** An address that may still be ended: one with no end, or an end still ahead. */
-function endable(r: HostRoute, now: number): boolean {
-  if (!r.valid_to) return true;
-  const ends = Date.parse(r.valid_to);
-  return Number.isFinite(ends) && ends > now;
+/** Its start is still ahead. */
+function scheduled(r: HostRoute, now: number): boolean {
+  const starts = Date.parse(r.valid_from);
+  return Number.isFinite(starts) && starts > now;
 }
 
 const EMPTY_FORM = { host: '', role: '', path_prefix: '', root_locale: '', starts: '' };
@@ -182,8 +181,11 @@ export const StoreDomains: React.FC<{ store: OrgStore; canManage: boolean; manag
                       <Td muted className="whitespace-nowrap">{r.valid_to ? formatDateTime(r.valid_to, 'Not given') : 'Open'}</Td>
                       <Td><Chip tone={st.tone}>{st.label}</Chip></Td>
                       <Td className="text-right">
-                        {canManage && endable(r, now) && (
+                        {canManage && r.live && (
                           <Btn size="sm" variant="dangerOutline" onClick={() => { setEndFailure(null); setEnding(r); }}>End</Btn>
+                        )}
+                        {!r.live && scheduled(r, now) && (
+                          <span className="text-xs text-gray-500">Growcord withdraws a scheduled domain</span>
                         )}
                       </Td>
                     </Tr>

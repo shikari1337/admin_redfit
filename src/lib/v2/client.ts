@@ -28,6 +28,8 @@ import { matchRoute } from './routes';
 import type { V2Ctx, V2Route } from './routes';
 import { shapeBody, shapeQuery, shapeReply } from './shape';
 import { INVENTORY_LOCKED_CODE, inventoryLockSnapshot, lockedMessage, noteInventoryLockedRefusal } from './inventoryLock';
+import { setCurrencyDigitsSource } from './money';
+import { loadCurrencyDigits } from './reference';
 
 /* ── errors ──────────────────────────────────────────────────────────────── */
 
@@ -257,4 +259,7 @@ export function installV2(api: AxiosInstance, aliases: Aliases): void {
   legacyAliases = aliases;
   // Nothing in a v2 build may ever reach a Node host: the legacy base becomes the v2 origin.
   api.defaults.baseURL = `${V2_API_URL}/api/v1`;
+  // Every currency's minor digits from the reference registry, the server's own table (money.ts), asked once and
+  // only when a first amount is converted; `Intl` is the fallback until it answers.
+  setCurrencyDigitsSource(loadCurrencyDigits);
 }

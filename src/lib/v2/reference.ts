@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import { V2_ENABLED } from './config';
 import { v2call } from './http';
+import { setCurrencyMinorDigits } from './money';
 import { COUNTRIES_FALLBACK, type CountryRef } from '../countries';
 
 export const REFERENCE_PATHS = {
@@ -32,11 +33,12 @@ export const REFERENCE_TABLE_PATHS = {
     `/api/v2/platform/public/reference/countries/${encodeURIComponent(iso2.trim().toUpperCase())}/subdivisions`,
 } as const;
 
-export interface CurrencyOption { code: string; name: string; symbol: string }
+/** `minorDigits`: ISO 4217 minor unit, the exponent the server stores money in (null when the registry gives none). */
+export interface CurrencyOption { code: string; name: string; symbol: string; minorDigits?: number | null }
 export interface LanguageOption { code: string; name: string }
 export interface SubdivisionOption { value: string; name: string }
 
-interface WireCurrency { code?: string; name?: string; symbol?: string | null; narrow_symbol?: string | null; iso_current?: boolean; is_fund?: boolean }
+interface WireCurrency { code?: string; name?: string; symbol?: string | null; narrow_symbol?: string | null; minor_digits?: number | null; iso_current?: boolean; is_fund?: boolean }
 interface WireLanguage { code?: string; name?: string }
 interface WireSubdivision { key?: string; name?: string }
 
@@ -80,7 +82,10 @@ function useTable<T>(path: string | null, map: (rows: any[]) => T[], fallback: T
 
 const toCurrencies = (rows: WireCurrency[]): CurrencyOption[] => rows
   .filter((r) => r.code && r.iso_current !== false && !r.is_fund)
-  .map((r) => ({ code: String(r.code), name: String(r.name ?? r.code), symbol: String(r.symbol ?? r.narrow_symbol ?? r.code) }));
+  .map((r) => ({
+    code: String(r.code), name: String(r.name ?? r.code), symbol: String(r.symbol ?? r.narrow_symbol ?? r.code),
+    minorDigits: typeof r.minor_digits === 'number' && Number.isInteger(r.minor_digits) ? r.minor_digits : null,
+  }));
 
 const toLanguages = (rows: WireLanguage[]): LanguageOption[] => rows
   .filter((r) => r.code)
@@ -95,6 +100,22 @@ const toSubdivisions = (rows: WireSubdivision[]): SubdivisionOption[] => rows
 /** Every current ISO 4217 currency (no funds), the fallback until the registry answers. */
 export function useCurrencies(fallback: CurrencyOption[] = []): CurrencyOption[] {
   return useTable(REFERENCE_TABLE_PATHS.currencies, toCurrencies, fallback);
+}
+
+/**
+ * Each currency's ISO 4217 minor unit, from the same read as `useCurrencies` (one request for the page's life), handed
+ * to the money boundary (`lib/v2/money.ts` `setCurrencyMinorDigits`): from then on every Money is converted and shown
+ * with the digits the server stores it in. `installV2` (client.ts) passes this to `setCurrencyDigitsSource`, so it runs
+ * only when a first amount is converted. A failed read leaves the money boundary on its `Intl` fallback.
+ */
+export function loadCurrencyDigits(): void {
+  void loadTable(REFERENCE_TABLE_PATHS.currencies, toCurrencies).then(() => {
+    const list = tables.get(REFERENCE_TABLE_PATHS.currencies) as CurrencyOption[] | undefined;
+    if (!list?.length) return;
+    const digits = new Map<string, number>();
+    for (const c of list) if (typeof c.minorDigits === 'number') digits.set(c.code.toUpperCase(), c.minorDigits);
+    if (digits.size) setCurrencyMinorDigits(digits);
+  });
 }
 
 /** Every language the registry knows, by name. */

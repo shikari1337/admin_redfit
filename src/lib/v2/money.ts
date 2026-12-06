@@ -5,9 +5,15 @@
  * no `minor / 100`, no `rupees * 100`, so 0.1 + 0.2 never becomes 30.000000004
  * paise and ₹309.05 is exactly 30905 on the way back.
  *
- * Minor digits come from the platform's own currency data (`Intl`, CLDR) for
- * EVERY ISO 4217 code — no hand-kept list (the old `fmtCurrencyMinor` carries a
- * ten-code shortcut; it is display-only and not used here).
+ * Minor digits come from the platform's reference registry, the table the
+ * server stores money in (ISO 4217 minor units, growcord-rs kernel reference
+ * `minor_digits`, served by `GET /api/v2/platform/public/reference/currencies`
+ * and read once by `lib/v2/reference.ts` `loadCurrencyDigits`, wired in by
+ * `client.ts` `installV2`). Until that answer arrives, or for a code it gives
+ * no digits, the browser's own currency data (`Intl`, CLDR) is the fallback;
+ * the two differ for a few codes (IDR, HUF, PKR, COP and others), never for
+ * INR. No hand-kept list (the old `fmtCurrencyMinor` carries a ten-code
+ * shortcut; it is display-only and not used here).
  */
 
 export interface Money {
@@ -17,9 +23,31 @@ export interface Money {
 
 const digitsCache = new Map<string, number>();
 
-/** The currency's minor digits (INR 2, JPY 0, KWD 3 …) for any ISO code. */
+/** The registry's minor digits by upper-case code, once it has answered; null until then. */
+let registryDigits: ReadonlyMap<string, number> | null = null;
+/** Asks the registry (handed in by `installV2`); used once, on the first digits asked before it answered. */
+let askRegistry: (() => void) | null = null;
+
+/** Where the registry's digits come from: called once, lazily, the first time a currency's digits are needed. */
+export function setCurrencyDigitsSource(load: () => void): void {
+  askRegistry = load;
+}
+
+/** The registry's answer: each currency's ISO 4217 minor unit (from now on it wins over the `Intl` fallback). */
+export function setCurrencyMinorDigits(table: ReadonlyMap<string, number>): void {
+  registryDigits = table;
+}
+
+/** The currency's minor digits (INR 2, JPY 0, KWD 3 …) for any ISO code: the registry's, else `Intl`'s. */
 export function minorDigits(currency: string | undefined | null): number {
   const code = String(currency || 'INR').toUpperCase();
+  const iso = registryDigits?.get(code);
+  if (iso !== undefined) return iso;
+  if (!registryDigits && askRegistry) {
+    const ask = askRegistry;
+    askRegistry = null;
+    ask();
+  }
   const hit = digitsCache.get(code);
   if (hit !== undefined) return hit;
   let d = 2;
@@ -57,7 +85,7 @@ export function minorToMajor(minor: number | string, currency?: string | null): 
 
 /**
  * A wire Money shown in ITS OWN currency, with that currency's minor digits (`minorDigits`, every ISO code), never
- * converted: "₹1,234.50", "US$12.00", "¥1,200". An unknown code shows its number and the code. (The display twin of
+ * converted: "₹1,234.50", "$12.00", "¥1,200". An unknown code shows its number and the code. (The display twin of
  * `minorToMajor`; `lib/money.ts` `fmtCurrencyMinor` keeps a hand list of ten codes and is not used for this.)
  */
 export function formatMoney(m: Money): string {
