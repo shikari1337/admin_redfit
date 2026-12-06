@@ -122,6 +122,9 @@ const SetupWizard = lazyRetry(() => import('./pages/SetupWizard'));
 const StoreConfiguration = lazyRetry(() => import('./pages/StoreConfiguration'));
 const Wallet = lazyRetry(() => import('./pages/Wallet'));
 const Seo = lazyRetry(() => import('./pages/Seo'));
+// The organisation across its stores (INTL-ADMIN-1): its dashboard and each store's.
+const OrganisationDashboard = lazyRetry(() => import('./pages/organisation/OrganisationDashboard'));
+const OrgStoreDashboard = lazyRetry(() => import('./pages/organisation/OrgStoreDashboard'));
 // The store app (HMAPP design 60, lane D1): partners, the app's settings and lists, the feed queue, order words.
 const Partners = lazyRetry(() => import('./pages/partners/Partners'));
 const AppSettings = lazyRetry(() => import('./pages/app/AppSettings'));
@@ -372,6 +375,10 @@ function App() {
         >
           <Route index element={<RoleHome />} />
           <Route path="dashboard" element={<Dashboard />} />
+          {/* The organisation's dashboard and each store's (INTL-ADMIN-1): gated by the organisation membership on the
+              server, so no store permission here; with the server's switch off they say "Not switched on yet". */}
+          <Route path="organisation" element={<OrganisationDashboard />} />
+          <Route path="organisation/stores/:storeId" element={<OrgStoreDashboard />} />
           {/* ERP panels — separate workspaces per organisational role */}
           <Route path="panel/accounting" element={<AccountingDashboard />} />
           <Route path="panel/accounting/trial-balance" element={<TrialBalance />} />
