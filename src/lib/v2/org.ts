@@ -15,6 +15,15 @@
  *   GET  /api/v2/wms/serving-warehouses                   warehouse.read or inventory.read (this store's staff)
  *   POST /api/v2/wms/serving-warehouses                   warehouse.manage or inventory.manage, a reason of 10 to 300
  *
+ * Second pass (INTL-LAUNCH lane B, `.runs/INTL-LAUNCH/B-contract.md`, branch handin/intl-launch-b, not live yet; until
+ * it is these answer the host's 404 and `/org/stores` carries no `hosts`, so each piece degrades as above):
+ *   GET  /api/v2/platform/org/stores/{store_id}/hosts                    settings.read    every period of its addresses
+ *   POST /api/v2/platform/org/stores/{store_id}/hosts                    settings.manage  add a dated address
+ *   POST /api/v2/platform/org/stores/{store_id}/hosts/{host_id}/close    settings.manage  end one (now)
+ *   GET  /api/v2/wms/org/overview                                        warehouse.read or inventory.read (membership)
+ *   `hosts` on each store of `/org/stores`: the addresses it answers on now (B2)
+ * and the person's own memberships, `GET /api/v2/identity/me` (the organisation's name, and its permissions there).
+ *
  * The organisation routes carry no store: the host takes the organisation from the Growcord ID token (its `org_id`
  * claim). Every one of them, and the serving warehouses, is mounted only with the server's international switch
  * (`GC_INTL_ROUTES`); with it off they answer the host's own 404 "No such route", which `isNotServed`
@@ -31,6 +40,12 @@ import type { Money } from './money';
 const COMMERCE = '/api/v2/commerce/org';
 const INSIGHTS = '/api/v2/insights/org';
 const SERVING = '/api/v2/wms/serving-warehouses';
+const HOSTS = (storeId: string) => `/api/v2/platform/org/stores/${encodeURIComponent(storeId)}/hosts`;
+const OVERVIEW = '/api/v2/wms/org/overview';
+const ME = '/api/v2/identity/me';
+
+/** The roles an address takes, the server's own words (B-contract B1; KERN-STORE-1 section 2 says what each does). */
+export const HOST_ROLES = ['canonical', 'alias', 'redirect', 'fallback'] as const;
 
 /** The shortest and longest reason the server takes for setting a serving warehouse (wms api/exports.rs). */
 export const SERVING_REASON = { min: 10, max: 300 } as const;
@@ -56,6 +71,101 @@ export interface OrgStore {
   locale?: string | null;
   /** Whether its units of work open (its registry facts satisfy the store gate). */
   openable: boolean;
+  /** The addresses it answers on now (B2); absent on a server without lane B. */
+  hosts?: OrgStoreHost[];
+}
+
+/** One address a store answers on now (B2). */
+export interface OrgStoreHost {
+  host: string;
+  /** "" = the host's root. */
+  path_prefix: string;
+  role: string;
+  root_locale?: string | null;
+  valid_from?: string | null;
+  valid_to?: string | null;
+  /** `store_hosts` or `store_domains`. */
+  source: string;
+}
+
+/** One dated address of a store, every period (B1). Instants are RFC 3339. */
+export interface HostRoute {
+  id: string;
+  host: string;
+  path_prefix: string;
+  root_locale?: string | null;
+  role: string;
+  valid_from: string;
+  valid_to?: string | null;
+  /** It serves now. */
+  live: boolean;
+  dns_verified_at?: string | null;
+  notes?: string | null;
+}
+export interface StoreHosts { store_id: string; routes: HostRoute[] }
+
+/** What a new address names (B1); an optional field left out is the server's default (root, store locale, now). */
+export interface NewHost {
+  host: string;
+  role: string;
+  path_prefix?: string;
+  root_locale?: string;
+  valid_from?: string;
+}
+
+/** One facility of a home store and its stock in units (B3). */
+export interface OverviewWarehouse {
+  warehouse_id: string;
+  code?: string | null;
+  name?: string | null;
+  kind?: string | null;
+  active: boolean;
+  /** `warehouse`, or `warehouse+pool` (a one-warehouse store counts its unassigned pool too). */
+  grain: string;
+  sku_count: number;
+  on_hand: number;
+  reserved: number;
+  sellable: number;
+  quarantine: number;
+  damaged: number;
+  expired: number;
+}
+export interface OverviewOperating {
+  store_id: string;
+  slug: string;
+  name: string;
+  floor_on: boolean;
+  floor_warehouse_id?: string | null;
+  serving_ready: boolean;
+  warehouses: OverviewWarehouse[];
+}
+export interface OverviewStore {
+  store_id: string;
+  slug: string;
+  name: string;
+  form: string;
+  status: string;
+  operating_store_id?: string | null;
+  /** `since` is the home store's wall clock with no zone: shown as written. */
+  serving_warehouse?: { warehouse_id: string; code?: string | null; name?: string | null; since?: string | null } | null;
+  /** Orders on the floor now by stage (keys are `stage_words[].stage`); null when the floor is off or unread. */
+  stages?: Record<string, number> | null;
+}
+export interface WarehouseOverview {
+  org_id: string;
+  operating: OverviewOperating[];
+  stores: OverviewStore[];
+  /** The floor board's own words for each open stage, in its order. */
+  stage_words: Array<{ stage: string; words: string }>;
+  unread: UnreadStore[];
+}
+
+/** The person's membership of one organisation, from their own account (`/identity/me`). */
+export interface OrgMembership {
+  name: string | null;
+  slug: string | null;
+  /** The membership's effective permissions, before implied reads. */
+  permissions: string[];
 }
 
 export interface OrgStores {
@@ -237,33 +347,81 @@ export const orgApi = {
   servingWarehouses: () => call<ServingWarehouses>('GET', SERVING),
   setServingWarehouse: (body: { store_id: string; warehouse_id: string; reason: string }) =>
     call<ServingWarehouse>('POST', SERVING, { data: body }),
+  hosts: (storeId: string) => call<StoreHosts>('GET', HOSTS(storeId)),
+  addHost: (storeId: string, body: NewHost) => call<{ id: string; done: string }>('POST', HOSTS(storeId), { data: body }),
+  /** Ends an address now (`{}`: the server's "now"). */
+  closeHost: (storeId: string, hostId: string) =>
+    call<{ id: string; done: string }>('POST', `${HOSTS(storeId)}/${encodeURIComponent(hostId)}/close`, { data: {} }),
+  overview: () => call<WarehouseOverview>('GET', OVERVIEW),
+  /**
+   * The person's active membership of `orgId` (null when the account lists none), asked once per page load and
+   * shared by every screen that names the organisation (a failure is asked again next time).
+   */
+  membership: (orgId: string): Promise<OrgMembership | null> => {
+    const hit = membershipOnce.get(orgId);
+    if (hit) return hit;
+    const asked = readMembership(orgId);
+    membershipOnce.set(orgId, asked);
+    asked.catch(() => { membershipOnce.delete(orgId); });
+    return asked;
+  },
 };
+
+const membershipOnce = new Map<string, Promise<OrgMembership | null>>();
+
+async function readMembership(orgId: string): Promise<OrgMembership | null> {
+  const me = await call<{ memberships?: unknown }>('GET', ME);
+  const list = Array.isArray(me.memberships) ? me.memberships.filter(isObj) : [];
+  const m = list.find((x) => str(x.organisation_id) === orgId && (x.status === undefined || x.status === null || x.status === 'active'));
+  if (!m) return null;
+  return { name: str(m.name) || null, slug: str(m.organisation) || null, permissions: strs(m.permissions) };
+}
 
 /**
  * The organisation's stores, read once per page load and shared by the header's switcher, the sidebar entry and
  * both dashboards (one request, as `ProductTabs` reads the product catalogue). A refusal is kept too, so a server
- * with the switch off is asked once, not on every screen.
+ * that refuses is asked once, not on every screen. Every screen listening hears a new answer (`subscribeOrgStores`),
+ * so Try again on a dashboard brings the switcher and the sidebar entry back without a reload.
  */
+type StoresSettled = { data: OrgStores } | { error: unknown } | null;
 let storesOnce: Promise<OrgStores> | null = null;
-let storesSettled: { data: OrgStores } | { error: unknown } | null = null;
+let storesSettled: StoresSettled = null;
+const storesListeners = new Set<() => void>();
+
+function settleStores(next: StoresSettled): void {
+  storesSettled = next;
+  storesListeners.forEach((fn) => fn());
+}
 
 export function orgStoresOnce(): Promise<OrgStores> {
   if (!storesOnce) {
-    storesOnce = orgApi.stores();
-    storesOnce.then((data) => { storesSettled = { data }; }, (error: unknown) => { storesSettled = { error }; });
+    const asked = orgApi.stores();
+    storesOnce = asked;
+    // Only the latest question settles (a Try again replaces an answer still on its way).
+    asked.then(
+      (data) => { if (storesOnce === asked) settleStores({ data }); },
+      (error: unknown) => { if (storesOnce === asked) settleStores({ error }); },
+    );
   }
   return storesOnce;
 }
 
 /** The settled answer of `orgStoresOnce`, when there is one (a screen opened later paints at once). */
-export function orgStoresSettled(): { data: OrgStores } | { error: unknown } | null {
+export function orgStoresSettled(): StoresSettled {
   return storesSettled;
 }
 
-/** Ask again (Try again on a failed read). */
-export function forgetOrgStores(): void {
+/** Hear every new answer (and the start of a new question). */
+export function subscribeOrgStores(fn: () => void): () => void {
+  storesListeners.add(fn);
+  return () => { storesListeners.delete(fn); };
+}
+
+/** Ask again (Try again on a failed read): every listener goes back to loading, then hears the answer. */
+export function retryOrgStores(): void {
   storesOnce = null;
-  storesSettled = null;
+  settleStores(null);
+  orgStoresOnce().catch(() => undefined);
 }
 
 /* ── small rules the screens share ───────────────────────────────────────── */

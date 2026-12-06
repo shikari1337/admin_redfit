@@ -27,7 +27,10 @@ function valueAt(pathname: string, currentId: string | null): string {
   const path = pathname.replace(/\/+$/, '');
   if (path === ORG_PATH) return ORG_VALUE;
   const m = /^\/organisation\/stores\/([^/]+)$/.exec(path);
-  if (m) return decodeURIComponent(m[1]);
+  if (m) {
+    // A hand-typed address may not decode (review 1 N9): then it names no store, never a crash.
+    try { return decodeURIComponent(m[1]); } catch { return ''; }
+  }
   return currentId ?? '';
 }
 

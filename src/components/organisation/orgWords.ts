@@ -3,9 +3,9 @@
  * its own currency, how long work has waited. Plain functions with light imports, so the admin's shell (the header's
  * switcher) can use them without pulling the dashboards in.
  */
-import { fmtCurrencyMinor } from '@/lib/money';
-import type { Money } from '@/lib/v2/money';
+import { formatMoney, type Money } from '@/lib/v2/money';
 import type { OrgStore } from '@/lib/v2/org';
+import { formatCarrierWhen } from '@/utils/date';
 
 /** A store's form in plain words: a home store (it holds the stock and the books) or a country store. */
 export function formLabel(form: string): string {
@@ -31,10 +31,43 @@ export function storeChoiceLabel(s: OrgStore): string {
   return s.name;
 }
 
-/** An amount in the currency the answer gives it in. */
+/** An amount in the currency the answer gives it in, with that currency's own minor digits (review 1 N3). */
 export function moneyText(m: Money | null | undefined): string {
   if (!m) return 'Not given';
-  return fmtCurrencyMinor(m.minor, m.currency);
+  return formatMoney(m);
+}
+
+/** A language tag ("en-SG") in the browser's own words ("English (Singapore)"), else the tag as it came. */
+export function languageName(tag: string | null | undefined): string {
+  if (!tag) return '';
+  try {
+    return new Intl.DisplayNames(undefined, { type: 'language' }).of(tag) ?? tag;
+  } catch {
+    return tag;
+  }
+}
+
+/** What an address's role does (KERN-STORE-1 section 2), in plain words; any other word is shown as it came. */
+export function roleWords(role: string): string {
+  if (role === 'canonical') return 'Main address';
+  if (role === 'alias') return 'Alias, sends visitors to the main address';
+  if (role === 'redirect') return 'Redirect, sends visitors to the main address';
+  if (role === 'fallback') return 'Fallback, serves but hidden from search engines';
+  return role;
+}
+
+/** An address as people type it: the host and, when there is one, its path. */
+export function addressText(h: { host: string; path_prefix?: string | null }): string {
+  return `${h.host}${h.path_prefix ?? ''}`;
+}
+
+/**
+ * A time the server sends as a wall clock with no zone (`set_at`, `since`: the home store's clock), shown exactly as
+ * written and never moved into the browser's zone (review 1 N5), by the admin's one reader of such strings
+ * (`formatCarrierWhen`, utils/date.ts).
+ */
+export function wallTimeText(value: string | null | undefined): string {
+  return value ? formatCarrierWhen(value, 'Not given') : '';
 }
 
 /** Several totals, one per currency; "None" when no store answered. */

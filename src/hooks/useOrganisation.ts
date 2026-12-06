@@ -7,6 +7,7 @@ import { useCallback, useMemo } from 'react';
 import { daysBetween } from '@/components/dashboard/periods';
 import { usePeriodFilter } from '@/hooks/usePeriodFilter';
 import { useLoad } from '@/pages/panels/erp/shared';
+import { effectivePermissionsFor, hasPermIn } from '@/lib/rbac';
 import { SALES_DAYS_MAX, mergeUnread, orgApi, type OrgStore, type UnreadStore } from '@/lib/v2/org';
 
 /**
@@ -38,14 +39,43 @@ export function useOrgFigures(storeId: string | undefined, period: { from: strin
   const orders = useLoad(() => orgApi.orders(storeId, 20), [storeId], enabled);
   const products = useLoad(() => orgApi.products(storeId), [storeId], enabled);
   const customers = useLoad(() => orgApi.customers(storeId), [storeId], enabled);
+  // A period the sales read does not take leaves its last answer behind (`useLoad` keeps data when disabled): its
+  // unread stores are not this page's any more (review 1 N4).
   const unread: UnreadStore[] = useMemo(
-    () => mergeUnread(analytics.data?.unread, ops.data?.unread, orders.data?.unread, products.data?.unread, customers.data?.unread),
-    [analytics.data, ops.data, orders.data, products.data, customers.data],
+    () => mergeUnread(ok ? analytics.data?.unread : undefined, ops.data?.unread, orders.data?.unread, products.data?.unread, customers.data?.unread),
+    [ok, analytics.data, ops.data, orders.data, products.data, customers.data],
   );
   return { analytics, ops, orders, products, customers, unread };
 }
 
 export type OrgFigures = ReturnType<typeof useOrgFigures>;
+
+/**
+ * The organisation whose stores these are, and what this person may change there (review 1 N8; lane B's writes):
+ * the person's own membership (`/identity/me`), read once per dashboard. `name` falls back to the slug.
+ * `canManage`: the session reaches every store (`reach` of `/org/stores`) and the membership grants `settings.manage`,
+ * by the admin's one permission rule (`effectivePermissionsFor`, `hasPermIn`: implied reads, the wildcard). The
+ * server stays the authority; this only decides whether a form is offered. `manageWhy` says why it is not.
+ */
+export function useOrgMembership(scope: { org_id: string; reach: string }) {
+  const membership = useLoad(() => orgApi.membership(scope.org_id), [scope.org_id]);
+  const m = membership.data;
+  const name = m?.name || m?.slug || null;
+  const perms = useMemo(() => effectivePermissionsFor('', m?.permissions ?? []), [m]);
+  const everyStore = scope.reach === 'organisation';
+  const granted = hasPermIn(perms, 'settings.manage');
+  const canManage = everyStore && granted;
+  const manageWhy = canManage
+    ? null
+    : !everyStore
+      ? 'Domains are set by the organisation\'s staff who reach every store.'
+      : membership.loading
+        ? null
+        : m
+          ? 'Changing domains needs the settings.manage permission in your organisation membership.'
+          : 'Your organisation membership could not be read, so changing domains is not offered here.';
+  return { membership, name, canManage, manageWhy };
+}
 
 /** A store's name by its id, else the slug the answer named, else the id. */
 export function useStoreNames(stores: readonly OrgStore[]): (storeId: string, slug?: string) => string {

@@ -55,6 +55,22 @@ export function minorToMajor(minor: number | string, currency?: string | null): 
   return Number(text);
 }
 
+/**
+ * A wire Money shown in ITS OWN currency, with that currency's minor digits (`minorDigits`, every ISO code), never
+ * converted: "₹1,234.50", "US$12.00", "¥1,200". An unknown code shows its number and the code. (The display twin of
+ * `minorToMajor`; `lib/money.ts` `fmtCurrencyMinor` keeps a hand list of ten codes and is not used for this.)
+ */
+export function formatMoney(m: Money): string {
+  const code = String(m.currency || '').toUpperCase();
+  const d = minorDigits(code);
+  const major = minorToMajor(m.minor, code);
+  try {
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: code, minimumFractionDigits: d, maximumFractionDigits: d }).format(major);
+  } catch {
+    return `${major.toFixed(d)} ${code}`;
+  }
+}
+
 /** A typed rupee value (number or string, "1,234.50" allowed) → integer minor units, half-up. */
 export function majorToMinor(value: number | string | null | undefined, currency?: string | null): number | null {
   if (value === null || value === undefined || value === '') return null;

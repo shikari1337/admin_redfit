@@ -14,7 +14,8 @@ import { ORG_PATH } from './ScopeSwitcher';
 export const OrgNavItem: React.FC<{ onNavigate: () => void }> = ({ onNavigate }) => {
   const scope = useOrgScope();
   const { pathname } = useLocation();
-  if (scope.kind !== 'on') return null;
+  // As the header's switcher: nothing unless the routes answer with at least one store (review 1 N8).
+  if (scope.kind !== 'on' || scope.data.stores.length === 0) return null;
   const active = pathname === ORG_PATH || pathname.startsWith(`${ORG_PATH}/`);
   return (
     <SidebarMenuItem>
