@@ -24,13 +24,10 @@ import { NOT_TAKEN_TEXT, notTakenBookings, notTakenMatcher, type GsConsignment }
 import NdrQueue from '../components/shipments/NdrQueue';
 import FakeAttemptList, { FailedDeliverySwitch, useComplaintCounts, type FailedDeliveryView } from '../components/shipments/FakeAttemptList';
 import { PeriodSortBar, usePeriodFilter } from '../hooks/usePeriodFilter';
-
-/**
- * The tabs whose parcels wait for someone to act (the board's Act now tiles: a pickup to ask, a failed delivery to
- * answer, a return to check in). On the Growcord Ship board a period never hides them (GS-DATES-1): the Act now tiles
- * count every date (statusCounts), and such a tab says how many more wait outside the period.
- */
-const WAITING_TABS: TabType[] = ['ready_to_pick', 'ndr_failed_delivery', 'rto_in_transit'];
+// The tabs whose parcels wait for someone to act (the Act now tiles' own list). On the Growcord Ship board a period
+// never hides them (GS-DATES-1): the tiles count every date (statusCounts), and such a tab says how many more wait
+// outside the period.
+import { WAITING_TABS } from '../components/shipments/ActNow';
 
 interface ShipmentsProps {
   /**
@@ -735,7 +732,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   // GS-DATES-1: work that waits is never hidden by the period. On a waiting tab (WAITING_TABS) of a carrier's board,
   // the parcels of that tab outside the period are its every-date count less its period count, from the same read
   // (no extra read); the line shows when that is above 0. Like the tab counts, it follows the carrier only.
-  const waitingOutside = fixedProvider && periodCounts && WAITING_TABS.includes(activeTab)
+  const waitingOutside = fixedProvider && periodCounts && (WAITING_TABS as readonly TabType[]).includes(activeTab)
     ? (Number(statusCounts[activeTab]) || 0) - (Number(periodCounts[activeTab]) || 0)
     : 0;
   /** A period or sort change goes back to the first page with nothing ticked (the list is then read once). */

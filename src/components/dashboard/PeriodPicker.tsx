@@ -18,7 +18,9 @@ export const PeriodPicker: React.FC<{
   onChange: (key: string, custom?: PanelRange) => void;
   /** The last day the custom range may pick (YYYY-MM-DD); absent means today, '' means no limit (days asked ahead). */
   maxDay?: string;
-}> = ({ value, range, custom, onChange, maxDay }) => {
+  /** The days each preset row shows, when the page applies a preset differently; absent means the preset's own. */
+  rangeOf?: (key: string) => PanelRange;
+}> = ({ value, range, custom, onChange, maxDay, rangeOf }) => {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<PanelRange>(custom ?? {});
   const wrap = useRef<HTMLDivElement>(null);
@@ -64,7 +66,7 @@ export const PeriodPicker: React.FC<{
                         selected ? 'font-semibold text-gray-900' : 'text-gray-700')}>
                       <span>{p.label}</span>
                       <span className="flex items-center gap-2">
-                        <span className="text-xs font-normal tabular-nums text-gray-400">{rangeLabel(p.range())}</span>
+                        <span className="text-xs font-normal tabular-nums text-gray-400">{rangeLabel(rangeOf ? rangeOf(p.key) : p.range())}</span>
                         <Check aria-hidden className={cn('size-4', selected ? 'text-gray-900' : 'invisible')} />
                       </span>
                     </button>

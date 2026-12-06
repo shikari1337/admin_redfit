@@ -8,7 +8,7 @@
 import React, { useCallback, useMemo } from 'react';
 import InfoTip from '@/components/common/InfoTip';
 import { PeriodPicker } from '@/components/dashboard/PeriodPicker';
-import { PERIODS, endOfMonth, periodByKey, type PanelRange } from '@/components/dashboard/periods';
+import { PERIODS, addDays, endOfMonth, periodByKey, type PanelRange } from '@/components/dashboard/periods';
 import { SelectInput } from '@/components/erp';
 import { useUrlFilters } from '@/pages/payments/common';
 import { cn } from '@/lib/utils';
@@ -18,6 +18,8 @@ export type DateSort = 'newest' | 'oldest';
 /** The address keys the control keeps: the period's key, a custom range's two days, the sort. */
 const KEYS = ['period', 'from', 'to', 'sort'] as const;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A real calendar day: the YYYY-MM-DD shape, and the same day back from the calendar (2026-02-31 is not one). */
+const isDay = (d: string) => DAY.test(d) && addDays(d, 0) === d;
 
 export interface PeriodFilterOptions {
   /** The period a list opens on (a key of periods.ts PERIODS); This month when not given. */
@@ -30,20 +32,25 @@ export interface PeriodFilterOptions {
 
 /**
  * The period and sort in force: `period` (a preset key or 'custom'), `custom` (the custom range, else null), `range`
- * (what PeriodPicker shows), `from` and `to` (YYYY-MM-DD, '' when open: All time has neither), `sort`, and the two
- * setters. A key in the address that is not a known period, an unreadable custom range or an unknown sort falls back
- * to the default.
+ * (what PeriodPicker shows), `from` and `to` (YYYY-MM-DD, '' when open: All time has neither), `sort`, the two
+ * setters, and `rangeOf` (the days each preset stands for on this list). A key in the address that is not a known
+ * period, a custom range that is not two real days in order, or an unknown sort falls back to the default.
  */
 export function usePeriodFilter({ defaultPeriod = 'month', defaultSort = 'newest', wholeMonth = false }: PeriodFilterOptions = {}) {
   const [values, set] = useUrlFilters(KEYS, { period: defaultPeriod, sort: defaultSort });
-  const customOk = values.period === 'custom' && DAY.test(values.from) && DAY.test(values.to) && values.from <= values.to;
+  const customOk = values.period === 'custom' && isDay(values.from) && isDay(values.to) && values.from <= values.to;
   const known = values.period === 'custom' ? customOk : PERIODS.some((p) => p.key === values.period);
   const period = known ? values.period : defaultPeriod;
   const sort: DateSort = values.sort === 'oldest' || values.sort === 'newest' ? values.sort : defaultSort;
 
-  const preset: PanelRange = period === 'custom' ? { from: values.from, to: values.to } : periodByKey(period).range();
+  /** The days a preset stands for on this list (its menu row shows them too): with wholeMonth, This month to its end. */
+  const rangeOf = useCallback((key: string): PanelRange => {
+    const r = periodByKey(key).range();
+    return wholeMonth && key === 'month' && r.from ? { ...r, to: endOfMonth(r.from) } : r;
+  }, [wholeMonth]);
+  const preset: PanelRange = period === 'custom' ? { from: values.from, to: values.to } : rangeOf(period);
   const from = preset.from ?? '';
-  const to = wholeMonth && period === 'month' && from ? endOfMonth(from) : (preset.to ?? '');
+  const to = preset.to ?? '';
   const range = useMemo<PanelRange>(() => ({ ...(from ? { from } : {}), ...(to ? { to } : {}) }), [from, to]);
   const custom = useMemo<PanelRange | null>(
     () => (period === 'custom' ? { from: values.from, to: values.to } : null),
@@ -56,7 +63,7 @@ export function usePeriodFilter({ defaultPeriod = 'month', defaultSort = 'newest
   }, [set]);
   const setSort = useCallback((s: DateSort) => set({ sort: s }), [set]);
 
-  return { period, custom, range, from, to, sort, setPeriod, setSort };
+  return { period, custom, range, from, to, sort, setPeriod, setSort, rangeOf };
 }
 
 export type PeriodFilter = ReturnType<typeof usePeriodFilter>;
@@ -64,8 +71,9 @@ export type PeriodFilter = ReturnType<typeof usePeriodFilter>;
 /**
  * The control itself: the period picker and a Sort select (Newest first, Oldest first), with an (i) tip for what the
  * period and the sort apply to on this page. `onChange` runs before any change (a list goes back to its first page).
- * `disabled` shows both greyed and unusable (a tab whose list has no dates). `maxDay` is PeriodPicker's: the last day
- * a custom range may pick, '' for none.
+ * `disabled` makes both unusable (a tab whose list has no dates); the caller greys it with the rest of its row, so it
+ * is greyed once (the board's filter row is greyed on To book). `maxDay` is PeriodPicker's: the last day a custom range
+ * may pick, '' for none. The menu rows show each preset's days as this list applies them (`rangeOf`).
  */
 export const PeriodSortBar: React.FC<{
   filter: PeriodFilter;
@@ -84,12 +92,13 @@ export const PeriodSortBar: React.FC<{
       </span>
     )}
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <fieldset disabled={disabled} className={cn('flex min-w-0 flex-wrap items-center gap-2', disabled && 'opacity-60')}>
+      <fieldset disabled={disabled} className="flex min-w-0 flex-wrap items-center gap-2">
         <PeriodPicker
           value={filter.period}
           range={filter.range}
           custom={filter.custom}
           maxDay={maxDay}
+          rangeOf={filter.rangeOf}
           onChange={(key, c) => { onChange?.(); filter.setPeriod(key, c); }}
         />
         <SelectInput

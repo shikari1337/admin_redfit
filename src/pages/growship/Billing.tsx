@@ -297,7 +297,8 @@ const GrowshipBilling: React.FC = () => {
         </span>
       </div>
 
-      <SectionCard title="Period" description="Parcels booked between these dates.">
+      {/* overflow-visible: the period menu opens below the card, not clipped by it (as panelAnalytics/Kit.tsx). */}
+      <SectionCard title="Period" description="Parcels booked between these dates." className="overflow-visible">
         <FilterBar>
           <PeriodSortBar
             filter={period}

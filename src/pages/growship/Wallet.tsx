@@ -37,6 +37,12 @@ const categoryText = (c: string | null | undefined) => String(c ?? '').replace(/
 const at = (t: Movement) => Date.parse(t.created_at) || 0;
 const newestFirst = (a: Movement, b: Movement) => at(b) - at(a);
 const oldestFirst = (a: Movement, b: Movement) => at(a) - at(b);
+/**
+ * Where a read stopped at its cap: the time of the oldest row it brought (older rows were not read, so a line at or
+ * before it may miss its pair), else 0 (GS-DATES-1 review N4).
+ */
+const capReach = (r: { rows: Movement[]; capped: boolean }) =>
+  (r.capped && r.rows.length ? r.rows.reduce((lo, t) => Math.min(lo, at(t)), Infinity) : 0);
 /** The store day of the oldest row (rows come newest first), today when there is none. */
 const sinceOf = (rows: Movement[]) => (rows.length ? isoDate(rows[rows.length - 1].created_at) : isoDate(new Date()));
 
@@ -251,7 +257,8 @@ const GrowshipWallet: React.FC = () => {
       const inRange = (t: Movement) => { const day = isoDate(t.created_at); return day >= range.from && day <= range.to; };
       // A week before the range is read too, only to link pairs that cross its start; nothing before that is known,
       // so an order with a line that far back gets no net. Everything newer than the range is read (to today). All
-      // time has no start: everything is read back to the cap.
+      // time has no start: everything is read back to the cap. A read that stops at its cap moves the edge to the
+      // oldest row it brought (capReach).
       const fromWide = range.from ? addDays(range.from, -PAIR_DAYS) : '';
       const edge = { lo: fromWide ? Date.parse(`${fromWide}T00:00:00Z`) : 0, hi: Infinity, olderOpen: true, newerOpen: false };
       const ps = canAwb ? (await readConsignments({ from: fromWide, to: range.to }).catch(() => ({ items: [] as GsConsignment[] }))).items : [];
@@ -280,10 +287,12 @@ const GrowshipWallet: React.FC = () => {
           ...fixesOfOrders.filter(inRange),
         ].sort(newestFirst);
         capped = debits.capped || back.capped || fixes.capped;
+        edge.lo = Math.max(edge.lo, capReach(debits), capReach(back), capReach(fixes));
       } else {
         const all = await readMovesSince('', fromWide, { ...(direction ? { direction } : {}), cap: STATEMENT_CAP });
         out = all.rows.filter(inRange);
         capped = all.capped;
+        edge.lo = Math.max(edge.lo, capReach(all));
         l = linkMoves(all.rows, legs, ordersOf(ps));
       }
       // The file's rows by date in the order picked (the nets are worked out on the same rows, in any order).
@@ -316,7 +325,8 @@ const GrowshipWallet: React.FC = () => {
 
       <WalletCard wallet={wallet} error={walletError} onChanged={() => { reloadWallet(); if (page === 1) load(); else setPage(1); }} />
 
-      <SectionCard title="Statement" description="Every movement between two dates, as a CSV file. It uses the filters below.">
+      {/* overflow-visible: the period menu opens below the card, not clipped by it (as panelAnalytics/Kit.tsx). */}
+      <SectionCard title="Statement" description="Every movement between two dates, as a CSV file. It uses the filters below." className="overflow-visible">
         <FilterBar>
           <PeriodSortBar
             filter={period}
