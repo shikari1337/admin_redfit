@@ -23,6 +23,11 @@ import { fmtRupees } from '@/lib/money';
 import { NOT_TAKEN_TEXT, notTakenBookings, notTakenMatcher, type GsConsignment } from '@/lib/v2/growship';
 import NdrQueue from '../components/shipments/NdrQueue';
 import FakeAttemptList, { FailedDeliverySwitch, useComplaintCounts, type FailedDeliveryView } from '../components/shipments/FakeAttemptList';
+import { PeriodSortBar, usePeriodFilter } from '../hooks/usePeriodFilter';
+// The tabs whose parcels wait for someone to act (the Act now tiles' own list). On the Growcord Ship board a period
+// never hides them (GS-DATES-1): the tiles count every date (statusCounts), and such a tab says how many more wait
+// outside the period.
+import { WAITING_TABS } from '../components/shipments/ActNow';
 
 interface ShipmentsProps {
   /**
@@ -62,8 +67,15 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   // Growcord Ship's board: bookings no courier took (refunded at once) read as such, never as live parcels.
   const [notTaken, setNotTaken] = useState<GsConsignment[]>([]);
   const notTakenAt = useRef(0);
+  // The Orders panel's board: its Booked from and Booked to fields, empty by default.
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  // GS-DATES-1 (owner 6 Dec 2026): a carrier's board reads one period and a date sort instead, kept in the address; it
+  // opens on This month, newest first. The list, its charge total and the tab counts follow the period; To book never.
+  const period = usePeriodFilter();
+  const boardStart = fixedProvider ? period.from : startDate;
+  const boardEnd = fixedProvider ? period.to : endDate;
+  const boardSort = fixedProvider ? period.sort : 'newest';
   const [warehouses, setWarehouses] = useState<any[]>([]);
   const [selectedShipment, setSelectedShipment] = useState<any | null>(null);
   const [selectedShipments, setSelectedShipments] = useState<string[]>([]);
@@ -106,6 +118,10 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
     rto_delivered: 0,
     rto_failed: 0,
   });
+  // GS-DATES-1: on a carrier's board, the same counts over its period (the reply's periodCounts, absent with All
+  // time). The tab badges show these; the Act now tiles keep statusCounts, every date, and a waiting tab's line is the
+  // difference of the two.
+  const [periodCounts, setPeriodCounts] = useState<StatusCounts | null>(null);
   // PICKUP-ALL-1: true once a board read brought the server's counts, so every tab shows its number (a 0 too).
   const [countsLoaded, setCountsLoaded] = useState(false);
   // While Ask pickup for all is sending, tick and schedule is held back, so the same parcels are not asked twice.
@@ -208,7 +224,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
 
   useEffect(() => {
     fetchShipments();
-  }, [statusFilter, warehouseFilter, providerFilter, startDate, endDate, pagination.page, query]);
+  }, [statusFilter, warehouseFilter, providerFilter, boardStart, boardEnd, boardSort, pagination.page, query]);
 
   const fetchWarehouses = async () => {
     try {
@@ -238,8 +254,8 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
     }
     if (warehouseFilter) f.warehouseId = warehouseFilter;
     if (providerFilter) f.shippingProvider = providerFilter;
-    if (startDate) f.startDate = startDate;
-    if (endDate) f.endDate = endDate;
+    if (boardStart) f.startDate = boardStart;
+    if (boardEnd) f.endDate = boardEnd;
     if (query) f.q = query;
     return f;
   };
@@ -272,12 +288,16 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         if (pag) {
           setPagination(prev => ({ ...prev, ...pag }));
         }
-        // Also fetch status counts from shipments endpoint (a carrier's board counts that carrier's parcels only).
+        // Also fetch status counts from shipments endpoint (a carrier's board counts that carrier's parcels only; with
+        // its period, the reply also counts the period, for the tab badges, as on every other tab).
         try {
-          const countsResp = await shipmentsAPI.getAll(fixedProvider ? { page: 1, limit: 1, shippingProvider: fixedProvider } : { page: 1, limit: 1 });
+          const countsResp = await shipmentsAPI.getAll(fixedProvider
+            ? { page: 1, limit: 1, shippingProvider: fixedProvider, ...(boardStart ? { startDate: boardStart } : {}), ...(boardEnd ? { endDate: boardEnd } : {}) }
+            : { page: 1, limit: 1 });
           const counts = countsResp?.statusCounts || countsResp?.data?.statusCounts;
           if (counts && !stale()) {
             setStatusCounts(prev => ({ ...prev, ...counts }));
+            setPeriodCounts(fixedProvider ? (countsResp?.periodCounts || countsResp?.data?.periodCounts || null) : null);
             setCountsLoaded(true);
           }
         } catch {}
@@ -286,6 +306,8 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           page: pagination.page,
           limit: pagination.limit,
           ...boardFilters(),
+          // Oldest first only when asked (GS-DATES-1); the board reads newest first without it.
+          ...(boardSort === 'oldest' ? { sort: 'oldest' } : {}),
         };
 
         // The board searches when the server takes `q`; a server without board search refuses the unknown field
@@ -322,6 +344,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         const counts = response?.statusCounts || response?.data?.statusCounts;
         if (counts) {
           setStatusCounts(prev => ({ ...prev, ...counts }));
+          setPeriodCounts(fixedProvider ? (response?.periodCounts || response?.data?.periodCounts || null) : null);
           setCountsLoaded(true);
         }
         const ct = response?.chargeTotals;
@@ -706,6 +729,18 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
     });
   }, [visiblePendingOrders]);
 
+  // GS-DATES-1: work that waits is never hidden by the period. On a waiting tab (WAITING_TABS) of a carrier's board,
+  // the parcels of that tab outside the period are its every-date count less its period count, from the same read
+  // (no extra read); the line shows when that is above 0. Like the tab counts, it follows the carrier only.
+  const waitingOutside = fixedProvider && periodCounts && (WAITING_TABS as readonly TabType[]).includes(activeTab)
+    ? (Number(statusCounts[activeTab]) || 0) - (Number(periodCounts[activeTab]) || 0)
+    : 0;
+  /** A period or sort change goes back to the first page with nothing ticked (the list is then read once). */
+  const periodChanging = () => {
+    setSelectedShipments([]);
+    setPagination((p) => (p.page === 1 ? p : { ...p, page: 1 }));
+  };
+
   // The whole-page spinner. Where orders can be booked together it shows on the first read only: a read after a run
   // that empties the list must not take the run's results (in the bulk bar) off the screen.
   if (loading && shipments.length === 0 && pendingOrders.length === 0 && (!canBulkShip || !loadedOnce.current)) {
@@ -829,13 +864,27 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           ? 'The server does not search the whole board yet, so only the parcels on this page are searched.'
           : null}
         notApplied={activeTab === 'pending_orders'}
+        // GS-DATES-1: a carrier's board picks a period and a date sort here instead of the two date fields.
+        dateControl={fixedProvider ? (
+          <PeriodSortBar
+            className="md:col-span-2"
+            filter={period}
+            label="Booked"
+            onChange={periodChanging}
+            disabled={activeTab === 'pending_orders'}
+            tip={activeTab === 'pending_orders'
+              ? 'To book lists every order still to book, whatever its date, so the period and the sort do not change it. They set the other tabs: their lists, their numbers and the shipping charges shown.'
+              : 'The parcels booked in this period, newest or oldest first, and the tab numbers. The Act now tiles above count every parcel still waiting, whatever its date, and a tab whose parcels wait says how many more wait outside the period.'}
+          />
+        ) : undefined}
       />
 
       {/* Delivery Status Tabs - BELOW the filters */}
       <ShipmentTabs
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        statusCounts={statusCounts}
+        // GS-DATES-1: a carrier's board numbers its tabs over the period; with All time, or elsewhere, every date.
+        statusCounts={fixedProvider && periodCounts ? periodCounts : statusCounts}
         countsLoaded={countsLoaded}
         hints={carrierName ? {
           pending_orders: `Orders with nothing booked yet. An order has no carrier until it is booked, so this number counts every order waiting, not only ${carrierName} ones. ${canBulkShip ? 'Tick several to book them together, or create a shipment for each.' : 'Create a shipment for each.'}`,
@@ -891,6 +940,19 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         </>
       ) : (
         <>
+          {/* GS-DATES-1: this tab's parcels still waiting outside the period, never hidden by it. */}
+          {waitingOutside > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900" role="status">
+              <span>{`${waitingOutside.toLocaleString('en-IN')} more waiting outside this range`}</span>
+              <button
+                type="button"
+                onClick={() => { periodChanging(); period.setPeriod('all'); }}
+                className="rounded-md border border-amber-300 bg-white px-3 py-1 text-xs font-medium hover:bg-amber-100"
+              >
+                Show all time
+              </button>
+            </div>
+          )}
           {/* FAKE-ATTEMPT-1: the queue (as before, first) or the fake attempts reported, with their counts. */}
           {activeTab === 'ndr_failed_delivery' && (
             <FailedDeliverySwitch view={ndrView} onView={setNdrView} waiting={ndrWaiting} counts={fakeCounts} />

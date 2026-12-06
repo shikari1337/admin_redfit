@@ -5,17 +5,17 @@
  * a reason; the page says whether the courier was told or must be called. A parcel booked from the store's own orders
  * is also moved or cancelled from its shipment row (the shipments board and the shipment drawer).
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Loader2, RefreshCw } from 'lucide-react';
 import { errorText } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
-import { formatDate, todayIso } from '../../utils/date';
-import { addDays } from '../../components/dashboard/periods';
+import { formatDate } from '../../utils/date';
 import { growshipAPI, gsStatusText, isNotEnabled, type GsPickup } from '@/lib/v2/growship';
 import { pickupCancelText } from '../../components/shipments/shipmentFacts';
 import PickupModal from '../../components/shipments/PickupModal';
+import { PeriodSortBar, usePeriodFilter } from '../../hooks/usePeriodFilter';
 import {
-  Page, PageHeader, SectionCard, TableShell, THead, Th, TBody, Tr, Td, EmptyRow, Btn, FilterBar, Field, TextInput,
+  Page, PageHeader, SectionCard, TableShell, THead, Th, TBody, Tr, Td, EmptyRow, Btn, FilterBar,
 } from '../../components/erp';
 
 /** The visit statuses still to come (ship domain/ship_ops.rs: a request is `requested`, `confirmed` once accepted). */
@@ -30,7 +30,9 @@ const words = (v: unknown): string => {
 const GrowshipPickups: React.FC = () => {
   const { hasPerm } = useAuth();
   const canManage = hasPerm('shipments.manage');
-  const [range, setRange] = useState({ from: addDays(todayIso(), -7), to: addDays(todayIso(), 14) });
+  // GS-DATES-1 (owner 6 Dec 2026): one period and a sort by pickup day, kept in the address. This month runs to its last
+  // day here (visits are asked ahead), and the earliest day comes first, as this page always listed them.
+  const period = usePeriodFilter({ wholeMonth: true, defaultSort: 'oldest' });
   const [rows, setRows] = useState<GsPickup[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -43,11 +45,18 @@ const GrowshipPickups: React.FC = () => {
 
   const load = () => {
     setRows(null); setError(null);
-    growshipAPI.pickups({ from: range.from, to: range.to })
-      .then((r) => setRows([...r].sort((a, b) => String(a.pickup_date ?? '').localeCompare(String(b.pickup_date ?? '')))))
+    // All time has no day either side: the door then answers every visit.
+    growshipAPI.pickups({ ...(period.from ? { from: period.from } : {}), ...(period.to ? { to: period.to } : {}) })
+      .then((r) => setRows(r))
       .catch((e) => { setRows([]); setError(isNotEnabled(e) ? 'Growcord Ship is not switched on for this store yet.' : errorText(e, 'The pickups could not be read.')); });
   };
-  useEffect(load, [range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(load, [period.from, period.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  // By pickup day, the earliest first unless Newest first is picked (a sort of what was read, no new read).
+  const shown = useMemo(() => {
+    if (!rows) return null;
+    const byDay = (a: GsPickup, b: GsPickup) => String(a.pickup_date ?? '').localeCompare(String(b.pickup_date ?? ''));
+    return [...rows].sort(period.sort === 'oldest' ? byDay : (a, b) => byDay(b, a));
+  }, [rows, period.sort]);
 
   const cancel = async (p: GsPickup) => {
     const reason = window.prompt(`Cancel the pickup of ${formatDate(p.pickup_date, 'dd MMM yyyy', p.pickup_date ?? '')}. Why? (kept with the visit)`);
@@ -90,8 +99,12 @@ const GrowshipPickups: React.FC = () => {
         actions={<Btn variant="outline" onClick={load} disabled={rows === null}><RefreshCw /> Read again</Btn>}
       />
       <FilterBar>
-        <Field label="From"><TextInput type="date" value={range.from} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} aria-label="From" /></Field>
-        <Field label="To"><TextInput type="date" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} aria-label="To" /></Field>
+        <PeriodSortBar
+          filter={period}
+          label="Pickup day"
+          maxDay=""
+          tip="The visits whose pickup day falls in this period. This month runs to its last day here, as visits are asked ahead; a custom range may run to any later day. Oldest first puts the earliest pickup day first, as this page always listed them."
+        />
       </FilterBar>
       {error && <p className="text-sm text-red-600">{error}</p>}
       {note && <p className="text-sm text-emerald-700">{note}</p>}
@@ -103,7 +116,7 @@ const GrowshipPickups: React.FC = () => {
             </THead>
             <TBody>
               {rows !== null && rows.length === 0 && <EmptyRow colSpan={6}>No pickup visit between these days.</EmptyRow>}
-              {(rows ?? []).map((p) => {
+              {(shown ?? []).map((p) => {
                 const toCome = TO_COME.includes(String(p.status ?? ''));
                 return (
                   <Tr key={p.id}>

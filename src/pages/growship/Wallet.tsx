@@ -10,7 +10,7 @@ import { addDays } from '../../components/dashboard/periods';
 import {
   Page, PageHeader, SectionCard, TableShell, THead, Th, TBody, Tr, Td, EmptyRow, Btn, FilterBar, Field, SelectInput, Chip,
 } from '../../components/erp';
-import { DEFAULT_FROM, DEFAULT_TO, RangeFields } from '../payments/common';
+import { PeriodSortBar, usePeriodFilter } from '../../hooks/usePeriodFilter';
 import { WalletCard, useStoreWallet } from '../../components/growship/WalletCard';
 import {
   parcelOfOrder, readConsignments, readWalletLegs, type GsConsignment, type GsWalletLeg,
@@ -36,6 +36,13 @@ const PAGE_READ_CAP = 1000;
 const categoryText = (c: string | null | undefined) => String(c ?? '').replace(/_/g, ' ') || 'Other';
 const at = (t: Movement) => Date.parse(t.created_at) || 0;
 const newestFirst = (a: Movement, b: Movement) => at(b) - at(a);
+const oldestFirst = (a: Movement, b: Movement) => at(a) - at(b);
+/**
+ * Where a read stopped at its cap: the time of the oldest row it brought (older rows were not read, so a line at or
+ * before it may miss its pair), else 0 (GS-DATES-1 review N4).
+ */
+const capReach = (r: { rows: Movement[]; capped: boolean }) =>
+  (r.capped && r.rows.length ? r.rows.reduce((lo, t) => Math.min(lo, at(t)), Infinity) : 0);
 /** The store day of the oldest row (rows come newest first), today when there is none. */
 const sinceOf = (rows: Movement[]) => (rows.length ? isoDate(rows[rows.length - 1].created_at) : isoDate(new Date()));
 
@@ -88,7 +95,10 @@ const GrowshipWallet: React.FC = () => {
   const [legsError, setLegsError] = useState<string | null>(null);
   /** Not every one of Growcord Ship's own records of the days on screen was read. */
   const [legsCapped, setLegsCapped] = useState(false);
-  const [range, setRange] = useState({ from: DEFAULT_FROM(), to: DEFAULT_TO() });
+  // GS-DATES-1 (owner 6 Dec 2026): the statement's period and its order, kept in the address; This month, newest first.
+  // All time has no first day (the statement then reads back to its cap) and ends today.
+  const period = usePeriodFilter();
+  const range = { from: period.from, to: period.to || todayIso() };
   const [statementBusy, setStatementBusy] = useState(false);
   const [statement, setStatement] = useState<{ rows: number; credit: number; debit: number; capped: boolean; shipCapped: boolean } | null>(null);
   const [statementError, setStatementError] = useState<string | null>(null);
@@ -241,14 +251,16 @@ const GrowshipWallet: React.FC = () => {
    * debit. The AWB and order come from the parcels booked from a week before the dates to their end.
    */
   const downloadStatement = async () => {
-    if (!range.from || !range.to) return;
+    if (!range.to) return;
     setStatementBusy(true); setStatementError(null); setStatement(null);
     try {
       const inRange = (t: Movement) => { const day = isoDate(t.created_at); return day >= range.from && day <= range.to; };
       // A week before the range is read too, only to link pairs that cross its start; nothing before that is known,
-      // so an order with a line that far back gets no net. Everything newer than the range is read (to today).
-      const fromWide = addDays(range.from, -PAIR_DAYS);
-      const edge = { lo: Date.parse(`${fromWide}T00:00:00Z`), hi: Infinity, olderOpen: true, newerOpen: false };
+      // so an order with a line that far back gets no net. Everything newer than the range is read (to today). All
+      // time has no start: everything is read back to the cap. A read that stops at its cap moves the edge to the
+      // oldest row it brought (capReach).
+      const fromWide = range.from ? addDays(range.from, -PAIR_DAYS) : '';
+      const edge = { lo: fromWide ? Date.parse(`${fromWide}T00:00:00Z`) : 0, hi: Infinity, olderOpen: true, newerOpen: false };
       const ps = canAwb ? (await readConsignments({ from: fromWide, to: range.to }).catch(() => ({ items: [] as GsConsignment[] }))).items : [];
       // Ship's own record of the movements of the statement's days, a week each side (not the page's), at its cap.
       const shipLegs = canAwb
@@ -275,13 +287,17 @@ const GrowshipWallet: React.FC = () => {
           ...fixesOfOrders.filter(inRange),
         ].sort(newestFirst);
         capped = debits.capped || back.capped || fixes.capped;
+        edge.lo = Math.max(edge.lo, capReach(debits), capReach(back), capReach(fixes));
       } else {
         const all = await readMovesSince('', fromWide, { ...(direction ? { direction } : {}), cap: STATEMENT_CAP });
         out = all.rows.filter(inRange);
         capped = all.capped;
+        edge.lo = Math.max(edge.lo, capReach(all));
         l = linkMoves(all.rows, legs, ordersOf(ps));
       }
-      downloadCsv(`growcord-ship-wallet-${range.from}-to-${range.to}`, columnsFor(l, netsOf(l, out, edge), namesFor(l, ps)), out);
+      // The file's rows by date in the order picked (the nets are worked out on the same rows, in any order).
+      out = [...out].sort(period.sort === 'oldest' ? oldestFirst : newestFirst);
+      downloadCsv(`growcord-ship-wallet-${range.from || 'start'}-to-${range.to}`, columnsFor(l, netsOf(l, out, edge), namesFor(l, ps)), out);
       setStatement({
         rows: out.length,
         credit: out.filter((t) => t.direction === 'credit').reduce((s, t) => s + Number(t.amount || 0), 0),
@@ -309,11 +325,16 @@ const GrowshipWallet: React.FC = () => {
 
       <WalletCard wallet={wallet} error={walletError} onChanged={() => { reloadWallet(); if (page === 1) load(); else setPage(1); }} />
 
-      <SectionCard title="Statement" description="Every movement between two dates, as a CSV file. It uses the filters below.">
+      {/* overflow-visible: the period menu opens below the card, not clipped by it (as panelAnalytics/Kit.tsx). */}
+      <SectionCard title="Statement" description="Every movement between two dates, as a CSV file. It uses the filters below." className="overflow-visible">
         <FilterBar>
-          <RangeFields from={range.from} to={range.to} onChange={setRange} />
+          <PeriodSortBar
+            filter={period}
+            label="Period"
+            tip="The movements of this period go into the statement file, by date, newest or oldest first. The History below lists the newest first, page by page, and is not limited by the period."
+          />
           <div className="flex items-end">
-            <Btn onClick={downloadStatement} disabled={statementBusy || !range.from || !range.to}>
+            <Btn onClick={downloadStatement} disabled={statementBusy || !range.to}>
               {statementBusy ? <Loader2 className="animate-spin" /> : <FileDown />} Download statement
             </Btn>
           </div>

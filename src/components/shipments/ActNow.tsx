@@ -4,6 +4,14 @@ import { PackagePlus, CalendarClock, PhoneCall, Undo2, Truck } from 'lucide-reac
 import type { StatusCounts, TabType } from './ShipmentTabs';
 
 /**
+ * The tabs whose booked parcels wait for someone to act, the tiles after To book, in tile order: a pickup to ask, a
+ * failed delivery to answer, a return to check in. The one list: the Growcord Ship board's waiting line reads it too
+ * (GS-DATES-1).
+ */
+export const WAITING_TABS = ['ready_to_pick', 'ndr_failed_delivery', 'rto_in_transit'] as const;
+export type WaitingTab = (typeof WAITING_TABS)[number];
+
+/**
  * What the shipping desk should act on now, before the full board (MENU-1 shipments): orders
  * still to book, booked parcels with no pickup, failed deliveries waiting for an answer before the
  * courier sends them back, and parcels on their way back. Each tile opens its tab. The counts are
@@ -30,11 +38,14 @@ const ActNow: React.FC<Props> = ({ counts, onOpen, hasCarrier, toBookHint, ndrWa
   const ndrHint = typeof ndrWaiting === 'number'
     ? (ndrWaiting > 0 ? `${ndrWaiting} not answered yet: answer before the courier sends it back` : 'Every one has an answer')
     : 'Answer before the courier sends it back';
+  const waiting: Record<WaitingTab, { label: string; hint: string; icon: React.ElementType; tone: string }> = {
+    ready_to_pick: { label: 'Need a pickup', hint: 'Booked, waiting for the courier to collect', icon: CalendarClock, tone: 'text-amber-800 bg-amber-50 border-amber-200' },
+    ndr_failed_delivery: { label: 'Failed delivery', hint: ndrHint, icon: PhoneCall, tone: 'text-red-700 bg-red-50 border-red-200' },
+    rto_in_transit: { label: 'Coming back', hint: 'Returning to you; check it in when it lands', icon: Undo2, tone: 'text-purple-700 bg-purple-50 border-purple-200' },
+  };
   const tiles: Array<{ tab: TabType; label: string; hint: string; n: number; icon: React.ElementType; tone: string }> = [
     { tab: 'pending_orders', label: 'To book', hint: toBookHint ?? 'Orders waiting for a parcel to be booked', n: counts.pending_orders, icon: PackagePlus, tone: 'text-blue-700 bg-blue-50 border-blue-200' },
-    { tab: 'ready_to_pick', label: 'Need a pickup', hint: 'Booked, waiting for the courier to collect', n: counts.ready_to_pick, icon: CalendarClock, tone: 'text-amber-800 bg-amber-50 border-amber-200' },
-    { tab: 'ndr_failed_delivery', label: 'Failed delivery', hint: ndrHint, n: counts.ndr_failed_delivery, icon: PhoneCall, tone: 'text-red-700 bg-red-50 border-red-200' },
-    { tab: 'rto_in_transit', label: 'Coming back', hint: 'Returning to you; check it in when it lands', n: counts.rto_in_transit, icon: Undo2, tone: 'text-purple-700 bg-purple-50 border-purple-200' },
+    ...WAITING_TABS.map((tab) => ({ tab, n: counts[tab], ...waiting[tab] })),
   ];
   const open = tiles.filter((t) => t.n > 0);
 

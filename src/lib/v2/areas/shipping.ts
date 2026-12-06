@@ -187,9 +187,10 @@ const shipmentRow = (s: any) => (s && typeof s === 'object' && !Array.isArray(s)
  * `statusCounts` / `pagination` Shipments.tsx reads, `chargeTotals` {total (rupees), unknown, counted}: the shipping
  * charge of every shipment the filter matches, not only this page, and `onTheWay` (GS-COD-OTW-1, null unless the read
  * names a carrier): that carrier's parcels not delivered yet {parcels, value_total, value_unknown, not_picked_up,
- * cod_total, cod_parcels, cod_estimated}, amounts in rupees.
+ * cod_total, cod_parcels, cod_estimated}, amounts in rupees. `periodCounts` (GS-DATES-1): the same counts over the
+ * read's start_date and end_date, null when it names no day; `statusCounts` stays every date.
  */
-const shipmentBoard = (d: any) => (Array.isArray(d) ? listPlus(d, shipmentRow, { statusCounts: (d as any).status_counts, pagination: pagination(d), chargeTotals: (d as any).charges, onTheWay: (d as any).on_the_way }) : d);
+const shipmentBoard = (d: any) => (Array.isArray(d) ? listPlus(d, shipmentRow, { statusCounts: (d as any).status_counts, periodCounts: (d as any).period_counts ?? null, pagination: pagination(d), chargeTotals: (d as any).charges, onTheWay: (d as any).on_the_way }) : d);
 
 /** BookingsView {created[], failed[]} (ship views/store.rs:551) → the booked facts Shipments.tsx:455 and OrderDetail.tsx:721 read; BookedView carries no shipment number. */
 const bookingReply = (d: any) => {
@@ -323,7 +324,7 @@ export const SHIPPING_ROUTES: V2Route[] = [
   { m: 'POST', from: '/logistics/rto/:id/cancel', row: 'ship routes/logistics.ts', to: '/api/v2/ship/rto-receipts/{id}/cancel', bs: 'j' },
   { m: 'POST', from: '/logistics/rto/:id/receive', row: 'ship routes/logistics.ts', to: '/api/v2/ship/rto-receipts/{id}/receive', bs: {'lines':[{'item_id':'s','qty_damaged':'i','qty_good':'i'}]}, reply: (d) => { const x = rtoPaise(d); return x && typeof x === 'object' ? { ...x, result: x } : x; } }, // RtoReceivedView (ship views/store.rs:183) flat; ReturnsRto.tsx:78 reads `result.{refundDue, refundAmountMinor}`
   { m: 'GET', from: '/pincode/:pincode', row: 'commerce pincode.ts:13', to: '/api/v2/commerce/public/pincodes/{pincode}', reply: indiaPost }, // PincodeView (commerce views/storefront.rs:295) → India Post's array
-  { m: 'GET', from: '/shipments', row: 'ship routes/shipments.ts', to: '/api/v2/ship/shipments', qs: ['end_date','limit','offset','page','q','shipping_provider','start_date','status','tab','warehouse_id'], reply: shipmentBoard }, // BoardView (ship views/store.rs:486): statusCounts, pagination, warehouse_id; `q` (SHIP-NDR) searches AWB, order number, customer name or phone
+  { m: 'GET', from: '/shipments', row: 'ship routes/shipments.ts', to: '/api/v2/ship/shipments', qs: ['end_date','limit','offset','page','q','shipping_provider','sort','start_date','status','tab','warehouse_id'], reply: shipmentBoard }, // BoardView (ship views/store.rs:486): statusCounts, pagination, warehouse_id; `q` (SHIP-NDR) searches AWB, order number, customer name or phone; `sort=oldest` (GS-DATES-1) lists the oldest first
   // `manual_shipping_charge` (rupees, sent as Money): what the store paid its own carrier for a manual parcel; required for manual.
   // `boxes`: two to thirty boxes travelling as one parcel, weights and sides as numbers (GS-FEAT-1 F1, feat-api.md;
   // never dropped on a refusal).
