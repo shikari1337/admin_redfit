@@ -329,9 +329,10 @@ export interface GsCodStatement {
 }
 
 /**
- * Where the store's COD goes (COD-RTO-1, ship views/door.rs CodChoiceOwnerView): `bank` (the default), `wallet` (all
- * of it, credited on its due day even before the courier pays) or `part` (a fixed amount of each payout, or a
- * percent). `words` says it in plain words; `chosen` is false while the store has chosen nothing (the default).
+ * Where the store's COD goes (COD-RTO-1, ship views/door.rs CodChoiceOwnerView): `bank` (Pay to bank, the default) or
+ * `wallet` (Add to wallet automatically: all of it, credited on its pay day even before the courier pays), the store's
+ * two choices; `part` (a fixed amount of each payout, or a percent) only as Growcord Ship's team records it. `words`
+ * says it in plain words with every clause that acts first; `chosen` is false while the store has chosen nothing.
  */
 export interface GsCodChoice {
   /** accept, or revoke for instructions withdrawn. */
@@ -345,6 +346,10 @@ export interface GsCodChoice {
   percent_bp?: number | null;
   words?: string | null;
   chosen?: boolean | null;
+  /** COD first brings a wallet below zero back to zero (kept when the store switches from Wallet to Pay to bank). */
+  setoff_wallet?: boolean | null;
+  /** COD first pays Growcord invoices already due. */
+  setoff_invoices?: boolean | null;
   accepted_by_name?: string | null;
   accepted_at?: string | null;
   /** How it was recorded: click (on this page), or how Growcord Ship's team recorded it. */
@@ -357,7 +362,7 @@ export interface GsCodChoice {
  * bank), on_statement, bank_pending, credited, paid or taken_back. `statement_id` once on a statement.
  */
 export interface GsCodDueRow {
-  /** YYYY-MM-DD: the delivered day plus the cycle. */
+  /** YYYY-MM-DD: the pay day, the first payout day on or after the delivered day plus the cycle. */
   due_on?: string | null;
   state?: string | null;
   statement_id?: string | null;
@@ -385,7 +390,10 @@ export interface GsCodRemittance {
   /** D+N. */
   cycle?: string | null;
   cycle_days?: number | null;
+  /** When COD is paid, in plain words: "Paid every Monday, Wednesday and Friday for parcels delivered at least 7 days before." */
   cycle_words?: string | null;
+  /** Growcord Ship's team paused this store's COD payouts: nothing is paid out, whatever the choice. */
+  held?: boolean | null;
   choice?: GsCodChoice | null;
   /** The choices recorded, newest first. */
   history?: GsCodChoice[] | null;
@@ -404,11 +412,8 @@ export interface GsCodRemittance {
   more?: boolean | null;
 }
 
-/** What the store chooses: a part is a fixed amount (minor units) or a share (basis points, below 100 percent). */
-export type GsCodChoiceAsk =
-  | { choice: 'bank' | 'wallet' }
-  | { choice: 'part'; part_mode: 'fixed'; amount_minor: number }
-  | { choice: 'part'; part_mode: 'percent'; percent_bp: number };
+/** What the store chooses (owner 7 Dec 2026): Pay to bank or Add to wallet automatically. */
+export type GsCodChoiceAsk = { choice: 'bank' | 'wallet' };
 
 /* ── the door ───────────────────────────────────────────────────────────── */
 
@@ -539,8 +544,10 @@ export const growshipAPI = {
     v2call<GsCodRemittance>('GET', `${SHIP}/cod-remittance`, { keepMoney: true }),
 
   /**
-   * Records where the store's COD goes, as its own instruction (the person's name and e-mail, the time, this request).
-   * Needs billing.manage, the permission the wallet's Add money uses. Answers the page again.
+   * Records where the store's COD goes, bank or wallet, as its own instruction (the person's name and e-mail, the
+   * time, this request); the Shipping settings card (components/growship/CodRemittanceCard) is its one caller. Needs a
+   * signed-in person of the store's own team with billing.manage, the permission the wallet's Add money uses. Answers
+   * the page again.
    */
   chooseCod: (ask: GsCodChoiceAsk): Promise<GsCodRemittance> =>
     v2call<GsCodRemittance>('POST', `${SHIP}/cod-remittance/choice`, { data: ask, keepMoney: true }),

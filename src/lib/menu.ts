@@ -168,7 +168,8 @@ export const GROWSHIP_FAILED_DELIVERY = { to: '/growship/failed-delivery', opens
  * COD-RTO-1 (owner 7 Dec 2026: "show remittance cycle and options to convert remittance into wallet balance"): the
  * COD remittance page, a tab (it was COD-PAY-1's "COD statements", linked only once a statement existed; the page
  * now shows the cycle, where COD goes and what is due before any statement). Read through Growcord Ship's door on
- * shipments.read (the door's own gate); choosing where COD goes needs billing.manage on the page.
+ * shipments.read (the door's own gate). Where COD goes (Pay to bank or Add to wallet automatically) is chosen in
+ * Shipping settings (components/growship/CodRemittanceCard, billing.manage); the page shows it with a link there.
  */
 export const GROWSHIP_COD_REMITTANCE: MenuItem = {
   label: 'COD remittance', to: '/growship/cod', perm: 'shipments.read', modules: ['shipping'],
@@ -212,7 +213,7 @@ export const GROWSHIP_MORE_GROUPS: MenuSubGroup[] = [
   ] },
   { label: 'Setup', items: [
     { label: 'Pickup locations', to: '/growship/pickup-locations', perm: 'inventory.read', modules: ['shipping', 'inventory'], tip: 'The warehouses couriers collect from.' },
-    { label: 'Settings', to: '/growship/settings', perm: 'settings.manage', modules: ['shipping'], tip: 'Switch Growcord Ship on or off, and the store\'s shipping fees.' },
+    { label: 'Settings', to: '/growship/settings', perm: 'settings.manage', modules: ['shipping'], tip: 'Switch Growcord Ship on or off, where COD goes (bank or wallet), and the store\'s shipping fees.' },
   ] },
 ];
 

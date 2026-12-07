@@ -2,13 +2,14 @@
  * COD remittance (lane COD-RTO-1, owner 7 Dec 2026: "show remittance cycle and options to convert remittance into
  * wallet balance"): one Growcord Ship page for the cash on delivery Growcord Ship collects for this store's parcels.
  *
- * ONE read when the page opens (GET /api/v2/ship/cod-remittance): the cycle, where COD goes (Bank account, Wallet or
- * Part to wallet; a person holding billing.manage, the permission the wallet's Add money uses, chooses it here, POST
- * /cod-remittance/choice, recorded as the store's own instruction with the earlier ones kept), the COD by due day with
- * where it stands, and the COD still on the way. Below it the COD statements (lane COD-PAY-1, folded in from the old
- * CodStatements.tsx, never a second copy): GET /cod-statements, read only once that part scrolls into view, a
- * statement opening in a drawer bound to `?id=` (payments/common useDrawerParam). The courier payouts stay on the
- * shared COD reconciliation page, linked from the header. The store sees only what Growcord Ship charged it, never a
+ * ONE read when the page opens (GET /api/v2/ship/cod-remittance): the cycle and its payout days (owner 7 Dec 2026:
+ * every Monday, Wednesday and Friday for parcels delivered at least the cycle's days before; the days are Growcord
+ * Ship's data, the (i) words come from the server), where COD goes (Pay to bank or Add to wallet automatically, chosen
+ * in Shipping settings, components/growship/CodRemittanceCard, the one control; shown here with a link there), the COD
+ * by due day with where it stands, and the COD still on the way. Below it the COD statements (lane COD-PAY-1, folded
+ * in from the old CodStatements.tsx, never a second copy): GET /cod-statements, read only once that part scrolls into
+ * view, a statement opening in a drawer bound to `?id=` (payments/common useDrawerParam). The courier payouts stay on
+ * the shared COD reconciliation page, linked from the header. The store sees only what Growcord Ship charged it, never a
  * courier's cost; every amount is shown in its own currency (payments/data money, Money kept as `{minor, currency}`).
  */
 import React, { useCallback, useEffect, useState } from 'react';
@@ -21,14 +22,15 @@ import { dayText } from '@/lib/v2/erp';
 import type { Money } from '@/lib/v2/money';
 import {
   growshipAPI, gsStatusText, isNotEnabled,
-  type GsCodChoice, type GsCodChoiceAsk, type GsCodDueRow, type GsCodLine, type GsCodMove, type GsCodRemittance, type GsCodStatement,
+  type GsCodDueRow, type GsCodLine, type GsCodMove, type GsCodRemittance, type GsCodStatement,
 } from '@/lib/v2/growship';
+import { CodChoiceState, COD_REMITTANCE_SETTING } from '@/components/growship/CodRemittanceCard';
 import InfoTip from '@/components/common/InfoTip';
 import { useInView } from '@/components/panelAnalytics/useInView';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
   Page, PageHeader, SectionCard, StatCard, StatGrid, TableShell, THead, Th, TBody, Tr, Td, EmptyRow, EmptyState, Chip,
-  Pagination, TableSkeleton, Btn, btn, MoneyInput, RateInput, num, type Tone,
+  Pagination, TableSkeleton, btn, num, type Tone,
 } from '../../components/erp';
 import { ErrorNotice, Row, useDrawerParam } from '../payments/common';
 import { money } from '../payments/data';
@@ -92,7 +94,8 @@ const DUE_STATE: Record<string, { text: string; tone: Tone }> = {
 };
 /** Rows whose statement the store can open (approved or paid ones; a statement still being made is not shown yet). */
 const OPENS = new Set(['bank_pending', 'credited', 'paid', 'taken_back']);
-const GOES_TO: Record<string, string> = { wallet: 'Wallet', bank: 'Bank account', part: 'Part to wallet' };
+/** Where a row's money goes; `part` is a split recorded by Growcord Ship's team (never a choice on this screen). */
+const GOES_TO: Record<string, string> = { wallet: 'Wallet', bank: 'Bank account', part: 'Wallet and bank account' };
 const StateChip: React.FC<{ of: Record<string, { text: string; tone: Tone }>; status?: string | null }> = ({ of, status }) => {
   const s = of[String(status ?? '')];
   return <Chip tone={s?.tone ?? 'neutral'}>{s?.text ?? gsStatusText(status)}</Chip>;
@@ -224,186 +227,25 @@ const StatementDrawer: React.FC<{ id: string | null; onClose: () => void }> = ({
   );
 };
 
-/* ── where COD goes ────────────────────────────────────────────────────── */
-
-type Choice = 'bank' | 'wallet' | 'part';
-type PartMode = 'fixed' | 'percent';
-
-/** The three choices in the store's words: what happens to its COD. */
-const OPTIONS: Array<{ id: Choice; title: string; text: string }> = [
-  {
-    id: 'bank',
-    title: 'Bank account',
-    text: 'COD is paid to your bank account once the courier has paid Growcord Ship. Growcord Ship approves each payout.',
-  },
-  {
-    id: 'wallet',
-    title: 'Wallet',
-    text: 'All COD goes into your Growcord Ship wallet on its due day, even before the courier pays. A parcel that then comes back has its COD taken out of the wallet again.',
-  },
-  {
-    id: 'part',
-    title: 'Part to wallet',
-    text: 'On each payout, once the courier has paid, a fixed amount or a percent goes into your wallet and the rest to your bank account.',
-  },
-];
-
-const choiceOf = (c: GsCodChoice | null | undefined): Choice =>
-  (c?.choice === 'wallet' || c?.choice === 'part' ? c.choice : 'bank');
-const howText = (m: string | null | undefined): string => (m === 'click' ? 'On this page' : 'Recorded by Growcord Ship');
+/* ── where COD goes ──────────────────────────────────────────────────── */
 
 /**
- * Where the store's COD goes: the current choice in plain words and who made it; with billing.manage, the three
- * choices to change it (saved as the store's own instruction); the earlier choices folded away.
+ * Where the store's COD goes, as chosen in Shipping settings (THE one control, components/growship/CodRemittanceCard,
+ * owner 7 Dec 2026: a store setting), with what holds it back and a link there to change it.
  */
-const ChoiceCard: React.FC<{ page: GsCodRemittance; onSaved: (p: GsCodRemittance) => void }> = ({ page, onSaved }) => {
+const ChoiceSummary: React.FC<{ page: GsCodRemittance }> = ({ page }) => {
   const { hasPerm } = useAuth();
-  const current = page.choice ?? null;
-  const currency = page.currency || 'INR';
-  const mayChoose = hasPerm('billing.manage');
-  // What is recorded now, as the form holds it (a percent as RateInput's milli-percent: basis points times ten).
-  const was = {
-    pick: choiceOf(current),
-    mode: (current?.part_mode === 'percent' ? 'percent' : 'fixed') as PartMode,
-    fixed: current?.amount ? Number(current.amount.minor) : null,
-    milli: current?.percent_bp != null ? Number(current.percent_bp) * 10 : null,
-  };
-  const [pick, setPick] = useState<Choice>(was.pick);
-  const [mode, setMode] = useState<PartMode>(was.mode);
-  const [fixed, setFixed] = useState<number | null>(was.fixed);
-  const [milli, setMilli] = useState<number | null>(was.milli);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<string | null>(null);
-
-  // The page read again (after a save): the form shows what is now recorded.
-  useEffect(() => {
-    setPick(was.pick); setMode(was.mode); setFixed(was.fixed); setMilli(was.milli);
-    // Only when the recorded choice itself changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current]);
-
-  const unchanged = pick === was.pick
-    && (pick !== 'part' || (mode === was.mode && (mode === 'fixed' ? fixed === was.fixed : milli === was.milli)));
-
-  const ask = (): GsCodChoiceAsk | string => {
-    if (pick !== 'part') return { choice: pick };
-    if (mode === 'fixed') {
-      return fixed != null && fixed > 0 ? { choice: 'part', part_mode: 'fixed', amount_minor: fixed } : 'Type the amount that goes into your wallet from each payout.';
-    }
-    const bp = milli == null ? 0 : Math.round(milli / 10);
-    return bp >= 1 && bp <= 9999
-      ? { choice: 'part', part_mode: 'percent', percent_bp: bp }
-      : 'Type a percent from 0.01 to 99.99. All of it is the Wallet choice.';
-  };
-
-  const save = () => {
-    const a = ask();
-    if (typeof a === 'string') { setError(a); return; }
-    setSaving(true); setError(null); setSaved(null);
-    growshipAPI.chooseCod(a)
-      .then((p) => { onSaved(p); setSaved(`Saved. ${p.choice?.words ?? ''}`.trim()); })
-      .catch((e) => setError(readError(e, 'Where your COD goes could not be saved.')))
-      .finally(() => setSaving(false));
-  };
-
-  const history = page.history ?? [];
-  const showsBank = choiceOf(current) !== 'wallet';
-
   return (
     <SectionCard
-      title={<Label text="Where your COD goes" tip="Your own instruction to Growcord Ship. It applies to COD not paid out yet; each change is kept below with who made it and when." />}
-      description={current?.words ?? ''}
+      title={<Label text="Where your COD goes" tip="Your own instruction to Growcord Ship: Pay to bank or Add to wallet automatically. It is chosen in Shipping settings and applies to COD not paid out yet." />}
+      action={hasPerm('settings.manage') ? (
+        <Link to={COD_REMITTANCE_SETTING} className={btn({ variant: 'outline' })}>Change in Shipping settings</Link>
+      ) : undefined}
     >
-      <div className="space-y-4 text-sm">
-        <p className="text-xs text-gray-500">
-          {current?.chosen
-            ? `Chosen by ${current.accepted_by_name || 'your team'}${current.accepted_at ? ` on ${formatDateTime(current.accepted_at, '')}` : ''}.`
-            : 'Nothing chosen yet: COD goes to your bank account.'}
-        </p>
-
-        {choiceOf(current) === 'wallet' && page.automatic === false && (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
-            Moving COD into wallets is not switched on yet on Growcord Ship. Your choice is kept and applies from the day it is.
-          </p>
-        )}
-        {showsBank && page.bank_on_file === false && (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
-            Growcord Ship has no bank account of yours on file for COD yet. Ask Growcord Ship&apos;s team to add it.
-          </p>
-        )}
-
-        {!page.available ? (
-          <p className="text-gray-600">
-            Where COD goes is chosen here by a store that pays its shipping from its Growcord Ship wallet. Ask Growcord
-            Ship&apos;s team to change it for this account.
-          </p>
-        ) : !mayChoose ? (
-          <p className="text-gray-600">
-            Changing where COD goes needs the billing.manage permission, the one the wallet&apos;s Add money uses. Ask the
-            store owner.
-          </p>
-        ) : (
-          <fieldset className="space-y-2" disabled={saving}>
-            <legend className="sr-only">Where your COD goes</legend>
-            {OPTIONS.map((o) => (
-              <div key={o.id} className={`rounded-lg border p-3 ${pick === o.id ? 'border-brand-300 bg-brand-50/40' : 'border-gray-200'}`}>
-                <label className="flex cursor-pointer gap-3">
-                  <input
-                    type="radio"
-                    name="cod-goes-to"
-                    className="mt-0.5"
-                    checked={pick === o.id}
-                    onChange={() => { setPick(o.id); setError(null); setSaved(null); }}
-                  />
-                  <span className="min-w-0">
-                    <span className="block font-medium text-gray-900">{o.title}</span>
-                    <span className="block text-xs text-gray-600">{o.text}</span>
-                  </span>
-                </label>
-                {o.id === 'part' && pick === 'part' && (
-                  <div className="mt-2 flex flex-wrap items-start gap-3 pl-7">
-                    <div className="inline-flex items-center gap-3 pt-1.5 text-xs" role="radiogroup" aria-label="How the part is set">
-                      <label className="inline-flex items-center gap-1.5">
-                        <input type="radio" name="cod-part-mode" checked={mode === 'fixed'} onChange={() => setMode('fixed')} /> A fixed amount
-                      </label>
-                      <label className="inline-flex items-center gap-1.5">
-                        <input type="radio" name="cod-part-mode" checked={mode === 'percent'} onChange={() => setMode('percent')} /> A percent
-                      </label>
-                    </div>
-                    {mode === 'fixed' ? (
-                      <MoneyInput value={fixed} currency={currency} onChange={setFixed} aria-label="Amount into your wallet from each payout" />
-                    ) : (
-                      <RateInput value={milli} onChange={setMilli} max={99990} aria-label="Percent of each payout into your wallet" />
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Btn type="button" onClick={save} disabled={saving || unchanged}>{saving ? 'Saving' : 'Save'}</Btn>
-              {saved && <span role="status" className="text-xs text-emerald-700">{saved}</span>}
-            </div>
-            {error && <ErrorNotice message={error} />}
-          </fieldset>
-        )}
-
-        {history.length > 0 && (
-          <details className="rounded-lg border border-gray-100 px-3 py-2">
-            <summary className="cursor-pointer text-xs font-medium text-gray-700">Choices recorded ({count(history.length)})</summary>
-            <ul className="mt-2 divide-y divide-gray-100">
-              {history.map((h, i) => (
-                <li key={`${h.accepted_at ?? ''}-${i}`} className="py-2 text-xs">
-                  <div className="text-gray-900">{h.words}</div>
-                  <div className="text-gray-500">
-                    {[h.accepted_by_name, formatDateTime(h.accepted_at, ''), howText(h.method)].filter(Boolean).join(', ')}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </div>
+      <CodChoiceState page={page} />
+      {!hasPerm('settings.manage') && (
+        <p className="mt-2 text-xs text-gray-500">It is changed in Shipping settings, which needs the settings.manage permission. Ask the store owner.</p>
+      )}
     </SectionCard>
   );
 };
@@ -434,7 +276,7 @@ const DueTable: React.FC<{ page: GsCodRemittance | null; onOpen: (id: string) =>
       <TableShell className="rounded-none border-0 shadow-none">
         <table className="w-full text-sm">
           <THead>
-            <Th><Label text="Due on" tip="The day the parcel was delivered plus your cycle." /></Th>
+            <Th><Label text="Due on" tip={`The first payout day on or after the day the parcel was delivered plus your cycle. ${page?.cycle_words ?? ''}`.trim()} /></Th>
             <Th>Delivered</Th>
             <Th num>Parcels</Th>
             <Th num>Collected</Th>
@@ -599,9 +441,9 @@ const GrowshipCodRemittance: React.FC = () => {
 
       <StatGrid cols={4} className="grid-cols-1">
         <StatCard
-          label={<Label text="Cycle" tip={page?.cycle_words ?? 'The days after delivery when the COD of a parcel is due.'} />}
+          label={<Label text="Cycle" tip={page?.cycle_words || 'When the COD of a delivered parcel is paid.'} />}
           value={loading ? '...' : page?.cycle ?? ''}
-          sub={page && page.cycle_days != null ? `Due ${count(page.cycle_days)} day${page.cycle_days === 1 ? '' : 's'} after delivery.` : undefined}
+          sub={page && page.cycle_days != null ? `Paid on the first payout day at least ${count(page.cycle_days)} day${page.cycle_days === 1 ? '' : 's'} after delivery.` : undefined}
         />
         <StatCard
           label="Due now"
@@ -621,7 +463,7 @@ const GrowshipCodRemittance: React.FC = () => {
         />
       </StatGrid>
 
-      {page && <ChoiceCard page={page} onSaved={setPage} />}
+      {page && <ChoiceSummary page={page} />}
 
       {(page || !error) && <DueTable page={page} onOpen={open} />}
 

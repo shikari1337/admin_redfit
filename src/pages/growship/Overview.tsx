@@ -58,19 +58,18 @@ const TABS: Array<{ tab: TabType; label: string }> = [
  * Growcord Ship at a glance (owner 26 Nov 2026: a Growcord Ship menu with the complete panel): the wallet its
  * freight comes off with Add money, the account, the latest parcels with the charges so far, cash on delivery still
  * with Growcord Ship, the COD and parcel value not delivered yet (the board read's own totals), open weight disputes,
- * and bookings no courier took (refunded, listed apart, never shown as live parcels). Seven reads, once, when the page
- * opens; the counts by status come with the board read (owner, 4 Dec 2026: "in all status tabs show count"). The
- * seventh is one COD statement (limit 1): the COD remittance link shows only when the store has one (COD-PAY-1).
+ * and bookings no courier took (refunded, listed apart, never shown as live parcels). Six reads, once, when the page
+ * opens; the counts by status come with the board read (owner, 4 Dec 2026: "in all status tabs show count"). The COD
+ * remittance link shows on its own gate, with no read (COD-RTO-1 review 1 N14: the page has the cycle before any
+ * statement, so the old one-statement read is gone).
  * SHIP-FALLBACK-1: then one board read per order of the bookings no courier took shown (at most five), so a row the
  * bench already booked on the store's own Shiprocket says so.
  */
 const GrowshipOverview: React.FC = () => {
   const { hasPerm, canAccess } = useAuth();
   const canBilling = hasPerm('billing.read');
-  // COD-PAY-1 review 2: the header links the COD page only once the store has a statement (its own gate first); since
-  // COD-RTO-1 that page is the COD remittance tab, open from the tabs at any time.
-  const canCodStatements = permitted(GROWSHIP_COD_REMITTANCE, { hasPerm, canAccess }) && moduleOn(GROWSHIP_COD_REMITTANCE, { hasPerm, canAccess });
-  const [codStatements, setCodStatements] = useState(0);
+  // The header links the COD remittance tab on its own gate (COD-RTO-1 review 1 N14: no statement read for it).
+  const canCodRemittance = permitted(GROWSHIP_COD_REMITTANCE, { hasPerm, canAccess }) && moduleOn(GROWSHIP_COD_REMITTANCE, { hasPerm, canAccess });
   const { wallet, error: walletError, reload: reloadWallet } = useStoreWallet(canBilling);
 
   const [account, setAccount] = useState<GsAccount | null | undefined>(undefined);
@@ -157,13 +156,6 @@ const GrowshipOverview: React.FC = () => {
         .catch((e) => { setCodPayers([]); setCodError(errorText(e, 'Cash on delivery could not be read.')); });
     }
 
-    // One statement is enough to know there is one; a failed read shows no link.
-    if (canCodStatements) {
-      growshipAPI.codStatements({ limit: 1, offset: 0 })
-        .then((p) => setCodStatements(p.total))
-        .catch(() => setCodStatements(0));
-    }
-
     api.get('/weight-disputes/summary')
       .then((r) => setDisputes(payload<any>(r)?.totals ?? null))
       .catch(() => setDisputes(null));
@@ -188,7 +180,7 @@ const GrowshipOverview: React.FC = () => {
             <Link to="/growship/bulk" className={btn({ variant: 'primary' })}><Upload /> Bulk shipment</Link>
             <Link to="/growship/rates" className={btn({ variant: 'outline' })}><Calculator /> Rate calculator</Link>
             <Link to="/growship/billing" className={btn({ variant: 'outline' })}><Receipt /> Billing</Link>
-            {codStatements > 0 && (
+            {canCodRemittance && (
               <Link to={GROWSHIP_COD_REMITTANCE.to} title={GROWSHIP_COD_REMITTANCE.tip} className={btn({ variant: 'outline' })}>
                 <Banknote /> {GROWSHIP_COD_REMITTANCE.label}
               </Link>

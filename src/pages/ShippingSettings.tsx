@@ -6,6 +6,7 @@ import ConnectionStatus, { type ConnState } from '../components/common/Connectio
 import GrowcordShipCard from '../components/shipments/GrowcordShipCard';
 import LabelPrintCard from '../components/shipments/LabelPrintCard';
 import NdrAutoCard from '../components/shipments/NdrAutoCard';
+import CodRemittanceCard from '../components/growship/CodRemittanceCard';
 import ZoneRates from '../components/shipments/ZoneRates';
 import GoogleShippingCard from '../components/shipments/GoogleShippingCard';
 import { useAuth } from '../contexts/AuthContext';
@@ -581,6 +582,9 @@ const ShippingSettings: React.FC = () => {
 
       {/* Failed deliveries: the automatic re-attempt when nobody answers (NDR-ACT-1, off until switched on). */}
       <NdrAutoCard canManage={canManage} />
+
+      {/* Where Growcord Ship's COD goes, bank or wallet (COD-RTO-1, owner 7 Dec 2026): a store on Growcord Ship only. */}
+      {growcordShip?.isEnabled && hasPerm('shipments.read') && <CodRemittanceCard />}
 
       <form onSubmit={handleSubmit} className="space-y-6 pb-12">
         {/* Shipping Fees & COD */}
