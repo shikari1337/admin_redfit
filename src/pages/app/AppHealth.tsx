@@ -37,14 +37,18 @@ const AppHealth: React.FC = () => {
   const [days, setDays] = useState<number>(RANGES[0]);
   const health = useLoad(() => getAppErrors(days), [days]);
   const groups: AppErrorGroup[] = health.data?.groups ?? [];
+  // The range the figures on the card are for: the server's own answer. While another range is
+  // being read the card still holds the earlier one, so the words follow the figures, not the
+  // select, and the card is dimmed until the new answer arrives.
+  const shown = health.data?.days ?? days;
   const felt = groups.filter((g) => FELT.has(g.error_kind));
   const feltReports = felt.reduce((n, g) => n + g.reports, 0);
   const summary = health.data
     ? groups.length === 0
-      ? `No report from the app in the last ${days} days.`
+      ? `No report from the app in the last ${shown} days.`
       : felt.length === 0
-        ? `No crash or freeze reported in the last ${days} days; ${groups.length.toLocaleString('en-IN')} other ${groups.length === 1 ? 'kind of fault' : 'kinds of fault'}.`
-        : `${felt.length.toLocaleString('en-IN')} ${felt.length === 1 ? 'kind of crash or freeze' : 'kinds of crash or freeze'}, reported ${feltReports.toLocaleString('en-IN')} ${feltReports === 1 ? 'time' : 'times'} in the last ${days} days. A phone reports one kind of fault once each time the app is opened.`
+        ? `No crash or freeze reported in the last ${shown} days; ${groups.length.toLocaleString('en-IN')} other ${groups.length === 1 ? 'kind of fault' : 'kinds of fault'}.`
+        : `${felt.length.toLocaleString('en-IN')} ${felt.length === 1 ? 'kind of crash or freeze' : 'kinds of crash or freeze'}, reported ${feltReports.toLocaleString('en-IN')} ${feltReports === 1 ? 'time' : 'times'} in the last ${shown} days. A phone reports one kind of fault once each time the app is opened, so this counts openings that met the fault, not every time it happened.`
     : 'Crashes, freezes and errors the app reported. No customer data is in a report.';
 
   return (
@@ -52,6 +56,7 @@ const AppHealth: React.FC = () => {
       title="App health"
       sub={summary}
       testId="app-health"
+      dim={health.loading && !!health.data}
       action={(
         <label className="flex items-center gap-2 text-xs text-gray-600">
           <span>Last</span>
@@ -74,7 +79,13 @@ const AppHealth: React.FC = () => {
         <TwinTable
           columns={[
             { key: 'error_kind', label: 'Kind', format: kindWords },
-            { key: 'message', label: 'What happened', align: 'left', format: (v) => v || 'not given' },
+            {
+              key: 'message',
+              label: 'What happened',
+              align: 'left',
+              // The kit's cells never wrap; a long line here would push the other columns off the card.
+              format: (v) => <span className="block w-80 whitespace-normal break-words">{v || 'not given'}</span>,
+            },
             { key: 'screens', label: 'Screens', align: 'left', format: list },
             { key: 'app_versions', label: 'App versions', align: 'left', format: list },
             { key: 'platforms', label: 'Phones', align: 'left', format: (v) => (Array.isArray(v) ? v.map((x) => codeLabel(String(x))).join(', ') : '') },

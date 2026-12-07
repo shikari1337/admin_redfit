@@ -490,7 +490,7 @@ export const getAssistantUsage = async (days: number): Promise<AssistantUsage> =
   };
 };
 
-/* ── app health: the app's crash and error reports (insights) ─────────── */
+/* App health: the app's crash and error reports (insights). */
 
 /*
  * `GET /api/v2/insights/app/errors?days&platform` (`settings.manage`, module analytics; growcord-rs
