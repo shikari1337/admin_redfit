@@ -40,28 +40,41 @@ const bankClauses = (c: GsCodChoice | null | undefined): string[] => [
   ...(c?.setoff_invoices ? ['Growcord invoices already due are paid from the COD before the rest is paid out.'] : []),
 ];
 
-const choiceOf = (c: GsCodChoice | null | undefined): Choice | null =>
-  (c?.choice === 'wallet' ? 'wallet' : c?.choice === 'bank' || !c?.chosen ? 'bank' : null);
+/**
+ * The choice on file, or null: nothing recorded yet (the server's default row says bank with chosen false), instructions
+ * withdrawn, or a split Growcord Ship's team recorded. Re-check 1 RC-S1: with nothing on file no option shows as saved,
+ * so either one can be saved (every payout needs a choice on file, ship domain/cod_payout.rs basis).
+ */
+const choiceOf = (c: GsCodChoice | null | undefined): Choice | null => {
+  if (!c?.chosen) return null;
+  return c.choice === 'wallet' || c.choice === 'bank' ? c.choice : null;
+};
 const howText = (m: string | null | undefined): string => (m === 'click' ? 'Chosen by the store' : 'Recorded by Growcord Ship');
 const NOTICE = 'rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900';
 
 /**
- * The current choice in words, who made it and when, and what holds it back (paused by Growcord Ship's team, moving
- * COD into wallets not switched on yet, no bank account on file). Shown by this card and by the COD remittance page.
+ * The current choice in words, who made it and when, or plainly that no choice is on file yet; and what holds it back
+ * (paused by Growcord Ship's team, moving COD into wallets not switched on yet, no bank account on file). Shown by this
+ * card and by the COD remittance page.
  */
 export const CodChoiceState: React.FC<{ page: GsCodRemittance }> = ({ page }) => {
   const current = page.choice ?? null;
   const wallet = choiceOf(current) === 'wallet';
   return (
     <div className="space-y-2 text-sm">
-      <div>
-        {current?.words && <p className="text-foreground">{current.words}</p>}
-        <p className="text-xs text-muted-foreground">
-          {current?.chosen
-            ? `Chosen by ${current.accepted_by_name || 'your team'}${current.accepted_at ? ` on ${formatDateTime(current.accepted_at, '')}` : ''}.`
-            : 'Nothing chosen yet: COD goes to your bank account.'}
+      {current?.chosen ? (
+        <div>
+          {current.words && <p className="text-foreground">{current.words}</p>}
+          <p className="text-xs text-muted-foreground">
+            {`Chosen by ${current.accepted_by_name || 'your team'}${current.accepted_at ? ` on ${formatDateTime(current.accepted_at, '')}` : ''}.`}
+          </p>
+        </div>
+      ) : (
+        <p className={NOTICE}>
+          No choice is on file yet. Growcord Ship pays out COD only once one is saved in Shipping settings: Pay to bank
+          or Add to wallet automatically.
         </p>
-      </div>
+      )}
       {page.held && (
         <p className={NOTICE}>
           Growcord Ship&apos;s team has paused COD payouts for this store. Your choice is kept; nothing is paid out until
