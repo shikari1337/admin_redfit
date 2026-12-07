@@ -6,11 +6,13 @@
  * The list: the backend has no list of orders waiting for a check (inventory `A-CHK-1-routes.md`); the payments side
  * lists every country payment, and an authorised one that already has an order is exactly a first order held for
  * screening (repeat buyers are captured at once). So this reads `GET /store/country-payments?status=authorised`
- * (orders.read) and shows the rows that carry an order. The time left is the authorisation time plus the country
- * store's capture window (`GET /store/country-stores`, settings.manage); the payment itself carries no deadline
- * (BACKEND REQUEST 1), so without that permission the time left reads "Not known".
+ * (orders.read) and shows the rows that carry an order. The payment carries no deadline yet (BACKEND REQUEST 1), so no
+ * time left is worked out here: the time it was authorised is shown, and a person who may read the store's capture
+ * window sees it in the (i) tip as a rough guide. When the answer carries `capture_by`, the time left comes from that
+ * field, re-drawn each minute while the tab is shown. "Clear and capture" is never switched off by a time: the server
+ * refuses a lapsed authorisation with its own message, which the confirm shows.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Btn, Chip, EmptyRow, SectionCard, TableShell, TBody, Td, Th, THead, Tr } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
@@ -22,7 +24,8 @@ import { decideScreening, intlApi, REASON, type CountryPayment } from '@/lib/v2/
 import type { OrgStore } from '@/lib/v2/org';
 import { formatDateTime } from '@/utils/date';
 import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
-import { amountText, lapsesAt, paymentAmount, timeLeftText } from './intlWords';
+import { timeLeftText } from './intlWords';
+import { useAmounts } from './useAmounts';
 
 type Decision = 'clear' | 'refuse';
 
@@ -30,6 +33,7 @@ export const OrdersToCheck: React.FC<{ stores: readonly OrgStore[] }> = ({ store
   const { hasPerm } = useAuth();
   const canDecide = hasPerm('orders.approve');
   const nameOf = useStoreNames(stores);
+  const fmt = useAmounts();
   const pay = useCountryPayments('authorised', true);
   const canSeeWindows = hasPerm('settings.manage');
   const windows = useLoad(async () => (await intlApi.countryStores()).stores, [], canSeeWindows);
@@ -44,7 +48,14 @@ export const OrdersToCheck: React.FC<{ stores: readonly OrgStore[] }> = ({ store
   );
   // An authorised payment with no order yet is a checkout still in progress: it is not this tab's.
   const rows = useMemo(() => pay.rows.filter((p) => !!p.order_id), [pay.rows]);
-  const now = Date.now();
+  const hasDeadline = rows.some((p) => !!p.capture_by);
+  // The time left is drawn again each minute, without a read, and only when the server sent a deadline.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!hasDeadline) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, [hasDeadline]);
 
   const decide = async (reason: string) => {
     if (!asking?.row.order_id) return;
@@ -65,7 +76,7 @@ export const OrdersToCheck: React.FC<{ stores: readonly OrgStore[] }> = ({ store
   };
 
   const open = (row: CountryPayment, decision: Decision) => { setFailure(null); setDone(''); setAsking({ row, decision }); };
-  const amount = asking ? paymentAmount(asking.row.amount_minor, asking.row.currency) : '';
+  const amount = asking ? fmt.text(asking.row.amount_minor, asking.row.currency) : '';
 
   return (
     <SectionCard
@@ -74,7 +85,7 @@ export const OrdersToCheck: React.FC<{ stores: readonly OrgStore[] }> = ({ store
       flush
     >
       {done && <Notice tone="good" className="m-4">{done}</Notice>}
-      {!canDecide && <p className="px-5 pt-3 text-xs text-gray-500">Clearing or refusing an order needs the orders.approve permission in this store.</p>}
+      {!canDecide && <p className="px-5 pt-3 text-xs text-gray-500">You do not have permission to clear or refuse orders.</p>}
       {pay.error ? (
         <ReadFailure error={pay.error} what="Orders to check" onRetry={pay.reload} className="m-4" />
       ) : pay.loading && pay.rows.length === 0 ? (
@@ -82,7 +93,7 @@ export const OrdersToCheck: React.FC<{ stores: readonly OrgStore[] }> = ({ store
       ) : (
         <>
           {windows.error && (
-            <p className="px-5 pt-3 text-xs text-amber-700">The capture windows could not be read, so the time left is not shown.</p>
+            <p className="px-5 pt-3 text-xs text-amber-700">The capture windows could not be read, so the rough guide in the tip is not shown.</p>
           )}
           <TableShell className="rounded-none border-0 shadow-none">
             <table className="w-full text-sm">
@@ -92,33 +103,38 @@ export const OrdersToCheck: React.FC<{ stores: readonly OrgStore[] }> = ({ store
                 <Th num>Amount</Th>
                 <Th num>In the books</Th>
                 <Th>Authorised</Th>
-                <Th>
-                  Time left <InfoTip text="The authorisation lapses at its time plus the store's capture window. When it has lapsed the card is released by itself and the order is cancelled." />
-                </Th>
+                {hasDeadline && <Th>Time left</Th>}
                 <Th><span className="sr-only">Actions</span></Th>
               </THead>
               <TBody>
                 {rows.length === 0 && (
-                  <EmptyRow colSpan={7}>Nothing waits for a check. A buyer's first order in a country store appears here once its card is authorised.</EmptyRow>
+                  <EmptyRow colSpan={hasDeadline ? 7 : 6}>Nothing waits for a check. A buyer's first order in a country store appears here once its card is authorised.</EmptyRow>
                 )}
                 {rows.map((p) => {
-                  const lapse = lapsesAt(p.authorised_at, p.country_store_id ? hours.get(p.country_store_id) : undefined);
-                  const left = lapse ? timeLeftText(lapse, now) : null;
+                  const windowHours = p.country_store_id ? hours.get(p.country_store_id) : undefined;
+                  const left = timeLeftText(p.capture_by, now);
                   return (
                     <Tr key={p.intent_id}>
                       <Td className="font-medium text-gray-900">{p.order_number ?? p.order_id}</Td>
                       <Td muted>{p.country_store_id ? nameOf(p.country_store_id) : 'Not given'}</Td>
-                      <Td num>{paymentAmount(p.amount_minor, p.currency)}</Td>
-                      <Td num muted>{p.books_currency ? amountText(p.books_minor, p.books_currency) : ''}</Td>
-                      <Td muted className="whitespace-nowrap">{formatDateTime(p.authorised_at, 'Not given')}</Td>
-                      <Td>
-                        {left
-                          ? <Chip tone={left.lapsed ? 'red' : left.soon ? 'amber' : 'neutral'}>{left.text}</Chip>
-                          : <span className="text-gray-400">Not known</span>}
+                      <Td num>{fmt.text(p.amount_minor, p.currency)}</Td>
+                      <Td num muted>{p.books_currency ? fmt.text(p.books_minor, p.books_currency) : ''}</Td>
+                      <Td muted className="whitespace-nowrap">
+                        {formatDateTime(p.authorised_at, 'Not given')}
+                        {typeof windowHours === 'number' && (
+                          <InfoTip className="ml-1" text={`The gateway keeps an authorisation for about ${windowHours} hours from then; the exact deadline is kept by the server.`} />
+                        )}
                       </Td>
+                      {hasDeadline && (
+                        <Td>
+                          {left
+                            ? <Chip tone={left.passed ? 'red' : left.soon ? 'amber' : 'neutral'}>{left.text}</Chip>
+                            : <span className="text-gray-400">Not given</span>}
+                        </Td>
+                      )}
                       <Td className="whitespace-nowrap text-right">
                         <div className="inline-flex gap-2">
-                          <Btn size="sm" disabled={!canDecide || !!left?.lapsed} onClick={() => open(p, 'clear')}>Clear and capture</Btn>
+                          <Btn size="sm" disabled={!canDecide} onClick={() => open(p, 'clear')}>Clear and capture</Btn>
                           <Btn size="sm" variant="dangerOutline" disabled={!canDecide} onClick={() => open(p, 'refuse')}>Refuse and release</Btn>
                         </div>
                       </Td>

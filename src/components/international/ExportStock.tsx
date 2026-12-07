@@ -65,7 +65,7 @@ export const ExportStock: React.FC = () => {
           )}
         </div>
         {done && <Notice tone="good">{done}</Notice>}
-        {!canMark && <p className="text-xs text-gray-500">Marking a lot needs the products.manage permission in this store.</p>}
+        {!canMark && <p className="text-xs text-gray-500">You do not have permission to mark lots.</p>}
         {!variationId ? (
           <p className="text-sm text-gray-500">The lots of the pack you choose appear here, soonest expiry first, each with whether it is marked fit for export.</p>
         ) : lots.loading ? (

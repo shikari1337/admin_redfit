@@ -22,10 +22,11 @@ import { intlApi, REASON, type CountryStorePayments, type ThreeDsBasis, type Unm
 import type { OrgStore } from '@/lib/v2/org';
 import { formatDateTime } from '@/utils/date';
 import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
-import { amountText, paymentAmount, statusWords } from './intlWords';
+import { statusWords } from './intlWords';
+import { useAmounts } from './useAmounts';
 
-const NEEDS = (perm: string, what: string) => (
-  <p className="px-5 py-4 text-sm text-gray-600">{what} needs the {perm} permission in this store.</p>
+const NEEDS = (what: string) => (
+  <p className="px-5 py-4 text-sm text-gray-600">You do not have permission to {what}.</p>
 );
 
 /* ── payment methods of each country store ───────────────────────────────── */
@@ -85,7 +86,7 @@ const MethodsSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) =
       description="How each country store takes payment. The payment is taken on this store's own merchant account; the store's currency is its own."
       flush
     >
-      {!allowed ? NEEDS('settings.manage', 'Reading and setting payment methods') : list.loading ? (
+      {!allowed ? NEEDS('read or change payment settings') : list.loading ? (
         <Loading label="Reading the payment methods" className="px-5" />
       ) : list.error ? (
         <ReadFailure error={list.error} what="The payment methods" onRetry={() => void list.reload()} className="m-4" />
@@ -193,7 +194,7 @@ const BasisSection: React.FC = () => {
       description="What counts as 3-D Secure on each gateway account of this store."
       flush
     >
-      {!allowed ? NEEDS('settings.manage', 'Reading and recording what counts as 3-D Secure') : list.loading ? (
+      {!allowed ? NEEDS('read or change what counts as 3-D Secure') : list.loading ? (
         <Loading label="Reading the 3-D Secure basis" className="px-5" />
       ) : list.error ? (
         <ReadFailure error={list.error} what="The 3-D Secure basis" onRetry={() => void list.reload()} className="m-4" />
@@ -215,7 +216,7 @@ const BasisSection: React.FC = () => {
                     <Td>{statusWords(a.basis)}</Td>
                     <Td muted>{a.recorded ? statusWords(a.recorded) : 'Nothing recorded'}</Td>
                     <Td muted className="max-w-xs truncate" title={a.decision ?? undefined}>{a.decision ?? ''}</Td>
-                    <Td muted>{a.recorded_by ? `${a.recorded_by}${a.recorded_at ? `, ${formatDateTime(a.recorded_at)}` : ''}` : ''}</Td>
+                    <Td muted>{a.recorded_by ? `A staff member${a.recorded_at ? `, ${formatDateTime(a.recorded_at)}` : ''}` : ''}</Td>
                     <Td className="max-w-xs text-amber-700">{a.problem ?? ''}</Td>
                     <Td className="text-right"><Btn size="sm" variant="outline" onClick={() => open(a)}>Record</Btn></Td>
                   </Tr>
@@ -257,6 +258,7 @@ const BasisSection: React.FC = () => {
 /* ── every country payment ───────────────────────────────────────────────── */
 
 const PaymentsListSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
+  const fmt = useAmounts();
   const { hasPerm } = useAuth();
   const allowed = hasPerm('orders.read');
   const nameOf = useStoreNames(stores);
@@ -282,7 +284,7 @@ const PaymentsListSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores
       ) : undefined}
       flush
     >
-      {!allowed ? NEEDS('orders.read', 'Reading country payments') : pay.error ? (
+      {!allowed ? NEEDS('read country payments') : pay.error ? (
         <ReadFailure error={pay.error} what="Country payments" onRetry={pay.reload} className="m-4" />
       ) : pay.loading && pay.rows.length === 0 ? (
         <Loading label="Reading the country payments" className="px-5" />
@@ -301,9 +303,9 @@ const PaymentsListSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores
                     <Td className="font-medium text-gray-900">{p.order_number ?? 'No order'}</Td>
                     <Td muted>{p.country_store_id ? nameOf(p.country_store_id) : ''}</Td>
                     <Td><StatusChip status={p.status} />{p.cancel_reason && <div className="text-xs text-gray-500">{statusWords(p.cancel_reason)}</div>}</Td>
-                    <Td num>{paymentAmount(p.amount_minor, p.currency)}</Td>
-                    <Td num>{paymentAmount(p.captured_minor, p.currency)}</Td>
-                    <Td num>{paymentAmount(p.refunded_minor, p.currency)}</Td>
+                    <Td num>{fmt.text(p.amount_minor, p.currency)}</Td>
+                    <Td num>{fmt.text(p.captured_minor, p.currency)}</Td>
+                    <Td num>{fmt.text(p.refunded_minor, p.currency)}</Td>
                     <Td muted>{p.method ?? ''}</Td>
                     <Td muted>
                       {p.three_ds ? statusWords(p.three_ds) : 'Not recorded'}
@@ -328,6 +330,7 @@ const PaymentsListSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores
 /* ── captured payments that paid no order ────────────────────────────────── */
 
 const UnmatchedSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
+  const fmt = useAmounts();
   const { hasPerm } = useAuth();
   const allowed = hasPerm('orders.read');
   const canRefund = hasPerm('orders.approve');
@@ -344,7 +347,7 @@ const UnmatchedSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores })
     setFailure(null);
     try {
       const r = await intlApi.refundUnmatched(asking.intent_id, reason);
-      setDone(`${paymentAmount(r.amount_minor, r.currency)} was refunded (reference ${r.refund_ref}, ${statusWords(r.status).toLowerCase()}).`);
+      setDone(`${fmt.text(r.amount_minor, r.currency)} was refunded (reference ${r.refund_ref}, ${statusWords(r.status).toLowerCase()}).`);
       setAsking(null);
       await list.reload();
     } catch (e) {
@@ -360,14 +363,14 @@ const UnmatchedSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores })
       description="Money the gateway captured that paid no order. Nothing refunds it by itself: a person does."
       flush
     >
-      {!allowed ? NEEDS('orders.read', 'Reading these payments') : list.loading ? (
+      {!allowed ? NEEDS('read these payments') : list.loading ? (
         <Loading label="Reading the payments with no order" className="px-5" />
       ) : list.error ? (
         <ReadFailure error={list.error} what="Payments with no order" onRetry={() => void list.reload()} className="m-4" />
       ) : (
         <>
           {done && <Notice tone="good" className="m-4">{done}</Notice>}
-          {!canRefund && <p className="px-5 pt-3 text-xs text-gray-500">Refunding needs the orders.approve permission in this store.</p>}
+          {!canRefund && <p className="px-5 pt-3 text-xs text-gray-500">You do not have permission to refund payments.</p>}
           <TableShell className="rounded-none border-0 shadow-none">
             <table className="w-full text-sm">
               <THead>
@@ -380,10 +383,10 @@ const UnmatchedSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores })
                   <Tr key={p.intent_id}>
                     <Td muted>{p.country_store_id ? nameOf(p.country_store_id) : 'Not given'}</Td>
                     <Td muted className="whitespace-nowrap">{formatDateTime(p.captured_at, 'Not given')}</Td>
-                    <Td num>{paymentAmount(p.captured_minor, p.currency)}</Td>
-                    <Td num>{paymentAmount(p.refunded_minor, p.currency)}</Td>
-                    <Td num className="font-medium">{paymentAmount(p.refundable_minor, p.currency)}</Td>
-                    <Td num muted>{p.books_currency ? amountText(p.books_minor, p.books_currency) : ''}</Td>
+                    <Td num>{fmt.text(p.captured_minor, p.currency)}</Td>
+                    <Td num>{fmt.text(p.refunded_minor, p.currency)}</Td>
+                    <Td num className="font-medium">{fmt.text(p.refundable_minor, p.currency)}</Td>
+                    <Td num muted>{p.books_currency ? fmt.text(p.books_minor, p.books_currency) : ''}</Td>
                     <Td muted>{p.method ?? ''}</Td>
                     <Td className="text-right">
                       <Btn size="sm" variant="dangerOutline" disabled={!canRefund || p.refundable_minor <= 0} onClick={() => { setFailure(null); setDone(''); setAsking(p); }}>Refund</Btn>
@@ -407,7 +410,7 @@ const UnmatchedSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores })
         onClose={() => { if (!busy) setAsking(null); }}
         onConfirm={(reason) => void refund(reason)}
       >
-        <p>{asking ? `${paymentAmount(asking.refundable_minor, asking.currency)}, all that is left of this payment, goes back to the buyer's card in its own currency, on the account that took it. This cannot be undone.` : ''}</p>
+        <p>{asking ? `${fmt.text(asking.refundable_minor, asking.currency)}, all that is left of this payment, goes back to the buyer's card in its own currency, on the account that took it. This cannot be undone.` : ''}</p>
         {failure ? <OrgFailure error={failure} /> : null}
       </ReasonDialog>
     </SectionCard>

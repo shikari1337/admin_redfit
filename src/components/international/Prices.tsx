@@ -20,7 +20,7 @@ import InfoTip from '@/components/common/InfoTip';
 import { Loading, Notice, ReasonDialog, useLoad } from '@/pages/panels/erp/shared';
 import { useAuth } from '@/contexts/AuthContext';
 import { intlApi, NOTE_MAX, type LockedRate, type SheetLine, type SheetReport, type SheetRun } from '@/lib/v2/intlCheckout';
-import { formatMoney, isMoney } from '@/lib/v2/money';
+import { isMoney } from '@/lib/v2/money';
 import { listMeta } from '@/lib/v2/http';
 import { saveBlob } from '@/lib/saveBlob';
 import type { OrgStore } from '@/lib/v2/org';
@@ -28,6 +28,7 @@ import { useCurrencies } from '@/lib/v2/reference';
 import { formatDateTime } from '@/utils/date';
 import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
 import { statusWords } from './intlWords';
+import { useAmounts } from './useAmounts';
 
 const RATE = /^\d{1,9}(\.\d{1,8})?$/;
 const SHEET_LINES_SHOWN = 200;
@@ -90,7 +91,7 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
           <InfoTip text="The server has no route that lists the rates in force or since when. A rate you lock now is listed below for this visit." />
         </p>
         {!canLock ? (
-          <p className="text-sm text-gray-600">Locking a rate needs the accounting.post permission in this store.</p>
+          <p className="text-sm text-gray-600">You do not have permission to lock a pricing rate.</p>
         ) : choices.length === 0 ? (
           <p className="text-sm text-gray-600">No country store has a currency other than the home store's yet.</p>
         ) : (
@@ -144,20 +145,23 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
 
 const RANK: Record<string, number> = { problem: 0, needs_approval: 1, ready: 2, unchanged: 3 };
 
-const LineRow: React.FC<{ l: SheetLine }> = ({ l }) => (
+const LineRow: React.FC<{ l: SheetLine }> = ({ l }) => {
+  const fmt = useAmounts();
+  return (
   <Tr>
     <Td muted className="tabular-nums">{l.line}</Td>
     <Td className="font-medium text-gray-900">{l.sku}</Td>
     <Td muted>{l.store}</Td>
     <Td muted>{[l.track, l.mode].filter(Boolean).map((w) => statusWords(w)).join(', ')}</Td>
-    <Td num>{isMoney(l.price) ? formatMoney(l.price) : ''}</Td>
+    <Td num>{isMoney(l.price) ? fmt.money(l.price) : ''}</Td>
     <Td><StatusChip status={l.status} label={statusWords(l.status)} tone={l.status === 'problem' ? 'red' : l.status === 'needs_approval' ? 'amber' : l.status === 'ready' ? 'green' : 'neutral'} /></Td>
     <Td className="max-w-md text-xs text-gray-700">
       {l.reason}
       {l.problems.map((p, i) => <div key={i} className="text-red-700">{p.column ? `${p.column}: ` : ''}{p.message}</div>)}
     </Td>
   </Tr>
-);
+  );
+};
 
 const ReportView: React.FC<{ report: SheetReport }> = ({ report }) => {
   const lines = useMemo(
@@ -266,7 +270,8 @@ const SheetSection: React.FC<{ onApplied: () => void }> = ({ onApplied }) => {
           {file && <span className="text-sm text-gray-700">{file.name}</span>}
           <Btn size="sm" disabled={!canWrite || !file || busy} onClick={() => void check()}>{busy && !applying ? 'Checking' : 'Check the sheet'}</Btn>
         </div>
-        {!canWrite && <p className="text-xs text-gray-500">Checking and applying a sheet needs the products.manage permission in this store.</p>}
+        <p className="text-xs text-gray-500">A check writes no price. It is recorded in Past runs.</p>
+        {!canWrite && <p className="text-xs text-gray-500">You do not have permission to check or apply a price sheet.</p>}
         {failure ? <OrgFailure error={failure} /> : null}
         {done && <Notice tone="good">{done}</Notice>}
         {report && (
@@ -295,8 +300,9 @@ const SheetSection: React.FC<{ onApplied: () => void }> = ({ onApplied }) => {
         onConfirm={(note) => void apply(note)}
       >
         <p>
-          {report ? `${writable} prices will be written to the country stores now; ${report.rows_problem} lines with a problem are left out. ` : ''}
-          The same file you checked is sent. Prices that need approval are recorded under your name as the approver, which must be a person other than the one who checked the sheet.
+          The sheet is planned again on today's facts when you apply it, so what is written can differ from the check.
+          {report ? ` At the time of the check, ${writable} lines would have been written and ${report.rows_problem} with a problem would have been left out.` : ''}
+          {' '}Prices that need approval are recorded under your name as the approver, which must be a person other than the one who checked the sheet. The result appears in Past runs.
         </p>
         {applyFailure ? <OrgFailure error={applyFailure} /> : null}
       </ReasonDialog>
@@ -336,7 +342,7 @@ const RunsSection: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
   return (
     <SectionCard title="Past runs" description="Every sheet that was checked or applied, newest first." flush>
       {!allowed ? (
-        <p className="px-5 py-4 text-sm text-gray-600">Reading the runs needs the products.read permission in this store.</p>
+        <p className="px-5 py-4 text-sm text-gray-600">You do not have permission to read the price sheet runs.</p>
       ) : first.loading ? (
         <Loading label="Reading the runs" className="px-5" />
       ) : first.error ? (

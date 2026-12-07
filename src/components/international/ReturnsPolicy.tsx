@@ -112,7 +112,7 @@ export const ReturnsPolicy: React.FC<{ stores: readonly OrgStore[] }> = ({ store
       flush
     >
       {!canRead ? (
-        <p className="px-5 py-4 text-sm text-gray-600">Reading the returns policy needs the settings.read permission in this store.</p>
+        <p className="px-5 py-4 text-sm text-gray-600">You do not have permission to read the returns policy.</p>
       ) : list.loading ? (
         <Loading label="Reading the returns policies" className="px-5" />
       ) : list.error ? (
@@ -120,7 +120,7 @@ export const ReturnsPolicy: React.FC<{ stores: readonly OrgStore[] }> = ({ store
       ) : (
         <>
           {done && <Notice tone="good" className="m-4">{done}</Notice>}
-          {!canSet && <p className="px-5 pt-3 text-xs text-gray-500">Setting a policy needs the settings.manage permission in this store.</p>}
+          {!canSet && <p className="px-5 pt-3 text-xs text-gray-500">You do not have permission to change the returns policy.</p>}
           <TableShell className="rounded-none border-0 shadow-none">
             <table className="w-full text-sm">
               <THead>

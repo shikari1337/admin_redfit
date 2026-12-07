@@ -88,6 +88,8 @@ export interface CountryPayment {
   created_at: string | null;
   authorised_at: string | null;
   captured_at: string | null;
+  /** The server's own deadline to capture this authorisation. The answer does not carry it yet (BACKEND REQUEST 1); when it does, the screen shows the time left from it. */
+  capture_by?: string | null;
 }
 export interface CountryPayments { payments: CountryPayment[]; next_before_ms: number | null }
 
