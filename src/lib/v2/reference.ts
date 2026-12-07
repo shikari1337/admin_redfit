@@ -32,11 +32,12 @@ export const REFERENCE_TABLE_PATHS = {
     `/api/v2/platform/public/reference/countries/${encodeURIComponent(iso2.trim().toUpperCase())}/subdivisions`,
 } as const;
 
-export interface CurrencyOption { code: string; name: string; symbol: string }
+/** `digits` is the registry's ISO 4217 minor unit (`minor_digits`), the exponent money is stored in; absent when the registry has none. */
+export interface CurrencyOption { code: string; name: string; symbol: string; digits?: number }
 export interface LanguageOption { code: string; name: string }
 export interface SubdivisionOption { value: string; name: string }
 
-interface WireCurrency { code?: string; name?: string; symbol?: string | null; narrow_symbol?: string | null; iso_current?: boolean; is_fund?: boolean }
+interface WireCurrency { code?: string; name?: string; symbol?: string | null; narrow_symbol?: string | null; iso_current?: boolean; is_fund?: boolean; minor_digits?: number | null }
 interface WireLanguage { code?: string; name?: string }
 interface WireSubdivision { key?: string; name?: string }
 
@@ -80,7 +81,8 @@ function useTable<T>(path: string | null, map: (rows: any[]) => T[], fallback: T
 
 const toCurrencies = (rows: WireCurrency[]): CurrencyOption[] => rows
   .filter((r) => r.code && r.iso_current !== false && !r.is_fund)
-  .map((r) => ({ code: String(r.code), name: String(r.name ?? r.code), symbol: String(r.symbol ?? r.narrow_symbol ?? r.code) }));
+  .map((r) => ({ code: String(r.code), name: String(r.name ?? r.code), symbol: String(r.symbol ?? r.narrow_symbol ?? r.code),
+    ...(typeof r.minor_digits === 'number' ? { digits: r.minor_digits } : {}) }));
 
 const toLanguages = (rows: WireLanguage[]): LanguageOption[] => rows
   .filter((r) => r.code)

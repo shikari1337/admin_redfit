@@ -321,7 +321,8 @@ export function readRegistry(v: unknown): IntlRegistry {
 
 /* ── the calls ───────────────────────────────────────────────────────────── */
 
-async function call<T>(method: 'GET' | 'POST', path: string, opts: { params?: Record<string, unknown>; data?: unknown } = {}): Promise<T> {
+/** The one money-keeping v2 call of the international screens (also used by `intlCheckout.ts`). */
+export async function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, opts: { params?: Record<string, unknown>; data?: unknown } = {}): Promise<T> {
   if (!V2_ENABLED) backendGap(`${method} ${path} (this build is not on the v2 API)`);
   return v2call<T>(method, path, { ...opts, keepMoney: true });
 }

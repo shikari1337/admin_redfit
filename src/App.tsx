@@ -125,6 +125,8 @@ const Seo = lazyRetry(() => import('./pages/Seo'));
 // The organisation across its stores (INTL-ADMIN-1): its dashboard and each store's.
 const OrganisationDashboard = lazyRetry(() => import('./pages/organisation/OrganisationDashboard'));
 const OrgStoreDashboard = lazyRetry(() => import('./pages/organisation/OrgStoreDashboard'));
+// The company's side of a country store's checkout (INTL-ADMIN-CHK-1).
+const International = lazyRetry(() => import('./pages/organisation/International'));
 // The store app (HMAPP design 60, lane D1): partners, the app's settings and lists, the feed queue, order words.
 const Partners = lazyRetry(() => import('./pages/partners/Partners'));
 const AppSettings = lazyRetry(() => import('./pages/app/AppSettings'));
@@ -379,6 +381,8 @@ function App() {
               server, so no store permission here; with the server's switch off they say "Not switched on yet". */}
           <Route path="organisation" element={<OrganisationDashboard />} />
           <Route path="organisation/stores/:storeId" element={<OrgStoreDashboard />} />
+          {/* International (INTL-ADMIN-CHK-1): each tab is gated by the permission of its own routes; the server decides. */}
+          <Route path="international" element={<International />} />
           {/* ERP panels — separate workspaces per organisational role */}
           <Route path="panel/accounting" element={<AccountingDashboard />} />
           <Route path="panel/accounting/trial-balance" element={<TrialBalance />} />

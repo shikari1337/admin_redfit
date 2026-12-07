@@ -30,6 +30,7 @@ import { MY_ATTENDANCE_LABEL, MY_ATTENDANCE_TIP, myAttendanceHref } from './MyAt
 import { areaKey, entryHint, tabSections, type NavEntry, type VisibleGroup } from './menu/menuAccess';
 import { prefetchGroup } from './menu/prefetch';
 import { OrgNavItem } from './organisation/OrgNavItem';
+import { IntlNavItem } from './organisation/IntlNavItem';
 
 export interface AppSidebarProps {
   userPerms: { role?: string; permissions?: string[]; name?: string; email?: string };
@@ -297,6 +298,8 @@ export function AppSidebar({ userPerms, onLogout, storeName, groups, pinned, rec
           </SidebarMenuItem>
           {/* The organisation dashboard (INTL-ADMIN-1): only when the organisation routes answer for this session. */}
           <OrgNavItem onNavigate={onNavigate} />
+          {/* International (INTL-ADMIN-CHK-1): only for a home store with a country store under it. */}
+          <IntlNavItem onNavigate={onNavigate} />
         </SidebarMenu>
       </SidebarHeader>
 

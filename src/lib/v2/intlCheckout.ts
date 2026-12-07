@@ -1,0 +1,345 @@
+/**
+ * The company's side of a country store's checkout (INTL-ADMIN-CHK-1, program INTL-2; owner 7 Dec 2026: "use singlar
+ * growcord checkout like we planned so it support multi currency multi country multi national chcekout system").
+ * One typed call per route; nothing else in the admin talks to these routes. The inventory of every route, its
+ * permission, request and answer fields and refusals is `.runs/INTL-2/A-CHK-1-routes.md` in growcord-rs (read from the
+ * backend at origin/main 9c65d4ea); each line below names the file it was read from.
+ *
+ * Commerce (`/api/v2/commerce`, apps/commerce/core/src/api):
+ *   GET  /country-checkout/lots?variation_id                      products.read    country_checkout.rs:42
+ *   POST /country-checkout/lots/{batch_id}/export-eligibility     products.manage  country_checkout.rs:51
+ *   POST /country-checkout/orders/{id}/screening                  orders.approve   country_checkout.rs:61
+ *   GET  /country-checkout/orders, GET /pricing/fx/presentment, GET /country-checkout/lots (no variation_id) and
+ *   GET  /payments/store/country-stores/rules: the reads of `.runs/INTL-2/B-CHK-2-contract.md` (R1 to R4), not live
+ *   until the next build; each answers 404 or 503 until then and every use degrades.
+ *   GET  /country-returns/policies                                settings.read    country_returns.rs:116
+ *   PUT  /country-returns/policies/{store_id}                     settings.manage  country_returns.rs:124
+ *   GET  /pricing/store-prices/sheet/template                     products.read    pricing/store_prices.rs:120
+ *   POST /pricing/store-prices/sheet/dry-run                      products.manage  pricing/store_prices.rs:129
+ *   POST /pricing/store-prices/sheet/apply                        products.manage  pricing/store_prices.rs:139
+ *   GET  /pricing/store-prices/sheet/runs                         products.read    pricing/store_prices.rs:151
+ *   POST /pricing/fx/presentment                                  accounting.post  pricing/store_prices.rs:190
+ * Payments (`/api/v2/payments`, apps/payments/core/src/api/country.rs, mod.rs:345):
+ *   GET  /store/country-stores                                    settings.manage
+ *   PUT  /store/country-stores/{store_id}                         settings.manage
+ *   GET  /store/country-payments                                  orders.read
+ *   GET  /store/country-payments/unmatched                        orders.read
+ *   POST /store/country-payments/{intent_id}/refund               orders.approve
+ *   GET  /store/three-ds-basis                                    settings.manage
+ *   PUT  /store/three-ds-basis/{provider}/{mode}                  settings.manage
+ *
+ * All mount only with the server's international switch (`GC_INTL_ROUTES`); with it off they answer the host's own
+ * 404, which `isNotServed` (lib/v2/erp.ts) reads as "not switched on yet". Money in the payments answers is a plain
+ * `*_minor` integer beside its `currency`; `moneyOf` turns the pair into the wire Money that `formatMoney` shows in
+ * its own currency with that currency's own digits. A write names a person's reason (5 to 300 characters).
+ */
+import { call } from './org';
+import { v2call, type ListMeta } from './http';
+import type { Money } from './money';
+
+const COMMERCE = '/api/v2/commerce';
+const PAYMENTS = '/api/v2/payments/store';
+
+/** The reason the server takes on every one of these writes (country_checkout.rs:117, payments country.rs:106). */
+export const REASON = { min: 5, max: 300 } as const;
+/** The longest approval note or rate note the price routes take (store_prices.rs:386, :730). */
+export const NOTE_MAX = 500;
+
+/* ── shapes ──────────────────────────────────────────────────────────────── */
+
+/** One lot of a pack and its live export flag (country_checkout.rs:78). */
+export interface Lot {
+  batch_id: string;
+  batch_number: string | null;
+  variation_id: string;
+  qty_on_hand: number;
+  expiry_date: string | null;
+  mfg_date: string | null;
+  /** null = never flagged, which counts as not eligible. */
+  export_eligible: boolean | null;
+  reason: string | null;
+  set_by: string | null;
+  set_at: string | null;
+}
+
+/** A country payment of this store's account (payments country.rs:437). Instants are RFC 3339. */
+export interface CountryPayment {
+  intent_id: string;
+  status: string;
+  cancel_reason: string | null;
+  country_store_id: string | null;
+  attempt_id: string | null;
+  order_id: string | null;
+  order_number: string | null;
+  provider: string | null;
+  gateway_ref: string | null;
+  payment_ref: string | null;
+  amount_minor: number;
+  captured_minor: number;
+  refunded_minor: number;
+  currency: string;
+  books_minor: number | null;
+  books_currency: string | null;
+  mode: string;
+  method: string | null;
+  three_ds: string | null;
+  three_ds_reported: string | null;
+  three_ds_basis: string | null;
+  three_ds_decision: string | null;
+  three_ds_basis_recorded_by: string | null;
+  three_ds_basis_problem: string | null;
+  created_at: string | null;
+  authorised_at: string | null;
+  captured_at: string | null;
+}
+/**
+ * One country order and its payment's screening, from `GET /country-checkout/orders` (B-CHK-2 contract R1). Every
+ * field is always present; `capture_by` is the deadline stored at authorisation and `lapsed` the server's own flag.
+ */
+export interface ScreenedPayment {
+  order_id: string;
+  order_number: string | null;
+  store_id: string;
+  screening: string;
+  gateway: string;
+  amount_minor: number;
+  currency: string;
+  authorised_at: string;
+  capture_by: string;
+  lapsed: boolean;
+  captured_at: string | null;
+  decided_at: string | null;
+  decision_reason: string | null;
+}
+/** A page of them: the rows, with the page's `total` kept as list metadata (`listMeta`, lib/v2/http.ts). */
+export type ScreenedPayments = ScreenedPayment[] & ListMeta;
+
+/** One currency's rate in force for a quarter (R2). `buffer_pct` is decimal as the server writes it. */
+export interface RateInForce {
+  currency: string;
+  rate_to_inr: string;
+  buffer_pct: number | string;
+  valid_from: string;
+  valid_to: string;
+  locked_at: string | null;
+  note: string | null;
+}
+export interface RatesInForce { quarter: string; rates: RateInForce[] }
+
+/** The store's lots, one page (R3, no `variation_id`). */
+export interface StoreLots { lots: Lot[]; total: number; limit: number; offset: number }
+
+/** What a country store's payment methods may be set to (R4). */
+export interface CountryStoreRules {
+  providers: string[];
+  methods: string[];
+  capture_window_min_hours: number;
+  capture_window_max_hours: number;
+  three_ds: string;
+}
+
+export interface CountryPayments { payments: CountryPayment[]; next_before_ms: number | null }
+
+/** A captured country payment that paid no order (payments country.rs:236). */
+export interface UnmatchedPayment {
+  intent_id: string;
+  country_store_id: string | null;
+  attempt_id: string | null;
+  provider: string | null;
+  gateway_ref: string | null;
+  payment_ref: string | null;
+  captured_minor: number;
+  refunded_minor: number;
+  refundable_minor: number;
+  currency: string;
+  books_minor: number | null;
+  books_currency: string | null;
+  mode: string;
+  method: string | null;
+  three_ds: string | null;
+  three_ds_basis: string | null;
+  three_ds_decision: string | null;
+  captured_at: string | null;
+}
+
+export interface CountryRefund {
+  intent_id: string;
+  refund_ref: string;
+  amount_minor: number;
+  currency: string;
+  books_minor: number | null;
+  books_currency: string | null;
+  status: string;
+}
+
+/** One country store's payment methods (payments country.rs:34); `problem` says why the entry refuses every payment. */
+export interface CountryStorePayments {
+  store_id: string;
+  provider: string | null;
+  methods: string[];
+  capture_window_hours: number | null;
+  three_ds: string;
+  problem: string | null;
+}
+
+/** What counts as 3-D Secure on one gateway account (payments country.rs:674). */
+export interface ThreeDsBasis {
+  provider: string;
+  mode: string;
+  basis: string;
+  recorded: string | null;
+  decision: string | null;
+  reason: string | null;
+  key_id: string | null;
+  account_source: string | null;
+  recorded_by: string | null;
+  recorded_at: string | null;
+  current_key_id: string | null;
+  current_source: string | null;
+  problem: string | null;
+  changes: number;
+}
+
+/** The fields of a stored returns policy (domain/country_returns.rs ENTRY_FIELDS); decimals are rupees as text. */
+export interface PolicyEntry {
+  window_days?: number | string | null;
+  fast_lane_hours?: number | string | null;
+  auto_approve_photo_max?: number | string | null;
+  evidenced_named_person_max?: number | string | null;
+  auto_approve_evidenced?: boolean | null;
+  returnless_per_customer_12m?: number | string | null;
+  b2b_return_min_fob?: number | string | null;
+}
+export interface CountryPolicy { store_id: string; entry: PolicyEntry; problem: string | null }
+
+/** What a policy write sends: a field left out takes the server's default (the entry is replaced whole). */
+export interface PolicyBody {
+  window_days: number;
+  fast_lane_hours?: number;
+  auto_approve_photo_max?: string;
+  evidenced_named_person_max?: string;
+  auto_approve_evidenced?: boolean;
+  returnless_per_customer_12m?: number;
+  b2b_return_min_fob?: string;
+  reason: string;
+}
+
+/** One line of a price sheet's report (contract price_sheet.rs:158). Cost and margin figures are not read here. */
+export interface SheetLine {
+  line: number;
+  sku: string;
+  store: string;
+  store_id: string | null;
+  track: string | null;
+  mode: string | null;
+  price: Money | null;
+  status: string;
+  reason: string | null;
+  problems: Array<{ column: string | null; code: string; message: string }>;
+}
+export interface SheetReport {
+  run_id: string | null;
+  mode: string;
+  file_sha256: string;
+  quarter: string;
+  rows_total: number;
+  rows_ready: number;
+  rows_unchanged: number;
+  rows_needing_approval: number;
+  rows_problem: number;
+  approval_required: boolean;
+  lines: SheetLine[];
+}
+
+/** One recorded price sheet run (views.rs:566). */
+export interface SheetRun {
+  id: string;
+  mode: string;
+  dry_run_id: string | null;
+  file_name: string | null;
+  quarter: string;
+  rows_total: number;
+  rows_ready: number;
+  rows_unchanged: number;
+  rows_problem: number;
+  rows_needing_approval: number;
+  created_at: string | null;
+}
+/** A page of runs: the rows, with the page's `total` kept as list metadata (`listMeta`, lib/v2/http.ts). */
+export type SheetRuns = SheetRun[] & ListMeta;
+
+export interface LockedRate { currency: string; quarter: string; rate_to_inr: string; buffer_pct: number | string }
+
+/* ── reading the loose parts of an answer ────────────────────────────────── */
+
+/** A payment's amount as the wire's Money, so `formatMoney` shows it in its own currency and digits. */
+export const moneyOf = (minor: number, currency: string): Money => ({ minor, currency });
+
+/** Money of an optional pair; null when either part is missing. */
+export const moneyOfPair = (minor: number | null | undefined, currency: string | null | undefined): Money | null =>
+  typeof minor === 'number' && currency ? moneyOf(minor, currency) : null;
+
+/* ── the calls ───────────────────────────────────────────────────────────── */
+
+/** A pack's lots: soonest expiry first. */
+export const lotsOf = async (variationId: string): Promise<Lot[]> =>
+  (await call<{ lots: Lot[] }>('GET', `${COMMERCE}/country-checkout/lots`, { params: { variation_id: variationId } })).lots ?? [];
+
+/** The store's lots a page at a time, optionally by export eligibility. Never sent with a `variation_id` (the route refuses that). */
+export const storeLots = (p: { export_eligible?: boolean; limit?: number; offset?: number } = {}) =>
+  call<StoreLots>('GET', `${COMMERCE}/country-checkout/lots`, { params: { ...p } });
+
+export const setExportEligibility = (batchId: string, body: { export_eligible: boolean; reason: string }) =>
+  call<{ batch_id: string; flag_id: string; export_eligible: boolean; reason: string }>(
+    'POST', `${COMMERCE}/country-checkout/lots/${encodeURIComponent(batchId)}/export-eligibility`, { data: body });
+
+/** `clear` captures the payment; `refuse` releases the authorisation and cancels the order. */
+export const decideScreening = (orderId: string, body: { decision: 'clear' | 'refuse'; reason: string }) =>
+  call<{ order_id: string; decision: string }>('POST', `${COMMERCE}/country-checkout/orders/${encodeURIComponent(orderId)}/screening`, { data: body });
+
+export const intlApi = {
+  /** Country orders in one screening state with the stored capture deadline (R1; permission orders.read). */
+  screenedOrders: (p: { screening?: string; store_id?: string; limit?: number; offset?: number } = {}) =>
+    call<ScreenedPayments>('GET', `${COMMERCE}/country-checkout/orders`, { params: { ...p } }),
+  /** The pricing rates in force for a quarter (R2; products.read). */
+  ratesInForce: (quarter?: string) =>
+    call<RatesInForce>('GET', `${COMMERCE}/pricing/fx/presentment`, { params: quarter ? { quarter } : {} }),
+  /** The providers, methods and window limits a country store's methods follow (R4; settings.manage). */
+  countryStoreRules: () => call<CountryStoreRules>('GET', `${PAYMENTS}/country-stores/rules`),
+  /** Country payments, newest first, a page at a time (`before_ms` is the last page's `next_before_ms`). */
+  countryPayments: (p: { status?: string; limit?: number; before_ms?: number } = {}) =>
+    call<CountryPayments>('GET', `${PAYMENTS}/country-payments`, { params: { ...p } }),
+  unmatched: (limit = 100) => call<{ payments: UnmatchedPayment[] }>('GET', `${PAYMENTS}/country-payments/unmatched`, { params: { limit } }),
+  refundUnmatched: (intentId: string, reason: string) =>
+    call<CountryRefund>('POST', `${PAYMENTS}/country-payments/${encodeURIComponent(intentId)}/refund`, { data: { reason } }),
+  countryStores: () => call<{ stores: CountryStorePayments[] }>('GET', `${PAYMENTS}/country-stores`),
+  setCountryStore: (storeId: string, body: { provider: string; methods: string[]; capture_window_hours: number; reason: string }) =>
+    call<CountryStorePayments>('PUT', `${PAYMENTS}/country-stores/${encodeURIComponent(storeId)}`, { data: body }),
+  threeDsBases: () => call<{ accounts: ThreeDsBasis[] }>('GET', `${PAYMENTS}/three-ds-basis`),
+  recordThreeDsBasis: (provider: string, mode: string, body: { basis: string; decision?: string; reason: string }) =>
+    call<ThreeDsBasis>('PUT', `${PAYMENTS}/three-ds-basis/${encodeURIComponent(provider)}/${encodeURIComponent(mode)}`, { data: body }),
+  policies: () => call<{ items: CountryPolicy[] }>('GET', `${COMMERCE}/country-returns/policies`),
+  setPolicy: (storeId: string, body: PolicyBody) =>
+    call<CountryPolicy>('PUT', `${COMMERCE}/country-returns/policies/${encodeURIComponent(storeId)}`, { data: body }),
+  /** The blank sheet as a CSV file (a Blob). */
+  sheetTemplate: () => v2call<Blob>('GET', `${COMMERCE}/pricing/store-prices/sheet/template`, { responseType: 'blob' }),
+  /** Checks the sheet against this quarter's rates and the floor; records the run, writes no price. */
+  sheetDryRun: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return call<SheetReport>('POST', `${COMMERCE}/pricing/store-prices/sheet/dry-run`, { data: form });
+  },
+  /** Applies the checked sheet: the SAME file and the dry run's id. */
+  sheetApply: (file: File, dryRunId: string, approvalNote?: string) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('dry_run_id', dryRunId);
+    if (approvalNote) form.append('approval_note', approvalNote);
+    return call<SheetReport>('POST', `${COMMERCE}/pricing/store-prices/sheet/apply`, { data: form });
+  },
+  sheetRuns: (limit = 20, offset = 0) =>
+    call<SheetRuns>('GET', `${COMMERCE}/pricing/store-prices/sheet/runs`, { params: { limit, offset } }),
+  /** Locks a currency's pricing rate for this quarter (once; never overwritten). `rate` is INR per one unit, as text. */
+  lockRate: (body: { currency: string; rate: string; buffer_pct: number; note?: string }) =>
+    call<LockedRate>('POST', `${COMMERCE}/pricing/fx/presentment`, { data: body }),
+};
