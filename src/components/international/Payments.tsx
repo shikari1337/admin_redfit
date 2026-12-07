@@ -1,0 +1,426 @@
+/**
+ * Payments (INTL-ADMIN-CHK-1, design D5), four sections over the payments routes of a country store's checkout
+ * (inventory `A-CHK-1-routes.md`, rows 12 to 19; payments apps/payments/core/src/api/country.rs):
+ *   Payment methods     per country store: provider, methods, capture window; set by a person with a reason
+ *   3-D Secure          what counts as 3-D Secure on each gateway account of this store; recording is a person's act
+ *   Country payments    every country payment of this store's account, with the 3-D Secure result it was judged on
+ *   Payments with no order   captured payments that paid no order, refunded only by a person, behind a confirm
+ * The providers and methods a store may name are the server's own rule and are not served by any route (BACKEND
+ * REQUEST 4), so the form takes them as typed words and shows the server's own refusal, which names what it accepts.
+ * Every section reads only while this tab is shown, and only what the person's permissions allow.
+ */
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Btn, Chip, EmptyRow, Field, SectionCard, SelectInput, StatusChip, TableShell, TBody, Td, TextInput, Th, THead, Tr,
+} from '@/components/erp';
+import InfoTip from '@/components/common/InfoTip';
+import { Loading, Notice, ReasonDialog, useLoad } from '@/pages/panels/erp/shared';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCountryPayments } from '@/hooks/useCountryPayments';
+import { useStoreNames } from '@/hooks/useOrganisation';
+import { intlApi, REASON, type CountryStorePayments, type ThreeDsBasis, type UnmatchedPayment } from '@/lib/v2/intlCheckout';
+import type { OrgStore } from '@/lib/v2/org';
+import { formatDateTime } from '@/utils/date';
+import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
+import { amountText, paymentAmount, statusWords } from './intlWords';
+
+const NEEDS = (perm: string, what: string) => (
+  <p className="px-5 py-4 text-sm text-gray-600">{what} needs the {perm} permission in this store.</p>
+);
+
+/* ── payment methods of each country store ───────────────────────────────── */
+
+interface MethodsForm { provider: string; methods: string; hours: string }
+
+const MethodsSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
+  const { hasPerm } = useAuth();
+  const allowed = hasPerm('settings.manage');
+  const list = useLoad(async () => (await intlApi.countryStores()).stores, [], allowed);
+  const [editing, setEditing] = useState<OrgStore | null>(null);
+  const [form, setForm] = useState<MethodsForm>({ provider: '', methods: '', hours: '' });
+  const [formError, setFormError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [done, setDone] = useState('');
+  const byStore = useMemo(() => new Map((list.data ?? []).map((s) => [s.store_id, s])), [list.data]);
+
+  const open = (s: OrgStore, entry: CountryStorePayments | undefined) => {
+    setForm({
+      provider: entry?.provider ?? '',
+      methods: (entry?.methods ?? []).join(', '),
+      hours: entry?.capture_window_hours != null ? String(entry.capture_window_hours) : '',
+    });
+    setFormError('');
+    setFailure(null);
+    setDone('');
+    setEditing(s);
+  };
+
+  const save = async (reason: string) => {
+    if (!editing) return;
+    const methods = form.methods.split(',').map((m) => m.trim()).filter(Boolean);
+    const hours = Number(form.hours);
+    if (!form.provider.trim() || methods.length === 0 || !Number.isInteger(hours) || hours < 1) {
+      setFormError('Give the provider, at least one method and the capture window as a whole number of hours.');
+      return;
+    }
+    setFormError('');
+    setBusy(true);
+    setFailure(null);
+    try {
+      await intlApi.setCountryStore(editing.store_id, { provider: form.provider.trim(), methods, capture_window_hours: hours, reason });
+      setDone(`The payment methods of ${editing.name} were saved.`);
+      setEditing(null);
+      await list.reload();
+    } catch (e) {
+      setFailure(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SectionCard
+      title="Payment methods"
+      description="How each country store takes payment. The payment is taken on this store's own merchant account; the store's currency is its own."
+      flush
+    >
+      {!allowed ? NEEDS('settings.manage', 'Reading and setting payment methods') : list.loading ? (
+        <Loading label="Reading the payment methods" className="px-5" />
+      ) : list.error ? (
+        <ReadFailure error={list.error} what="The payment methods" onRetry={() => void list.reload()} className="m-4" />
+      ) : (
+        <>
+          {done && <Notice tone="good" className="m-4">{done}</Notice>}
+          <TableShell className="rounded-none border-0 shadow-none">
+            <table className="w-full text-sm">
+              <THead>
+                <Th>Country store</Th><Th>Provider</Th><Th>Methods</Th>
+                <Th num>Capture window <InfoTip text="Hours the gateway holds a card authorisation. A first order must be checked inside it, else the authorisation lapses and the order is cancelled." /></Th>
+                <Th>State</Th><Th><span className="sr-only">Action</span></Th>
+              </THead>
+              <TBody>
+                {stores.length === 0 && <EmptyRow colSpan={6}>No country store under this store yet.</EmptyRow>}
+                {stores.map((s) => {
+                  const e = byStore.get(s.store_id);
+                  return (
+                    <Tr key={s.store_id}>
+                      <Td className="font-medium text-gray-900">{s.name}</Td>
+                      <Td muted>{e?.provider ?? ''}</Td>
+                      <Td muted>{(e?.methods ?? []).join(', ')}</Td>
+                      <Td num>{e?.capture_window_hours != null ? `${e.capture_window_hours} hours` : ''}</Td>
+                      <Td>
+                        {!e ? <Chip tone="amber">Not set: this store takes no payments</Chip>
+                          : e.problem ? <Chip tone="red">{e.problem}</Chip> : <Chip tone="green">In use</Chip>}
+                      </Td>
+                      <Td className="text-right"><Btn size="sm" variant="outline" onClick={() => open(s, e)}>{e ? 'Change' : 'Set methods'}</Btn></Td>
+                    </Tr>
+                  );
+                })}
+              </TBody>
+            </table>
+          </TableShell>
+        </>
+      )}
+      <ReasonDialog
+        open={!!editing}
+        title={`Payment methods of ${editing?.name ?? 'the store'}`}
+        confirmLabel="Save"
+        label="Why this is changed"
+        min={REASON.min}
+        max={REASON.max}
+        busy={busy}
+        onClose={() => { if (!busy) setEditing(null); }}
+        onConfirm={(reason) => void save(reason)}
+      >
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Provider"><TextInput value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })} /></Field>
+          <Field label={<>Methods <InfoTip text="Separate several with commas. If the server does not accept a provider or method it says which it accepts." /></>}>
+            <TextInput value={form.methods} onChange={(e) => setForm({ ...form, methods: e.target.value })} />
+          </Field>
+          <Field label="Capture window, hours"><TextInput inputMode="numeric" value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} /></Field>
+        </div>
+        <p>The store's payments change from now on; a payment already authorised finishes as it is.</p>
+        {formError && <p className="text-amber-700">{formError}</p>}
+        {failure ? <OrgFailure error={failure} /> : null}
+      </ReasonDialog>
+    </SectionCard>
+  );
+};
+
+/* ── what counts as 3-D Secure ───────────────────────────────────────────── */
+
+const BasisSection: React.FC = () => {
+  const { hasPerm } = useAuth();
+  const allowed = hasPerm('settings.manage');
+  const list = useLoad(async () => (await intlApi.threeDsBases()).accounts, [], allowed);
+  const [editing, setEditing] = useState<ThreeDsBasis | null>(null);
+  const [basis, setBasis] = useState('per_payment');
+  const [decision, setDecision] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [done, setDone] = useState('');
+
+  const open = (a: ThreeDsBasis) => {
+    setBasis(a.recorded ?? a.basis);
+    setDecision(a.decision ?? '');
+    setFailure(null);
+    setDone('');
+    setEditing(a);
+  };
+
+  const save = async (reason: string) => {
+    if (!editing) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await intlApi.recordThreeDsBasis(editing.provider, editing.mode, {
+        basis, reason, ...(decision.trim() ? { decision: decision.trim() } : {}),
+      });
+      setDone(`What counts as 3-D Secure on the ${editing.provider} ${editing.mode} account was recorded.`);
+      setEditing(null);
+      await list.reload();
+    } catch (e) {
+      setFailure(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SectionCard
+      title={<>3-D Secure <InfoTip text="Every country payment must be proved 3-D Secure. Per payment means the gateway proves it on each payment. Account rules means the account itself always enforces it; that is recorded only for the store's own account, with the owner's decision it rests on." /></>}
+      description="What counts as 3-D Secure on each gateway account of this store."
+      flush
+    >
+      {!allowed ? NEEDS('settings.manage', 'Reading and recording what counts as 3-D Secure') : list.loading ? (
+        <Loading label="Reading the 3-D Secure basis" className="px-5" />
+      ) : list.error ? (
+        <ReadFailure error={list.error} what="The 3-D Secure basis" onRetry={() => void list.reload()} className="m-4" />
+      ) : (
+        <>
+          {done && <Notice tone="good" className="m-4">{done}</Notice>}
+          <TableShell className="rounded-none border-0 shadow-none">
+            <table className="w-full text-sm">
+              <THead>
+                <Th>Gateway</Th><Th>Mode</Th><Th>Applies now</Th><Th>Recorded</Th><Th>Decision</Th><Th>Recorded by</Th><Th>Problem</Th>
+                <Th><span className="sr-only">Action</span></Th>
+              </THead>
+              <TBody>
+                {(list.data ?? []).length === 0 && <EmptyRow colSpan={8}>No gateway account of this store is listed yet.</EmptyRow>}
+                {(list.data ?? []).map((a) => (
+                  <Tr key={`${a.provider}/${a.mode}`}>
+                    <Td className="font-medium text-gray-900">{a.provider}</Td>
+                    <Td muted>{a.mode}</Td>
+                    <Td>{statusWords(a.basis)}</Td>
+                    <Td muted>{a.recorded ? statusWords(a.recorded) : 'Nothing recorded'}</Td>
+                    <Td muted className="max-w-xs truncate" title={a.decision ?? undefined}>{a.decision ?? ''}</Td>
+                    <Td muted>{a.recorded_by ? `${a.recorded_by}${a.recorded_at ? `, ${formatDateTime(a.recorded_at)}` : ''}` : ''}</Td>
+                    <Td className="max-w-xs text-amber-700">{a.problem ?? ''}</Td>
+                    <Td className="text-right"><Btn size="sm" variant="outline" onClick={() => open(a)}>Record</Btn></Td>
+                  </Tr>
+                ))}
+              </TBody>
+            </table>
+          </TableShell>
+        </>
+      )}
+      <ReasonDialog
+        open={!!editing}
+        title={`Record the 3-D Secure basis of ${editing?.provider ?? ''} ${editing?.mode ?? ''}`}
+        confirmLabel="Record"
+        label="Why this is recorded"
+        min={REASON.min}
+        max={REASON.max}
+        busy={busy}
+        onClose={() => { if (!busy) setEditing(null); }}
+        onConfirm={(reason) => void save(reason)}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Basis">
+            <SelectInput value={basis} onChange={(e) => setBasis(e.target.value)}>
+              <option value="per_payment">Per payment</option>
+              <option value="account_rules">Account rules</option>
+            </SelectInput>
+          </Field>
+          <Field label={<>Owner's decision <InfoTip text="Required for account rules: name the owner's decision it rests on, with its date." /></>}>
+            <TextInput value={decision} onChange={(e) => setDecision(e.target.value)} />
+          </Field>
+        </div>
+        <p>This changes how every later country payment of this account is judged. The record it replaces is kept.</p>
+        {failure ? <OrgFailure error={failure} /> : null}
+      </ReasonDialog>
+    </SectionCard>
+  );
+};
+
+/* ── every country payment ───────────────────────────────────────────────── */
+
+const PaymentsListSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
+  const { hasPerm } = useAuth();
+  const allowed = hasPerm('orders.read');
+  const nameOf = useStoreNames(stores);
+  const [status, setStatus] = useState('');
+  const pay = useCountryPayments(status || undefined, allowed);
+  // The statuses seen so far offer the filter, so no list of them is typed here.
+  const [seen, setSeen] = useState<string[]>([]);
+  useEffect(() => {
+    setSeen((old) => Array.from(new Set([...old, ...pay.rows.map((r) => r.status), ...(status ? [status] : [])])).sort());
+  }, [pay.rows, status]);
+
+  return (
+    <SectionCard
+      title="Country payments"
+      description="Every country payment this store's account took, newest first, with the 3-D Secure result it was judged on."
+      action={allowed ? (
+        <Field label="Status">
+          <SelectInput value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All</option>
+            {seen.map((s) => <option key={s} value={s}>{statusWords(s)}</option>)}
+          </SelectInput>
+        </Field>
+      ) : undefined}
+      flush
+    >
+      {!allowed ? NEEDS('orders.read', 'Reading country payments') : pay.error ? (
+        <ReadFailure error={pay.error} what="Country payments" onRetry={pay.reload} className="m-4" />
+      ) : pay.loading && pay.rows.length === 0 ? (
+        <Loading label="Reading the country payments" className="px-5" />
+      ) : (
+        <>
+          <TableShell className="rounded-none border-0 shadow-none">
+            <table className="w-full text-sm">
+              <THead>
+                <Th>Order</Th><Th>Country store</Th><Th>Status</Th><Th num>Amount</Th><Th num>Captured</Th><Th num>Refunded</Th>
+                <Th>Method</Th><Th>3-D Secure</Th><Th>Opened</Th>
+              </THead>
+              <TBody>
+                {pay.rows.length === 0 && <EmptyRow colSpan={9}>No country payment yet. Each one appears here when a buyer pays in a country store.</EmptyRow>}
+                {pay.rows.map((p) => (
+                  <Tr key={p.intent_id}>
+                    <Td className="font-medium text-gray-900">{p.order_number ?? 'No order'}</Td>
+                    <Td muted>{p.country_store_id ? nameOf(p.country_store_id) : ''}</Td>
+                    <Td><StatusChip status={p.status} />{p.cancel_reason && <div className="text-xs text-gray-500">{statusWords(p.cancel_reason)}</div>}</Td>
+                    <Td num>{paymentAmount(p.amount_minor, p.currency)}</Td>
+                    <Td num>{paymentAmount(p.captured_minor, p.currency)}</Td>
+                    <Td num>{paymentAmount(p.refunded_minor, p.currency)}</Td>
+                    <Td muted>{p.method ?? ''}</Td>
+                    <Td muted>
+                      {p.three_ds ? statusWords(p.three_ds) : 'Not recorded'}
+                      {p.three_ds_basis && <div className="text-xs">Judged on: {statusWords(p.three_ds_basis)}</div>}
+                      {p.three_ds_basis_problem && <div className="text-xs text-amber-700">{p.three_ds_basis_problem}</div>}
+                    </Td>
+                    <Td muted className="whitespace-nowrap">{formatDateTime(p.created_at, 'Not given')}</Td>
+                  </Tr>
+                ))}
+              </TBody>
+            </table>
+          </TableShell>
+          {pay.hasMore && (
+            <div className="p-4"><Btn variant="outline" size="sm" onClick={pay.more} disabled={pay.loading}>{pay.loading ? 'Reading' : 'Show older payments'}</Btn></div>
+          )}
+        </>
+      )}
+    </SectionCard>
+  );
+};
+
+/* ── captured payments that paid no order ────────────────────────────────── */
+
+const UnmatchedSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
+  const { hasPerm } = useAuth();
+  const allowed = hasPerm('orders.read');
+  const canRefund = hasPerm('orders.approve');
+  const nameOf = useStoreNames(stores);
+  const list = useLoad(async () => (await intlApi.unmatched()).payments, [], allowed);
+  const [asking, setAsking] = useState<UnmatchedPayment | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [done, setDone] = useState('');
+
+  const refund = async (reason: string) => {
+    if (!asking) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      const r = await intlApi.refundUnmatched(asking.intent_id, reason);
+      setDone(`${paymentAmount(r.amount_minor, r.currency)} was refunded (reference ${r.refund_ref}, ${statusWords(r.status).toLowerCase()}).`);
+      setAsking(null);
+      await list.reload();
+    } catch (e) {
+      setFailure(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SectionCard
+      title="Payments with no order"
+      description="Money the gateway captured that paid no order. Nothing refunds it by itself: a person does."
+      flush
+    >
+      {!allowed ? NEEDS('orders.read', 'Reading these payments') : list.loading ? (
+        <Loading label="Reading the payments with no order" className="px-5" />
+      ) : list.error ? (
+        <ReadFailure error={list.error} what="Payments with no order" onRetry={() => void list.reload()} className="m-4" />
+      ) : (
+        <>
+          {done && <Notice tone="good" className="m-4">{done}</Notice>}
+          {!canRefund && <p className="px-5 pt-3 text-xs text-gray-500">Refunding needs the orders.approve permission in this store.</p>}
+          <TableShell className="rounded-none border-0 shadow-none">
+            <table className="w-full text-sm">
+              <THead>
+                <Th>Country store</Th><Th>Captured</Th><Th num>Captured amount</Th><Th num>Refunded</Th><Th num>Left to refund</Th>
+                <Th num>In the books</Th><Th>Method</Th><Th><span className="sr-only">Action</span></Th>
+              </THead>
+              <TBody>
+                {(list.data ?? []).length === 0 && <EmptyRow colSpan={8}>None. A payment appears here if a buyer's card was charged and no order followed.</EmptyRow>}
+                {(list.data ?? []).map((p) => (
+                  <Tr key={p.intent_id}>
+                    <Td muted>{p.country_store_id ? nameOf(p.country_store_id) : 'Not given'}</Td>
+                    <Td muted className="whitespace-nowrap">{formatDateTime(p.captured_at, 'Not given')}</Td>
+                    <Td num>{paymentAmount(p.captured_minor, p.currency)}</Td>
+                    <Td num>{paymentAmount(p.refunded_minor, p.currency)}</Td>
+                    <Td num className="font-medium">{paymentAmount(p.refundable_minor, p.currency)}</Td>
+                    <Td num muted>{p.books_currency ? amountText(p.books_minor, p.books_currency) : ''}</Td>
+                    <Td muted>{p.method ?? ''}</Td>
+                    <Td className="text-right">
+                      <Btn size="sm" variant="dangerOutline" disabled={!canRefund || p.refundable_minor <= 0} onClick={() => { setFailure(null); setDone(''); setAsking(p); }}>Refund</Btn>
+                    </Td>
+                  </Tr>
+                ))}
+              </TBody>
+            </table>
+          </TableShell>
+        </>
+      )}
+      <ReasonDialog
+        open={!!asking}
+        title="Refund this payment"
+        confirmLabel="Refund"
+        label="Why this payment is refunded"
+        min={REASON.min}
+        max={REASON.max}
+        danger
+        busy={busy}
+        onClose={() => { if (!busy) setAsking(null); }}
+        onConfirm={(reason) => void refund(reason)}
+      >
+        <p>{asking ? `${paymentAmount(asking.refundable_minor, asking.currency)}, all that is left of this payment, goes back to the buyer's card in its own currency, on the account that took it. This cannot be undone.` : ''}</p>
+        {failure ? <OrgFailure error={failure} /> : null}
+      </ReasonDialog>
+    </SectionCard>
+  );
+};
+
+export const Payments: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => (
+  <div className="space-y-6">
+    <MethodsSection stores={stores} />
+    <BasisSection />
+    <PaymentsListSection stores={stores} />
+    <UnmatchedSection stores={stores} />
+  </div>
+);
+
+export default Payments;
