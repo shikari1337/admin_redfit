@@ -489,3 +489,48 @@ export const getAssistantUsage = async (days: number): Promise<AssistantUsage> =
     })).filter((r) => r.day),
   };
 };
+
+/* App health: the app's crash and error reports (insights). */
+
+/*
+ * `GET /api/v2/insights/app/errors?days&platform` (`settings.manage`, module analytics; growcord-rs
+ * `apps/insights/core/src/api/app_errors.rs`, `AppErrorsView`, read 7 Dec 2026): the reports the app
+ * sent in the last `days` (7 when absent, 90 at most), grouped by the fault's hash, most reports
+ * first. A report holds no personal data: the kind, a message in plain words (from app 1.2.1 on,
+ * followed by where in the program it happened, which the app repo's `tool/crash_where.sh` turns
+ * into a file and a line), the screen's route pattern, the build and the time. Mounted with the app
+ * routes, so a server without them answers "not served".
+ */
+export interface AppErrorGroup {
+  stack_hash: string;
+  error_kind: string;
+  reports: number;
+  first_seen: string | null;
+  last_seen: string | null;
+  platforms: string[];
+  app_versions: string[];
+  screens: string[];
+  message: string;
+}
+export interface AppErrors { days: number | null; groups: AppErrorGroup[] }
+
+export function readAppErrors(raw: any): AppErrors {
+  return {
+    days: numOrNull(raw?.days),
+    groups: listOf(raw?.groups, 'groups').map((g: any): AppErrorGroup => ({
+      stack_hash: str(g?.stack_hash) ?? '',
+      error_kind: str(g?.error_kind) ?? 'other',
+      reports: numOrNull(g?.reports) ?? 0,
+      first_seen: str(g?.first_seen),
+      last_seen: str(g?.last_seen),
+      platforms: words(g?.platforms),
+      app_versions: words(g?.app_versions),
+      screens: words(g?.screens),
+      message: str(g?.message) ?? '',
+    })),
+  };
+}
+
+export const getAppErrors = async (days: number): Promise<AppErrors> =>
+  readAppErrors(await v2call('GET', `${I}/app/errors`, { params: { days } }));
+

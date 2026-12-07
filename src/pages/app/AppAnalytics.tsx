@@ -10,6 +10,7 @@ import { ErrorNote, Loading, Notice, useLoad } from '@/pages/panels/erp/shared';
 import { fmtRupees } from '@/lib/money';
 import { codeLabel } from '@/lib/v2/appSettings';
 import { getAppAnalytics, type AppAnalytics as Figures } from '@/lib/v2/appGrowth';
+import AppHealth from './AppHealth';
 
 /**
  * APP ANALYTICS (HMAPP-3 point 7): what the app brings, beside the website. Installs, devices that
@@ -288,6 +289,9 @@ const AppAnalytics: React.FC = () => {
           )}
         </div>
       ) : null}
+
+      {/* Its own read and its own days: it shows whatever the figures above did. */}
+      <div className="mt-4"><AppHealth /></div>
     </Page>
   );
 };
