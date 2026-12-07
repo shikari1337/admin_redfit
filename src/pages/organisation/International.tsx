@@ -16,6 +16,7 @@ import { useOrgScope } from '@/hooks/useOrgScope';
 import { ReadFailure } from '@/components/organisation/OrgParts';
 import { OrdersToCheck } from '@/components/international/OrdersToCheck';
 import { ExportStock } from '@/components/international/ExportStock';
+import { Prices } from '@/components/international/Prices';
 import { Payments } from '@/components/international/Payments';
 import { ReturnsPolicy } from '@/components/international/ReturnsPolicy';
 import type { OrgStore } from '@/lib/v2/org';
@@ -26,6 +27,7 @@ const ABOUT = 'The steps a person of the company takes before a country store ca
 const VIEWS: Partial<Record<IntlTabKey, React.FC<{ stores: readonly OrgStore[] }>>> = {
   orders: OrdersToCheck,
   stock: ExportStock,
+  prices: Prices,
   payments: Payments,
   returns: ReturnsPolicy,
 };
