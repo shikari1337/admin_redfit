@@ -126,9 +126,10 @@ const productOf = (row: Dict): { name?: string; sku?: string; id?: string; brand
 };
 
 /* International enquiries (INTL-ADMIN-2).
- * The international storefront posts each "Send enquiry" as a lead whose source word begins `intl_` (today
- * `intl_waitlist`) and whose metadata carries the visitor's country (ISO alpha-2; older rows may hold its name),
- * the country store, the page and the product. The list rows leave `metadata` out (growcord-rs crm
+ * The international storefront posts each "Send enquiry" as a lead whose source word begins `intl_` (`intl_enquiry`;
+ * older leads say `intl_waitlist`) and whose metadata carries the visitor's country (ISO alpha-2; older rows may hold
+ * its name), the country store (`store_slug`, `store_host`), the page (`page_path`, `url`) and the product
+ * (`product_name`): `.runs/INTL-2/S2-lead-shape.md`. The list rows leave `metadata` out (growcord-rs crm
  * `resources.rs` LEADS: detail only), so the page reads the record of each international lead it has loaded,
  * a few at a time, to learn those facts; names and flags come from the reference registry (`useCountries`). */
 
@@ -148,21 +149,39 @@ const enquiryFactsOf = (record: Dict): EnquiryFacts => {
   const m: Record<string, unknown> = metaOf(record);
   return {
     country: textOf(m.country),
-    store: textOf(m.store_slug) || textOf(m.store),
-    host: textOf(m.store_host) || textOf(m.host),
-    // The page the form was sent from; the intake's own `page` is the visit's landing page when the body has none.
+    store: textOf(m.store_slug),
+    host: textOf(m.store_host),
+    // The page the form was sent from; the intake's own `page` is the visit's landing page on older leads.
     page: textOf(m.page_path) || textOf(m.url) || textOf(m.page),
     product: textOf(m.product_name) || textOf(record.product_interest),
   };
 };
 
+/** The facts already read, by lead id, for the page's life: a return to the CRM reads none of them again. Only these
+ *  five values are kept (never the visitor's contact or words), in memory, never stored or logged. */
+const enquiryFactsRead = new Map<string, EnquiryFacts>();
+
 /** A lead's country as shown: the registry's flag and name, or the stored text when no country matches it. */
 interface LeadCountry { key: string; name: string; flag: string }
+
+/** A country value the registry does not know is a visitor's own words: shown as plain text, this long at most. */
+const COUNTRY_TEXT_MAX = 40;
+/** The key of such a value, never the same as a country code or the picker's `all`. */
+const COUNTRY_TEXT_KEY = 'text:';
 
 const leadCountry = (value: string, list: CountryRef[]): LeadCountry | null => {
   if (!value) return null;
   const c = countryFor(value, list);
-  return c ? { key: c.code, name: c.name, flag: c.flag ?? '' } : { key: value.toLowerCase(), name: value, flag: '' };
+  if (c) return { key: c.code, name: c.name, flag: c.flag ?? '' };
+  const shown = value.length > COUNTRY_TEXT_MAX ? `${value.slice(0, COUNTRY_TEXT_MAX)}...` : value;
+  return { key: `${COUNTRY_TEXT_KEY}${shown.toLowerCase()}`, name: shown, flag: '' };
+};
+
+/** The country a picker key stands for (the chosen one when none of the loaded leads has it any more). */
+const countryOfKey = (key: string, list: CountryRef[]): LeadCountry => {
+  if (key.startsWith(COUNTRY_TEXT_KEY)) return { key, name: key.slice(COUNTRY_TEXT_KEY.length), flag: '' };
+  const c = countryFor(key, list);
+  return c ? { key: c.code, name: c.name, flag: c.flag ?? '' } : { key, name: key, flag: '' };
 };
 
 function CountryName({ country }: { country: LeadCountry }) {
@@ -1029,20 +1048,22 @@ const Leads: React.FC = () => {
   const [ownerFilter, setOwnerFilter] = useState('all');
   const [leadView, setLeadView] = useState<'all' | 'due'>('all');
   const [msgFilter, setMsgFilter] = useState('all');
-  /** 'all', or a country key (ISO alpha-2, or the stored text of a country the registry does not know). */
+  /** 'all', or a country key (ISO alpha-2, or `text:` and the stored text of a country the registry does not know). */
   const [countryFilter, setCountryFilter] = useState('all');
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
   const countries = useCountries();
-  /** Facts read from the records of the loaded international leads, by lead id (`null`: the read failed). */
-  const [enquiryFacts, setEnquiryFacts] = useState<Record<string, EnquiryFacts | null>>({});
+  /** Re-renders the list when a read adds to `enquiryFactsRead` (the page-life cache above). */
+  const [, setFactsReadCount] = useState(0);
+  /** Lead ids whose record is being read, or whose read failed (asked again on Refresh), on this visit. */
   const factsAsked = useRef(new Set<string>());
+  const factsFailed = useRef(new Set<string>());
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  /** The international source words the server counts (`/leads/stats`); a single one can be the server's own filter. */
-  const intlWords = asRows(leadStats?.by_source ?? leadStats?.bySource).map((r) => String(r.source || '')).filter(isIntlSource);
-  const intlServerWord: string | null = intlWords.length === 1 ? intlWords[0] : null;
-  /** What the server is asked for "International enquiries": its one word, or every source (`*`, matched in the page). */
-  const intlServerKey = sourceFilter === INTL_SOURCES ? intlServerWord ?? '*' : '';
+  /** The tab now shown, for reads queued earlier: they wait while the Messages tab is open. */
+  const tabNow = useRef(tab);
+  useEffect(() => { tabNow.current = tab; }, [tab]);
+  /** The source the server is asked for: "International enquiries" loads every source (matched in the page). */
+  const serverSource = sourceFilter === INTL_SOURCES ? 'all' : sourceFilter;
 
   const [openMsg, setOpenMsg] = useState<Dict | null>(null);
   const [openLead, setOpenLead] = useState<Dict | null>(null);
@@ -1058,10 +1079,10 @@ const Leads: React.FC = () => {
     try {
       const params: { limit: number; offset: number; sort: string; status?: string; source?: string; assigned_to?: string } = { limit: PAGE_SIZE, offset, sort: '-created_at' };
       if (stageFilter !== 'all') params.status = stageFilter;
-      // "International enquiries" is the server's own source filter when one international word exists; with
-      // several (the filter matches one word exactly) the loaded page is matched instead, and the footer says so.
-      if (sourceFilter === INTL_SOURCES) { if (intlServerWord) params.source = intlServerWord; }
-      else if (sourceFilter !== 'all') params.source = sourceFilter;
+      // "International enquiries" asks for every source and is matched within the loaded leads (the footer says so):
+      // the route's source filter takes one exact word, and `/leads/stats` lists only the biggest sources, so it
+      // cannot tell which international words exist.
+      if (serverSource !== 'all') params.source = serverSource;
       if (ownerFilter !== 'all') params.assigned_to = ownerFilter;
       const res: any = await leadsAPI.getAll(params);
       if (my !== leadReq.current) return;
@@ -1141,15 +1162,14 @@ const Leads: React.FC = () => {
     setCartTotal(totalOf(cartsResult));
   }
 
-  useEffect(() => { loadLeads(0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [stageFilter, sourceFilter, ownerFilter, intlServerKey]);
+  useEffect(() => { loadLeads(0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [stageFilter, serverSource, ownerFilter]);
   useEffect(() => { loadMessages(0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [msgFilter]);
   useEffect(() => { loadStats(); loadContext(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   function refreshAll() {
     // A record that could not be read is asked again; the facts already read stay.
-    const failed = Object.keys(enquiryFacts).filter((id) => enquiryFacts[id] === null);
-    failed.forEach((id) => factsAsked.current.delete(id));
-    if (failed.length) setEnquiryFacts((prev) => { const next = { ...prev }; failed.forEach((id) => { delete next[id]; }); return next; });
+    factsFailed.current.forEach((id) => factsAsked.current.delete(id));
+    factsFailed.current.clear();
     loadLeads(0); loadMessages(0); loadStats(); loadContext();
   }
 
@@ -1218,7 +1238,7 @@ const Leads: React.FC = () => {
 
   /** A loaded lead's country, once its record has been read (only international leads are read). */
   const countryOfRow = (row: Dict): LeadCountry | null => {
-    const f = enquiryFacts[String(row.id ?? '')];
+    const f = enquiryFactsRead.get(String(row.id ?? ''));
     return f ? leadCountry(f.country, countries) : null;
   };
 
@@ -1236,7 +1256,6 @@ const Leads: React.FC = () => {
     if (sourceFilter !== 'all' && sourceFilter !== INTL_SOURCES && !list.includes(sourceFilter)) list.push(sourceFilter);
     return list;
   }, [leadStats, sourceFilter]);
-  const showIntlOption = intlWords.length > 0 || sourceFilter === INTL_SOURCES || leads.some((l) => isIntlSource(l.source));
 
   const dueRows = useMemo(
     () => (ownerFilter === 'all' ? followUps : followUps.filter((l) => l.assigned_to === ownerFilter)),
@@ -1244,24 +1263,29 @@ const Leads: React.FC = () => {
   );
   const leadRows = leadView === 'due' ? dueRows : leads;
 
-  // Learn the countries of the international leads on screen: their records, a few at a time, each once.
+  // Learn the countries of the international leads on screen: their records, a few at a time, each once for the
+  // page's life (`enquiryFactsRead`). Reads not yet started wait while the Messages tab or another page is shown.
   useEffect(() => {
     if (tab !== 'leads') return;
     const ids = leadRows
       .filter((l) => isIntlSource(l.source))
       .map((l) => String(l.id ?? ''))
-      .filter((id) => id && !factsAsked.current.has(id));
+      .filter((id) => id && !enquiryFactsRead.has(id) && !factsAsked.current.has(id));
     if (ids.length === 0) return;
     ids.forEach((id) => factsAsked.current.add(id));
     void pooled(ids, FACT_READS_AT_ONCE, async (id) => {
-      if (!mounted.current) return;
-      let facts: EnquiryFacts | null = null;
-      try {
-        facts = enquiryFactsOf(recordOf(await leadsAPI.getById(id), {}));
-      } catch {
-        /* the row shows without its country; Refresh asks again */
+      if (!mounted.current || tabNow.current !== 'leads') {
+        factsAsked.current.delete(id); // asked again when the Leads tab shows
+        return;
       }
-      if (mounted.current) setEnquiryFacts((prev) => ({ ...prev, [id]: facts }));
+      try {
+        enquiryFactsRead.set(id, enquiryFactsOf(recordOf(await leadsAPI.getById(id), {})));
+        factsAsked.current.delete(id);
+        if (mounted.current) setFactsReadCount((n) => n + 1);
+      } catch {
+        // The row shows without its country; Refresh asks again.
+        factsFailed.current.add(id);
+      }
     });
   }, [tab, leadRows]);
 
@@ -1275,14 +1299,13 @@ const Leads: React.FC = () => {
     else countryOptions.push({ country: c, count: 1 });
   }
   if (countryFilter !== 'all' && !countryOptions.some((o) => o.country.key === countryFilter)) {
-    countryOptions.push({ country: leadCountry(countryFilter, countries) ?? { key: countryFilter, name: countryFilter, flag: '' }, count: 0 });
+    countryOptions.push({ country: countryOfKey(countryFilter, countries), count: 0 });
   }
   countryOptions.sort((a, b) => a.country.name.localeCompare(b.country.name));
 
-  /** Matched within the loaded page: the country (the list rows carry none), and "International enquiries"
-   *  (a no-op when the server took it as its one source word; the only match when it could not). */
+  /** Matched within the loaded leads only: the country (the list rows carry none), and "International enquiries"
+   *  (the server's source filter takes one exact word, and its stats list only the biggest sources). */
   const intlChosen = leadView === 'all' && sourceFilter === INTL_SOURCES;
-  const intlInPage = intlChosen && !intlServerWord;
   const filteredLeads = leadRows.filter((l) =>
     rowMatches(l)
     && (countryFilter === 'all' || countryOfRow(l)?.key === countryFilter)
@@ -1291,7 +1314,7 @@ const Leads: React.FC = () => {
   const inPageNotes = [
     q ? 'Search looks through the loaded ones.' : '',
     countryFilter !== 'all' ? 'The country is matched within the loaded leads.' : '',
-    intlInPage ? 'International enquiries are matched within the loaded leads.' : '',
+    intlChosen ? 'International enquiries are matched within the loaded leads only.' : '',
   ].filter(Boolean);
   const filteredMessages = messages.filter((m) =>
     (msgFilter === 'all' || (msgFilter === 'unread' ? !m.is_read : m.status === msgFilter))
@@ -1434,7 +1457,7 @@ const Leads: React.FC = () => {
                       <SelectTrigger className="w-full sm:w-[170px]"><SelectValue placeholder="All sources" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All sources</SelectItem>
-                        {showIntlOption && <SelectItem value={INTL_SOURCES}>International enquiries</SelectItem>}
+                        <SelectItem value={INTL_SOURCES}>International enquiries</SelectItem>
                         {sourceOptions.filter((s) => !isIntlSource(s)).map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                       </SelectContent>
                     </Select>
@@ -1458,7 +1481,7 @@ const Leads: React.FC = () => {
                     <SelectItem value="all">All countries</SelectItem>
                     {countryOptions.map(({ country, count }) => (
                       <SelectItem key={country.key} value={country.key}>
-                        <span className="inline-flex items-center gap-1.5">
+                        <span className="inline-flex max-w-[240px] items-center gap-1.5">
                           <CountryName country={country} />
                           {count > 0 && <span className="tabular-nums text-muted-foreground">({count})</span>}
                         </span>
