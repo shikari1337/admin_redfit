@@ -60,7 +60,7 @@ const GrowshipOverview = lazyRetry(() => import('./pages/growship/Overview'));
 const GrowshipBulk = lazyRetry(() => import('./pages/growship/Bulk'));
 const GrowshipWallet = lazyRetry(() => import('./pages/growship/Wallet'));
 const GrowshipBilling = lazyRetry(() => import('./pages/growship/Billing'));
-const GrowshipCodStatements = lazyRetry(() => import('./pages/growship/CodStatements'));
+const GrowshipCodRemittance = lazyRetry(() => import('./pages/growship/CodRemittance'));
 const GrowshipRates = lazyRetry(() => import('./pages/growship/Rates'));
 const GrowshipPickups = lazyRetry(() => import('./pages/growship/Pickups'));
 // USERS-1 S3: /users opens Staff and access; pages/Users.tsx stays in the tree, unused (it listed the staff again).
@@ -566,8 +566,8 @@ function App() {
             <Route path="bulk" element={<GrowshipBulk />} />
             <Route path="wallet" element={<GrowshipWallet />} />
             <Route path="billing" element={<GrowshipBilling />} />
-            {/* COD-PAY-1: the COD statements Growcord Ship made for this store, read only. */}
-            <Route path="cod" element={<GrowshipCodStatements />} />
+            {/* COD-RTO-1: the COD remittance page (cycle, where COD goes, due days) with COD-PAY-1's statements. */}
+            <Route path="cod" element={<GrowshipCodRemittance />} />
             <Route path="rates" element={<GrowshipRates />} />
             <Route path="pickups" element={<GrowshipPickups />} />
             <Route path="failed-delivery" element={<Navigate to={GROWSHIP_FAILED_DELIVERY.opens} replace />} />

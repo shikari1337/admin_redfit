@@ -7,7 +7,8 @@
  * Every answer is an `Owner` view (`views/door.rs`): sell side only. Money fields (`sell_price`, `gst`,
  * `sell_with_gst`, `final_sell`, `cod_amount`, a wallet leg's `amount`) arrive in rupees through `v2call`;
  * the opaque JSON parts (`charges[].amount_minor`, `charge_totals`, a rate card's `pricing`) stay in paise. The COD
- * statements (COD-PAY-1) are read with `keepMoney`: their money stays the wire's `{minor, currency}`.
+ * statements (COD-PAY-1) and the COD remittance page (COD-RTO-1) are read with `keepMoney`: their money stays the
+ * wire's `{minor, currency}`.
  *
  * The platform wallet (`/api/v2/platform/wallet`, walletAPI in services/api.ts) is the money Growcord Ship
  * freight comes off (`domain/booking.rs:494`, category `shipping`). Ship keeps its own copy of each
@@ -327,6 +328,88 @@ export interface GsCodStatement {
   moves?: GsCodMove[] | null;
 }
 
+/**
+ * Where the store's COD goes (COD-RTO-1, ship views/door.rs CodChoiceOwnerView): `bank` (the default), `wallet` (all
+ * of it, credited on its due day even before the courier pays) or `part` (a fixed amount of each payout, or a
+ * percent). `words` says it in plain words; `chosen` is false while the store has chosen nothing (the default).
+ */
+export interface GsCodChoice {
+  /** accept, or revoke for instructions withdrawn. */
+  kind?: string | null;
+  /** bank, wallet, part (or withdrawn). */
+  choice?: string | null;
+  /** A part: fixed or percent. */
+  part_mode?: string | null;
+  amount?: Money | null;
+  /** A part's share in basis points (1250 is 12.5 percent). */
+  percent_bp?: number | null;
+  words?: string | null;
+  chosen?: boolean | null;
+  accepted_by_name?: string | null;
+  accepted_at?: string | null;
+  /** How it was recorded: click (on this page), or how Growcord Ship's team recorded it. */
+  method?: string | null;
+}
+
+/**
+ * Parcels with the same due day whose money stands the same way (COD-RTO-1 CodDueRowOwnerView). `state`: upcoming,
+ * due (the Wallet choice: goes into the wallet), waiting_courier (due, waiting for the courier's payout for the
+ * bank), on_statement, bank_pending, credited, paid or taken_back. `statement_id` once on a statement.
+ */
+export interface GsCodDueRow {
+  /** YYYY-MM-DD: the delivered day plus the cycle. */
+  due_on?: string | null;
+  state?: string | null;
+  statement_id?: string | null;
+  delivered_from?: string | null;
+  delivered_to?: string | null;
+  parcels?: number | null;
+  collected?: Money | null;
+  /** Shipping charges kept out of the COD (not paid from the wallet already). */
+  kept_out?: Money | null;
+  net?: Money | null;
+  /** wallet, bank or part. */
+  goes_to?: string | null;
+  /** YYYY-MM-DD. */
+  credited_on?: string | null;
+  /** YYYY-MM-DD. */
+  paid_on?: string | null;
+}
+
+/** The store's COD remittance page (COD-RTO-1, GET /cod-remittance, CodRemittanceOwnerView). Money as on the wire. */
+export interface GsCodRemittance {
+  /** The store may choose where its COD goes (it pays its shipping from its wallet). */
+  available?: boolean | null;
+  currency?: string | null;
+  today?: string | null;
+  /** D+N. */
+  cycle?: string | null;
+  cycle_days?: number | null;
+  cycle_words?: string | null;
+  choice?: GsCodChoice | null;
+  /** The choices recorded, newest first. */
+  history?: GsCodChoice[] | null;
+  /** Growcord Ship moves COD into wallets on this server. */
+  automatic?: boolean | null;
+  bank_on_file?: boolean | null;
+  rows?: GsCodDueRow[] | null;
+  waiting_parcels?: number | null;
+  waiting_collected?: Money | null;
+  waiting_kept_out?: Money | null;
+  waiting_net?: Money | null;
+  due_now_net?: Money | null;
+  on_the_way_parcels?: number | null;
+  on_the_way?: Money | null;
+  /** More parcels than one read shows. */
+  more?: boolean | null;
+}
+
+/** What the store chooses: a part is a fixed amount (minor units) or a share (basis points, below 100 percent). */
+export type GsCodChoiceAsk =
+  | { choice: 'bank' | 'wallet' }
+  | { choice: 'part'; part_mode: 'fixed'; amount_minor: number }
+  | { choice: 'part'; part_mode: 'percent'; percent_bp: number };
+
 /* ── the door ───────────────────────────────────────────────────────────── */
 
 export const growshipAPI = {
@@ -447,6 +530,20 @@ export const growshipAPI = {
   /** One COD statement whole: its parcels (`lines`) and money steps (`moves`). Money kept as `{minor, currency}`. */
   codStatement: (id: string): Promise<GsCodStatement> =>
     v2call<GsCodStatement>('GET', `${SHIP}/cod-statements/${seg(id)}`, { keepMoney: true }),
+
+  /**
+   * The store's COD remittance page in one read (COD-RTO-1): the cycle, where COD goes and its history, the COD by due
+   * day with where it stands, and the COD still on the way. Money kept as `{minor, currency}`.
+   */
+  codRemittance: (): Promise<GsCodRemittance> =>
+    v2call<GsCodRemittance>('GET', `${SHIP}/cod-remittance`, { keepMoney: true }),
+
+  /**
+   * Records where the store's COD goes, as its own instruction (the person's name and e-mail, the time, this request).
+   * Needs billing.manage, the permission the wallet's Add money uses. Answers the page again.
+   */
+  chooseCod: (ask: GsCodChoiceAsk): Promise<GsCodRemittance> =>
+    v2call<GsCodRemittance>('POST', `${SHIP}/cod-remittance/choice`, { data: ask, keepMoney: true }),
 };
 
 /**

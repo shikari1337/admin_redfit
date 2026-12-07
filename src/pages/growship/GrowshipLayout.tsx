@@ -69,7 +69,8 @@ const GrowshipLayout: React.FC = () => {
     return <Navigate to={(tabs[0] ?? more[0]).to} replace />;
   }
   const activeTo = activeOf([...tabs, ...more], pathname, search);
-  const openInMore = more.find((t) => t.to === activeTo);
+  // A page that is a tab too (COD remittance, also More's COD payouts) is marked on its tab only.
+  const openInMore = more.find((t) => t.to === activeTo && !tabs.some((x) => x.to === t.to));
   // One parcel that is not an order: the panel's own form, in the same tab (Growcord ID signs in there silently).
   const bookHref = may(GROWSHIP_PANEL_BOOK) ? panelHref(GROWSHIP_PANEL_BOOK.to) : null;
   return (

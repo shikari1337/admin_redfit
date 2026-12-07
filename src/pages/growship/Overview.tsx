@@ -20,7 +20,7 @@ import {
   type GsAccount, type GsConsignment,
 } from '@/lib/v2/growship';
 import { codPayoutsAPI, type CodPayer } from '../payments/data';
-import { GROWSHIP_COD_STATEMENTS } from '../../lib/menu';
+import { GROWSHIP_COD_REMITTANCE } from '../../lib/menu';
 import { moduleOn, permitted } from '../../components/menu/menuAccess';
 
 const GS = 'growcord_ship' as const;
@@ -60,15 +60,16 @@ const TABS: Array<{ tab: TabType; label: string }> = [
  * with Growcord Ship, the COD and parcel value not delivered yet (the board read's own totals), open weight disputes,
  * and bookings no courier took (refunded, listed apart, never shown as live parcels). Seven reads, once, when the page
  * opens; the counts by status come with the board read (owner, 4 Dec 2026: "in all status tabs show count"). The
- * seventh is one COD statement (limit 1): the COD statements link shows only when the store has one (COD-PAY-1).
+ * seventh is one COD statement (limit 1): the COD remittance link shows only when the store has one (COD-PAY-1).
  * SHIP-FALLBACK-1: then one board read per order of the bookings no courier took shown (at most five), so a row the
  * bench already booked on the store's own Shiprocket says so.
  */
 const GrowshipOverview: React.FC = () => {
   const { hasPerm, canAccess } = useAuth();
   const canBilling = hasPerm('billing.read');
-  // COD-PAY-1 review 2: the COD statements page is linked only once the store has a statement (its own gate first).
-  const canCodStatements = permitted(GROWSHIP_COD_STATEMENTS, { hasPerm, canAccess }) && moduleOn(GROWSHIP_COD_STATEMENTS, { hasPerm, canAccess });
+  // COD-PAY-1 review 2: the header links the COD page only once the store has a statement (its own gate first); since
+  // COD-RTO-1 that page is the COD remittance tab, open from the tabs at any time.
+  const canCodStatements = permitted(GROWSHIP_COD_REMITTANCE, { hasPerm, canAccess }) && moduleOn(GROWSHIP_COD_REMITTANCE, { hasPerm, canAccess });
   const [codStatements, setCodStatements] = useState(0);
   const { wallet, error: walletError, reload: reloadWallet } = useStoreWallet(canBilling);
 
@@ -188,8 +189,8 @@ const GrowshipOverview: React.FC = () => {
             <Link to="/growship/rates" className={btn({ variant: 'outline' })}><Calculator /> Rate calculator</Link>
             <Link to="/growship/billing" className={btn({ variant: 'outline' })}><Receipt /> Billing</Link>
             {codStatements > 0 && (
-              <Link to={GROWSHIP_COD_STATEMENTS.to} title={GROWSHIP_COD_STATEMENTS.tip} className={btn({ variant: 'outline' })}>
-                <Banknote /> {GROWSHIP_COD_STATEMENTS.label}
+              <Link to={GROWSHIP_COD_REMITTANCE.to} title={GROWSHIP_COD_REMITTANCE.tip} className={btn({ variant: 'outline' })}>
+                <Banknote /> {GROWSHIP_COD_REMITTANCE.label}
               </Link>
             )}
           </>

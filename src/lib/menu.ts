@@ -165,10 +165,21 @@ export const SETTINGS_AREA_LIST: Array<{ no: number; id: string; label: string }
 export const GROWSHIP_FAILED_DELIVERY = { to: '/growship/failed-delivery', opens: '/growship/shipments?tab=ndr_failed_delivery' };
 
 /**
+ * COD-RTO-1 (owner 7 Dec 2026: "show remittance cycle and options to convert remittance into wallet balance"): the
+ * COD remittance page, a tab (it was COD-PAY-1's "COD statements", linked only once a statement existed; the page
+ * now shows the cycle, where COD goes and what is due before any statement). Read through Growcord Ship's door on
+ * shipments.read (the door's own gate); choosing where COD goes needs billing.manage on the page.
+ */
+export const GROWSHIP_COD_REMITTANCE: MenuItem = {
+  label: 'COD remittance', to: '/growship/cod', perm: 'shipments.read', modules: ['shipping'],
+  tip: 'Cash on delivery: your cycle, where it goes (bank account or wallet), what is due, and each statement.',
+};
+
+/**
  * GROWCORD SHIP's pages, as tabs on top of its one sidebar entry (pages/growship/GrowshipLayout.tsx), each with its
  * own gate (EXTRA_ROUTES below) and found by name in the command search. Billing and charges opens with either
- * shipments.read (its gate before the tabs) or billing.read; the Wallet needs billing.read. COD statements is not a
- * tab (GROWSHIP_COD_STATEMENTS below). In the order of the
+ * shipments.read (its gate before the tabs) or billing.read; the Wallet needs billing.read. COD remittance
+ * (GROWSHIP_COD_REMITTANCE above) is the last. In the order of the
  * day's work (owner 27 Nov 2026: "improvise menu option in panel"): book, then answer failed deliveries and returns,
  * then the money. Failed delivery is the board on its Failed Delivery tab and RTO the returns page (App.tsx redirects).
  */
@@ -180,27 +191,18 @@ export const GROWSHIP_TABS: MenuItem[] = [
   { label: 'RTO', to: '/growship/rto', perm: 'shipments.read', modules: ['shipping'], tip: 'Parcels coming back, and putting them away.' },
   { label: 'Wallet', to: '/growship/wallet', perm: 'billing.read', modules: ['shipping'], tip: 'Balance, add money, and the freight taken and refunded for each parcel.' },
   { label: 'Billing and charges', to: '/growship/billing', perm: ['shipments.read', 'billing.read'], modules: ['shipping'], tip: 'What each parcel cost: freight, COD fee, return charges, GST and the final amount.' },
+  GROWSHIP_COD_REMITTANCE,
 ];
 
 /**
- * COD-PAY-1: Growcord Ship's own COD statements, read through its door on shipments.read (the door's own gate). Not a
- * tab and not in the command search (COD-PAY-1 review 2: a tab showed every shipping store an empty page while no
- * store has a statement). The Overview links to it only when its one read of the statements finds one
- * (pages/growship/Overview.tsx); the route and this gate stay (EXTRA_ROUTES), so that link and an old link open it.
- * The Growcord Ship row lists it as `linked`, so the breadcrumb names it.
- */
-export const GROWSHIP_COD_STATEMENTS: MenuItem = {
-  label: 'COD statements', to: '/growship/cod', perm: 'shipments.read', modules: ['shipping'],
-  tip: 'Cash Growcord Ship collected on delivery for your parcels: what it deducted and what it paid you, statement by statement.',
-};
-
-/**
  * Under More, under small headings: the less daily pages. Rate calculator is Growcord Ship's own page; the others live
- * elsewhere in the admin (redirects, App.tsx). Each keeps the gate it had.
+ * elsewhere in the admin (redirects, App.tsx). Each keeps the gate it had, but COD payouts: COD-RTO-1 points it at the
+ * COD remittance tab (its gate, shipments.read), which links to the shared COD reconciliation page; its old address
+ * /growship/cod-payouts still opens that page with its old gate (EXTRA_ROUTES).
  */
 export const GROWSHIP_MORE_GROUPS: MenuSubGroup[] = [
   { label: 'Money', items: [
-    { label: 'COD payouts', to: '/growship/cod-payouts', perm: 'orders.read', modules: ['shipping'], tip: 'Cash Growcord Ship collected on delivery: each payout it made to you, and what it still holds.' },
+    { label: 'COD payouts', to: GROWSHIP_COD_REMITTANCE.to, perm: GROWSHIP_COD_REMITTANCE.perm, modules: ['shipping'], tip: 'Cash Growcord Ship collected on delivery: when it is due, where it goes, and each payout it made to you.' },
     { label: 'Weight disputes', to: '/growship/weight-disputes', perm: 'shipments.read', modules: ['shipping'], tip: 'Weight charges Growcord Ship made after a courier reweighed a parcel: fight one with a reason and a photo link, or accept it.' },
   ] },
   { label: 'Tools', items: [
@@ -306,7 +308,6 @@ export const MENU: MenuGroup[] = [
       label: 'Growcord Ship', to: '/growship', icon: Ship, perm: ['shipments.read', 'billing.read'], modules: ['shipping'],
       tip: 'Book, track and pay for parcels with Growcord Ship: wallet, bulk booking, charges and rates.',
       palette: [...GROWSHIP_TABS, ...GROWSHIP_MORE],
-      linked: [GROWSHIP_COD_STATEMENTS],
     },
   ]),
 
@@ -589,10 +590,13 @@ export const EXTRA_ROUTES: Array<{ path: string; perm?: string | string[]; modul
   { path: '/pages', perm: 'content.manage', modules: ['page_builder'] },
   { path: '/analytics', perm: 'reports.read', modules: ['analytics'] },
   // Growcord Ship's tabs (the sidebar shows only /growship): each page keeps its own gate, from GROWSHIP_TABS and
-  // GROWSHIP_MORE, the one list the tabs and the command search read too; COD statements, reached from the Overview.
-  ...[...GROWSHIP_TABS, ...GROWSHIP_MORE, GROWSHIP_COD_STATEMENTS]
-    .filter((t) => t.to !== '/growship')
+  // GROWSHIP_MORE, the one list the tabs and the command search read too (a page in both, COD remittance, once).
+  ...[...GROWSHIP_TABS, ...GROWSHIP_MORE]
+    .filter((t, i, all) => t.to !== '/growship' && all.findIndex((x) => x.to === t.to) === i)
     .map((t) => ({ path: t.to, perm: t.perm, modules: t.modules })),
+  // COD-RTO-1: the old COD payouts address (the Overview's COD card and old links) still opens the shared COD
+  // reconciliation page (App.tsx), with the gate it had.
+  { path: '/growship/cod-payouts', perm: 'orders.read', modules: ['shipping'] },
 ];
 
 /* helpers */
