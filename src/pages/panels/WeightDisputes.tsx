@@ -7,6 +7,7 @@ import { api } from '../../services/api';
 import { payload } from '@/lib/unwrap';
 import { plainKey } from '@/lib/csv';
 import { providerLabel } from '../../components/shipments/shipmentFacts';
+import InfoTip from '../../components/common/InfoTip';
 import {
   Page, PageHeader, Btn, FilterBar, Field, TextInput, SelectInput,
   StatCard, StatGrid, TableShell, THead, Th, TBody, Tr, Td, EmptyRow, EmptyState, Chip,
@@ -108,12 +109,22 @@ const blankManual = () => ({
 /** Growcord Ship's own weight charges (GS-FEAT-1 F5): it decides the dispute, the store fights or accepts it. */
 const GS_KEY = 'growcord_ship';
 const isGsDispute = (d: { courier?: string | null } | null | undefined) => !!d && plainKey(String(d.courier ?? '')) === plainKey(GS_KEY);
+/**
+ * What a Growcord Ship row's money column shows (WEIGHT-ACC-1): its charge, GST included, as the store's wallet paid it.
+ * Never the courier's own cost: Growcord Ship sends only its charge.
+ */
+const ourCharge = (d: Dispute) => (isGsDispute(d) ? d.billed_cost_minor : d.excess_minor);
+/** The window rule of a Growcord Ship weight charge, for its (i). */
+const gsWindowRule = (windowDays: number | undefined) =>
+  `Growcord Ship charges the difference when the courier weighs a parcel heavier than it was booked, by the courier's own reading. You have ${windowDays ?? 7} days to dispute it with your reason and a photo; a Growcord Ship person reads every dispute and refunds the charge to your wallet or keeps it. With no dispute in that time the charge stands and closes as accepted. A later, heavier reading charges only the further difference and gives you the days again.`;
 
 const WeightDisputes: React.FC = () => {
   // `?courier=<carrier>` shows one courier's disputes (Growcord Ship's menu opens ?courier=growcord_ship).
   const [params, setParams] = useSearchParams();
   const only = (params.get('courier') ?? '').trim();
   const isOnly = (d: Dispute) => !only || plainKey(String(d.courier ?? '')) === plainKey(only);
+  // Growcord Ship's own list (its More menu entry) names the columns as a Growcord Ship charge reads them.
+  const gsOnly = !!only && plainKey(only) === plainKey(GS_KEY);
   const [list, setList] = useState<Dispute[] | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [config, setConfig] = useState<{ thresholdPercent: number; windowDays: number; divisor: number } | null>(null);
@@ -198,7 +209,8 @@ const WeightDisputes: React.FC = () => {
       const res = await api.post('/weight-disputes/import', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
       const out = payload<any>(res);
       setImportResult(out);
-      setOkMsg(`Checked ${out?.rows ?? 0} parcel(s): ${out?.opened ?? 0} unfair charge(s) flagged, ${out?.clean ?? 0} fair, ${out?.unmatched?.length ?? 0} we could not find.`);
+      const kept = Number(out?.readings ?? 0) > 0 ? `, ${out.readings} Growcord Ship courier weight(s) kept for the weight rule` : '';
+      setOkMsg(`Checked ${out?.rows ?? 0} parcel(s): ${out?.opened ?? 0} unfair charge(s) flagged, ${out?.clean ?? 0} fair${kept}, ${out?.unmatched?.length ?? 0} we could not find.`);
       await reload();
     } catch (e: any) { setMsg(e?.response?.data?.message ?? e.message); }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
@@ -317,7 +329,11 @@ const WeightDisputes: React.FC = () => {
 
         {importResult && (
           <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700 space-y-1">
-            <div><strong>{importResult.rows}</strong> parcel(s) in the file, <strong>{importResult.opened}</strong> flagged, <strong>{importResult.refreshed}</strong> updated, <strong>{importResult.clean}</strong> fair, <strong>{importResult.unmatched?.length ?? 0}</strong> not found</div>
+            <div>
+              <strong>{importResult.rows}</strong> parcel(s) in the file, <strong>{importResult.opened}</strong> flagged, <strong>{importResult.refreshed}</strong> updated, <strong>{importResult.clean}</strong> fair,{' '}
+              {Number(importResult.readings ?? 0) > 0 && <><strong>{importResult.readings}</strong> Growcord Ship courier weights kept, </>}
+              <strong>{importResult.unmatched?.length ?? 0}</strong> not found
+            </div>
             {(importResult.unmatched ?? []).length > 0 && (
               <div>Not found: {(importResult.unmatched ?? []).map((u: any) => u.awb || u.orderNumber).join(', ')}</div>
             )}
@@ -369,6 +385,7 @@ const WeightDisputes: React.FC = () => {
                 <span className="font-mono">{detail.awb || detail.order_number || '—'}</span>
                 <Chip tone={STATUS_TONE[detail.status] ?? 'neutral'}>{STATUS_LABEL[detail.status] ?? detail.status}</Chip>
                 <Countdown d={detail} />
+                {isGsDispute(detail) && <InfoTip text={gsWindowRule(config?.windowDays)} side="bottom" />}
               </div>
               <div className="mt-0.5 text-xs text-gray-500">
                 {detail.courier ? `${detail.courier}, ` : ''}
@@ -381,6 +398,14 @@ const WeightDisputes: React.FC = () => {
           </div>
 
           {/* The comparison, in one sentence a shopkeeper can read out loud. */}
+          {isGsDispute(detail) ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            Booked at <strong>{grams(detail.declared_weight_g)}</strong>. The courier weighed it at{' '}
+            <strong>{grams(detail.billed_weight_g)}</strong>, so Growcord Ship charged <strong>{inr(detail.billed_cost_minor)}</strong>{' '}
+            for the difference, GST included.
+            {Number(detail.refund_expected_minor) > 0 && <> Refund: <strong>{inr(detail.refund_expected_minor)}</strong>.</>}
+          </div>
+          ) : (
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             You declared <strong>{grams(detail.declared_weight_g)}</strong>
             {Number(detail.volumetric_weight_g) > 0 && <> in a box that works out to <strong>{grams(detail.volumetric_weight_g)}</strong> by volume</>}
@@ -390,6 +415,7 @@ const WeightDisputes: React.FC = () => {
             <strong>{inr(detail.excess_minor)}</strong> extra.
             {Number(detail.refund_expected_minor) > 0 && <> Refund expected: <strong>{inr(detail.refund_expected_minor)}</strong>.</>}
           </div>
+          )}
 
           {['open', 'disputing'].includes(detail.status) && (
             <div className="space-y-3">
@@ -475,7 +501,8 @@ const WeightDisputes: React.FC = () => {
       {only && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
           <span className="min-w-0 flex-1">
-            {providerLabel(only)} only{plainKey(only) === plainKey(GS_KEY) ? ': the weight charges Growcord Ship made after a courier reweighed a parcel. Fight one with a reason and a photo link, and Growcord Ship answers here.' : '.'}
+            {providerLabel(only)} only{gsOnly ? ': the weight charges Growcord Ship made after a courier reweighed a parcel. Fight one with a reason and a photo link, and Growcord Ship answers here.' : '.'}
+            {gsOnly && <InfoTip className="ml-1" text={gsWindowRule(config?.windowDays)} />}
           </span>
           <button type="button" className="font-medium underline" onClick={() => { const next = new URLSearchParams(params); next.delete('courier'); setParams(next, { replace: true }); }}>Show every courier</button>
         </div>
@@ -492,15 +519,15 @@ const WeightDisputes: React.FC = () => {
         <table className="w-full text-sm">
           <THead>
             <Th>Parcel</Th><Th>Courier</Th>
-            <Th num>You declared</Th><Th num>By volume</Th><Th num>They billed</Th>
-            <Th num>Over by</Th><Th num>Extra charge</Th>
-            <Th>Deadline</Th><Th>Status</Th>
+            <Th num>{gsOnly ? 'Booked weight' : 'You declared'}</Th><Th num>By volume</Th><Th num>{gsOnly ? 'Courier weight' : 'They billed'}</Th>
+            <Th num>Over by</Th><Th num>{gsOnly ? 'Our charge' : 'Extra charge'}</Th>
+            <Th>{gsOnly ? 'Days left to dispute' : 'Deadline'}</Th><Th>Status</Th><Th><span className="sr-only">Action</span></Th>
           </THead>
           <TBody>
             {list == null ? (
-              <EmptyRow colSpan={9}>Loading disputes…</EmptyRow>
+              <EmptyRow colSpan={10}>Loading disputes…</EmptyRow>
             ) : list.filter(isOnly).length === 0 ? (
-              <EmptyRow colSpan={9}>
+              <EmptyRow colSpan={10}>
                 <EmptyState
                   title="No weight disputes"
                   description="Upload your courier's weight-reconciliation report above and we will check every parcel against the weight you declared."
@@ -517,9 +544,16 @@ const WeightDisputes: React.FC = () => {
                 <Td num muted>{grams(d.volumetric_weight_g)}</Td>
                 <Td num>{grams(d.billed_weight_g)}</Td>
                 <Td num className={Number(d.excess_pct_milli) >= 50000 ? 'text-red-600 font-semibold' : ''}>{pct(d.excess_pct_milli)}</Td>
-                <Td num className="font-semibold">{inr(d.excess_minor)}</Td>
+                <Td num className="font-semibold">{inr(ourCharge(d))}</Td>
                 <Td><Countdown d={d} /></Td>
                 <Td><Chip tone={STATUS_TONE[d.status] ?? 'neutral'}>{STATUS_LABEL[d.status] ?? d.status}</Chip></Td>
+                <Td>
+                  {isGsDispute(d) && d.status === 'open' && (
+                    <Btn size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); openDetail(d.id); }}>
+                      <ShieldAlert className="h-4 w-4" />Dispute
+                    </Btn>
+                  )}
+                </Td>
               </Tr>
             ))}
           </TBody>
