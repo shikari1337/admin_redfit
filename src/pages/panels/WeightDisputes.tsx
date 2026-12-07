@@ -400,7 +400,7 @@ const WeightDisputes: React.FC = () => {
           {/* The comparison, in one sentence a shopkeeper can read out loud. */}
           {isGsDispute(detail) ? (
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            Booked at <strong>{grams(detail.declared_weight_g)}</strong>. The courier weighed it at{' '}
+            Until now it was charged at <strong>{grams(detail.declared_weight_g)}</strong>, the booked weight or an earlier courier weight. The courier weighed it at{' '}
             <strong>{grams(detail.billed_weight_g)}</strong>, so Growcord Ship charged <strong>{inr(detail.billed_cost_minor)}</strong>{' '}
             for the difference, GST included.
             {Number(detail.refund_expected_minor) > 0 && <> Refund: <strong>{inr(detail.refund_expected_minor)}</strong>.</>}
@@ -519,7 +519,7 @@ const WeightDisputes: React.FC = () => {
         <table className="w-full text-sm">
           <THead>
             <Th>Parcel</Th><Th>Courier</Th>
-            <Th num>{gsOnly ? 'Booked weight' : 'You declared'}</Th><Th num>By volume</Th><Th num>{gsOnly ? 'Courier weight' : 'They billed'}</Th>
+            <Th num>{gsOnly ? 'Charged at before' : 'You declared'}</Th><Th num>By volume</Th><Th num>{gsOnly ? 'Courier weight' : 'They billed'}</Th>
             <Th num>Over by</Th><Th num>{gsOnly ? 'Our charge' : 'Extra charge'}</Th>
             <Th>{gsOnly ? 'Days left to dispute' : 'Deadline'}</Th><Th>Status</Th><Th><span className="sr-only">Action</span></Th>
           </THead>
