@@ -15,7 +15,7 @@ export const REFERENCE_PATHS = {
   ifsc: (code: string) => `/api/v2/books/public/ifsc/${encodeURIComponent(code)}`,
 } as const;
 
-interface WireCountry { iso2?: string; name?: string; dial_code?: string | null; currency?: string | null }
+interface WireCountry { iso2?: string; name?: string; flag?: string | null; dial_code?: string | null; currency?: string | null }
 
 /* ── currencies, languages, subdivisions (MENU-1 settings-core) ─────────────────────────────────────────
  * The same registry, the same rule as the countries below: one read per table for the page's life, the
@@ -121,11 +121,14 @@ export function loadCountries(): Promise<CountryRef[]> {
   if (cached) return Promise.resolve(cached);
   if (!V2_ENABLED) return Promise.resolve(COUNTRIES_FALLBACK);
   if (!inflight) {
-    inflight = v2call<WireCountry[]>('GET', REFERENCE_PATHS.countries, { params: { fields: 'name,dial_code,currency' } })
+    inflight = v2call<WireCountry[]>('GET', REFERENCE_PATHS.countries, { params: { fields: 'name,flag,dial_code,currency' } })
       .then((rows) => {
         const list = (Array.isArray(rows) ? rows : [])
           .filter((r) => r.iso2 && r.name)
-          .map((r) => ({ code: String(r.iso2), name: String(r.name), currency: r.currency ?? '', dial: r.dial_code ?? '' }));
+          .map((r) => ({
+            code: String(r.iso2), name: String(r.name), currency: r.currency ?? '', dial: r.dial_code ?? '',
+            ...(r.flag ? { flag: String(r.flag) } : {}),
+          }));
         if (list.length === 0) return COUNTRIES_FALLBACK;
         cached = list;
         listeners.forEach((l) => l());
@@ -135,6 +138,18 @@ export function loadCountries(): Promise<CountryRef[]> {
       .finally(() => { inflight = null; });
   }
   return inflight ?? Promise.resolve(COUNTRIES_FALLBACK);
+}
+
+/**
+ * The country a stored value names: its ISO alpha-2 code (any case) or, on older records, its name as the list
+ * spells it. `null` when the value is empty or no country of `list` matches.
+ */
+export function countryFor(value: unknown, list: CountryRef[] = countriesNow()): CountryRef | null {
+  const v = typeof value === 'string' ? value.trim() : '';
+  if (!v) return null;
+  const code = v.toUpperCase();
+  const name = v.toLowerCase();
+  return list.find((c) => c.code === code) ?? list.find((c) => c.name.toLowerCase() === name) ?? null;
 }
 
 /** The country list for a picker: the fallback first, the full registry list as soon as it arrives. */

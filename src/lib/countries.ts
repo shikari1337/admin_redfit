@@ -7,7 +7,9 @@
 // `.claude/checklists/L1-redundancy.md` item 13 / `L3-redundancy-fixes.md`.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface CountryRef { code: string; name: string; currency: string; dial: string; }
+/** `flag` is the registry's own value (`useCountries()`); the fallback below carries none, so no flag shows
+ *  until the registry answers. */
+export interface CountryRef { code: string; name: string; currency: string; dial: string; flag?: string; }
 
 /** FALLBACK ONLY (REUSE-14): the full list comes from the backend reference registry through
  *  `useCountries()` in `lib/v2/reference.ts`; this small list shows until that read answers, or if it fails.

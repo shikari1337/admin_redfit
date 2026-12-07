@@ -27,7 +27,9 @@ import { api, contactsAPI, leadsAPI, cartsAPI, smsConfigAPI, errorText } from '.
 import { downloadCsv } from '../lib/csv';
 import { productUrl } from '../lib/menu';
 import { isUuid } from '../lib/uuid';
-import { useCountries } from '../lib/v2/reference';
+import { countryFor, useCountries } from '../lib/v2/reference';
+import { type CountryRef } from '../lib/countries';
+import { pooled } from '../lib/bulkShip';
 import { useAuth } from '../contexts/AuthContext';
 import PhoneInput, { DEFAULT_DIAL } from '../components/PhoneInput';
 import { useToast } from '@/hooks/use-toast';
@@ -123,6 +125,55 @@ const productOf = (row: Dict): { name?: string; sku?: string; id?: string; brand
   return { name, sku: m.sku, id: m.product_id, brand: m.brand, url: m.url, reason: m.reason };
 };
 
+/* International enquiries (INTL-ADMIN-2).
+ * The international storefront posts each "Send enquiry" as a lead whose source word begins `intl_` (today
+ * `intl_waitlist`) and whose metadata carries the visitor's country (ISO alpha-2; older rows may hold its name),
+ * the country store, the page and the product. The list rows leave `metadata` out (growcord-rs crm
+ * `resources.rs` LEADS: detail only), so the page reads the record of each international lead it has loaded,
+ * a few at a time, to learn those facts; names and flags come from the reference registry (`useCountries`). */
+
+const textOf = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const isIntlSource = (source: unknown): boolean => /^intl_/i.test(textOf(source));
+/** How a source word reads on screen: every international word as "International enquiry", the rest as stored. */
+const sourceLabel = (source: unknown): string => (isIntlSource(source) ? 'International enquiry' : String(source ?? ''));
+/** The source filter's value for "every international word" (Radix forbids an empty item value). */
+const INTL_SOURCES = '__intl__';
+/** Records read at once while learning the loaded international leads' countries. */
+const FACT_READS_AT_ONCE = 4;
+
+/** What an enquiry's record carries that its list row leaves out. */
+interface EnquiryFacts { country: string; store: string; host: string; page: string; product: string }
+
+const enquiryFactsOf = (record: Dict): EnquiryFacts => {
+  const m: Record<string, unknown> = metaOf(record);
+  return {
+    country: textOf(m.country),
+    store: textOf(m.store_slug) || textOf(m.store),
+    host: textOf(m.store_host) || textOf(m.host),
+    // The page the form was sent from; the intake's own `page` is the visit's landing page when the body has none.
+    page: textOf(m.page_path) || textOf(m.url) || textOf(m.page),
+    product: textOf(m.product_name) || textOf(record.product_interest),
+  };
+};
+
+/** A lead's country as shown: the registry's flag and name, or the stored text when no country matches it. */
+interface LeadCountry { key: string; name: string; flag: string }
+
+const leadCountry = (value: string, list: CountryRef[]): LeadCountry | null => {
+  if (!value) return null;
+  const c = countryFor(value, list);
+  return c ? { key: c.code, name: c.name, flag: c.flag ?? '' } : { key: value.toLowerCase(), name: value, flag: '' };
+};
+
+function CountryName({ country }: { country: LeadCountry }) {
+  return (
+    <>
+      {country.flag && <span aria-hidden="true">{country.flag}</span>}
+      <span className="truncate">{country.name}</span>
+    </>
+  );
+}
+
 const leadName = (l: Dict) => l.fullName || l.name || l.email || l.phone || 'Unknown';
 const leadPhone = (l: Dict) => l.mobileNumber || l.phone || '';
 /** The customer a lead already is, when the form knew (a signed-in shopper) or a convert recorded it. */
@@ -150,14 +201,19 @@ const staffName = (staff: StaffLite[], id?: string | null, meId?: string): strin
   return staff.find((s) => s.id === id)?.name || 'Staff member';
 };
 
-/** Row badges shared by both tables: source, product, campaign, known customer. */
-function RowBadges({ row }: { row: Dict }) {
+/** Row badges shared by both tables: source, country (an international enquiry), product, campaign, known customer. */
+function RowBadges({ row, country }: { row: Dict; country?: LeadCountry | null }) {
   const p = productOf(row);
   return (
     <div className="flex gap-1 mt-2 flex-wrap items-center">
       {row.source && (
         <Badge variant="secondary" className="text-[10px] uppercase font-bold px-1.5 py-0 h-4 rounded-sm">
-          {row.source}
+          {sourceLabel(row.source)}
+        </Badge>
+      )}
+      {country && (
+        <Badge variant="outline" className="text-[10px] bg-sky-50 text-sky-800 border-sky-200 px-1.5 py-0 h-4 rounded-sm max-w-[220px] flex items-center gap-1" title={country.name}>
+          <CountryName country={country} />
         </Badge>
       )}
       {p.name && (
@@ -268,7 +324,14 @@ function ActionQueue({ followUps, unread, fresh, carts, loading, onDue, onUnread
 /** The numbers: stages from the server's counts (never the loaded page), sources, channels, the CRM app. */
 function PipelineNumbers({ stats, loading, integration }: { stats: Dict | null; loading: boolean; integration: IntegrationHealth }) {
   const byStatus: Dict[] = asRows(stats?.by_status ?? stats?.byStatus);
-  const bySource: Dict[] = asRows(stats?.by_source ?? stats?.bySource);
+  // Every international source word counts under one "International enquiry" chip.
+  const bySource: { key: string; label: string; count: number }[] = [];
+  for (const s of asRows(stats?.by_source ?? stats?.bySource)) {
+    const key = isIntlSource(s.source) ? INTL_SOURCES : String(s.source ?? '');
+    const seen = bySource.find((x) => x.key === key);
+    if (seen) seen.count += Number(s.count ?? 0);
+    else bySource.push({ key, label: sourceLabel(s.source) || 'unknown', count: Number(s.count ?? 0) });
+  }
   const count = (s: string) => Number(byStatus.find((r) => r.status === s)?.count ?? 0);
   const converted = count('converted');
   const lost = count('lost');
@@ -321,8 +384,8 @@ function PipelineNumbers({ stats, loading, integration }: { stats: Dict | null; 
               <p className="text-sm font-bold text-muted-foreground">Top sources</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {bySource.map((s) => (
-                  <span key={String(s.source)} className="rounded-md border bg-background px-2 py-0.5 text-xs">
-                    {s.source || 'unknown'} <span className="font-bold tabular-nums">{Number(s.count ?? 0)}</span>
+                  <span key={s.key} className="rounded-md border bg-background px-2 py-0.5 text-xs">
+                    {s.label} <span className="font-bold tabular-nums">{s.count}</span>
                   </span>
                 ))}
               </div>
@@ -387,7 +450,7 @@ function AttributionPanel({ row }: { row: Dict }) {
     <div className="border rounded-lg p-3 bg-muted/40">
       <p className="text-xs font-bold text-muted-foreground mb-2">Tracking and source</p>
       <div className="flex flex-wrap gap-1 mb-2">
-        {row.source && <Badge variant="secondary" className="text-[10px]">{String(row.source)}</Badge>}
+        {row.source && <Badge variant="secondary" className="text-[10px]">{sourceLabel(row.source)}</Badge>}
         {clickId && <Badge variant="outline" className="text-[10px] bg-violet-50 text-violet-700 border-violet-200">Paid click: {clickId}</Badge>}
         {meta.customer_id && (
           <Badge variant="outline" className="text-[10px] bg-green-50 text-green-700 border-green-200">
@@ -439,6 +502,39 @@ function ProductEnquiryCard({ row }: { row: Dict }) {
         <a href={p.url} target="_blank" rel="noreferrer" className="mt-1.5 flex items-center gap-1 text-xs text-blue-600 hover:underline break-all">
           <ExternalLink size={11} className="shrink-0" /> Enquired from: {p.url}
         </a>
+      )}
+    </div>
+  );
+}
+
+/** Where an international enquiry came from (the record's metadata): country, store, page and product, plain rows. */
+function EnquiryOriginCard({ row }: { row: Dict }) {
+  const countries = useCountries();
+  const f = enquiryFactsOf(row);
+  const country = leadCountry(f.country, countries);
+  const store = f.store && f.host && f.store !== f.host ? `${f.store} (${f.host})` : f.store || f.host;
+  const rows: { icon: typeof Globe; label: string; value: React.ReactNode }[] = [];
+  if (country) rows.push({ icon: Globe, label: 'Country', value: <span className="inline-flex items-center gap-1"><CountryName country={country} /></span> });
+  if (store) rows.push({ icon: ShoppingCart, label: 'Store', value: store });
+  if (f.page) rows.push({ icon: MapPin, label: 'Page', value: f.page });
+  if (f.product) rows.push({ icon: Package, label: 'Product', value: f.product });
+  // Any other lead shows the card only when its metadata names a country or a store.
+  if (!isIntlSource(row.source) && !country && !store) return null;
+  return (
+    <div className="border rounded-lg p-3">
+      <p className="text-xs font-bold text-muted-foreground mb-2">{isIntlSource(row.source) ? 'International enquiry' : 'Where it came from'}</p>
+      {rows.length === 0 ? (
+        <p className="text-xs text-muted-foreground">The enquiry did not say its country, store or page.</p>
+      ) : (
+        <div className="space-y-1.5">
+          {rows.map((r) => (
+            <div key={r.label} className="flex items-start gap-2 text-xs">
+              <r.icon size={12} className="text-muted-foreground mt-0.5 shrink-0" />
+              <span className="text-muted-foreground w-28 shrink-0">{r.label}</span>
+              <span className="font-medium break-all">{r.value}</span>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -749,6 +845,7 @@ function LeadDrawer({ lead, staff, meId, onClose, onPatched, onDeleted }: {
         )}
       </div>
 
+      {full && <EnquiryOriginCard row={full} />}
       {full && <ProductEnquiryCard row={full} />}
       {full && <AttributionPanel row={full} />}
 
@@ -932,7 +1029,20 @@ const Leads: React.FC = () => {
   const [ownerFilter, setOwnerFilter] = useState('all');
   const [leadView, setLeadView] = useState<'all' | 'due'>('all');
   const [msgFilter, setMsgFilter] = useState('all');
+  /** 'all', or a country key (ISO alpha-2, or the stored text of a country the registry does not know). */
+  const [countryFilter, setCountryFilter] = useState('all');
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
+  const countries = useCountries();
+  /** Facts read from the records of the loaded international leads, by lead id (`null`: the read failed). */
+  const [enquiryFacts, setEnquiryFacts] = useState<Record<string, EnquiryFacts | null>>({});
+  const factsAsked = useRef(new Set<string>());
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  /** The international source words the server counts (`/leads/stats`); a single one can be the server's own filter. */
+  const intlWords = asRows(leadStats?.by_source ?? leadStats?.bySource).map((r) => String(r.source || '')).filter(isIntlSource);
+  const intlServerWord: string | null = intlWords.length === 1 ? intlWords[0] : null;
+  /** What the server is asked for "International enquiries": its one word, or every source (`*`, matched in the page). */
+  const intlServerKey = sourceFilter === INTL_SOURCES ? intlServerWord ?? '*' : '';
 
   const [openMsg, setOpenMsg] = useState<Dict | null>(null);
   const [openLead, setOpenLead] = useState<Dict | null>(null);
@@ -948,7 +1058,10 @@ const Leads: React.FC = () => {
     try {
       const params: { limit: number; offset: number; sort: string; status?: string; source?: string; assigned_to?: string } = { limit: PAGE_SIZE, offset, sort: '-created_at' };
       if (stageFilter !== 'all') params.status = stageFilter;
-      if (sourceFilter !== 'all') params.source = sourceFilter;
+      // "International enquiries" is the server's own source filter when one international word exists; with
+      // several (the filter matches one word exactly) the loaded page is matched instead, and the footer says so.
+      if (sourceFilter === INTL_SOURCES) { if (intlServerWord) params.source = intlServerWord; }
+      else if (sourceFilter !== 'all') params.source = sourceFilter;
       if (ownerFilter !== 'all') params.assigned_to = ownerFilter;
       const res: any = await leadsAPI.getAll(params);
       if (my !== leadReq.current) return;
@@ -1028,11 +1141,17 @@ const Leads: React.FC = () => {
     setCartTotal(totalOf(cartsResult));
   }
 
-  useEffect(() => { loadLeads(0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [stageFilter, sourceFilter, ownerFilter]);
+  useEffect(() => { loadLeads(0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [stageFilter, sourceFilter, ownerFilter, intlServerKey]);
   useEffect(() => { loadMessages(0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [msgFilter]);
   useEffect(() => { loadStats(); loadContext(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
-  function refreshAll() { loadLeads(0); loadMessages(0); loadStats(); loadContext(); }
+  function refreshAll() {
+    // A record that could not be read is asked again; the facts already read stay.
+    const failed = Object.keys(enquiryFacts).filter((id) => enquiryFacts[id] === null);
+    failed.forEach((id) => factsAsked.current.delete(id));
+    if (failed.length) setEnquiryFacts((prev) => { const next = { ...prev }; failed.forEach((id) => { delete next[id]; }); return next; });
+    loadLeads(0); loadMessages(0); loadStats(); loadContext();
+  }
 
   const patchLead = (id: string, patch: Dict) => {
     setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
@@ -1048,7 +1167,8 @@ const Leads: React.FC = () => {
     loadStats();
   };
   const onLeadCreated = (lead: Dict) => {
-    if (lead?.id && leadView === 'all' && (stageFilter === 'all' || stageFilter === lead.status) && (sourceFilter === 'all' || sourceFilter === lead.source)
+    if (lead?.id && leadView === 'all' && (stageFilter === 'all' || stageFilter === lead.status)
+      && (sourceFilter === 'all' || sourceFilter === lead.source || (sourceFilter === INTL_SOURCES && isIntlSource(lead.source)))
       && (ownerFilter === 'all' || ownerFilter === lead.assigned_to)) {
       setLeads((prev) => [lead, ...prev]);
       setLeadTotal((t) => (t === null ? t : t + 1));
@@ -1096,10 +1216,16 @@ const Leads: React.FC = () => {
     }
   }
 
+  /** A loaded lead's country, once its record has been read (only international leads are read). */
+  const countryOfRow = (row: Dict): LeadCountry | null => {
+    const f = enquiryFacts[String(row.id ?? '')];
+    return f ? leadCountry(f.country, countries) : null;
+  };
+
   const q = filter.trim().toLowerCase();
   const rowMatches = (row: Dict) =>
     !q
-    || [leadName(row), leadPhone(row), row.email, row.source, row.notes, row.subject, row.message,
+    || [leadName(row), leadPhone(row), row.email, row.source, sourceLabel(row.source), countryOfRow(row)?.name, row.notes, row.subject, row.message,
         campaignOf(row), productOf(row).name, productOf(row).sku]
       .some((v) => String(v ?? '').toLowerCase().includes(q));
 
@@ -1107,13 +1233,66 @@ const Leads: React.FC = () => {
   const stageCount = (s: string) => Number(byStatus.find((r) => r.status === s)?.count ?? 0);
   const sourceOptions = useMemo(() => {
     const list = asRows(leadStats?.by_source ?? leadStats?.bySource).map((r) => String(r.source || '')).filter(Boolean);
-    if (sourceFilter !== 'all' && !list.includes(sourceFilter)) list.push(sourceFilter);
+    if (sourceFilter !== 'all' && sourceFilter !== INTL_SOURCES && !list.includes(sourceFilter)) list.push(sourceFilter);
     return list;
   }, [leadStats, sourceFilter]);
+  const showIntlOption = intlWords.length > 0 || sourceFilter === INTL_SOURCES || leads.some((l) => isIntlSource(l.source));
 
-  const dueRows = ownerFilter === 'all' ? followUps : followUps.filter((l) => l.assigned_to === ownerFilter);
+  const dueRows = useMemo(
+    () => (ownerFilter === 'all' ? followUps : followUps.filter((l) => l.assigned_to === ownerFilter)),
+    [followUps, ownerFilter],
+  );
   const leadRows = leadView === 'due' ? dueRows : leads;
-  const filteredLeads = leadRows.filter(rowMatches);
+
+  // Learn the countries of the international leads on screen: their records, a few at a time, each once.
+  useEffect(() => {
+    if (tab !== 'leads') return;
+    const ids = leadRows
+      .filter((l) => isIntlSource(l.source))
+      .map((l) => String(l.id ?? ''))
+      .filter((id) => id && !factsAsked.current.has(id));
+    if (ids.length === 0) return;
+    ids.forEach((id) => factsAsked.current.add(id));
+    void pooled(ids, FACT_READS_AT_ONCE, async (id) => {
+      if (!mounted.current) return;
+      let facts: EnquiryFacts | null = null;
+      try {
+        facts = enquiryFactsOf(recordOf(await leadsAPI.getById(id), {}));
+      } catch {
+        /* the row shows without its country; Refresh asks again */
+      }
+      if (mounted.current) setEnquiryFacts((prev) => ({ ...prev, [id]: facts }));
+    });
+  }, [tab, leadRows]);
+
+  /** The countries among the loaded leads, by name, with how many of them each has. */
+  const countryOptions: { country: LeadCountry; count: number }[] = [];
+  for (const l of leadRows) {
+    const c = countryOfRow(l);
+    if (!c) continue;
+    const seen = countryOptions.find((o) => o.country.key === c.key);
+    if (seen) seen.count += 1;
+    else countryOptions.push({ country: c, count: 1 });
+  }
+  if (countryFilter !== 'all' && !countryOptions.some((o) => o.country.key === countryFilter)) {
+    countryOptions.push({ country: leadCountry(countryFilter, countries) ?? { key: countryFilter, name: countryFilter, flag: '' }, count: 0 });
+  }
+  countryOptions.sort((a, b) => a.country.name.localeCompare(b.country.name));
+
+  /** Matched within the loaded page: the country (the list rows carry none), and "International enquiries"
+   *  (a no-op when the server took it as its one source word; the only match when it could not). */
+  const intlChosen = leadView === 'all' && sourceFilter === INTL_SOURCES;
+  const intlInPage = intlChosen && !intlServerWord;
+  const filteredLeads = leadRows.filter((l) =>
+    rowMatches(l)
+    && (countryFilter === 'all' || countryOfRow(l)?.key === countryFilter)
+    && (!intlChosen || isIntlSource(l.source)));
+  /** What the paging line says about the filters that only look through the loaded leads. */
+  const inPageNotes = [
+    q ? 'Search looks through the loaded ones.' : '',
+    countryFilter !== 'all' ? 'The country is matched within the loaded leads.' : '',
+    intlInPage ? 'International enquiries are matched within the loaded leads.' : '',
+  ].filter(Boolean);
   const filteredMessages = messages.filter((m) =>
     (msgFilter === 'all' || (msgFilter === 'unread' ? !m.is_read : m.status === msgFilter))
     && rowMatches(m));
@@ -1255,7 +1434,8 @@ const Leads: React.FC = () => {
                       <SelectTrigger className="w-full sm:w-[170px]"><SelectValue placeholder="All sources" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All sources</SelectItem>
-                        {sourceOptions.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                        {showIntlOption && <SelectItem value={INTL_SOURCES}>International enquiries</SelectItem>}
+                        {sourceOptions.filter((s) => !isIntlSource(s)).map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </>
@@ -1267,6 +1447,23 @@ const Leads: React.FC = () => {
                     <SelectItem value="all">All messages</SelectItem>
                     <SelectItem value="unread">Unread</SelectItem>
                     {MSG_STATUSES.map((s) => <SelectItem key={s} value={s}>{label(s)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              )}
+
+              {tab === 'leads' && countryOptions.length > 0 && (
+                <Select value={countryFilter} onValueChange={setCountryFilter}>
+                  <SelectTrigger className="w-full sm:w-[190px]" aria-label="Country"><SelectValue placeholder="All countries" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All countries</SelectItem>
+                    {countryOptions.map(({ country, count }) => (
+                      <SelectItem key={country.key} value={country.key}>
+                        <span className="inline-flex items-center gap-1.5">
+                          <CountryName country={country} />
+                          {count > 0 && <span className="tabular-nums text-muted-foreground">({count})</span>}
+                        </span>
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               )}
@@ -1338,7 +1535,7 @@ const Leads: React.FC = () => {
                               <span>{fmtDate(lead.created_at)}, {fmtTime(lead.created_at)}</span>
                             </div>
                           )}
-                          <RowBadges row={lead} />
+                          <RowBadges row={lead} country={countryOfRow(lead)} />
                         </div>
                       </TableCell>
                       <TableCell><ContactCell row={lead} /></TableCell>
@@ -1385,9 +1582,9 @@ const Leads: React.FC = () => {
                             <>
                               <Search className="w-8 h-8 opacity-20" />
                               <p>
-                                {leadView === 'due'
+                                {leadView === 'due' && countryFilter === 'all'
                                   ? 'No follow-ups are due. Set a date on a lead to see it here when it comes.'
-                                  : q || stageFilter !== 'all' || sourceFilter !== 'all' || ownerFilter !== 'all'
+                                  : q || stageFilter !== 'all' || sourceFilter !== 'all' || ownerFilter !== 'all' || countryFilter !== 'all'
                                     ? 'No leads match these filters.'
                                     : 'No leads yet. Storefront enquiries land here, or add one yourself.'}
                               </p>
@@ -1473,7 +1670,7 @@ const Leads: React.FC = () => {
           {/* Paging */}
           {tab === 'leads' && leadView === 'all' && leads.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 sm:px-4 py-3 text-xs text-muted-foreground">
-              <span>Showing {leads.length}{leadTotal !== null ? ` of ${leadTotal}` : ''} leads{q ? '. Search looks through the loaded ones.' : ''}</span>
+              <span>Showing {leads.length}{leadTotal !== null ? ` of ${leadTotal}` : ''} leads{inPageNotes.length ? `. ${inPageNotes.join(' ')}` : ''}</span>
               {moreLeads && (
                 <Button size="sm" variant="outline" onClick={() => loadLeads(leads.length)} disabled={leadsLoading}>
                   {leadsLoading ? 'Loading...' : 'Load more'}
