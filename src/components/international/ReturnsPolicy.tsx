@@ -18,6 +18,7 @@ import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
 
 const NO_POLICY = 'No policy: this store cannot sell yet';
 
+// Rupees by the route's own definition ("an amount in rupees", commerce api country_returns.rs:845-851, domain/country_returns.rs:358), not a store currency.
 const rupees = (v: unknown): string => {
   if (v === null || v === undefined || v === '') return 'Server default';
   const m = toMoney(String(v), 'INR');

@@ -1,17 +1,20 @@
 /**
  * Money of the International screens, shown in its own currency with the digits the backend's currency registry
  * serves (`minor_digits`, read by `useCurrencies`). Only while the registry has not answered, or has no digits for a
- * code, does it fall back to the browser's own digits (`minorDigits`, lib/v2/money.ts).
+ * code, the amount is shown as the server sent it, in the smallest unit and in words ("12345 SGD, in the smallest
+ * unit"), never as a decimal amount: the browser's own digits can differ from the ones money is stored in. This holds
+ * in every confirm too, so a money action never shows a guessed amount.
  */
 import { useCallback } from 'react';
-import { minorDigits, type Money } from '@/lib/v2/money';
+import type { Money } from '@/lib/v2/money';
 import { useCurrencies } from '@/lib/v2/reference';
 
 export function useAmounts() {
   const currencies = useCurrencies();
   const money = useCallback((m: Money): string => {
     const code = String(m.currency || '').toUpperCase();
-    const d = currencies.find((c) => c.code === code)?.digits ?? minorDigits(code);
+    const d = currencies.find((c) => c.code === code)?.digits;
+    if (typeof d !== 'number') return `${Math.trunc(Number(m.minor))} ${code}, in the smallest unit`;
     let s = String(Math.trunc(Number(m.minor)));
     const neg = s.startsWith('-');
     if (neg) s = s.slice(1);
