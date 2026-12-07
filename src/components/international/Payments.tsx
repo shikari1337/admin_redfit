@@ -5,8 +5,9 @@
  *   3-D Secure          what counts as 3-D Secure on each gateway account of this store; recording is a person's act
  *   Country payments    every country payment of this store's account, with the 3-D Secure result it was judged on
  *   Payments with no order   captured payments that paid no order, refunded only by a person, behind a confirm
- * The providers and methods a store may name are the server's own rule and are not served by any route (BACKEND
- * REQUEST 4), so the form takes them as typed words and shows the server's own refusal, which names what it accepts.
+ * The providers, methods and window limits come from `GET /store/country-stores/rules` (B-CHK-2 contract R4) as the
+ * form's choices; until that read answers (or while it is not live) the form keeps typed words and shows the server's
+ * own refusal, which names what it accepts.
  * Every section reads only while this tab is shown, and only what the person's permissions allow.
  */
 import React, { useEffect, useMemo, useState } from 'react';
@@ -37,6 +38,9 @@ const MethodsSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) =
   const { hasPerm } = useAuth();
   const allowed = hasPerm('settings.manage');
   const list = useLoad(async () => (await intlApi.countryStores()).stores, [], allowed);
+  // The providers, methods and window limits the server accepts (B-CHK-2 contract R4). Until it answers, or when it
+  // fails (404 before the release), the form keeps its typed fields and the server's refusal says what it accepts.
+  const rules = useLoad(() => intlApi.countryStoreRules(), [], allowed).data;
   const [editing, setEditing] = useState<OrgStore | null>(null);
   const [form, setForm] = useState<MethodsForm>({ provider: '', methods: '', hours: '' });
   const [formError, setFormError] = useState('');
@@ -61,8 +65,12 @@ const MethodsSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) =
     if (!editing) return;
     const methods = form.methods.split(',').map((m) => m.trim()).filter(Boolean);
     const hours = Number(form.hours);
-    if (!form.provider.trim() || methods.length === 0 || !Number.isInteger(hours) || hours < 1) {
-      setFormError('Give the provider, at least one method and the capture window as a whole number of hours.');
+    const least = rules?.capture_window_min_hours ?? 1;
+    const most = rules?.capture_window_max_hours;
+    if (!form.provider.trim() || methods.length === 0 || !Number.isInteger(hours) || hours < least || (most !== undefined && hours > most)) {
+      setFormError(most !== undefined
+        ? `Give the provider, at least one method and a capture window of ${least} to ${most} whole hours.`
+        : 'Give the provider, at least one method and the capture window as a whole number of hours.');
       return;
     }
     setFormError('');
@@ -135,11 +143,50 @@ const MethodsSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) =
         onConfirm={(reason) => void save(reason)}
       >
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Provider"><TextInput value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })} /></Field>
-          <Field label={<>Methods <InfoTip text="Separate several with commas. If the server does not accept a provider or method it says which it accepts." /></>}>
-            <TextInput value={form.methods} onChange={(e) => setForm({ ...form, methods: e.target.value })} />
-          </Field>
-          <Field label="Capture window, hours"><TextInput inputMode="numeric" value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} /></Field>
+          {rules ? (
+            <>
+              <Field label="Provider">
+                <SelectInput value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })}>
+                  <option value="">Choose a provider</option>
+                  {rules.providers.map((p) => <option key={p} value={p}>{p}</option>)}
+                </SelectInput>
+              </Field>
+              <Field label="Methods">
+                <div className="flex flex-wrap gap-3 pt-1.5">
+                  {rules.methods.map((m) => {
+                    const on = form.methods.split(',').map((x) => x.trim()).includes(m);
+                    return (
+                      <label key={m} className="flex items-center gap-1.5 text-sm text-gray-800">
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={(e) => {
+                            const now = form.methods.split(',').map((x) => x.trim()).filter((x) => x && x !== m);
+                            setForm({ ...form, methods: (e.target.checked ? [...now, m] : now).join(', ') });
+                          }}
+                        />
+                        {m}
+                      </label>
+                    );
+                  })}
+                </div>
+              </Field>
+              <Field label={<>Capture window, hours <InfoTip text={`From ${rules.capture_window_min_hours} to ${rules.capture_window_max_hours} hours.`} /></>}>
+                <TextInput
+                  type="number" min={rules.capture_window_min_hours} max={rules.capture_window_max_hours}
+                  value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })}
+                />
+              </Field>
+            </>
+          ) : (
+            <>
+              <Field label="Provider"><TextInput value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value })} /></Field>
+              <Field label={<>Methods <InfoTip text="Separate several with commas. If the server does not accept a provider or method it says which it accepts." /></>}>
+                <TextInput value={form.methods} onChange={(e) => setForm({ ...form, methods: e.target.value })} />
+              </Field>
+              <Field label="Capture window, hours"><TextInput inputMode="numeric" value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} /></Field>
+            </>
+          )}
         </div>
         <p>The store's payments change from now on; a payment already authorised finishes as it is.</p>
         {formError && <p className="text-amber-700">{formError}</p>}

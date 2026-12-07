@@ -2,9 +2,9 @@
  * Prices (INTL-ADMIN-CHK-1, design D4): the locked exchange rate per currency and the price sheet of the country
  * stores (inventory `A-CHK-1-routes.md`, rows 8 to 13; commerce api/pricing/store_prices.rs).
  *
- *   Pricing rate   lock a currency's rate for this quarter (once; never overwritten). The server has no route that
- *                  reads the rates in force or since when (BACKEND REQUEST 2), so this shows what was locked during
- *                  this visit and says so; it never guesses a rate.
+ *   Pricing rate   the rates in force for this quarter (`GET /pricing/fx/presentment`, B-CHK-2 contract R2; until it is
+ *                  live it answers 404 and the screen says so), and the lock of a currency's rate for this quarter
+ *                  (once; never overwritten). It never guesses a rate.
  *   Price sheet    download the template, upload a sheet for a dry run (writes no price), read the report, apply the
  *                  same file; and the runs so far.
  * Cost, margin and contribution figures are not shown: the report carries them, this screen reads only the lines, their
@@ -19,13 +19,14 @@ import {
 import InfoTip from '@/components/common/InfoTip';
 import { Loading, Notice, ReasonDialog, useLoad } from '@/pages/panels/erp/shared';
 import { useAuth } from '@/contexts/AuthContext';
-import { intlApi, NOTE_MAX, type LockedRate, type SheetLine, type SheetReport, type SheetRun } from '@/lib/v2/intlCheckout';
+import { intlApi, NOTE_MAX, type SheetLine, type SheetReport, type SheetRun } from '@/lib/v2/intlCheckout';
 import { isMoney } from '@/lib/v2/money';
 import { listMeta } from '@/lib/v2/http';
 import { saveBlob } from '@/lib/saveBlob';
 import type { OrgStore } from '@/lib/v2/org';
 import { useCurrencies } from '@/lib/v2/reference';
-import { formatDateTime } from '@/utils/date';
+import { isNotServed } from '@/lib/v2/erp';
+import { formatDateTime, formatDay } from '@/utils/date';
 import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
 import { statusWords } from './intlWords';
 import { useAmounts } from './useAmounts';
@@ -53,7 +54,9 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const [locked, setLocked] = useState<LockedRate[]>([]);
+  const [done, setDone] = useState('');
+  const canRead = hasPerm('products.read');
+  const inForce = useLoad(() => intlApi.ratesInForce(), [], canRead);
   const chosen = currency || (choices.length === 1 ? choices[0] : '');
 
   const check = (): boolean => {
@@ -70,9 +73,10 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
     setFailure(null);
     try {
       const r = await intlApi.lockRate({ currency: chosen, rate: rate.trim(), buffer_pct: Number(buffer), ...(note ? { note } : {}) });
-      setLocked((old) => [r, ...old]);
+      setDone(`1 ${r.currency} is locked at ${r.rate_to_inr} INR, buffer ${String(r.buffer_pct)} percent, for the quarter starting ${r.quarter}.`);
       setAsking(false);
       setRate('');
+      await inForce.reload();
     } catch (e) {
       setFailure(e);
     } finally {
@@ -83,13 +87,41 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
   return (
     <SectionCard
       title={<>Pricing rate <InfoTip text="The rate a country store's prices are converted at for the quarter, plus a buffer. It is what a buyer sees; it is never a tax, customs, books or commission value. Once locked for a currency and quarter it cannot be changed." /></>}
-      description="Lock the exchange rate of a currency for this quarter."
+      description="The exchange rates in force, and the lock of a currency's rate for this quarter."
     >
       <div className="space-y-4">
-        <p className="text-sm text-gray-600">
-          The rate now in force is not shown here yet.
-          <InfoTip text="The server has no route that lists the rates in force or since when. A rate you lock now is listed below for this visit." />
-        </p>
+        {!canRead ? (
+          <p className="text-sm text-gray-600">You do not have permission to read the rates in force.</p>
+        ) : inForce.loading ? (
+          <Loading label="Reading the rates in force" />
+        ) : inForce.error ? (
+          isNotServed(inForce.error)
+            ? <p className="text-sm text-gray-700">The rates in force arrive with the next release.</p>
+            : <ReadFailure error={inForce.error} what="The rates in force" onRetry={() => void inForce.reload()} />
+        ) : (
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-gray-600">In force for the quarter starting {inForce.data?.quarter}</p>
+            <TableShell>
+              <table className="w-full text-sm">
+                <THead><Th>Currency</Th><Th num>Rupees per 1 unit</Th><Th num>Buffer</Th><Th>Valid from</Th><Th>Valid to</Th><Th>Locked</Th><Th>Note</Th></THead>
+                <TBody>
+                  {(inForce.data?.rates ?? []).length === 0 && <EmptyRow colSpan={7}>No rate is locked for this quarter.</EmptyRow>}
+                  {(inForce.data?.rates ?? []).map((r) => (
+                    <Tr key={r.currency}>
+                      <Td className="font-medium text-gray-900">{r.currency}, {nameOf(r.currency)}</Td>
+                      <Td num>{r.rate_to_inr}</Td>
+                      <Td num>{String(r.buffer_pct)} percent</Td>
+                      <Td muted>{formatDay(r.valid_from, r.valid_from)}</Td>
+                      <Td muted>{formatDay(r.valid_to, r.valid_to)}</Td>
+                      <Td muted className="whitespace-nowrap">{formatDateTime(r.locked_at, 'Not given')}</Td>
+                      <Td muted>{r.note ?? ''}</Td>
+                    </Tr>
+                  ))}
+                </TBody>
+              </table>
+            </TableShell>
+          </div>
+        )}
         {!canLock ? (
           <p className="text-sm text-gray-600">You do not have permission to lock a pricing rate.</p>
         ) : choices.length === 0 ? (
@@ -112,16 +144,7 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
           </div>
         )}
         {formError && <p className="text-sm text-amber-700">{formError}</p>}
-        {locked.length > 0 && (
-          <div className="space-y-1">
-            <p className="text-xs font-semibold text-gray-600">Locked during this visit</p>
-            {locked.map((l, i) => (
-              <p key={`${l.currency}-${i}`} className="text-sm text-gray-800">
-                1 {l.currency} = {l.rate_to_inr} INR, buffer {String(l.buffer_pct)} percent, for the quarter starting {l.quarter}.
-              </p>
-            ))}
-          </div>
-        )}
+        {done && <Notice tone="good">{done}</Notice>}
       </div>
       <ReasonDialog
         open={asking}

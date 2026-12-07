@@ -9,6 +9,9 @@
  *   GET  /country-checkout/lots?variation_id                      products.read    country_checkout.rs:42
  *   POST /country-checkout/lots/{batch_id}/export-eligibility     products.manage  country_checkout.rs:51
  *   POST /country-checkout/orders/{id}/screening                  orders.approve   country_checkout.rs:61
+ *   GET  /country-checkout/orders, GET /pricing/fx/presentment, GET /country-checkout/lots (no variation_id) and
+ *   GET  /payments/store/country-stores/rules: the reads of `.runs/INTL-2/B-CHK-2-contract.md` (R1 to R4), not live
+ *   until the next build; each answers 404 or 503 until then and every use degrades.
  *   GET  /country-returns/policies                                settings.read    country_returns.rs:116
  *   PUT  /country-returns/policies/{store_id}                     settings.manage  country_returns.rs:124
  *   GET  /pricing/store-prices/sheet/template                     products.read    pricing/store_prices.rs:120
@@ -88,9 +91,53 @@ export interface CountryPayment {
   created_at: string | null;
   authorised_at: string | null;
   captured_at: string | null;
-  /** The server's own deadline to capture this authorisation. The answer does not carry it yet (BACKEND REQUEST 1); when it does, the screen shows the time left from it. */
-  capture_by?: string | null;
 }
+/**
+ * One country order and its payment's screening, from `GET /country-checkout/orders` (B-CHK-2 contract R1). Every
+ * field is always present; `capture_by` is the deadline stored at authorisation and `lapsed` the server's own flag.
+ */
+export interface ScreenedPayment {
+  order_id: string;
+  order_number: string | null;
+  store_id: string;
+  screening: string;
+  gateway: string;
+  amount_minor: number;
+  currency: string;
+  authorised_at: string;
+  capture_by: string;
+  lapsed: boolean;
+  captured_at: string | null;
+  decided_at: string | null;
+  decision_reason: string | null;
+}
+/** A page of them: the rows, with the page's `total` kept as list metadata (`listMeta`, lib/v2/http.ts). */
+export type ScreenedPayments = ScreenedPayment[] & ListMeta;
+
+/** One currency's rate in force for a quarter (R2). `buffer_pct` is decimal as the server writes it. */
+export interface RateInForce {
+  currency: string;
+  rate_to_inr: string;
+  buffer_pct: number | string;
+  valid_from: string;
+  valid_to: string;
+  locked_at: string | null;
+  note: string | null;
+}
+export interface RatesInForce { quarter: string; rates: RateInForce[] }
+
+/** The store's lots, one page (R3, no `variation_id`). */
+export interface StoreLots { lots: Lot[]; total: number; limit: number; offset: number }
+
+/** What a country store's payment methods may be set to (R4). */
+export interface CountryStoreRules {
+  providers: string[];
+  methods: string[];
+  capture_window_min_hours: number;
+  capture_window_max_hours: number;
+  three_ds: string;
+}
+
 export interface CountryPayments { payments: CountryPayment[]; next_before_ms: number | null }
 
 /** A captured country payment that paid no order (payments country.rs:236). */
@@ -238,6 +285,10 @@ export const moneyOfPair = (minor: number | null | undefined, currency: string |
 export const lotsOf = async (variationId: string): Promise<Lot[]> =>
   (await call<{ lots: Lot[] }>('GET', `${COMMERCE}/country-checkout/lots`, { params: { variation_id: variationId } })).lots ?? [];
 
+/** The store's lots a page at a time, optionally by export eligibility. Never sent with a `variation_id` (the route refuses that). */
+export const storeLots = (p: { export_eligible?: boolean; limit?: number; offset?: number } = {}) =>
+  call<StoreLots>('GET', `${COMMERCE}/country-checkout/lots`, { params: { ...p } });
+
 export const setExportEligibility = (batchId: string, body: { export_eligible: boolean; reason: string }) =>
   call<{ batch_id: string; flag_id: string; export_eligible: boolean; reason: string }>(
     'POST', `${COMMERCE}/country-checkout/lots/${encodeURIComponent(batchId)}/export-eligibility`, { data: body });
@@ -247,6 +298,14 @@ export const decideScreening = (orderId: string, body: { decision: 'clear' | 're
   call<{ order_id: string; decision: string }>('POST', `${COMMERCE}/country-checkout/orders/${encodeURIComponent(orderId)}/screening`, { data: body });
 
 export const intlApi = {
+  /** Country orders in one screening state with the stored capture deadline (R1; permission orders.read). */
+  screenedOrders: (p: { screening?: string; store_id?: string; limit?: number; offset?: number } = {}) =>
+    call<ScreenedPayments>('GET', `${COMMERCE}/country-checkout/orders`, { params: { ...p } }),
+  /** The pricing rates in force for a quarter (R2; products.read). */
+  ratesInForce: (quarter?: string) =>
+    call<RatesInForce>('GET', `${COMMERCE}/pricing/fx/presentment`, { params: quarter ? { quarter } : {} }),
+  /** The providers, methods and window limits a country store's methods follow (R4; settings.manage). */
+  countryStoreRules: () => call<CountryStoreRules>('GET', `${PAYMENTS}/country-stores/rules`),
   /** Country payments, newest first, a page at a time (`before_ms` is the last page's `next_before_ms`). */
   countryPayments: (p: { status?: string; limit?: number; before_ms?: number } = {}) =>
     call<CountryPayments>('GET', `${PAYMENTS}/country-payments`, { params: { ...p } }),

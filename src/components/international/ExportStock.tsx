@@ -1,18 +1,20 @@
 /**
- * Export stock (INTL-ADMIN-CHK-1, design D3): which lots of a pack a person has marked fit to leave India for a
- * country order, and marking or unmarking one with a reason. The backend lists lots per pack (`GET
- * /country-checkout/lots?variation_id`, country_checkout.rs:42) and has no list across packs, so the screen starts
- * from the admin's own pack search (`reviews/ProductPicker`, over `productsAPI.searchVariations`). A lot never marked
- * counts as not eligible.
+ * Export stock (INTL-ADMIN-CHK-1, design D3): which lots a person has marked fit to leave India for a country order,
+ * and marking or unmarking one with a reason. With no pack chosen it lists the store's lots a page at a time (B-CHK-2
+ * contract R3: `GET /country-checkout/lots` with `export_eligible`, `limit`, `offset`; never with `variation_id`);
+ * choosing a pack (the admin's own pack search, `reviews/ProductPicker`) narrows it to that pack's lots, the call
+ * with `variation_id`. A lot never marked counts as not eligible, so "not fit" below includes lots never marked. Until
+ * the store-wide list is live (404) the screen says so and the pack search still works.
  */
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Boxes } from 'lucide-react';
-import { Btn, Chip, EmptyRow, SectionCard, TableShell, TBody, Td, Th, THead, Tr } from '@/components/erp';
+import { Btn, Chip, EmptyRow, Field, SectionCard, SelectInput, TableShell, TBody, Td, Th, THead, Tr } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
 import { ProductPicker, type PickedProduct } from '@/components/reviews/ProductPicker';
-import { Loading, Notice, ReasonDialog, useLoad } from '@/pages/panels/erp/shared';
+import { Loading, Notice, ReasonDialog } from '@/pages/panels/erp/shared';
 import { useAuth } from '@/contexts/AuthContext';
-import { lotsOf, REASON, setExportEligibility, type Lot } from '@/lib/v2/intlCheckout';
+import { lotsOf, REASON, setExportEligibility, storeLots, type Lot } from '@/lib/v2/intlCheckout';
+import { isNotServed } from '@/lib/v2/erp';
 import { formatDay } from '@/utils/date';
 import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
 import { wallTimeText } from '@/components/organisation/orgWords';
@@ -24,12 +26,46 @@ const daysText = (days: number | null): string => {
   return `${days} ${days === 1 ? 'day' : 'days'}`;
 };
 
+const PAGE = 50;
+type Filter = 'all' | 'fit' | 'not_fit';
+
 export const ExportStock: React.FC = () => {
   const { hasPerm } = useAuth();
   const canMark = hasPerm('products.manage');
   const [pack, setPack] = useState<PickedProduct | null>(null);
   const variationId = pack?.variation_id ?? null;
-  const lots = useLoad(() => lotsOf(variationId as string), [variationId], !!variationId);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [rows, setRows] = useState<Lot[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+  const seq = useRef(0);
+  const load = useCallback(async (offset: number) => {
+    const mine = ++seq.current;
+    setLoading(true);
+    setError(null);
+    try {
+      if (variationId) {
+        const l = await lotsOf(variationId);
+        if (mine !== seq.current) return;
+        setRows(l);
+        setTotal(l.length);
+      } else {
+        const page = await storeLots({
+          limit: PAGE, offset, ...(filter === 'fit' ? { export_eligible: true } : filter === 'not_fit' ? { export_eligible: false } : {}),
+        });
+        if (mine !== seq.current) return;
+        setRows((old) => (offset ? [...old, ...page.lots] : page.lots));
+        setTotal(page.total);
+      }
+    } catch (e) {
+      if (mine === seq.current) { setError(e); if (!offset) setRows([]); }
+    } finally {
+      if (mine === seq.current) setLoading(false);
+    }
+  }, [variationId, filter]);
+  useEffect(() => { void load(0); return () => { seq.current += 1; }; }, [load]);
+  const lots = { reload: () => load(0) };
   const [asking, setAsking] = useState<{ lot: Lot; eligible: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
@@ -51,11 +87,10 @@ export const ExportStock: React.FC = () => {
     }
   };
 
-  const rows = lots.data ?? [];
   return (
     <SectionCard
       title={<span className="inline-flex items-center gap-1.5"><Boxes className="h-4 w-4 text-gray-400" aria-hidden />Export stock</span>}
-      description="Only lots a person has marked fit for export can fill a country order. Choose a pack to see its lots."
+      description="Only lots a person has marked fit for export can fill a country order. The store's lots are listed here; choose a pack to narrow them to one pack."
     >
       <div className="space-y-4">
         <div className="max-w-xl">
@@ -64,14 +99,23 @@ export const ExportStock: React.FC = () => {
             <p className="mt-1 text-xs text-amber-700">That is a product, not one pack. Choose one pack of it.</p>
           )}
         </div>
+        {!variationId && (
+          <Field label="Show">
+            <SelectInput value={filter} onChange={(e) => setFilter(e.target.value as Filter)} className="max-w-xs">
+              <option value="all">All lots</option>
+              <option value="fit">Fit for export</option>
+              <option value="not_fit">Not fit, or never marked</option>
+            </SelectInput>
+          </Field>
+        )}
         {done && <Notice tone="good">{done}</Notice>}
         {!canMark && <p className="text-xs text-gray-500">You do not have permission to mark lots.</p>}
-        {!variationId ? (
-          <p className="text-sm text-gray-500">The lots of the pack you choose appear here, soonest expiry first, each with whether it is marked fit for export.</p>
-        ) : lots.loading ? (
+        {error && !variationId && isNotServed(error) ? (
+          <p className="text-sm text-gray-700">The list of all the store's lots arrives with the next release. Choose a pack to see its lots now.</p>
+        ) : loading && rows.length === 0 ? (
           <Loading label="Reading the lots" />
-        ) : lots.error ? (
-          <ReadFailure error={lots.error} what="The lots of this pack" onRetry={() => void lots.reload()} />
+        ) : error ? (
+          <ReadFailure error={error} what="The lots" onRetry={() => void load(0)} />
         ) : (
           <TableShell>
             <table className="w-full text-sm">
@@ -85,7 +129,7 @@ export const ExportStock: React.FC = () => {
                 <Th><span className="sr-only">Action</span></Th>
               </THead>
               <TBody>
-                {rows.length === 0 && <EmptyRow colSpan={7}>This pack has no lots yet. They appear here once stock is received into a batch.</EmptyRow>}
+                {rows.length === 0 && <EmptyRow colSpan={7}>No lots to show. They appear here once stock is received into a batch.</EmptyRow>}
                 {rows.map((lot) => {
                   const left = daysUntil(lot.expiry_date);
                   const fit = lot.export_eligible === true;
@@ -113,6 +157,9 @@ export const ExportStock: React.FC = () => {
               </TBody>
             </table>
           </TableShell>
+        )}
+        {!variationId && !error && rows.length < total && (
+          <div><Btn variant="outline" size="sm" disabled={loading} onClick={() => void load(rows.length)}>{loading ? 'Reading' : 'Show more lots'}</Btn></div>
         )}
       </div>
       <ReasonDialog

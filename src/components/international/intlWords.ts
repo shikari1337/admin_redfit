@@ -6,14 +6,14 @@
 import { todayIso, toDate } from '@/utils/date';
 
 /**
- * How long is left before a deadline the SERVER sent (`capture_by`), from `now`: "2 days 4 hours", "35 minutes".
- * Never call it with a deadline worked out here: the server keeps the real one.
+ * How long is left before the stored deadline the SERVER sent (`capture_by`), from `now`: "2 days 4 hours", "35
+ * minutes". Whether a row has lapsed is the server's own flag (`lapsed`), never read from this clock.
  */
 export function timeLeftText(deadline: string | null | undefined, now: number): { text: string; passed: boolean; soon: boolean } | null {
   const at = toDate(deadline);
   if (!at) return null;
   const ms = at.getTime() - now;
-  if (ms <= 0) return { text: 'Deadline passed', passed: true, soon: false };
+  if (ms <= 0) return { text: 'Time is up, reload the list', passed: true, soon: false };
   const minutes = Math.floor(ms / 60_000);
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor((minutes % 1440) / 60);
