@@ -53,7 +53,8 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
   const [excludeCancelled, setExcludeCancelled] = useState(true);
   // ERP-LINES-1 (owner 8 Dec 2026: "allow erp file to be downloaded even for our own order"): the orders the
   // automatic ERP push already sent are in the file too, as a copy that never moves the export's position.
-  const [includePushed, setIncludePushed] = useState(true);
+  // Opt in (review B1): an ordinary export still records its run and moves on.
+  const [includePushed, setIncludePushed] = useState(false);
   const [config, setConfig] = useState<ErpExportConfig>({ website_channel_code: '', admin_channel_code: 'admin', order_number_style: 'compact' });
   const [showConfig, setShowConfig] = useState(false);
 
@@ -139,7 +140,11 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
       const span = run?.first_order && run?.last_order ? ` (${run.first_order} to ${run.last_order})` : '';
       setResult(`Exported ${n} order${n === 1 ? '' : 's'} / ${lines} line${lines === 1 ? '' : 's'}${span} as ${filename}.`
         + (run?.copy ? ' This file is a copy that includes orders already sent to the ERP automatically: do not import it into the ERP again.' : '')
-        + (run?.truncated ? ' This run hit the per-export cap. Run "Since last export" again for the rest.' : ''));
+        + (run?.truncated
+          ? (run?.copy
+            ? ' This copy hit the per-export cap. Choose a shorter date range for the rest.'
+            : ' This run hit the per-export cap. Run "Since last export" again for the rest.')
+          : ''));
       await loadStatus();
       // The incremental window is now empty; a fresh preview reflects that.
       setPreview(null);
@@ -294,7 +299,14 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
                 )}
               </div>
             ) : (
-              <span className="text-emerald-900">No orders in this window. Nothing to export.</span>
+              <span className="text-emerald-900">
+                No orders in this window. Nothing to export.
+                {!includePushed && (
+                  <span className="block text-xs text-gray-600 mt-1">
+                    Orders the automatic ERP push already sent are not counted here. Tick "Include orders already sent to the ERP automatically" to download them as a copy.
+                  </span>
+                )}
+              </span>
             )
           ) : (
             <span className="text-gray-500">{mode === 'range' ? 'Pick both dates to preview.' : '—'}</span>
