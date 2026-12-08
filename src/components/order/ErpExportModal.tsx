@@ -51,6 +51,9 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [excludeCancelled, setExcludeCancelled] = useState(true);
+  // ERP-LINES-1 (owner 8 Dec 2026: "allow erp file to be downloaded even for our own order"): the orders the
+  // automatic ERP push already sent are in the file too, as a copy that never moves the export's position.
+  const [includePushed, setIncludePushed] = useState(true);
   const [config, setConfig] = useState<ErpExportConfig>({ website_channel_code: '', admin_channel_code: 'admin', order_number_style: 'compact' });
   const [showConfig, setShowConfig] = useState(false);
 
@@ -104,6 +107,7 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
           from: mode === 'range' || firstRun ? from || undefined : undefined,
           to: mode === 'range' ? to : undefined,
           excludeCancelled,
+          includePushed,
         });
         if (seq === previewSeq.current) setPreview(p);
       } catch (e: any) {
@@ -113,7 +117,7 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [isOpen, status, mode, from, to, excludeCancelled]);
+  }, [isOpen, status, mode, from, to, excludeCancelled, includePushed]);
 
   const handleClose = () => { if (!exporting) onClose(); };
 
@@ -126,6 +130,7 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
         from: mode === 'range' || firstRun ? from || undefined : undefined,
         to: mode === 'range' ? to : undefined,
         excludeCancelled,
+        includePushed,
         config,
       });
       downloadBlob(blob, filename);
@@ -133,6 +138,7 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
       const lines = run?.item_count ?? preview?.item_count ?? 0;
       const span = run?.first_order && run?.last_order ? ` (${run.first_order} to ${run.last_order})` : '';
       setResult(`Exported ${n} order${n === 1 ? '' : 's'} / ${lines} line${lines === 1 ? '' : 's'}${span} as ${filename}.`
+        + (run?.copy ? ' This file is a copy that includes orders already sent to the ERP automatically: do not import it into the ERP again.' : '')
         + (run?.truncated ? ' This run hit the per-export cap. Run "Since last export" again for the rest.' : ''));
       await loadStatus();
       // The incremental window is now empty; a fresh preview reflects that.
@@ -260,6 +266,13 @@ const ErpExportModal: React.FC<ErpExportModalProps> = ({ isOpen, onClose, canMan
         <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
           <input type="checkbox" checked={excludeCancelled} onChange={(e) => setExcludeCancelled(e.target.checked)} />
           Skip cancelled orders
+        </label>
+        <label className="flex items-start gap-2 text-sm text-gray-700 cursor-pointer">
+          <input type="checkbox" className="mt-0.5" checked={includePushed} onChange={(e) => setIncludePushed(e.target.checked)} />
+          <span>
+            Include orders already sent to the ERP automatically
+            <span className="block text-xs text-gray-500">The file is then a copy for your records. It does not change where the next export starts. Do not import those orders into the ERP again.</span>
+          </span>
         </label>
 
         {/* Preview */}

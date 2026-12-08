@@ -515,12 +515,13 @@ const Orders: React.FC = () => {
   };
 
   /** Export the selected orders' sales data — or everything in the filter. */
-  const handleExport = async (onlySelected: boolean) => {
+  const handleExport = async (onlySelected: boolean, lines = false) => {
     setExporting(true);
     try {
       // A selection is exactly the ticked rows; otherwise every server filter the
       // list is under, so "These orders" is the list, not the whole store.
-      await ordersAPI.exportCsv(onlySelected ? { ids: selectedIds } : serverFilters());
+      // ERP-LINES-1 (owner 8 Dec 2026): `lines` writes one row per item with its prices.
+      await ordersAPI.exportCsv(onlySelected ? { ids: selectedIds, lines } : { ...serverFilters(), lines });
     } catch (error: any) {
       toast({ variant: "destructive", title: "Export failed", description: error?.response?.data?.message || 'Could not export orders' });
     } finally {
@@ -680,6 +681,9 @@ const Orders: React.FC = () => {
                 <DropdownMenuItem onClick={() => handleExport(false)} disabled={exporting}>
                   <FaDownload className="mr-2 h-3 w-3" /> {exporting ? 'Exporting…' : codOver ? 'COD sent above due (CSV)' : serverFiltered ? 'These orders (CSV)' : 'All orders (CSV)'}
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport(false, true)} disabled={exporting}>
+                  <FaDownload className="mr-2 h-3 w-3" /> {serverFiltered ? 'These orders with item lines and prices (CSV)' : 'All orders with item lines and prices (CSV)'}
+                </DropdownMenuItem>
                 {/* Exporting the SELECTION lives on the bulk bar, where the
                     selection is — one place per action, not two. */}
                 <DropdownMenuItem onClick={() => setShowErpExport(true)}>
@@ -747,6 +751,7 @@ const Orders: React.FC = () => {
         canManageOrders={canManageOrders}
         canManageShipments={canAccess('shipping') && canManageShipments}
         onExportSelected={() => handleExport(true)}
+        onExportSelectedLines={() => handleExport(true, true)}
         exporting={exporting}
         staff={assignableStaff}
       />

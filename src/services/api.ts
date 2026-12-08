@@ -2157,16 +2157,18 @@ export const ordersAPI = {
   exportCsv: async (params?: {
     ids?: string[]; status?: string; from?: string; to?: string; cod_over?: boolean;
     payment_status?: string; order_type?: string; channel?: string; search?: string; flagged?: boolean;
+    /** ERP-LINES-1: one row per item line, with its SKU, quantity and prices. */
+    lines?: boolean;
   }) => {
     const response = await api.get('/orders/export/csv', {
-      params: { ...params, ids: params?.ids?.length ? params.ids.join(',') : undefined },
+      params: { ...params, ids: params?.ids?.length ? params.ids.join(',') : undefined, lines: params?.lines ? true : undefined },
       responseType: 'blob',
     });
     const blob = response.data instanceof Blob ? response.data : new Blob([response.data], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `orders-${new Date().toISOString().slice(0, 10)}${params?.lines ? '-with-items' : ''}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -2564,6 +2566,8 @@ export interface ErpExportRunSummary {
   first_order: string | null;
   last_order: string | null;
   truncated: boolean;
+  /** ERP-LINES-1: a copy that carried orders the ERP push already sent (the watermark did not move). */
+  copy?: boolean;
 }
 export interface ErpExportRun extends ErpExportRunSummary {
   at: string;
@@ -2596,6 +2600,8 @@ export interface ErpExportRequest {
   from?: string;
   to?: string;
   excludeCancelled?: boolean;
+  /** ERP-LINES-1: carry the orders the ERP order push already sent too (a copy; the watermark never moves). */
+  includePushed?: boolean;
 }
 export interface ErpExportPreview extends ErpExportCounts {
   mode: 'since_last' | 'range';

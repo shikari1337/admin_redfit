@@ -47,7 +47,7 @@ const EDIT_ITEMS: Spec = { items: [LINE_IN], discount: 'm', discount_reason: 's'
 /** `CancelItemsBody` (commerce api/orders/cancel_items.rs:193) + `RefundChoice` (status.rs:554). */
 const CANCEL_ITEMS: Spec = { lines: [{ sku: 's', variation_id: 's', qty: 'i', reason: 's' }], reason: 's', refund: { mode: 's', amount: 'm', reference: 's', adjusted_order_number: 's', reason: 's' } };
 /** `ExportBody` (commerce api/order_desk/export.rs:322). */
-const ERP_EXPORT: Spec = { mode: 's', from: 's', to: 's', exclude_cancelled: 'b', config: { website_channel_code: 's', admin_channel_code: 's', order_number_style: 's' } };
+const ERP_EXPORT: Spec = { mode: 's', from: 's', to: 's', exclude_cancelled: 'b', include_pushed: 'b', config: { website_channel_code: 's', admin_channel_code: 's', order_number_style: 's' } };
 
 /** The desk's address (checkout snapshot keys: `fullName`, `mobileNumber`, `address` and the rest) as `OrderAddressIn`. "No account" is the body's own `no_account`, never an address field. */
 function addressIn(a: any): any {
@@ -279,11 +279,11 @@ export const ORDER_ROUTES: V2Route[] = [
   { m: 'GET', from: '/orders/assignment-queue', row: 'commerce orders.ts:407', to: `${O}/order-queue`, query: (c) => ({ assigned_to: c.query.assignedTo, limit: c.query.limit, offset: c.query.offset }) },
   // CsvQuery (commerce api/order_desk/export.rs) takes the list's own filters, read through the list's one filter and
   // channel scope (read.rs `caller_filter`): the file holds what the list shows.
-  { m: 'GET', from: '/orders/export/csv', row: 'commerce orders.ts:1885', to: `${O}/orders/export`, query: (c) => ({ ids: Array.isArray(c.query.ids) ? c.query.ids.join(',') : c.query.ids, status: c.query.status, from: c.query.from, to: c.query.to, cod_over: c.query.cod_over, payment_status: c.query.payment_status, order_type: c.query.order_type, channel: c.query.channel, search: c.query.search, flagged: c.query.flagged }) },
+  { m: 'GET', from: '/orders/export/csv', row: 'commerce orders.ts:1885', to: `${O}/orders/export`, query: (c) => ({ ids: Array.isArray(c.query.ids) ? c.query.ids.join(',') : c.query.ids, status: c.query.status, from: c.query.from, to: c.query.to, cod_over: c.query.cod_over, payment_status: c.query.payment_status, order_type: c.query.order_type, channel: c.query.channel, search: c.query.search, flagged: c.query.flagged, lines: c.query.lines }) },
   { m: 'GET', from: '/orders/export', row: 'commerce orders.ts:1885 (merged)', to: `${O}/orders/export`, query: (c) => ({ status: c.query.status, from: c.query.startDate ?? c.query.from, to: c.query.endDate ?? c.query.to }) },
   { m: 'GET', from: '/orders/export/erp/status', row: 'commerce orders.ts:1966', to: `${O}/erp-exports/status` },
   // PreviewQuery (commerce api/order_desk/export.rs:260) is closed: `excludeCancelled` → `exclude_cancelled`.
-  { m: 'GET', from: '/orders/export/erp/preview', row: 'commerce orders.ts:1995', to: `${O}/erp-exports/preview`, query: (c) => ({ mode: c.query.mode, from: c.query.from, to: c.query.to, exclude_cancelled: c.query.exclude_cancelled ?? c.query.excludeCancelled }) },
+  { m: 'GET', from: '/orders/export/erp/preview', row: 'commerce orders.ts:1995', to: `${O}/erp-exports/preview`, query: (c) => ({ mode: c.query.mode, from: c.query.from, to: c.query.to, exclude_cancelled: c.query.exclude_cancelled ?? c.query.excludeCancelled, include_pushed: c.query.include_pushed ?? c.query.includePushed }) },
   {
     // ErpExportView {run, file_name, content_type, content_base64url} (commerce api/order_desk/export.rs:592): the
     // workbook travels inside the JSON. The caller (responseType blob) reads the bytes, content-disposition, x-export-run.

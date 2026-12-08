@@ -108,6 +108,8 @@ interface Props {
   canManageShipments: boolean;
   /** Export CSV of the selection; the button shows only when given (the Orders list). */
   onExportSelected?: () => void;
+  /** ERP-LINES-1: the selection with one row per item line and its prices. */
+  onExportSelectedLines?: () => void;
   exporting?: boolean;
   staff?: Array<{ id: string; name: string | null; role: string }>;
   /** Who Create shipments books with at first: Shiprocket as before, or Growcord Ship on its own board. */
@@ -175,7 +177,7 @@ async function runPooled<T>(
 
 const OrderBulkBar: React.FC<Props> = ({
   rows, selectedIds, onClear, onDone, canManageOrders, canManageShipments,
-  onExportSelected, exporting = false, staff = [], startProvider = 'shiprocket', onComparePrices, startWarehouseId,
+  onExportSelected, onExportSelectedLines, exporting = false, staff = [], startProvider = 'shiprocket', onComparePrices, startWarehouseId,
 }) => {
   const [action, setAction] = useState<ActionKey | null>(null);
   const [target, setTarget] = useState('confirmed');
@@ -508,6 +510,11 @@ const OrderBulkBar: React.FC<Props> = ({
         {onExportSelected && (
           <button className={btn} onClick={onExportSelected} disabled={exporting}>
             <FaDownload className="h-3 w-3" /> {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
+        )}
+        {onExportSelectedLines && (
+          <button className={btn} onClick={onExportSelectedLines} disabled={exporting}>
+            <FaDownload className="h-3 w-3" /> Export with item lines and prices
           </button>
         )}
 
