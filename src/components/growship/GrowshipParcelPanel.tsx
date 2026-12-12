@@ -3,9 +3,10 @@ import { errorText } from '../../services/api';
 import { Button } from '@/components/ui/button';
 import { fmtRupees } from '@/lib/money';
 import { formatDate } from '../../utils/date';
+import InfoTip from '@/components/common/InfoTip';
 import {
-  NOT_TAKEN_TEXT, STAGE_LABEL, chargeSplit, consignmentForShipment, finalAmount, gramsText, growshipAPI, gsStatusText, isCancelled, neverCharged,
-  paiseToRupees, type GsConsignment, type GsPod,
+  NOT_TAKEN_TEXT, RTO_NOT_CHARGED_TIP, STAGE_LABEL, chargeSplit, consignmentForShipment, finalAmount, finalGst, gramsText, growshipAPI,
+  gsStatusText, isCancelled, neverCharged, paiseToRupees, rtoChargeTip, rtoStage, type GsConsignment, type GsPod,
 } from '@/lib/v2/growship';
 
 const when = (d: unknown) => formatDate(d, 'dd MMM yyyy, HH:mm', '');
@@ -151,6 +152,19 @@ const GrowshipParcelPanel: React.FC<{ shipment: any; awb: string | null }> = ({ 
     ? Math.round((fin - parcel.sell_with_gst) * 100) / 100 : null;
   const pod = parcel.proof_of_delivery;
   const showPod = !!pod && !!parcel.id && pod.state !== 'not_delivered';
+  // ANALYTICS-RTO-1 (owner, 12 Dec 2026: "why rto is not charged or if charged why not clearly mentioned"): a parcel
+  // coming back always shows its return charge row: the amount once charged, else where the charge stands, in Ship's
+  // own words for it (`rto_charge_state`, review 1 S2).
+  const rto = rtoStage(parcel);
+  const rtoState = parcel.rto_charge_state ?? null;
+  const showRto = split.rto != null || rto != null || (!!rtoState && rtoState !== 'not_returned');
+  const rtoText: React.ReactNode = split.rto != null ? fmtRupees(split.rto)
+    : rtoState === 'not_charged' ? <>Not charged <InfoTip text={RTO_NOT_CHARGED_TIP} /></>
+      : rtoState === 'for_person' ? <>With the Growcord Ship team <InfoTip text="Growcord Ship's team works out this return charge; it shows here once charged." /></>
+        : rto === 'returning' ? 'Will be charged when it is back at origin'
+          : 'Waiting to be charged';
+  // N3: the GST of what was charged (the return's included), so the rows add up to Final.
+  const gstNow = cancelled ? parcel.gst : (finalGst(parcel) ?? parcel.gst);
 
   return (
     <div className="space-y-4 text-sm">
@@ -179,9 +193,11 @@ const GrowshipParcelPanel: React.FC<{ shipment: any; awb: string | null }> = ({ 
         <p className="mb-1 text-xs font-semibold text-muted-foreground">What Growcord Ship charged</p>
         {split.freight != null && <Row k="Freight" v={fmtRupees(split.freight)} />}
         {split.cod != null && <Row k="COD fee" v={fmtRupees(split.cod)} />}
-        {split.rto != null && <Row k="Return (RTO)" v={fmtRupees(split.rto)} />}
+        {showRto && (
+          <Row k={<>Return (RTO) <InfoTip text={rtoChargeTip(parcel)} /></>} v={rtoText} />
+        )}
         {split.other != null && <Row k="Other" v={fmtRupees(split.other)} />}
-        {parcel.gst != null && <Row k="GST" v={fmtRupees(parcel.gst)} />}
+        {gstNow != null && <Row k="GST" v={fmtRupees(gstNow)} />}
         {parcel.sell_with_gst != null && <Row k="At booking, with GST" v={fmtRupees(parcel.sell_with_gst)} />}
         {cancelled && <Row k="Cancellation fee (what it cost)" v={fmtRupees(fin ?? 0)} strong />}
         {uncharged && <Row k="What it cost" v={`Nothing. ${NOT_TAKEN_TEXT}`} strong />}

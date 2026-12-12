@@ -7,6 +7,7 @@ import type { PanelRange } from '../panelAnalytics/DateRangeBar';
 import { ChartCard, CompareBars, Segmented, Unavailable, type CompareRow } from '../panelAnalytics/Kit';
 import { useInView } from '../panelAnalytics/useInView';
 import { COD_FEE_LABEL, ROUND_OFF_LABEL } from '@/lib/orderMoney';
+import InfoTip from '@/components/common/InfoTip';
 
 /**
  * The profitability funnel (owner, 24 Nov 2026: "Total MRP Value, total additional charges and
@@ -17,6 +18,12 @@ import { COD_FEE_LABEL, ROUND_OFF_LABEL } from '@/lib/orderMoney';
  * Every figure is the backend's (`GET /api/v2/insights/panels/profitability`, insights
  * `domain/profit.rs`); this file only orders and words them. The store's funnel on Analytics and
  * one order's card on the order page draw the SAME ladder from the same answer shape.
+ *
+ * ANALYTICS-RTO-1 (owner, 12 Dec 2026: "make sure it includes rto cost of shipping too and deducted sales of returned
+ * item and charged extra of rto also show order count in one column where applicable and use color"): the sales of
+ * RTO, returned and lost orders are steps of their own, the return charges paid are a cost step of their own, every
+ * step says how many orders its amount covers, costs and deductions read in one colour and what is left in another,
+ * and every hint is the shared (i) that opens on hover and on tap.
  */
 
 type View = 'with' | 'without';
@@ -36,11 +43,16 @@ interface Figures {
     on_sales: { total: number; cgst: number; sgst: number; igst: number };
     reversed: number;
     claimable: { gateway: number; shipping: number; total: number };
-    not_stated: { shipping: number; cod_charges: number };
+    not_stated: { shipping: number; cod_charges: number; rto?: number };
     net_payable: number;
   };
   costs: {
     shipping: { with_gst: number; gst: number; without_gst: number; parcels: number; unpriced: number; orders_without_parcel: number };
+    /** Return charges paid (ANALYTICS-RTO-1): Growcord Ship's once charged, a carrier account's quoted; the rest counted, never guessed. */
+    rto?: {
+      with_gst: number; gst: number; without_gst: number; growcord_ship: number; quoted: number;
+      parcels_back: number; waiting: number; returning: number; not_stated: number;
+    };
     gateway: { with_gst: number; gst: number; without_gst: number; payments: number; fee_unknown: number };
     cod: { with_gst: number; without_gst: number; from_payouts: number; from_booking: number; orders_with_payout: number; orders_charge_unknown: number };
     other_deductions: number;
@@ -48,6 +60,8 @@ interface Figures {
   };
   left: { with_gst: number; without_gst: number };
   checks: { lines_without_mrp: number; lines_mrp_below_price: number };
+  /** How many orders each step's amount covers (insights `domain/profit.rs` COUNTS). */
+  counts?: Record<string, number>;
 }
 
 /** One row of the ladder: a step (level 0) or a part of the step above it (level 1). */
@@ -57,9 +71,16 @@ interface Rung {
   amount: number;
   /** `start` the first figure, `plus`/`less` a step, `total` a running total, `part` a breakdown line. */
   kind: 'start' | 'plus' | 'less' | 'total' | 'part';
+  /** A part: the kind of the step it breaks down (its colour). */
+  of?: 'plus' | 'less';
   running?: number;
   hint?: string;
+  /** How many orders the amount covers; left out where a count does not apply. */
+  orders?: number;
 }
+
+/** How a return charge counts (the RTO step's (i)). */
+const RTO_HINT = 'What you paid for parcels that came back to you: the return charge Growcord Ship charged once each parcel was back (GST included; a weight difference on the trip back is inside it), or the return charge your own courier account quoted when the parcel was booked. A returned parcel with no return charge is not counted here; it is listed under Not in these figures yet.';
 
 const n = (v: unknown) => Number(v ?? 0) || 0;
 const nonZero = (v: number) => Math.abs(v) >= 0.005;
@@ -69,33 +90,37 @@ const count = (v: number) => n(v).toLocaleString('en-IN');
 function ladder(f: Figures, view: View): Rung[] {
   const s = f.sales;
   const c = f.costs;
+  const counts = f.counts ?? {};
+  const cnt = (key: string) => (counts[key] === undefined ? undefined : n(counts[key]));
   const out: Rung[] = [];
   let run = n(s.mrp_value);
+  let parent: 'plus' | 'less' = 'plus';
   const step = (r: Omit<Rung, 'running'>, delta: number) => {
     run += delta;
+    if (r.kind === 'plus' || r.kind === 'less') parent = r.kind;
     out.push({ ...r, running: run });
   };
-  const part = (key: string, label: string, amount: number, always = false, hint?: string) => {
-    if (always || nonZero(amount)) out.push({ key, label, amount, kind: 'part', hint });
+  const part = (key: string, label: string, amount: number, o: { always?: boolean; hint?: string; orders?: number } = {}) => {
+    if (o.always || nonZero(amount)) out.push({ key, label, amount, kind: 'part', of: parent, hint: o.hint, orders: o.orders });
   };
 
-  out.push({ key: 'mrp', label: 'MRP value', amount: n(s.mrp_value), kind: 'start', running: run,
+  out.push({ key: 'mrp', label: 'MRP value', amount: n(s.mrp_value), kind: 'start', running: run, orders: cnt('counted'),
     hint: 'Every line at its MRP times the quantity not cancelled. A line with no MRP, or an MRP below its price, counts at its price.' });
 
-  step({ key: 'charges', label: 'Additional charges and fees', amount: n(s.charges.total), kind: 'plus' }, n(s.charges.total));
-  part('ch_ship', 'Shipping charged to customers', n(s.charges.shipping), true);
-  part('ch_cod', `${COD_FEE_LABEL} and ${ROUND_OFF_LABEL}, with their GST`, n(s.charges.cod_fee), true);
+  step({ key: 'charges', label: 'Additional charges and fees', amount: n(s.charges.total), kind: 'plus', orders: cnt('charges') }, n(s.charges.total));
+  part('ch_ship', 'Shipping charged to customers', n(s.charges.shipping), { always: true, orders: cnt('shipping_charged') });
+  part('ch_cod', `${COD_FEE_LABEL} and ${ROUND_OFF_LABEL}, with their GST`, n(s.charges.cod_fee), { always: true, orders: cnt('cod_fee') });
 
   const discountTotal = n(s.price_below_mrp) + n(s.discounts.total);
-  step({ key: 'discounts', label: 'Total discount', amount: discountTotal, kind: 'less' }, -discountTotal);
-  part('d_mrp', 'Selling price below MRP', n(s.price_below_mrp), true);
-  part('d_coupon', 'Coupons and offers', n(s.discounts.coupons_offers), false,
-    'A coupon and an automatic offer used together are stored as one line, so they show together.');
-  part('d_qty', 'Quantity discount', n(s.discounts.quantity));
-  part('d_online', 'Online payment discount', n(s.discounts.online_payment));
-  part('d_staff', 'Discounts given by staff', n(s.discounts.staff));
-  part('d_other', 'Other discounts and adjustments', n(s.discounts.other), false,
-    'The part of the order discount its stored lines do not explain (older orders, or a total capped at the subtotal).');
+  step({ key: 'discounts', label: 'Total discount', amount: discountTotal, kind: 'less', orders: cnt('discounted') }, -discountTotal);
+  part('d_mrp', 'Selling price below MRP', n(s.price_below_mrp), { always: true, orders: cnt('below_mrp') });
+  part('d_coupon', 'Coupons and offers', n(s.discounts.coupons_offers), { orders: cnt('coupons_offers'),
+    hint: 'A coupon and an automatic offer used together are stored as one line, so they show together.' });
+  part('d_qty', 'Quantity discount', n(s.discounts.quantity), { orders: cnt('quantity') });
+  part('d_online', 'Online payment discount', n(s.discounts.online_payment), { orders: cnt('online_payment') });
+  part('d_staff', 'Discounts given by staff', n(s.discounts.staff), { orders: cnt('staff') });
+  part('d_other', 'Other discounts and adjustments', n(s.discounts.other), { orders: cnt('other_discount'),
+    hint: 'The part of the order discount its stored lines do not explain (older orders, or a total capped at the subtotal).' });
 
   if (nonZero(n(s.adjustment))) {
     const adj = n(s.adjustment);
@@ -106,35 +131,51 @@ function ladder(f: Figures, view: View): Rung[] {
       hint: 'What makes the steps above equal the stored order totals.',
     }, adj);
   }
-  out.push({ key: 'order_total', label: 'Order total', amount: n(s.order_total), kind: 'total', running: n(s.order_total) });
+  out.push({ key: 'order_total', label: 'Order total', amount: n(s.order_total), kind: 'total', running: n(s.order_total), orders: cnt('counted') });
   run = n(s.order_total);
 
-  step({ key: 'not_kept', label: 'Returned, RTO and lost', amount: n(s.not_kept.total), kind: 'less' }, -n(s.not_kept.total));
-  part('nk_ret', 'Returned by customers', n(s.not_kept.returned));
-  part('nk_rto', 'Returned to origin (RTO)', n(s.not_kept.rto));
-  part('nk_lost', 'Lost or damaged in transit', n(s.not_kept.lost));
-  out.push({ key: 'kept', label: 'Kept sales', amount: n(s.kept_total), kind: 'total', running: n(s.kept_total),
+  // The sales not kept, each a step of its own: an RTO order's sale is never a kept sale.
+  step({ key: 'nk_rto', label: 'Sales returned to origin (RTO)', amount: n(s.not_kept.rto), kind: 'less', orders: cnt('rto'),
+    hint: 'The order total of each order whose every parcel came back to you, by the rules of Delivery and RTO. It is not a kept sale: its GST is reversed by its credit note, and what bringing it back cost is in RTO charges paid below.' },
+  -n(s.not_kept.rto));
+  if (nonZero(n(s.not_kept.returned)) || n(counts.returned) > 0) {
+    step({ key: 'nk_ret', label: 'Sales returned by customers', amount: n(s.not_kept.returned), kind: 'less', orders: cnt('returned'),
+      hint: 'The order total of each delivered order a customer sent back and you received.' }, -n(s.not_kept.returned));
+  }
+  if (nonZero(n(s.not_kept.lost)) || n(counts.lost) > 0) {
+    step({ key: 'nk_lost', label: 'Lost or damaged in transit', amount: n(s.not_kept.lost), kind: 'less', orders: cnt('lost'),
+      hint: 'The order total of each order the courier lost or damaged. Raise these with the courier.' }, -n(s.not_kept.lost));
+  }
+  out.push({ key: 'kept', label: 'Kept sales', amount: n(s.kept_total), kind: 'total', running: n(s.kept_total), orders: cnt('kept'),
     hint: nonZero(n(s.open_total)) ? `${fmtRupees(s.open_total)} of this is in orders not delivered yet.` : undefined });
   run = n(s.kept_total);
 
   if (view === 'without') {
-    step({ key: 'gst_sales', label: 'GST on kept sales, to pay', amount: n(f.gst.on_sales.total), kind: 'less' }, -n(f.gst.on_sales.total));
-    out.push({ key: 'kept_net', label: 'Kept sales without GST', amount: run, kind: 'total', running: run });
+    step({ key: 'gst_sales', label: 'GST on kept sales, to pay', amount: n(f.gst.on_sales.total), kind: 'less', orders: cnt('kept') }, -n(f.gst.on_sales.total));
+    out.push({ key: 'kept_net', label: 'Kept sales without GST', amount: run, kind: 'total', running: run, orders: cnt('kept') });
   }
 
   const pick = (o: { with_gst: number; without_gst: number }) => n(view === 'with' ? o.with_gst : o.without_gst);
   const ship = pick(c.shipping);
-  step({ key: 'ship', label: 'Shipping charges paid', amount: ship, kind: 'less',
-    hint: 'What the parcels\' bookings priced, the COD part taken out (it is below). A parcel shared by several orders is split between them.' }, -ship);
+  step({ key: 'ship', label: 'Shipping charges paid', amount: ship, kind: 'less', orders: cnt('shipping'),
+    hint: 'What the parcels\' bookings priced, or what Growcord Ship charged once a charge moved, without the COD part (it is below) and without return charges (they are in RTO charges paid). A parcel shared by several orders is split between them. Its order count includes cancelled orders: a parcel booked for an order cancelled later still cost money.' }, -ship);
+  const rto = c.rto;
+  const rtoAmount = rto ? pick(rto) : 0;
+  step({ key: 'rto', label: 'RTO charges paid', amount: rtoAmount, kind: 'less', orders: cnt('rto_charges'), hint: RTO_HINT }, -rtoAmount);
+  if (rto) {
+    part('rto_gs', 'Charged by Growcord Ship', n(rto.growcord_ship) - (view === 'with' ? 0 : n(rto.gst)), { orders: cnt('rto_growcord_ship') });
+    part('rto_quoted', 'Your courier account, as quoted at booking', n(rto.quoted), { orders: cnt('rto_quoted'),
+      hint: 'No return bill from your own courier account is recorded here, so the return charge it quoted when the parcel was booked is used.' });
+  }
   const fee = pick(c.gateway);
-  step({ key: 'gateway', label: 'Payment gateway charges', amount: fee, kind: 'less',
+  step({ key: 'gateway', label: 'Payment gateway charges', amount: fee, kind: 'less', orders: cnt('gateway'),
     hint: 'The fee the gateway reported for each payment, cancelled orders included.' }, -fee);
   const cod = pick(c.cod);
-  step({ key: 'cod', label: 'COD charges paid', amount: cod, kind: 'less' }, -cod);
-  part('cod_pay', 'From courier payouts', n(c.cod.from_payouts));
-  part('cod_book', 'From the booking, payout not recorded yet', n(c.cod.from_booking));
+  step({ key: 'cod', label: 'COD charges paid', amount: cod, kind: 'less', orders: cnt('cod') }, -cod);
+  part('cod_pay', 'From courier payouts', n(c.cod.from_payouts), { orders: cnt('cod_from_payouts') });
+  part('cod_book', 'From the booking, payout not recorded yet', n(c.cod.from_booking), { orders: cnt('cod_from_booking') });
   if (nonZero(n(c.other_deductions))) {
-    step({ key: 'other_ded', label: 'Other courier deductions on payouts', amount: n(c.other_deductions), kind: 'less' }, -n(c.other_deductions));
+    step({ key: 'other_ded', label: 'Other courier deductions on payouts', amount: n(c.other_deductions), kind: 'less', orders: cnt('other_deductions') }, -n(c.other_deductions));
   }
   out.push({
     key: 'left', label: view === 'with' ? 'Left after selling costs' : 'Left after selling costs, without GST',
@@ -146,13 +187,31 @@ function ladder(f: Figures, view: View): Rung[] {
 
 const SIGN: Record<Rung['kind'], string> = { start: '', plus: '+', less: '-', total: '=', part: '' };
 
-/** The ladder as a table: step, amount, running total, share of the MRP value. */
+/**
+ * A rung's amount colour by the design laws (one meaning per colour; red only for a problem): costs and deductions in
+ * the accent, what is left (the totals) in green, a total below zero (a loss) in red, the rest plain.
+ */
+function tone(r: Rung): string {
+  if (r.kind === 'less' || (r.kind === 'part' && r.of === 'less')) return 'text-brand-700';
+  if (r.kind === 'total') return (r.running ?? 0) < 0 ? 'text-bad-ink' : 'text-good-ink';
+  return r.kind === 'part' ? 'text-gray-500' : 'text-gray-900';
+}
+
+/** A rung's ground: a light accent tint on a cost or deduction step, green on a total, red on a loss. */
+function ground(r: Rung): string | false {
+  if (r.kind === 'less') return 'bg-brand-50/60';
+  if (r.kind === 'total') return (r.running ?? 0) < 0 ? 'bg-bad-bg/40' : 'bg-good-bg/40';
+  return false;
+}
+
+/** The ladder as a table: step, orders, amount, running total, share of the MRP value. */
 const Ladder: React.FC<{ rungs: Rung[]; mrp: number; compact?: boolean }> = ({ rungs, mrp, compact }) => (
   <div className="overflow-x-auto">
     <table className="w-full min-w-[22rem] text-sm">
       <thead>
         <tr className="border-b border-gray-200 text-left text-xs text-gray-500">
           <th className="py-1.5 pr-2 font-medium">Step</th>
+          {!compact && <th className="py-1.5 pr-2 text-right font-medium">Orders</th>}
           <th className="py-1.5 pr-2 text-right font-medium">Amount</th>
           <th className="py-1.5 pr-2 text-right font-medium">Running total</th>
           {!compact && <th className="py-1.5 text-right font-medium">Of MRP</th>}
@@ -163,16 +222,21 @@ const Ladder: React.FC<{ rungs: Rung[]; mrp: number; compact?: boolean }> = ({ r
           const isTotal = r.kind === 'total' || r.kind === 'start';
           const isPart = r.kind === 'part';
           return (
-            <tr key={r.key} className={cn('border-b border-gray-100 last:border-0', isTotal && 'bg-gray-50 font-semibold text-gray-900')}>
+            <tr key={r.key} className={cn('border-b border-gray-100 last:border-0', isTotal && 'font-semibold text-gray-900', ground(r))}>
               <td className={cn('py-1.5 pr-2', isPart ? 'pl-6 text-gray-500' : 'text-gray-800')}>
                 <span className="inline-block w-4 text-gray-400 tabular-nums">{SIGN[r.kind]}</span>
-                <span title={r.hint}>{r.label}</span>
-                {r.hint && !isPart && <span className="ml-1 cursor-help text-gray-400" title={r.hint}>(?)</span>}
+                <span>{r.label}</span>
+                {r.hint && <InfoTip className="ml-1" text={r.hint} />}
               </td>
-              <td className={cn('py-1.5 pr-2 text-right tabular-nums', isPart ? 'text-gray-500' : 'text-gray-900')}>
+              {!compact && (
+                <td className="py-1.5 pr-2 text-right tabular-nums text-gray-500">
+                  {r.orders !== undefined ? count(r.orders) : ''}
+                </td>
+              )}
+              <td className={cn('py-1.5 pr-2 text-right tabular-nums', tone(r))}>
                 {fmtRupees(r.amount)}
               </td>
-              <td className="py-1.5 pr-2 text-right tabular-nums text-gray-700">
+              <td className={cn('py-1.5 pr-2 text-right tabular-nums', r.kind === 'total' ? tone(r) : 'text-gray-700')}>
                 {r.running !== undefined && !isPart ? fmtRupees(r.running) : ''}
               </td>
               {!compact && (
@@ -215,9 +279,10 @@ const GstBox: React.FC<{ f: Figures }> = ({ f }) => {
       {row('GST claimable on costs', g.claimable.total, false, claimParts || 'No cost in the period states its GST.')}
       {row('Net GST to pay', g.net_payable, true, 'GST on kept sales less what the costs let you claim.')}
       {nonZero(g.reversed) && row('GST reversed on returned, RTO and lost orders', g.reversed, false, 'Taken off by their credit notes, so not in the GST to pay.')}
-      {(nonZero(g.not_stated.shipping) || nonZero(g.not_stated.cod_charges)) && (
+      {(nonZero(g.not_stated.shipping) || nonZero(g.not_stated.cod_charges) || nonZero(n(g.not_stated.rto))) && (
         <p className="pt-2 text-xs text-amber-700">
           {nonZero(g.not_stated.shipping) && <>{fmtRupees(g.not_stated.shipping)} of shipping charges (a carrier account's own quote or a charge typed by staff) state no GST. </>}
+          {nonZero(n(g.not_stated.rto)) && <>{fmtRupees(n(g.not_stated.rto))} of return charges (your own courier account's quote) state no GST. </>}
           {nonZero(g.not_stated.cod_charges) && <>{fmtRupees(g.not_stated.cod_charges)} of COD charges on courier payouts state no GST. </>}
           No input credit is counted on these until the courier's tax invoice is recorded, and they count in full in both views.
         </p>
@@ -234,6 +299,15 @@ function gaps(f: Figures, single: boolean): string[] {
   if (n(c.shipping.unpriced) > 0) out.push(o(n(c.shipping.unpriced), '1 parcel has no shipping charge recorded, so its cost is missing.', '{n} parcels have no shipping charge recorded, so their cost is missing.'));
   if (n(c.shipping.orders_without_parcel) > 0) out.push(single ? 'No parcel is booked for this order yet, so there is no shipping cost.' : o(n(c.shipping.orders_without_parcel), '1 order has no parcel booked, so no shipping cost.', '{n} orders have no parcel booked (not shipped yet, or sent outside the system), so no shipping cost.'));
   if (n(c.gateway.fee_unknown) > 0) out.push(o(n(c.gateway.fee_unknown), 'The gateway has not reported the fee of 1 payment yet.', 'The gateway has not reported the fee of {n} payments yet.'));
+  const r = c.rto;
+  // Review 1 S2: a return with no charge is not always waiting (back before return charges started, or one that cost
+  // nothing, is never charged); the parcel's own Growcord Ship panel says which, from Ship's state.
+  const why = 'A return is charged once the parcel is back; a parcel back before return charges started, or a return that cost nothing, is not charged. Each parcel\'s Growcord Ship panel says which.';
+  if (r && n(r.waiting) > 0) out.push(`${single
+    ? 'This order\'s parcel came back with no return charge from Growcord Ship, so none is counted.'
+    : o(n(r.waiting), '1 parcel came back with no return charge from Growcord Ship, so none is counted for it.', '{n} parcels came back with no return charge from Growcord Ship, so none is counted for them.')} ${why}`);
+  if (r && n(r.returning) > 0) out.push(o(n(r.returning), '1 parcel is on its way back; Growcord Ship charges its return once it is back.', '{n} parcels are on their way back; Growcord Ship charges each return once the parcel is back.'));
+  if (r && n(r.not_stated) > 0) out.push(o(n(r.not_stated), '1 parcel that came back on your own courier account has no return charge recorded, so it is missing.', '{n} parcels that came back on your own courier account have no return charge recorded, so it is missing.'));
   if (n(c.cod.orders_charge_unknown) > 0) out.push(o(n(c.cod.orders_charge_unknown), '1 delivered COD order has no COD charge recorded (no payout line and none in the booking).', '{n} delivered COD orders have no COD charge recorded (no payout line and none in the booking).'));
   const noMrp = n(f.checks.lines_without_mrp) + n(f.checks.lines_mrp_below_price);
   if (noMrp > 0) out.push(o(noMrp, '1 order line has no MRP, or an MRP below its price, so its price is used as MRP.', '{n} order lines have no MRP, or an MRP below their price, so their price is used as MRP.'));
@@ -271,7 +345,7 @@ export const ProfitFunnel: React.FC<{ range: PanelRange; allowed: boolean }> = (
         <div>
           <h2 className="text-sm font-semibold text-gray-500">Profitability</h2>
           <p className="text-sm text-gray-500">
-            Orders placed in the period, cancelled ones aside: from MRP to what is left after shipping, gateway and COD charges. Product cost is not in it.
+            Orders placed in the period, cancelled ones aside: from MRP to what is left after shipping, return (RTO), gateway and COD charges. Product cost is not in it.
           </p>
         </div>
         <Segmented label="Show amounts" value={view} onChange={(k) => setView(k as View)} options={VIEW_OPTIONS} />
@@ -287,10 +361,10 @@ export const ProfitFunnel: React.FC<{ range: PanelRange; allowed: boolean }> = (
       ) : (
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="min-w-0 space-y-4 lg:col-span-2">
-            <ChartCard title="The funnel" sub={`${count(data.orders.counted)} orders counted, ${count(data.orders.kept)} kept (${count(data.orders.delivered)} delivered, ${count(data.orders.open)} not delivered yet)`} dim={loading}>
+            <ChartCard title="The funnel" sub={`${count(data.orders.counted)} orders counted, ${count(data.orders.kept)} kept (${count(data.orders.delivered)} delivered, ${count(data.orders.open)} not delivered yet), ${count(data.orders.rto)} returned to origin`} dim={loading}>
               <CompareBars rows={funnelBars(data, view)} />
             </ChartCard>
-            <ChartCard title="Step by step" sub={view === 'with' ? 'Amounts as paid, GST inside' : 'GST on sales to pay and GST the costs state are taken out'} dim={loading}>
+            <ChartCard title="Step by step" sub={`${view === 'with' ? 'Amounts as paid, GST inside' : 'GST on sales to pay and GST the costs state are taken out'}. Costs and deductions are tinted, what is left is green, a loss is red.`} dim={loading}>
               <Ladder rungs={rungs} mrp={n(data.sales.mrp_value)} />
             </ChartCard>
           </div>
@@ -344,7 +418,7 @@ export const OrderProfitCard: React.FC<{ orderId: string; allowed: boolean }> = 
     <div ref={ref} data-order-profit>
       <ChartCard
         title="Profit on this order"
-        sub={data?.outcome ? OUTCOME[data.outcome] ?? data.outcome : 'After shipping, gateway and COD charges'}
+        sub={data?.outcome ? OUTCOME[data.outcome] ?? data.outcome : 'After shipping, return (RTO), gateway and COD charges'}
         action={<Segmented size="sm" label="Show amounts" value={view} onChange={(k) => setView(k as View)} options={VIEW_OPTIONS} />}
         dim={loading}
       >

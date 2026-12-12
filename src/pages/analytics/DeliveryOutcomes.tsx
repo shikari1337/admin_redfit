@@ -16,7 +16,9 @@ import { AlertTriangle, ArrowDown, ArrowUp, ChevronRight, Download, RotateCcw, S
  * sortable table by any group (payment, campaign, place, PIN code, courier, product, brand, period).
  * Every figure, rule, label and option list comes from the server
  * (`GET /api/v2/insights/panels/outcomes` and `/outcomes/overview`, one classification behind
- * both); the page only arranges them and words the sentences.
+ * both); the page only arranges them and words the sentences. Every rate is the server's, over the
+ * decided orders (ANALYTICS-RTO-1): the matrix's row and column totals come as `by_pay` and
+ * `by_traffic`, never summed and divided again here.
  */
 
 interface Outcome {
@@ -41,6 +43,9 @@ interface Overview {
   hotspot_min_resolved: number;
   totals: Outcome;
   matrix: Outcome[];
+  /** The matrix's row totals (COD, prepaid) and column totals (ads, organic), the server's own. */
+  by_pay?: Outcome[];
+  by_traffic?: Outcome[];
   trend: Outcome[];
   open: { total: number; stale: number; stale_days: number; rto_in_transit: number; stages: Stage[] };
   hotspots: Record<string, Hotspot>;
@@ -79,23 +84,28 @@ const PAYMENT_RULES = '/settings/payment-discount';
 
 const count = (v: number | undefined) => Number(v ?? 0).toLocaleString('en-IN');
 const pct = (v: number | undefined) => `${Number(v ?? 0).toFixed(1)}%`;
-/** A rate over a pair of counts (one decimal, 0 when nothing resolved). */
-const rateOf = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+/** The RTO cost tile's (i) (review 1 N6): the order its figure is taken in, the last an estimate. */
+const RTO_COST_TIP = 'For each parcel that came back, in this order: what Growcord Ship charged for its return, else the return charge quoted when it was booked, else its forward charge as an estimate.';
 
-/** Sum outcome rows (counts and values) and recompute the rates from the sums. */
-function sumRows(rows: Outcome[]): Outcome {
-  const keys: (keyof Outcome)[] = ['placed', 'placed_value', 'delivered', 'delivered_value', 'returned', 'returned_value',
-    'rto', 'rto_value', 'rto_order_value', 'rto_in_transit', 'forward_cost', 'rto_cost', 'unpriced',
-    'lost', 'lost_value', 'cancelled', 'open', 'open_value', 'stale', 'resolved'];
-  const out: any = {};
-  for (const k of keys) out[k] = rows.reduce((t, r) => t + Number(r[k] ?? 0), 0);
-  out.delivery_rate = rateOf(out.delivered, out.resolved);
-  out.rto_rate = rateOf(out.rto, out.resolved);
-  out.return_rate = rateOf(out.returned, out.resolved);
-  out.lost_rate = rateOf(out.lost, out.resolved);
-  out.rto_value_per_order = out.rto > 0 ? out.rto_value / out.rto : 0;
-  return out as Outcome;
+/** A segment with no orders (nothing placed, nothing decided). */
+const NO_ORDERS: Outcome = {
+  placed: 0, placed_value: 0, delivered: 0, delivered_value: 0, returned: 0, returned_value: 0,
+  rto: 0, rto_value: 0, rto_order_value: 0, rto_in_transit: 0, rto_value_per_order: 0,
+  forward_cost: 0, rto_cost: 0, unpriced: 0, lost: 0, lost_value: 0, lost_rate: 0,
+  cancelled: 0, open: 0, open_value: 0, stale: 0, resolved: 0, delivery_rate: 0, rto_rate: 0, return_rate: 0,
+};
+
+/**
+ * One segment of the decision view, as the server answered it: a matrix cell (payment and traffic), a row or column
+ * total (one of them), or every order (neither). Rates are never computed here.
+ */
+function segment(o: Overview, pay?: string, traffic?: string): Outcome {
+  const row = pay && traffic ? o.matrix.find((r) => r.pay === pay && r.traffic === traffic)
+    : pay ? o.by_pay?.find((r) => r.pay === pay)
+      : traffic ? o.by_traffic?.find((r) => r.traffic === traffic)
+        : o.totals;
+  return row ?? NO_ORDERS;
 }
 
 /** A number box that commits on blur or Enter (one request per decision, not per keystroke). */
@@ -186,12 +196,12 @@ const DeliveryOutcomes: React.FC = () => {
               sub={<span title={fmtRupees(t.delivered_value)}>{short(t.delivered_value)} delivered</span>}
               delta={relDelta(t.delivered, pt?.delivered, count)} />
             <KpiTile label="Delivery rate" value={t.resolved > 0 ? pct(t.delivery_rate) : 'None yet'}
-              sub={`of ${count(t.resolved)} resolved orders`}
+              sub={`of ${count(t.resolved)} decided orders`}
               delta={t.resolved > 0 ? ptsDelta(t.delivery_rate, pt?.delivery_rate, pt?.resolved, 'up') : null} />
             <KpiTile label="RTO rate" value={t.resolved > 0 ? pct(t.rto_rate) : 'None yet'}
               sub={(
                 <>
-                  <div>{count(t.rto)} {plural(t.rto, 'order', 'orders')} sent back</div>
+                  <div>{count(t.rto)} of {count(t.resolved)} decided {plural(t.resolved, 'order', 'orders')} sent back</div>
                   <div title={fmtRupees(t.lost_value)}>{count(t.lost)} lost or damaged (not RTO)</div>
                 </>
               )}
@@ -210,9 +220,9 @@ const DeliveryOutcomes: React.FC = () => {
                 ? `${count(Number(t.unpriced))} ${plural(Number(t.unpriced), 'parcel has', 'parcels have')} no charge saved`
                 : 'To send the parcels'}
               delta={relDelta(Number(t.forward_cost ?? 0), pt?.forward_cost, short, 'down')} />
-            <KpiTile label={<>RTO cost <InfoTip text={o.definitions?.courier_cost} /></>}
+            <KpiTile label={<>RTO cost <InfoTip text={RTO_COST_TIP} /></>}
               value={<span title={fmtRupees(t.rto_cost ?? 0)}>{short(t.rto_cost ?? 0)}</span>}
-              sub="To bring parcels back, as quoted"
+              sub="Charged or estimated"
               delta={relDelta(Number(t.rto_cost ?? 0), pt?.rto_cost, short, 'down')} />
             <KpiTile label="Still open" value={count(t.open)}
               sub={(
@@ -316,7 +326,7 @@ const Notes: React.FC<{ t: Outcome; settled: boolean; matureDays: number }> = ({
   const lines: string[] = [];
   if (settled) lines.push(`${count(t.left_out_recent)} ${plural(t.left_out_recent ?? 0, 'order', 'orders')} placed in the last ${matureDays} days left out.`);
   if (t.returned === 0) lines.push('No customer returns recorded in this period.');
-  else lines.push(`${count(t.returned)} ${plural(t.returned, 'order', 'orders')} returned by the customer (${pct(t.return_rate)} of resolved), ${short(t.returned_value)}.`);
+  else lines.push(`${count(t.returned)} ${plural(t.returned, 'order', 'orders')} returned by the customer (${pct(t.return_rate)} of decided), ${short(t.returned_value)}.`);
   if (t.cancelled > 0) lines.push(`${count(t.cancelled)} cancelled.`);
   return <p className="text-sm text-gray-500">{lines.join(' ')}</p>;
 };
@@ -328,8 +338,8 @@ function actOn(o: Overview, ctx: { settled: boolean; matureDays: number; word: (
   const out: Insight[] = [];
   const t = o.totals;
   const min = Math.max(1, o.hotspot_min_resolved);
-  const cod = sumRows(o.matrix.filter((r) => r.pay === 'cod'));
-  const pre = sumRows(o.matrix.filter((r) => r.pay === 'prepaid'));
+  const cod = segment(o, 'cod');
+  const pre = segment(o, 'prepaid');
   const codName = ctx.word('pay', 'cod');
   const preName = ctx.word('pay', 'prepaid');
 
@@ -354,18 +364,18 @@ function actOn(o: Overview, ctx: { settled: boolean; matureDays: number; word: (
     out.push({
       tone: 'bad',
       title: `${name}: RTO ${pct(worst.rto_rate)}, the worst segment.`,
-      body: <>{count(worst.rto)} of {count(worst.resolved)} resolved orders went back ({short(worst.rto_value)} of goods), {share}% of all RTO orders.</>,
+      body: <>{count(worst.rto)} of {count(worst.resolved)} decided orders went back ({short(worst.rto_value)} of goods), {share}% of all RTO orders.</>,
     });
   }
 
   const codAvg = cod.resolved > 0 ? cod.rto_rate : t.rto_rate;
   const pins = (o.hotspots.pincode_cod?.rows ?? []).filter((r) => r.key !== 'Unknown' && r.rto_rate > codAvg).slice(0, 5);
   if (pins.length > 0) {
-    const agg = sumRows(pins);
+    const goodsBack = pins.reduce((t, p) => t + Number(p.rto_value ?? 0), 0);
     out.push({
       tone: 'bad',
-      title: `${pins.length === 1 ? 'This PIN code' : `These ${pins.length} PIN codes`} returned ${pct(agg.rto_rate)} of ${pins.length === 1 ? 'its' : 'their'} ${codName} orders: consider blocking ${codName} there.`,
-      body: <>{pins.map((p) => `${p.key} (${p.rto} of ${p.resolved})`).join(', ')}. Store {codName} average: {pct(codAvg)}. {short(agg.rto_value)} of goods came back from them.</>,
+      title: `${pins.length === 1 ? 'This PIN code sends' : `These ${pins.length} PIN codes send`} back more ${codName} orders than your ${codName} average (${pct(codAvg)}): consider blocking ${codName} there.`,
+      body: <>{pins.map((p) => `${p.key} ${pct(p.rto_rate)} (${p.rto} of ${p.resolved} decided)`).join(', ')}. {short(goodsBack)} of goods came back from them.</>,
       action: { label: 'Open payment rules', to: PAYMENT_RULES },
     });
   }
@@ -396,7 +406,7 @@ function actOn(o: Overview, ctx: { settled: boolean; matureDays: number; word: (
     out.push({
       tone: 'bad',
       title: `Courier ${badCourier.key}: RTO ${pct(badCourier.rto_rate)}, above the store's ${pct(t.rto_rate)}.`,
-      body: <>{count(badCourier.rto)} of {count(badCourier.resolved)} resolved orders went back. Compare couriers in the table below (group by Courier).</>,
+      body: <>{count(badCourier.rto)} of {count(badCourier.resolved)} decided orders went back. Compare couriers in the table below (group by Courier).</>,
     });
   }
 
@@ -405,7 +415,7 @@ function actOn(o: Overview, ctx: { settled: boolean; matureDays: number; word: (
     out.push({
       tone: 'bad',
       title: `Campaign ${campaign.key}: RTO ${pct(campaign.rto_rate)}.`,
-      body: <>{count(campaign.rto)} of {count(campaign.resolved)} resolved orders went back ({short(campaign.rto_value)}), against {pct(t.rto_rate)} for the store.</>,
+      body: <>{count(campaign.rto)} of {count(campaign.resolved)} decided orders went back ({short(campaign.rto_value)}), against {pct(t.rto_rate)} for the store.</>,
     });
   }
 
@@ -424,15 +434,15 @@ function actOn(o: Overview, ctx: { settled: boolean; matureDays: number; word: (
 const Matrix: React.FC<{ o: Overview; word: (k: 'pay' | 'traffic', key?: string) => string; dim: boolean }> = ({ o, word, dim }) => {
   const pays = o.labels.pay;
   const traffics = o.labels.traffic;
-  const cell = (pay?: string, traffic?: string) => sumRows(o.matrix.filter((r) => (!pay || r.pay === pay) && (!traffic || r.traffic === traffic)));
+  const cell = (pay?: string, traffic?: string) => segment(o, pay, traffic);
   const min = Math.max(1, o.hotspot_min_resolved);
   const inner = pays.flatMap((p) => traffics.map((tr) => ({ p: p.key, tr: tr.key, r: cell(p.key, tr.key) })));
   const worst = [...inner].filter((c) => c.r.resolved >= min && c.r.rto > 0).sort((a, b) => b.r.rto_rate - a.r.rto_rate)[0];
   const maxRate = Math.max(1, ...inner.map((c) => c.r.rto_rate));
   const Cell: React.FC<{ r: Outcome; isWorst?: boolean; total?: boolean }> = ({ r, isWorst, total }) => (
-    <td className={`p-1 align-top sm:p-2 ${total ? 'bg-gray-50' : ''}`}>
+    <td className={`p-1 align-top sm:p-2 ${total ? 'bg-brand-50' : ''}`}>
       <div className={`rounded-lg border p-1.5 sm:p-2 ${isWorst ? 'border-bad-ink' : 'border-gray-100'}`}
-        title={`${count(r.placed)} placed, ${count(r.resolved)} resolved, ${count(r.rto)} RTO, ${fmtRupees(r.rto_value)} RTO value, ${count(r.lost)} lost or damaged (${fmtRupees(r.lost_value)})`}>
+        title={`${count(r.placed)} placed, ${count(r.resolved)} decided, ${count(r.rto)} RTO, ${fmtRupees(r.rto_value)} RTO value, ${count(r.lost)} lost or damaged (${fmtRupees(r.lost_value)})`}>
         {r.resolved > 0 ? (
           <>
             <div className="flex items-baseline gap-1">
@@ -455,18 +465,18 @@ const Matrix: React.FC<{ o: Overview; word: (k: 'pay' | 'traffic', key?: string)
             )}
           </>
         ) : (
-          <div className="text-xs text-gray-400">{count(r.placed)} placed, none resolved</div>
+          <div className="text-xs text-gray-400">{count(r.placed)} placed, none decided</div>
         )}
       </div>
     </td>
   );
   return (
-    <ChartCard title="Where RTO comes from" sub="RTO rate by payment and traffic, over resolved orders." dim={dim}
+    <ChartCard title="Where RTO comes from" sub="RTO rate by payment and traffic, over decided orders." dim={dim}
       table={{
         columns: [
           { key: 'name', label: 'Segment', align: 'left' },
           { key: 'placed', label: 'Placed', format: (v) => count(v) },
-          { key: 'resolved', label: 'Resolved', format: (v) => count(v) },
+          { key: 'resolved', label: 'Decided', format: (v) => count(v) },
           { key: 'delivery_rate', label: 'Delivery %', format: (v) => pct(v) },
           { key: 'rto', label: 'RTO', format: (v) => count(v) },
           { key: 'rto_rate', label: 'RTO %', format: (v) => pct(v) },
@@ -485,7 +495,7 @@ const Matrix: React.FC<{ o: Overview; word: (k: 'pay' | 'traffic', key?: string)
             <tr className="text-left text-xs text-gray-500">
               <th className="w-[3.75rem] p-1 font-medium sm:w-24 sm:p-2" />
               {traffics.map((tr) => <th key={tr.key} className="p-1 font-medium sm:p-2">{tr.label}</th>)}
-              <th className="bg-gray-50 p-1 font-medium sm:p-2">All</th>
+              <th className="bg-brand-50 p-1 font-medium sm:p-2">All</th>
             </tr>
           </thead>
           <tbody>
@@ -499,7 +509,7 @@ const Matrix: React.FC<{ o: Overview; word: (k: 'pay' | 'traffic', key?: string)
               </tr>
             ))}
             <tr>
-              <th scope="row" className="bg-gray-50 p-1 text-left align-top text-sm font-semibold text-gray-800 sm:p-2">All</th>
+              <th scope="row" className="bg-brand-50 p-1 text-left align-top text-sm font-semibold text-gray-800 sm:p-2">All</th>
               {traffics.map((tr) => <Cell key={tr.key} r={cell(undefined, tr.key)} total />)}
               <Cell r={o.totals} total />
             </tr>
@@ -570,13 +580,13 @@ const Trend: React.FC<{ o: Overview; dim: boolean }> = ({ o, dim }) => {
   const label = measure === 'rto_rate' ? 'RTO %' : 'Delivery %';
   return (
     <ChartCard title={`${label} by week of order`} dim={dim}
-      sub={`${pays.map((p) => p.label).join(' and ')}, over resolved orders. Recent weeks still have open orders.`}
+      sub={`${pays.map((p) => p.label).join(' and ')}, over decided orders. Recent weeks still have open orders.`}
       table={{
         columns: [
           { key: 'week', label: 'Week of', align: 'left', format: (v) => fmtBucket(String(v), 'week') },
           ...pays.flatMap((p) => [
             { key: `${p.key}_placed`, label: `${p.label} placed`, format: (v: any) => count(v) },
-            { key: `${p.key}_${measure}`, label: `${p.label} ${label}`, format: (v: any) => (v === null || v === undefined ? 'None resolved' : pct(v)) },
+            { key: `${p.key}_${measure}`, label: `${p.label} ${label}`, format: (v: any) => (v === null || v === undefined ? 'None decided' : pct(v)) },
           ]),
         ],
         rows: weeks,
@@ -652,7 +662,7 @@ const GroupTable: React.FC<{
 
   const downloadCsv = () => {
     const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const head = [label, ...COLUMNS.map((c) => c.label), 'Resolved', 'RTO order value', 'Lost value'];
+    const head = [label, ...COLUMNS.map((c) => c.label), 'Decided', 'RTO order value', 'Lost value'];
     const line = (n: string, r: Outcome) => [
       n, ...COLUMNS.map((c) => (c.kind === 'money' ? Number(r[c.key] ?? 0).toFixed(2) : c.kind === 'rate' ? Number(r[c.key] ?? 0).toFixed(1) : Number(r[c.key] ?? 0))),
       r.resolved, Number(r.rto_order_value ?? 0).toFixed(2), Number(r.lost_value ?? 0).toFixed(2),
@@ -669,7 +679,7 @@ const GroupTable: React.FC<{
 
   const sortHead = (k: SortKey, text: string, right = false, sticky = false) => (
     <th key={k} scope="col" aria-sort={sort.key === k ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
-      className={`whitespace-nowrap px-3 py-2 font-medium ${right ? 'text-right' : 'text-left'} ${sticky ? 'sticky left-0 z-[1] bg-gray-50' : ''}`}>
+      className={`whitespace-nowrap px-3 py-2 font-medium ${right ? 'text-right' : 'text-left'} ${sticky ? 'sticky left-0 z-[1] bg-brand-50' : ''}`}>
       <button type="button" onClick={() => by(k)} className={`inline-flex items-center gap-1 hover:text-gray-800 ${right ? 'flex-row-reverse' : ''}`}>
         {text}
         {sort.key === k && (sort.dir === 'asc' ? <ArrowUp aria-hidden className="size-3" /> : <ArrowDown aria-hidden className="size-3" />)}
@@ -703,8 +713,8 @@ const GroupTable: React.FC<{
           </div>
           <label className="inline-flex items-center gap-1.5 text-sm text-gray-600">
             At least
-            <NumberBox value={minResolved} min={0} max={100000} onCommit={onMinResolved} label="Minimum resolved orders per row" />
-            resolved
+            <NumberBox value={minResolved} min={0} max={100000} onCommit={onMinResolved} label="Minimum decided orders per row" />
+            decided
           </label>
           <button type="button" onClick={downloadCsv} disabled={rows.length === 0}
             className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
@@ -712,15 +722,15 @@ const GroupTable: React.FC<{
           </button>
         </div>
         <div className="space-y-0.5 px-3 pt-2 text-xs text-gray-500">
-          <div>{count(rows.length)} {plural(rows.length, 'row', 'rows')}. Rates are over resolved orders (delivered + returned + RTO + lost or damaged).</div>
+          <div>{count(rows.length)} {plural(rows.length, 'row', 'rows')}. Rates are over decided orders (delivered + returned + RTO + lost or damaged).</div>
           {hidden && hidden.groups > 0 && (
-            <div>{count(hidden.groups)} more {plural(hidden.groups, 'row has', 'rows have')} fewer than {minResolved} resolved orders and {plural(hidden.groups, 'is', 'are')} not listed{data?.item_level ? '' : ` (${count(hidden.placed)} orders)`}.</div>
+            <div>{count(hidden.groups)} more {plural(hidden.groups, 'row has', 'rows have')} fewer than {minResolved} decided orders and {plural(hidden.groups, 'is', 'are')} not listed{data?.item_level ? '' : ` (${count(hidden.placed)} orders)`}.</div>
           )}
           {data?.item_level && <div>An order counts under every {label.toLowerCase()} it contains, so the rows add up to more than the total.</div>}
         </div>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-max text-sm">
-            <thead className="bg-gray-50 text-xs text-gray-500">
+            <thead className="bg-brand-50 text-xs text-gray-500">
               <tr>
                 {sortHead('key', label, false, true)}
                 {COLUMNS.map((c) => sortHead(c.key, c.label, true))}
