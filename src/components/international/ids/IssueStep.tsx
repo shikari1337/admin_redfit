@@ -12,10 +12,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Btn, Field, SectionCard, TextInput } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
-import { ConfirmDialog, Notice } from '@/pages/panels/erp/shared';
-import { BACKUP_RULE, MINT_BATCH_DEFAULT, problemsNotReady, productIdsApi, type MintAnswer, type MintCounts, type MintProblem, type RunHead } from '@/lib/v2/productIds';
+import { ConfirmDialog, Notice, ReasonDialog } from '@/pages/panels/erp/shared';
+import { BACKUP_RULE, MINT_BATCH_DEFAULT, REASON_RULE, idsNotServed, problemsNotReady, productIdsApi, refusedWhy, stopProblem, type MintAnswer, type MintCounts, type MintProblem, type RunHead } from '@/lib/v2/productIds';
+import { refusalOf } from '@/lib/v2/productFacts';
 import { formatDateTime } from '@/utils/date';
-import { ID_BLOCKING_WORDS, ID_NOT_YET_CODES, ID_NOT_YET_LINE, RUN_STATE_WORDS } from '../intlWords';
+import { CLOSE_RUN_WORDS, ID_BLOCKING_WORDS, ID_NOT_YET_CODES, ID_NOT_YET_LINE, RUN_STATE_WORDS } from '../intlWords';
 import { GroupPicker, StateView, WriteFailure, rowsWords, useGroupState } from './parts';
 
 /* ── the one-call-at-a-time lock, outside any component ───────────────────────────────────────────────────────────── */
@@ -72,6 +73,12 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
   const [stopped, setStopped] = useState(false);
   const [issuing, setIssuing] = useState(false);
   const [halted, setHalted] = useState(false);
+  // A refusal that only says another call is working: shown calmly, nothing is retried by itself.
+  const [calm, setCalm] = useState('');
+  const [closing, setClosing] = useState<number | null>(null);
+  const [closeFailure, setCloseFailure] = useState<unknown>(null);
+  const [closed, setClosed] = useState(false);
+  const [closeMissing, setCloseMissing] = useState(false);
   const stop = useRef(false);
   const lockedNow = useHeld(group !== null ? lockKey(storeId, group) : null);
   const wasLocked = useRef(false);
@@ -85,7 +92,7 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lockedNow]);
 
-  const pick = (n: number | null) => { onGroup(n); setLast(null); setProblems([]); setIssuedNow(0); setFailure(null); setNotReady(false); };
+  const pick = (n: number | null) => { onGroup(n); setLast(null); setProblems([]); setIssuedNow(0); setFailure(null); setCalm(''); setClosed(false); setNotReady(false); };
 
   const doTrial = async (target: number) => {
     const key = lockKey(storeId, target);
@@ -110,10 +117,13 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
     setFailure(null);
     setStopped(false);
     setHalted(false);
+    setCalm('');
     setIssuing(true);
     setAsking(null);
+    let fresh = false;
     try {
       for (;;) {
+        fresh = false;
         if (!acquire(key)) break;
         let a: MintAnswer;
         try {
@@ -123,22 +133,45 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
         }
         setLast(a);
         setIssuedNow((n) => n + a.minted_now);
+        // The counts shown after each batch come from the state read (live now on a newer server).
+        await read.reload();
+        fresh = true;
         if (a.problems.length > 0) setProblems((old) => [...old, ...a.problems].slice(-50));
         if (a.problems.length > 0 && problemsNotReady(a.problems)) { setNotReady(true); break; }
         // A refusal of the register (throttled, quota, not a member, closed, anything unknown) ends the loop, even when the
         // run is still part way. The next batch is the person's choice, after reading the server's words.
-        if (a.problems.some((p) => p.code.startsWith('registry.'))) { setHalted(true); break; }
+        // A stop problem of the server's own ends the loop in the same way.
+        if (a.problems.some((p) => p.code.startsWith('registry.') || stopProblem(p))) { setHalted(true); break; }
         if (a.state !== 'minting') break;
         if (a.minted_now === 0) break;
         if (stop.current) { setStopped(true); break; }
       }
     } catch (e) {
-      setFailure(e);
+      if (refusedWhy(e) === 'another_issue_call_running') setCalm(refusalOf(e).message);
+      else setFailure(e);
     } finally {
       setBusy(false);
       setIssuing(false);
       onChanged();
-      void read.reload();
+      if (!fresh) void read.reload();
+    }
+  };
+
+  const closeRun = async (stratum: number, reason: string) => {
+    setBusy(true);
+    setCloseFailure(null);
+    try {
+      await productIdsApi.closeRun(storeId, stratum, reason);
+      setClosing(null);
+      setClosed(true);
+      setLast(null);
+      onChanged();
+      await read.reload();
+    } catch (e) {
+      if (idsNotServed(e)) setCloseMissing(true);
+      setCloseFailure(e);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -177,9 +210,16 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
                 {notYet && <p className="text-sm text-gray-700">{ID_NOT_YET_LINE}</p>}
                 {others.length > 0 && (
                   <Notice tone="warn" title="Before product ids can be requested">
-                    <ul className="list-disc pl-5">{others.map((b) => <li key={b.code}>{ID_BLOCKING_WORDS[b.code] ?? b.message}</li>)}</ul>
+                    <ul className="list-disc pl-5">{others.map((b) => <li key={b.code}>{b.code === 'live_run_on_other_keys' && closeMissing ? ID_BLOCKING_WORDS.live_run_on_other_keys_unserved : (ID_BLOCKING_WORDS[b.code] ?? b.message)}</li>)}</ul>
+                    {others.some((b) => b.code === 'live_run_on_other_keys') && (
+                      <div className="pt-2">
+                        <Btn variant="dangerOutline" size="sm" disabled={busy || lockedNow || closeMissing} onClick={() => { setCloseFailure(null); setClosing(s.stratum); }}>{CLOSE_RUN_WORDS.title}</Btn>
+                      </div>
+                    )}
                   </Notice>
                 )}
+                {closed && <Notice tone="good"><p>{CLOSE_RUN_WORDS.done}</p></Notice>}
+                {calm && <p className="text-sm text-gray-700">{calm} The group is read again; nothing is retried by itself.</p>}
                 {running && !busy && <p className="text-sm text-gray-800">Issuing of this group is part way: {s.counts_now.items_minted ?? 0} of {s.counts_now.items ?? 0} packs have their product id. Continue it below.</p>}
                 {canIssue && (
                   <div className="space-y-2 border-t border-gray-100 pt-3">
@@ -192,9 +232,9 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
                     </div>
                   </div>
                 )}
-                {last && (last.state === 'done' ? <Notice tone="good" title="This group is finished"><p>{issuedNow} issued in this visit. {last.counts.items_to_mint ?? 0} left.</p></Notice>
-                  : last.state === 'failed' ? <Notice tone="bad" title="Issuing stopped"><p>{issuedNow} issued in this visit. {last.counts.items_to_mint ?? 0} left. See the refusals below.</p></Notice>
-                    : <p className="text-sm text-gray-800">{busy ? 'Issuing.' : 'Issuing is part way.'} {issuedNow} issued in this visit. {last.counts.items_to_mint ?? 0} left.{!busy ? ' Press Continue issuing to go on.' : ''}{stopped ? ' You stopped it after a batch.' : ''}{halted ? ' The register refused something; read its words below, then press Continue issuing when you choose.' : ''}</p>)}
+                {last && (last.state === 'done' ? <Notice tone="good" title="This group is finished"><p>{issuedNow} issued in this visit. {s.counts_now.items_to_mint ?? last.counts.items_to_mint ?? 0} left.</p></Notice>
+                  : last.state === 'failed' ? <Notice tone="bad" title="Issuing stopped"><p>{issuedNow} issued in this visit. {s.counts_now.items_to_mint ?? last.counts.items_to_mint ?? 0} left. See the refusals below.</p></Notice>
+                    : <p className="text-sm text-gray-800">{busy ? 'Issuing.' : 'Issuing is part way.'} {issuedNow} issued in this visit. {s.counts_now.items_to_mint ?? last.counts.items_to_mint ?? 0} left.{!busy ? ' Press Continue issuing to go on.' : ''}{stopped ? ' You stopped it after a batch.' : ''}{halted ? ' The register refused something; read its words below, then press Continue issuing when you choose.' : ''}</p>)}
                 {problems.length > 0 && (
                   <Notice tone="warn" title={`${problems.length} ${problems.length === 1 ? 'refusal' : 'refusals'} from the register in this visit`}>
                     <ul className="list-disc pl-5">{problems.slice(-10).map((p, i) => <li key={`${p.variation_id ?? p.family_key ?? ''}-${i}`}>{p.message}</li>)}</ul>
@@ -202,6 +242,15 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
                   </Notice>
                 )}
                 {failure ? <WriteFailure error={failure} /> : null}
+                <ReasonDialog
+                  open={closing !== null} title={CLOSE_RUN_WORDS.title} confirmLabel="Close this run" label="Why this run is closed"
+                  min={REASON_RULE.min} max={REASON_RULE.max} danger busy={busy}
+                  onClose={() => { if (!busy) setClosing(null); }} onConfirm={(r) => closing !== null && void closeRun(closing, r)}
+                >
+                  <p>{CLOSE_RUN_WORDS.what}</p>
+                  <p>{CLOSE_RUN_WORDS.after}</p>
+                  {closeFailure ? <WriteFailure error={closeFailure} /> : null}
+                </ReasonDialog>
                 <ConfirmDialog open={!!asking} title="Send these packs for their product ids" confirmLabel="Send" busy={busy} danger onClose={() => { if (!busy) setAsking(null); }} onConfirm={() => asking && void issue(asking)}>
                   <p>Up to {asking?.toIssue ?? 0} {asking?.toIssue === 1 ? 'pack' : 'packs'} of group {asking?.stratum} are sent to the register for their product id; the register may refuse some, and each refusal is shown. What is issued is written onto the catalogue and is not undone from this screen.</p>
                   <p>Backup named: {backup.trim()}. You confirm a database backup was taken before this.</p>

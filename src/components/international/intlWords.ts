@@ -201,7 +201,8 @@ export const ROW_STATE_WORDS: Record<string, { text: string; tone: 'green' | 'am
 export const ID_BLOCKING_WORDS: Record<string, string> = {
   no_passed_report: 'No signed report covers the rows as they are now. Sign the report in step 6.',
   no_dry_run: 'No trial run covers the rows as they are now. Run the trial run below.',
-  live_run_on_other_keys: 'Issuing of this group was started on rows that have changed since. It cannot go on until that is looked at; ask Growcord.',
+  live_run_on_other_keys: 'Issuing of this group was started on rows that have changed since, so it cannot go on as it is. Close this run below; then draw a new sample, sign a new report and do a new trial run.',
+  live_run_on_other_keys_unserved: 'Issuing of this group was started on rows that have changed since, so it cannot go on as it is. Closing a run comes with the next update of the server; until then ask Growcord.',
 };
 /** Blockers that mean "not yet": one calm line, no button. */
 export const ID_NOT_YET_CODES: readonly string[] = ['register_not_ready', 'switch_off'];
@@ -254,3 +255,11 @@ export const SOURCE_FAULT_TODO = 'This store sells nothing until it is fixed: ch
 
 /** "1 pack" / "12 packs". */
 export const packsCount = (n: number): string => `${n} ${n === 1 ? 'pack' : 'packs'}`;
+
+/* ── INTL-ADMIN-6: closing a stuck run ── */
+export const CLOSE_RUN_WORDS = {
+  title: 'Close this run',
+  what: 'Closing ends the issue run of this group that was started on rows which have changed since. Product ids already issued stay. Nothing is issued by closing.',
+  after: 'Afterwards draw a new sample and judge it, sign a new report and do a new trial run before issuing can start again.',
+  done: 'The run is closed. Product ids already issued stay. Draw a new sample and judge it, sign a new report and do a new trial run before issuing again.',
+};
