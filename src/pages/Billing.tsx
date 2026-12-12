@@ -45,6 +45,8 @@ interface InvoiceSummary {
   fees_subtotal: number; gst: number; cgst: number; sgst: number; igst: number;
   gst_rate: number | null; supply: string | null; total: number;
   lines: FeeLine[];
+  /** SHIP-INV-1: 'ship' is a Growcord Ship courier invoice; absent or 'platform' is the usual Growcord bill. */
+  kind?: 'platform' | 'ship';
   tax_invoice: { number: string | null; date: string | null; status: string; available: boolean } | null;
   /** Earlier tax invoices for this bill that were cancelled (a correction re-issued it). */
   cancelled?: Array<{ number: string; date: string | null; cancelled_on: string | null; reason: string | null; total: number }>;
@@ -218,10 +220,38 @@ function Tile({ label, value, sub, tone, tip }: { label: string; value: string; 
   );
 }
 
+/** A Growcord Ship invoice: paid from the wallet when raised, so there is no order list and never a Pay button. */
+function ShipInvoiceDetail({ invoice, onDownload, busy }: {
+  invoice: InvoiceSummary;
+  onDownload: (kind: 'tax' | 'orders' | 'parcels', inv: InvoiceSummary) => void;
+  busy: string | null;
+}) {
+  return (
+    <div className="bg-white p-4">
+      <p className="text-sm font-medium text-gray-900">
+        Growcord Ship courier services, {invoice.period.label}
+        <InfoTip text="This month's courier charges for your store, with the GST Growcord Ship charged on each parcel. It was paid from your wallet as the parcels were charged." />
+      </p>
+      <dl className="mt-2 grid max-w-sm grid-cols-2 gap-x-6 gap-y-1 text-sm">
+        <dt className="text-gray-500">Charges before GST</dt><dd className="text-right tabular-nums">{fmtRupees(invoice.fees_subtotal)}</dd>
+        <dt className="text-gray-500">GST</dt><dd className="text-right tabular-nums">{fmtRupees(invoice.gst)}</dd>
+        <dt className="font-semibold text-gray-900">Total</dt><dd className="text-right font-semibold tabular-nums">{fmtRupees(invoice.total)}</dd>
+      </dl>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" disabled={!invoice.tax_invoice?.available || busy === `tax:${invoice.id}`} onClick={() => onDownload('tax', invoice)}>
+          <FileText className="size-3.5" /> Tax invoice (PDF)
+        </Button>
+        <Button size="sm" variant="outline" disabled={busy === `parcels:${invoice.id}`} onClick={() => onDownload('parcels', invoice)}>
+          <ListOrdered className="size-3.5" /> Parcel list (PDF)
+        </Button>
+      </div>
+    </div>
+  );
+}
 /** The orders behind one invoice, with its own search, paging and exports. */
 function InvoiceDetail({ invoice, onDownload, onPay, busy }: {
   invoice: InvoiceSummary;
-  onDownload: (kind: 'tax' | 'orders', inv: InvoiceSummary) => void;
+  onDownload: (kind: 'tax' | 'orders' | 'parcels', inv: InvoiceSummary) => void;
   onPay: (invoice: InvoiceSummary) => void;
   busy: string | null;
 }) {
@@ -449,7 +479,7 @@ export default function Billing() {
       .then(([inv, use]) => {
         if (!live) return;
         const list: any[] = Array.isArray(inv) ? inv : inv?.invoices ?? [];
-        setInvoices(list.map((i) => i.summary).filter(Boolean));
+        setInvoices(list.map((i) => (i.summary ? { ...i.summary, kind: i.summary.kind ?? i.kind } : null)).filter(Boolean));
         setUsage(use as Usage);
       })
       .catch((e: any) => { if (live) setError(e?.response?.data?.message || e?.response?.data?.error?.message || 'Billing could not be loaded.'); })
@@ -457,14 +487,17 @@ export default function Billing() {
     return () => { live = false; };
   }, []);
 
-  const download = useCallback(async (kind: 'tax' | 'orders', inv: InvoiceSummary) => {
+  const download = useCallback(async (kind: 'tax' | 'orders' | 'parcels', inv: InvoiceSummary) => {
     setBusy(`${kind}:${inv.id}`);
     setError(null);
     try {
-      const blob = kind === 'tax' ? await billingAPI.downloadTaxInvoice(inv.id) : await billingAPI.downloadOrderStatement(inv.id);
-      saveBlob(blob, kind === 'tax' ? `growcord-tax-invoice-${inv.invoice_number}.pdf` : `growcord-orders-${inv.invoice_number}.pdf`);
+      const blob = kind === 'tax' ? await billingAPI.downloadTaxInvoice(inv.id)
+        : kind === 'parcels' ? await billingAPI.downloadParcelList(inv.id)
+        : await billingAPI.downloadOrderStatement(inv.id);
+      saveBlob(blob, kind === 'tax' ? `growcord-tax-invoice-${inv.invoice_number}.pdf`
+        : kind === 'parcels' ? `growcord-ship-parcels-${inv.invoice_number}.pdf` : `growcord-orders-${inv.invoice_number}.pdf`);
     } catch (e) {
-      setError(await blobErrorMessage(e, kind === 'tax' ? 'The tax invoice could not be downloaded.' : 'The order list could not be downloaded.'));
+      setError(await blobErrorMessage(e, kind === 'tax' ? 'The tax invoice could not be downloaded.' : kind === 'parcels' ? 'The parcel list could not be downloaded.' : 'The order list could not be downloaded.'));
     } finally { setBusy(null); }
   }, []);
 
@@ -682,6 +715,7 @@ export default function Billing() {
                           </TableCell>
                           <TableCell>
                             <span className="font-semibold text-gray-900">{inv.invoice_number}</span>
+                            {inv.kind === 'ship' && <span className="block text-xs text-gray-500">Growcord Ship</span>}
                             {!inv.tax_invoice?.available && (
                               <span className="block text-xs text-gray-400">{inv.status === 'waived' ? 'No tax invoice (waived)' : 'Tax invoice not issued yet'}</span>
                             )}
@@ -702,7 +736,7 @@ export default function Billing() {
                           </TableCell>
                           <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="flex justify-end gap-1.5">
-                              {['pending', 'overdue'].includes(inv.status) && (
+                              {inv.kind !== 'ship' && ['pending', 'overdue'].includes(inv.status) && (
                                 <Button
                                   size="sm" title="Pay this invoice securely with Razorpay"
                                   disabled={busy === `pay:${inv.id}`} onClick={() => payNow(inv)}>
@@ -714,11 +748,19 @@ export default function Billing() {
                                 disabled={!inv.tax_invoice?.available || busy === `tax:${inv.id}`} onClick={() => download('tax', inv)}>
                                 {busy === `tax:${inv.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />} Tax invoice
                               </Button>
+                              {inv.kind === 'ship' ? (
+                              <Button
+                                size="sm" variant="outline" title="Download the parcel by parcel list"
+                                disabled={busy === `parcels:${inv.id}`} onClick={() => download('parcels', inv)}>
+                                {busy === `parcels:${inv.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <ListOrdered className="size-3.5" />} Parcel list (PDF)
+                              </Button>
+                              ) : (
                               <Button
                                 size="sm" variant="outline" title="Download the order-by-order list"
                                 disabled={busy === `orders:${inv.id}`} onClick={() => download('orders', inv)}>
                                 {busy === `orders:${inv.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <ListOrdered className="size-3.5" />} Order list
                               </Button>
+                              )}
                             </div>
                           </TableCell>
                         </TableRow>
@@ -728,7 +770,9 @@ export default function Billing() {
                               {/* w-0 min-w-full: a wide order table inside this cell must scroll in
                                   its own box, never widen the invoice table (and the page) around it. */}
                               <div className="w-0 min-w-full">
-                                <InvoiceDetail invoice={inv} onDownload={download} onPay={payNow} busy={busy} />
+                                {inv.kind === 'ship'
+                                  ? <ShipInvoiceDetail invoice={inv} onDownload={download} busy={busy} />
+                                  : <InvoiceDetail invoice={inv} onDownload={download} onPay={payNow} busy={busy} />}
                               </div>
                             </TableCell>
                           </TableRow>
