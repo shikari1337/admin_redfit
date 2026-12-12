@@ -21,7 +21,9 @@ import {
 import { formatDateTime, formatDay, todayIso } from '@/utils/date';
 import { NotSwitchedOn, OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
 import { errorCode } from '@/lib/v2/erp';
-import { addDays, parseCodes, REVIEW_MAX_DAYS, presetName, PRESET_WORDS, RISK_EVENT_WORDS, riskStateWords, shortFingerprint, statusWords } from './intlWords';
+import { addDays } from '@/components/dashboard/periods';
+import { COUNTRIES_FALLBACK } from '@/lib/countries';
+import { parseCodes, REVIEW_MAX_DAYS, presetName, PRESET_WORDS, RISK_EVENT_WORDS, riskStateWords, shortFingerprint, statusWords } from './intlWords';
 
 const ENDED = ['withdrawn', 'superseded'];
 /** The refusal for a store without the legal basis tables: read like every other "not switched on yet" answer. */
@@ -33,12 +35,46 @@ function useResolve() {
   const countries = useCountries();
   return useMemo(() => {
     const byCode = new Map(countries.map((c) => [c.code.toUpperCase(), c]));
-    return (codes: readonly string[]) => ({
+    const resolve = (codes: readonly string[]) => ({
       known: codes.filter((c) => byCode.has(c)).map((c) => ({ code: c, name: byCode.get(c)!.name, flag: byCode.get(c)!.flag })),
       unknown: codes.filter((c) => !byCode.has(c)),
     });
+    // The reference list is the small fallback until the full read answers (or when it failed): names are then incomplete.
+    return { resolve, loaded: countries !== COUNTRIES_FALLBACK };
   }, [countries]);
 }
+
+/** The words of each field the server may name in a refusal (`details.errors[].field`). */
+const FIELD_WORDS: Record<string, string> = {
+  preset: 'Kind of paper', country_list: 'Country codes', statement: 'Statement', signatory_name: 'Signer\'s name',
+  signatory_capacity: 'Signed as', board_resolution_ref: 'Board resolution reference', signed_on: 'Signed on',
+  review_on: 'Review on', file: 'Signed file', reason: 'Reason', superseded_by: 'The newer paper', event: 'Action',
+};
+
+/** The fields a 422 named, each with the server's reason (`details.errors[]`); empty when the refusal named none. */
+function refusedFields(error: unknown): Array<{ field: string; message: string }> {
+  const e = error as { response?: { status?: number; data?: { details?: { errors?: Array<{ field?: string; message?: string }> } } } };
+  const list = e?.response?.status === 422 ? e.response?.data?.details?.errors : undefined;
+  return (Array.isArray(list) ? list : [])
+    .filter((x) => x && typeof x.message === 'string' && x.message.trim())
+    .map((x) => ({ field: x.field ?? '', message: String(x.message).trim() }));
+}
+
+/** A refusal: each field with the server's reason when it named fields, else the server's own words and code. */
+const Refusal: React.FC<{ error: unknown; className?: string }> = ({ error, className }) => {
+  const fields = refusedFields(error);
+  if (fields.length === 0) return <OrgFailure error={error} className={className} />;
+  return (
+    <Notice tone="bad" title="The server did not accept these" className={className}>
+      <ul className="list-disc space-y-0.5 pl-5">
+        {fields.map((x, i) => <li key={`${x.field}-${i}`}>{x.field ? `${FIELD_WORDS[x.field] ?? statusWords(x.field)}: ` : ''}{x.message}</li>)}
+      </ul>
+    </Notice>
+  );
+};
+
+/** A check made in the browser, shown beside its field. */
+const FieldProblem: React.FC<{ text?: string }> = ({ text }) => (text ? <span className="text-xs text-amber-700">{text}</span> : null);
 
 /* ── enter a signed paper ────────────────────────────────────────────────── */
 
@@ -52,10 +88,10 @@ const BLANK: FormState = {
 };
 
 const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => void }> = ({ today, onSaved, onClose }) => {
-  const resolve = useResolve();
+  const { resolve, loaded } = useResolve();
   const [f, setF] = useState<FormState>(BLANK);
   const [file, setFile] = useState<File | null>(null);
-  const [problem, setProblem] = useState('');
+  const [bad, setBad] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -64,10 +100,10 @@ const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => 
   const set = (patch: Partial<FormState>) => setF((old) => ({ ...old, ...patch }));
 
   const pickFile = (picked: File | null) => {
-    setProblem('');
+    setBad((old) => ({ ...old, file: '' }));
     if (picked && picked.size > RISK_FILE_MAX_BYTES) {
       setFile(null);
-      setProblem('That file is larger than 10 MB. Scan it again at a lower size.');
+      setBad((old) => ({ ...old, file: 'That file is larger than 10 MB. Scan it again at a lower size.' }));
       if (fileInput.current) fileInput.current.value = '';
       return;
     }
@@ -76,20 +112,20 @@ const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => 
 
   const submit = async () => {
     const statement = f.statement.trim();
-    const why =
-      codes.length === 0 ? 'Give at least one country code.'
-      : names.unknown.length > 0 ? `These codes are not countries: ${names.unknown.join(', ')}.`
-      : statement.length < RISK_STATEMENT.min || statement.length > RISK_STATEMENT.max ? `The statement must be ${RISK_STATEMENT.min} to ${RISK_STATEMENT.max} characters.`
-      : !f.name.trim() ? 'Give the signer\'s name.'
-      : f.capacity === 'director' && !f.resolution.trim() ? 'A director needs the board resolution reference.'
-      : !f.signedOn || !f.reviewOn ? 'Give the day it was signed and the day it is reviewed.'
-      : f.signedOn > today ? 'The signing day cannot be in the future.'
-      : f.reviewOn <= f.signedOn || f.reviewOn <= today ? 'The review day must come after the signing day and after today.'
-      : f.reviewOn > addDays(f.signedOn, REVIEW_MAX_DAYS) ? `The review day can be ${reviewLimit} after the signing day.`
-      : !file ? 'Attach the signed file.'
-      : '';
-    setProblem(why);
-    if (why || !file) return;
+    const found: Record<string, string> = {};
+    // Unknown codes are only flagged below the field; the server decides whether a code is accepted.
+    if (codes.length === 0) found.codes = 'Give at least one country code.';
+    if (statement.length < RISK_STATEMENT.min || statement.length > RISK_STATEMENT.max) found.statement = `The statement must be ${RISK_STATEMENT.min} to ${RISK_STATEMENT.max} characters.`;
+    if (!f.name.trim()) found.name = 'Give the signer\'s name.';
+    if (f.capacity === 'director' && !f.resolution.trim()) found.resolution = 'A director needs the board resolution reference.';
+    if (!f.signedOn) found.signedOn = 'Give the day it was signed.';
+    else if (f.signedOn > today) found.signedOn = 'The signing day cannot be in the future.';
+    if (!f.reviewOn) found.reviewOn = 'Give the review day.';
+    else if (f.signedOn && (f.reviewOn <= f.signedOn || f.reviewOn <= today)) found.reviewOn = 'The review day must come after the signing day and after today.';
+    else if (f.signedOn && f.reviewOn > addDays(f.signedOn, REVIEW_MAX_DAYS)) found.reviewOn = `The review day can be ${reviewLimit} after the signing day.`;
+    if (!file) found.file = bad.file || 'Attach the signed file.';
+    setBad(found);
+    if (Object.keys(found).length > 0 || !file) return;
     setBusy(true);
     setFailure(null);
     try {
@@ -119,12 +155,15 @@ const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => 
         </Field>
         <Field label={<>Country codes <InfoTip text="Two letter codes, separated by commas or spaces. You may paste a whole list. The server checks every code." /></>}>
           <TextInput value={f.codes} onChange={(e) => set({ codes: e.target.value })} />
+          <FieldProblem text={bad.codes} />
         </Field>
       </div>
       {codes.length > 0 && (
         <div className="mt-2 space-y-1 text-sm text-gray-700">
           <p>{codes.length} {codes.length === 1 ? 'country' : 'countries'}: {names.known.map((c) => `${c.flag ? `${c.flag} ` : ''}${c.name}`).join(', ')}</p>
-          {names.unknown.length > 0 && <p className="text-amber-700">Not a known country code: {names.unknown.join(', ')}</p>}
+          {!loaded
+            ? <p className="text-amber-700">The country names could not be loaded, so codes are not checked here. The server checks them when you save.</p>
+            : names.unknown.length > 0 && <p className="text-amber-700">Not a known country code: {names.unknown.join(', ')}. The server decides when you save.</p>}
         </div>
       )}
       <Field label={<>Statement <InfoTip text={`What the company accepts, in its own words. ${RISK_STATEMENT.min} to ${RISK_STATEMENT.max} characters.`} /></>} className="mt-3">
@@ -136,25 +175,28 @@ const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => 
         <span className={f.statement.trim().length < RISK_STATEMENT.min ? 'text-xs text-amber-700' : 'text-xs text-gray-500'}>
           {f.statement.trim().length} of {RISK_STATEMENT.max} characters, at least {RISK_STATEMENT.min}
         </span>
+        <FieldProblem text={bad.statement} />
       </Field>
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        <Field label="Signer's name"><TextInput value={f.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+        <Field label="Signer's name"><TextInput value={f.name} onChange={(e) => set({ name: e.target.value })} /><FieldProblem text={bad.name} /></Field>
         <Field label="Signed as">
           <SelectInput value={f.capacity} onChange={(e) => set({ capacity: e.target.value })}>
             {RISK_CAPACITIES.map((c) => <option key={c} value={c}>{statusWords(c)}</option>)}
           </SelectInput>
         </Field>
         {f.capacity === 'director' && (
-          <Field label="Board resolution reference"><TextInput value={f.resolution} onChange={(e) => set({ resolution: e.target.value })} /></Field>
+          <Field label="Board resolution reference"><TextInput value={f.resolution} onChange={(e) => set({ resolution: e.target.value })} /><FieldProblem text={bad.resolution} /></Field>
         )}
         <Field label="Signed on">
           <TextInput
             type="date" max={today} value={f.signedOn}
-            onChange={(e) => set({ signedOn: e.target.value, ...(f.reviewTouched ? {} : { reviewOn: addDays(e.target.value, REVIEW_MAX_DAYS) }) })}
+            onChange={(e) => set({ signedOn: e.target.value, ...(f.reviewTouched || !e.target.value ? {} : { reviewOn: addDays(e.target.value, REVIEW_MAX_DAYS) }) })}
           />
+          <FieldProblem text={bad.signedOn} />
         </Field>
         <Field label={<>Review on <InfoTip text="The day the paper must be looked at again. One year after the signing day is suggested, and the most the server allows is 365 days after it. After this day the paper stops counting until it is renewed." /></>}>
-          <TextInput type="date" min={f.signedOn && f.signedOn > today ? f.signedOn : today} max={addDays(f.signedOn, REVIEW_MAX_DAYS) || undefined} value={f.reviewOn} onChange={(e) => set({ reviewOn: e.target.value, reviewTouched: true })} />
+          <TextInput type="date" min={addDays(f.signedOn && f.signedOn > today ? f.signedOn : today, 1)} max={f.signedOn ? addDays(f.signedOn, REVIEW_MAX_DAYS) : undefined} value={f.reviewOn} onChange={(e) => set({ reviewOn: e.target.value, reviewTouched: true })} />
+          <FieldProblem text={bad.reviewOn} />
         </Field>
         <Field label={<>Signed file <InfoTip text="A PDF, JPEG, PNG or WebP of the signed paper, at most 10 MB." /></>}>
           <input
@@ -162,10 +204,10 @@ const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => 
             onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
             className="text-sm text-gray-700"
           />
+          <FieldProblem text={bad.file} />
         </Field>
       </div>
-      {problem && <p className="mt-3 text-sm text-amber-700">{problem}</p>}
-      {failure ? <OrgFailure error={failure} className="mt-3" /> : null}
+      {failure ? <Refusal error={failure} className="mt-3" /> : null}
       <div className="mt-4 flex gap-2">
         <Btn onClick={() => void submit()} disabled={busy}>{busy ? 'Saving' : 'Save the paper'}</Btn>
         <Btn variant="outline" onClick={onClose} disabled={busy}>Cancel</Btn>
@@ -188,7 +230,7 @@ const ACT_WORDS: Record<Act['kind'], { title: string; confirm: string; label: st
 export const LegalBasis: React.FC = () => {
   const { hasPerm, user } = useAuth();
   const canManage = hasPerm('settings.manage');
-  const resolve = useResolve();
+  const { resolve } = useResolve();
   const list = useLoad(() => intlApi.riskAcceptances(), [], hasPerm('settings.manage'));
   const [entering, setEntering] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -202,6 +244,9 @@ export const LegalBasis: React.FC = () => {
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const [reading, setReading] = useState<string | null>(null);
   const [readFailure, setReadFailure] = useState<unknown>(null);
+  const [blocked, setBlocked] = useState(false);
+  // A check made in the browser for the open dialog, shown in the dialog and never as a server failure.
+  const [localProblem, setLocalProblem] = useState('');
   const today = list.data?.today ?? todayIso();
   const records = list.data?.records ?? [];
 
@@ -212,14 +257,17 @@ export const LegalBasis: React.FC = () => {
   const readPaper = async (id: string) => {
     // The tab opens at the click, so a pop-up blocker lets it; the link goes straight into it and is not kept.
     const tab = window.open('', '_blank');
-    setReading(id);
     setReadFailure(null);
+    setBlocked(false);
+    if (!tab) { setBlocked(true); return; }
+    setReading(id);
     try {
       const { url } = await intlApi.riskDocument(id);
-      if (tab) { tab.opener = null; tab.location.href = url; }
+      tab.opener = null;
+      tab.location.href = url;
       setSeen((old) => new Set(old).add(id));
     } catch (e) {
-      tab?.close();
+      tab.close();
       setReadFailure(e);
     } finally {
       setReading(null);
@@ -228,6 +276,7 @@ export const LegalBasis: React.FC = () => {
 
   const start = (a: Act) => {
     setFailure(null);
+    setLocalProblem('');
     setDone('');
     setNewer('');
     const from = a.record.review_on > today ? a.record.review_on : today;
@@ -240,8 +289,9 @@ export const LegalBasis: React.FC = () => {
   const send = async (reason: string) => {
     if (!act) return;
     const w = ACT_WORDS[act.kind];
-    if (act.kind === 'renew' && !reviewOn) { setFailure(new Error('Pick the new review day.')); return; }
-    if (act.kind === 'replace' && !newer) { setFailure(new Error('Pick the newer paper that replaces this one.')); return; }
+    if (act.kind === 'renew' && !reviewOn) { setLocalProblem('Pick the new review day.'); return; }
+    if (act.kind === 'replace' && !newer) { setLocalProblem('Pick the newer paper that replaces this one.'); return; }
+    setLocalProblem('');
     setBusy(true);
     setFailure(null);
     try {
@@ -274,6 +324,7 @@ export const LegalBasis: React.FC = () => {
         flush
       >
         {done && <Notice tone="good" className="m-4">{done}</Notice>}
+        {blocked && <Notice tone="warn" className="m-4">Your browser blocked the new tab, so the paper was not opened and is not marked as read. Allow pop ups for this page, then press Read the paper again.</Notice>}
         {readFailure ? <OrgFailure error={readFailure} what="The signed paper" className="m-4" /> : null}
         {list.loading ? (
           <Loading label="Reading the signed papers" className="px-5" />
@@ -401,7 +452,7 @@ export const LegalBasis: React.FC = () => {
       >
         {act?.kind === 'renew' && (
           <Field label={<>New review day <InfoTip text={`It must come after today and after the current review day, ${formatDay(act.record.review_on)}, and be ${reviewLimit} from today.`} /></>}>
-            <TextInput type="date" min={today} max={addDays(today, REVIEW_MAX_DAYS)} value={reviewOn} onChange={(e) => setReviewOn(e.target.value)} />
+            <TextInput type="date" min={addDays(act.record.review_on > today ? act.record.review_on : today, 1)} max={addDays(today, REVIEW_MAX_DAYS)} value={reviewOn} onChange={(e) => setReviewOn(e.target.value)} />
           </Field>
         )}
         {act?.kind === 'replace' && (
@@ -419,7 +470,8 @@ export const LegalBasis: React.FC = () => {
         )}
         {act?.kind === 'confirm' && <p>Confirming says you have seen the signed file and the person who entered it is not you. Without a second person the paper does not count.</p>}
         {act?.kind === 'withdraw' && <p>A withdrawn paper stops counting at once and cannot be brought back; enter a new paper instead.</p>}
-        {failure ? <OrgFailure error={failure} /> : null}
+        {localProblem && <p className="text-amber-700">{localProblem}</p>}
+        {failure ? <Refusal error={failure} /> : null}
       </ReasonDialog>
     </div>
   );

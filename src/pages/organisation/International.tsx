@@ -2,10 +2,11 @@
  * INTERNATIONAL: the screens a company needs to run a country store's checkout (INTL-ADMIN-CHK-1, lane A-CHK-1; owner
  * 7 Dec 2026: "use singlar growcord checkout like we planned so it support multi currency multi country multi national
  * chcekout system"). One entry, tabs in the lead's order: Orders to check, Export stock, Prices, Payments, Returns
- * policy. Each tab is shown by the permission of the routes that fill it (`useIntlAccess`), and only the tab that is
+ * policy, Legal basis (INTL-ADMIN-BASIS-1). Each tab is shown by the permission of the routes that fill it (`useIntlAccess`), and only the tab that is
  * shown is mounted, so nothing is read, written or polled for a tab nobody has open.
  *
- * Every list is empty until a country store sells; the server refuses live money for every country store today.
+ * Every list is empty until a country store sells; the server refuses live money for country stores until a person records
+ * the decision (Payments, Live payments) and, on a live home store, a 3-D Secure record exists.
  */
 import React, { useState } from 'react';
 import { Globe2 } from 'lucide-react';
@@ -50,7 +51,9 @@ const International: React.FC = () => {
         <p className="text-sm text-gray-700">
           {!access.home
             ? 'This page belongs to a home store that has country stores under it. Open it from the home store\'s admin.'
-            : 'Your role holds none of the permissions these tabs need.'}
+            : access.countryStores.length === 0
+              ? 'This store has no country store yet. This page fills in once one is opened.'
+              : 'Your role holds none of the permissions these tabs need.'}
         </p>
       )}
       {access.show && View && (

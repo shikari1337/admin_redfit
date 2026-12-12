@@ -27,6 +27,9 @@ import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
 import { statusWords } from './intlWords';
 import { useAmounts } from './useAmounts';
 
+/** Who did a thing: the server names a person as `staff:<id>`, which is never shown; a person reads as "a staff member" (one helper for the live decision and the 3-D Secure table). */
+const whoWords = (_who: string | null | undefined, capital = false): string => (capital ? 'A staff member' : 'a staff member');
+
 const NEEDS = (what: string) => (
   <p className="px-5 py-4 text-sm text-gray-600">You do not have permission to {what}.</p>
 );
@@ -50,7 +53,7 @@ const LiveSection: React.FC = () => {
     setFailure(null);
     try {
       const out = await intlApi.setCountryLive({ on: asking, reason });
-      setDone(out.on ? 'Country stores now take live payments.' : 'Country stores no longer take live payments. New payments are refused; payments already authorised finish as they are.');
+      setDone(out.on ? 'Country stores now take live payments.' : 'Country stores no longer take live payments. New payments are refused; payments already opened finish as usual.');
       setAsking(null);
       await read.reload();
     } catch (e) {
@@ -62,7 +65,7 @@ const LiveSection: React.FC = () => {
 
   return (
     <SectionCard
-      title={<>Live payments for country stores <InfoTip text="Until this is on, a home store that runs live takes no country payments at all. In test mode nothing changes. Switching it off refuses new payments at once; a payment already authorised is not touched." /></>}
+      title={<>Live payments for country stores <InfoTip text="Until this is on, a home store that runs live takes no country payments at all. In test mode nothing changes. Switching it off refuses new payments at once; a payment already opened is not touched." /></>}
       description="Whether country stores take real money."
     >
       {!allowed ? NEEDS('read or change live payments') : read.loading ? (
@@ -85,19 +88,20 @@ const LiveSection: React.FC = () => {
           </div>
           {(v.decided_by || v.decided_at || v.reason) && (
             <p className="text-sm text-gray-700">
-              Decided by {v.decided_by ?? 'a staff member'}{v.decided_at ? `, ${formatDateTime(v.decided_at)}` : ''}.
+              Decided by {whoWords(v.decided_by)}{v.decided_at ? `, ${formatDateTime(v.decided_at)}` : ''}.
               {v.reason ? ` Reason: ${v.reason}` : ''}
             </p>
           )}
+          {!v.decided_at && !v.decided_by && !v.reason && <p className="text-xs text-gray-600">No decision has been recorded yet.</p>}
           {(v.history ?? []).length === 0 ? (
-            <p className="text-xs text-gray-600">{v.changes === 0 ? 'No decision has been recorded yet.' : 'The earlier decisions are kept but cannot be listed here.'}</p>
+            (v.decided_at || v.decided_by || v.reason) && <p className="text-xs text-gray-600">No earlier decision.</p>
           ) : (
             <div>
-              <div className="text-xs font-medium text-gray-600">Past changes, newest first</div>
+              <div className="text-xs font-medium text-gray-600">Earlier decisions, newest first</div>
               <ul className="space-y-0.5 text-sm text-gray-800">
                 {(v.history ?? []).map((h, i) => (
                   <li key={`${h.at ?? ''}-${i}`}>
-                    {h.on ? 'Switched on' : 'Switched off'}, by {h.who}{h.at ? `, ${formatDateTime(h.at)}` : ''}: {h.reason}
+                    {h.on ? 'Switched on' : 'Switched off'}, by {whoWords(h.who)}{h.at ? `, ${formatDateTime(h.at)}` : ''}: {h.reason}
                   </li>
                 ))}
               </ul>
@@ -119,11 +123,11 @@ const LiveSection: React.FC = () => {
       >
         {asking ? (
           <>
-            <p>Real cards will be charged, on this home store's own gateway account.</p>
+            <p>Once this home store runs live, real cards will be charged, on its own gateway account.</p>
             <p>The 3-D Secure section below must hold a record for the live account, or every payment is still refused.</p>
           </>
         ) : (
-          <p>New country payments are refused at once. A payment already authorised is not touched; it is judged again only after live payments are switched on.</p>
+          <p>New country payments are refused at once. A payment already opened is not touched: it is still checked, captured or released as usual.</p>
         )}
         {failure ? <OrgFailure error={failure} /> : null}
       </ReasonDialog>
@@ -364,7 +368,7 @@ const BasisSection: React.FC = () => {
                     <Td>{statusWords(a.basis)}</Td>
                     <Td muted>{a.recorded ? statusWords(a.recorded) : 'Nothing recorded'}</Td>
                     <Td muted className="max-w-xs truncate" title={a.decision ?? undefined}>{a.decision ?? ''}</Td>
-                    <Td muted>{a.recorded_by ? `A staff member${a.recorded_at ? `, ${formatDateTime(a.recorded_at)}` : ''}` : ''}</Td>
+                    <Td muted>{a.recorded_by ? `${whoWords(a.recorded_by, true)}${a.recorded_at ? `, ${formatDateTime(a.recorded_at)}` : ''}` : ''}</Td>
                     <Td className="max-w-xs text-amber-700">{a.problem ?? ''}</Td>
                     <Td className="text-right"><Btn size="sm" variant="outline" onClick={() => open(a)}>Record</Btn></Td>
                   </Tr>
