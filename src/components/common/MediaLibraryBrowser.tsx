@@ -113,7 +113,8 @@ const MediaLibraryBrowser: React.FC<MediaLibraryBrowserProps> = ({
   const { hasPerm } = useAuth();
   // GT-1021: whoever may edit products adds their pictures; the server's rule is commerce upload.rs `media_editor`.
   const canUpload = hasPerm('page_editor') || hasPerm('products.manage');
-  const canDelete = hasPerm('content.delete');
+  // GT-1021 review 1: the server's remove also needs page_editor (upload.rs `remove`), so Delete shows only with both.
+  const canDelete = hasPerm('content.delete') && hasPerm('page_editor');
   const [prefix, setPrefix] = useState(initialPrefix);
   const [files, setFiles] = useState<MediaFile[]>([]);
   const [folders, setFolders] = useState<Array<{ name: string; prefix: string }>>([]);
