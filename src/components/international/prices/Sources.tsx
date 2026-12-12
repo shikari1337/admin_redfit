@@ -53,7 +53,8 @@ function effectiveOf(stores: readonly PriceSourceStore[], rec: Record_): Record<
     const cur = (s.currency ?? '').toUpperCase();
     const entry = rec.stores[s.store_id];
     const dflt = cur ? rec.default[cur] : undefined;
-    out[s.store_id] = entry === OWN ? OWN : entry ? entry : dflt && dflt !== s.store_id ? dflt : OWN;
+    // An entry naming the store itself means its own prices, as the server reads it.
+    out[s.store_id] = entry === OWN || entry === s.store_id ? OWN : entry ? entry : dflt && dflt !== s.store_id ? dflt : OWN;
   });
   return out;
 }
@@ -66,7 +67,7 @@ export const Sources: React.FC<{ onWritten: () => void }> = ({ onWritten }) => {
   const data = read.data;
   const [ops, setOps] = useState<Ops>(NO_OPS);
   // What is being confirmed: the person's changes, or the removal of one stored entry.
-  const [asking, setAsking] = useState<null | { ops: Ops; what: string }>(null);
+  const [asking, setAsking] = useState<null | { ops: Ops; what: string; entry?: string }>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [done, setDone] = useState('');
@@ -222,7 +223,7 @@ export const Sources: React.FC<{ onWritten: () => void }> = ({ onWritten }) => {
               {orphans.map((x) => (
                 <div key={x.key} className="flex flex-wrap items-center gap-3 text-sm text-gray-800">
                   <span className="max-w-2xl">{x.text}</span>
-                  {editable && <Btn variant="outline" size="sm" disabled={busy || !cleanOps(ops)} onClick={() => { setFailure(null); setAsking({ ops: x.ops, what: 'Remove a saved entry' }); }}>Remove</Btn>}
+                  {editable && <Btn variant="outline" size="sm" disabled={busy || !cleanOps(ops)} onClick={() => { setFailure(null); setAsking({ ops: x.ops, what: 'Remove a saved entry', entry: x.text }); }}>Remove</Btn>}
                 </div>
               ))}
               {editable && !cleanOps(ops) && <p className="text-xs text-gray-600">Save or undo your changes first to remove an entry.</p>}
@@ -253,7 +254,9 @@ export const Sources: React.FC<{ onWritten: () => void }> = ({ onWritten }) => {
         onClose={() => { if (!busy) setAsking(null); }}
         onConfirm={(reason) => void save(reason)}
       >
-        {unreadable && <p>The saved choice cannot be read, so every country store sells nothing now. Saving writes a whole new record. After it, each store sells from:</p>}
+        {asking?.entry && <p>This removes: {asking.entry}</p>}
+        {unreadable && (askPlan?.changed.length ?? 0) > 0 && <p>The saved choice cannot be read, so every country store sells nothing now. Saving writes a whole new record. After it, each store sells from:</p>}
+        {unreadable && (askPlan?.changed.length ?? 0) === 0 && <p>The saved choice cannot be read. Saving writes a whole new record. There is no country store, so none changes.</p>}
         {askPlan && askPlan.changed.length > 0 ? (
           <>
             {!unreadable && <p>The prices of these stores will come from a different place from now on:</p>}
@@ -263,7 +266,7 @@ export const Sources: React.FC<{ onWritten: () => void }> = ({ onWritten }) => {
               ))}
             </ul>
           </>
-        ) : <p>No store changes where its prices come from.</p>}
+        ) : unreadable ? null : <p>No store changes where its prices come from.</p>}
         <p>Orders already placed keep the prices they were placed at. A store whose source cannot price sells nothing.</p>
         {failure ? <PriceWriteFailure error={failure} what="Saving the price sources" /> : null}
       </ReasonDialog>

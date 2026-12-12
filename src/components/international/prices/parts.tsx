@@ -43,7 +43,7 @@ export const PriceWriteFailure: React.FC<{ error: unknown; what: string }> = ({ 
   return (
     <div className="space-y-1">
       <OrgFailure error={error} />
-      {why.length > 0 && <div className="text-sm text-red-700">{why.map((r, i) => <p key={`${r.field}-${i}`}>{r.field ? `${r.field}: ` : ''}{r.message}</p>)}</div>}
+      {why.length > 0 && <div className="text-sm text-red-700">{why.map((r, i) => <p key={`${r.field}-${i}`}>{r.message}</p>)}</div>}
     </div>
   );
 };
