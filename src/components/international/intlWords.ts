@@ -180,3 +180,24 @@ export const ROW_STATUS_WORDS: Record<string, { text: string; tone: 'green' | 'a
 /** A potency as a person reads it ("30 C"); empty when none is keyed. */
 export const potencyText = (p: { scale: string; value: string } | null | undefined): string =>
   !p ? '' : p.scale === 'MT' ? 'Mother tincture' : p.scale === 'LM' ? `LM ${p.value}` : `${p.value} ${p.scale}`;
+
+/* ── Product ids, round 2 (INTL-ADMIN-3): states from the server's own words, and what to do about each thing that blocks issuing ── */
+export const ROW_STATE_WORDS: Record<string, { text: string; tone: 'green' | 'amber' | 'neutral' }> = {
+  staged: { text: 'Staged', tone: 'neutral' },
+  left_out: { text: 'Left out', tone: 'amber' },
+  issued: { text: 'Has its product id', tone: 'green' },
+  proposal: { text: 'Not staged yet', tone: 'neutral' },
+};
+export const ID_BLOCKING_WORDS: Record<string, string> = {
+  no_passed_report: 'No signed report covers the rows as they are now. Sign the report in step 6.',
+  no_dry_run: 'No trial run covers the rows as they are now. Run the trial run below.',
+  live_run_on_other_keys: 'Issuing of this group was started on rows that have changed since. It cannot go on until that is looked at; ask Growcord.',
+};
+/** Blockers that mean "not yet": one calm line, no button. */
+export const ID_NOT_YET_CODES: readonly string[] = ['register_not_ready', 'switch_off'];
+export const ID_NOT_YET_LINE = 'Product ids are not issued yet. Growcord switches this on after the product register is set up. Nothing is wrong and you can come back to this step.';
+export const ID_NEXT_UPDATE_LINE = 'This part arrives with the next update of the server. Nothing is wrong and there is nothing to do yet.';
+export const SAMPLE_STATUS_WORDS: Record<string, string> = {
+  open: 'Open for judging', passed: 'Passed', failed: 'Failed with an error', superseded: 'Replaced by a newer sample',
+};
+export const RUN_STATE_WORDS: Record<string, string> = { minting: 'Part way', done: 'Finished', failed: 'Stopped on a problem' };

@@ -1,44 +1,47 @@
 /**
- * Step 7, Trial run and issue (INTL-ADMIN-3): the trial run (always allowed) shows what would be issued for one group. Issuing
- * is offered only when the group's checks pass, a signed report covers its rows as they are now, and a trial run of this visit
- * covers the same rows. It asks for the name of the backup (typed by the person), confirms the group and the count, and runs
- * in batches one after the other, never two calls at once. Pressing it again continues where it stopped. When the server says
- * issuing is switched off, or the register is not set up, the button goes away and one calm line says so.
+ * Step 7, Trial run and issue (INTL-ADMIN-3): reads the group's state from the server when it opens: the latest trial run and
+ * issue run with whether each still covers the rows, and the list of what still blocks a real issue. "Issue product ids" is
+ * offered only when that list is empty. It asks for the backup name (typed by the person), confirms with the group and the
+ * count, and runs in batches one after the other, never two calls at once. A run part way is continued with the same button,
+ * also after a reload. When the register is not set up or the server's switch is off, the button is not offered and one calm
+ * line says so.
  */
 import React, { useRef, useState } from 'react';
 import { Btn, Field, SectionCard, TextInput } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
 import { ConfirmDialog, Notice } from '@/pages/panels/erp/shared';
-import { BACKUP_RULE, MINT_BATCH_DEFAULT, idsNotSetUp, mintingSwitchedOff, problemsNotReady, productIdsApi, type MintAnswer } from '@/lib/v2/productIds';
-import { refusalOf } from '@/lib/v2/productFacts';
-import { GatesState, GroupPicker, WriteFailure, useGates } from './parts';
+import { BACKUP_RULE, MINT_BATCH_DEFAULT, problemsNotReady, productIdsApi, type MintAnswer, type MintCounts, type RunHead } from '@/lib/v2/productIds';
+import { formatDateTime } from '@/utils/date';
+import { ID_BLOCKING_WORDS, ID_NOT_YET_CODES, ID_NOT_YET_LINE, RUN_STATE_WORDS } from '../intlWords';
+import { GroupPicker, StateView, WriteFailure, useGroupState } from './parts';
 
-const CountsLine: React.FC<{ a: MintAnswer }> = ({ a }) => {
-  const c = a.counts;
-  return (
-    <p className="text-sm text-gray-800">
-      {c.items ?? 0} {c.items === 1 ? 'pack' : 'packs'} in {c.families ?? 0} {c.families === 1 ? 'remedy and form' : 'remedies and forms'}.
-      {' '}{c.items_minted ?? 0} already {c.items_minted === 1 ? 'has' : 'have'} a product id; {c.items_to_mint ?? 0} would be issued.
-    </p>
-  );
+const countsLine = (c: MintCounts | null | undefined): string => {
+  if (!c) return '';
+  return `${c.items ?? 0} ${c.items === 1 ? 'pack' : 'packs'}, ${c.items_minted ?? 0} with a product id, ${c.items_to_mint ?? 0} to issue.`;
 };
 
-export const IssueStep: React.FC<{ storeId: string; group: number | null; onGroup: (n: number | null) => void }> = ({ storeId, group, onGroup }) => {
-  const read = useGates(storeId, group);
-  const [trial, setTrial] = useState<MintAnswer | null>(null);
+const RunLine: React.FC<{ what: string; run: RunHead | null }> = ({ what, run }) => (
+  <li>
+    {run
+      ? `${what}: ${RUN_STATE_WORDS[run.state] ?? run.state}${run.finished_at ?? run.started_at ? `, ${formatDateTime((run.finished_at ?? run.started_at) as string)}` : ''}. ${countsLine(run.counts)} ${run.covers_keys_now ? 'It still covers the rows.' : 'The rows changed since: it no longer counts.'}`
+      : `${what}: none yet.`}
+  </li>
+);
+
+export const IssueStep: React.FC<{ storeId: string; group: number | null; onGroup: (n: number | null) => void; onChanged: () => void }> = ({ storeId, group, onGroup, onChanged }) => {
+  const read = useGroupState(storeId, group);
   const [last, setLast] = useState<MintAnswer | null>(null);
   const [issuedNow, setIssuedNow] = useState(0);
   const [backup, setBackup] = useState('');
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const [off, setOff] = useState(false);
   const [notReady, setNotReady] = useState(false);
   const [stopped, setStopped] = useState(false);
   const stop = useRef(false);
   const lock = useRef(false);
 
-  const pick = (n: number | null) => { onGroup(n); setTrial(null); setLast(null); setIssuedNow(0); setFailure(null); };
+  const pick = (n: number | null) => { onGroup(n); setLast(null); setIssuedNow(0); setFailure(null); setNotReady(false); };
 
   const doTrial = async () => {
     if (group === null || lock.current) return;
@@ -46,10 +49,10 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
     setBusy(true);
     setFailure(null);
     try {
-      setTrial(await productIdsApi.trial(storeId, group));
+      await productIdsApi.trial(storeId, group);
       await read.reload();
     } catch (e) {
-      if (idsNotSetUp(e)) setNotReady(true); else setFailure(e);
+      setFailure(e);
     } finally {
       lock.current = false;
       setBusy(false);
@@ -74,14 +77,13 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
         if (a.minted_now === 0) break;
         if (stop.current) { setStopped(true); break; }
       }
-      await read.reload();
     } catch (e) {
-      if (mintingSwitchedOff(e)) setOff(true);
-      else if (idsNotSetUp(e)) setNotReady(true);
-      else { setFailure(e); void read.reload(); }
+      setFailure(e);
     } finally {
       lock.current = false;
       setBusy(false);
+      onChanged();
+      void read.reload();
     }
   };
 
@@ -93,26 +95,30 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
     >
       <GroupPicker value={group} onChange={pick} disabled={busy} />
       <div className="mt-4">
-        <GatesState read={read} group={group}>
-          {(g) => {
-            const sameRows = !!trial && trial.content_sha256 === g.content_sha256;
-            const staleTrial = !!trial && !sameRows;
-            const toIssue = last?.counts.items_to_mint ?? trial?.counts.items_to_mint ?? 0;
-            const canIssue = g.passed && !!g.report_id && sameRows && !off && !notReady && (toIssue > 0 || last?.state === 'minting');
+        <StateView read={read} group={group}>
+          {(s) => {
+            const notYet = notReady || s.blocking.some((b) => ID_NOT_YET_CODES.includes(b.code)) || !s.register_ready || !s.mint_switch_on;
+            const others = s.blocking.filter((b) => !ID_NOT_YET_CODES.includes(b.code));
+            const running = s.mint_run?.state === 'minting' && s.mint_run.covers_keys_now;
+            const toIssue = last?.counts.items_to_mint ?? s.counts_now.items_to_mint ?? 0;
+            const canIssue = !notYet && s.blocking.length === 0 && (toIssue > 0 || running);
             return (
               <div className="space-y-3">
-                <p className="text-sm text-gray-800">Group {g.stratum}, {g.rows} staged {g.rows === 1 ? 'row' : 'rows'}.</p>
+                <p className="text-sm text-gray-800">Group {s.stratum}, {s.rows} staged {s.rows === 1 ? 'row' : 'rows'}. Now: {countsLine(s.counts_now)}</p>
                 <ul className="list-disc space-y-0.5 pl-5 text-sm text-gray-800">
-                  <li>{g.passed ? 'All ten checks pass.' : 'Some checks fail. See the Checks step.'}</li>
-                  <li>{g.report_id ? 'A signed report covers the rows as they are now.' : 'No signed report covers the rows as they are now. If one was signed earlier, a later correction, exclusion or move of a maker made it stale: sign it again.'}</li>
-                  <li>{sameRows ? 'The trial run of this visit covers the same rows.' : staleTrial ? 'The rows changed after the trial run: run it again.' : 'Run the trial run first.'}</li>
+                  <RunLine what="Latest trial run" run={s.trial_run} />
+                  <RunLine what="Latest issue" run={s.mint_run} />
                 </ul>
                 <div className="flex flex-wrap gap-2">
-                  <Btn variant="outline" disabled={busy} onClick={() => void doTrial()}>{busy && !asking && !last ? 'Working' : 'Trial run'}</Btn>
+                  <Btn variant="outline" disabled={busy} onClick={() => void doTrial()}>Trial run</Btn>
                 </div>
-                {trial && <Notice tone="info" title="What the trial run shows"><CountsLine a={trial} /></Notice>}
-                {notReady && <Notice tone="info"><p>Product ids are not issued yet. Growcord switches this on after the product register is set up. Nothing is wrong and you can come back to this step.</p></Notice>}
-                {off && !notReady && <Notice tone="info"><p>Issuing is switched off for now. Growcord switches it on after the product register is set up. Nothing is wrong and you can come back to this step.</p></Notice>}
+                {notYet && <Notice tone="info"><p>{ID_NOT_YET_LINE}</p></Notice>}
+                {others.length > 0 && (
+                  <Notice tone="warn" title="Before product ids can be issued">
+                    <ul className="list-disc pl-5">{others.map((b) => <li key={b.code}>{ID_BLOCKING_WORDS[b.code] ?? b.message}</li>)}</ul>
+                  </Notice>
+                )}
+                {running && !busy && <Notice tone="info">Issuing of this group is part way: {s.mint_run?.counts?.items_minted ?? 0} of {s.mint_run?.counts?.items ?? 0} packs have their product id. Continue it below.</Notice>}
                 {canIssue && (
                   <div className="space-y-2 border-t border-gray-100 pt-3">
                     <Field label={<>Name of the backup <InfoTip text="A database backup must be taken before product ids are issued, by your own process. Type the name or file of that backup here so it is recorded with the run." /></>} className="max-w-xl">
@@ -120,7 +126,7 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
                     </Field>
                     <p className="text-xs text-gray-600">{BACKUP_RULE.min} to {BACKUP_RULE.max} characters. A backup must have been taken first.</p>
                     <div className="flex gap-2">
-                      <Btn disabled={busy || !backupOk} onClick={() => { setFailure(null); setAsking(true); }}>{last?.state === 'minting' ? 'Continue issuing' : 'Issue product ids'}</Btn>
+                      <Btn disabled={busy || !backupOk} onClick={() => { setFailure(null); setAsking(true); }}>{running || last?.state === 'minting' ? 'Continue issuing' : 'Issue product ids'}</Btn>
                       {busy && <Btn variant="outline" onClick={() => { stop.current = true; }}>Stop after this batch</Btn>}
                     </div>
                   </div>
@@ -134,21 +140,16 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
                     )}
                   </Notice>
                 )}
-                {failure ? (
-                  <div className="space-y-2">
-                    <WriteFailure error={failure} />
-                    {/rows|keys|report|dry run|trial/i.test(refusalOf(failure).message) && <p className="text-sm text-gray-700">The rows or the report may have changed. The state above was read again; run the trial run and sign the report again if they are stale.</p>}
-                  </div>
-                ) : null}
+                {failure ? <WriteFailure error={failure} /> : null}
                 <ConfirmDialog open={asking} title="Issue product ids" confirmLabel="Issue" busy={busy} danger onClose={() => { if (!busy) setAsking(false); }} onConfirm={() => void issue()}>
-                  <p>Group {g.stratum}: {toIssue} {toIssue === 1 ? 'pack gets' : 'packs get'} a product id on the catalogue. This is not undone from this screen.</p>
+                  <p>Group {s.stratum}: {toIssue} {toIssue === 1 ? 'pack gets' : 'packs get'} a product id on the catalogue. This is not undone from this screen.</p>
                   <p>Backup named: {backup.trim()}. You confirm a database backup was taken before this.</p>
                   <p>It runs in batches of {MINT_BATCH_DEFAULT}, one after the other. You can stop after a batch and continue later.</p>
                 </ConfirmDialog>
               </div>
             );
           }}
-        </GatesState>
+        </StateView>
       </div>
     </SectionCard>
   );

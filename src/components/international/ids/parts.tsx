@@ -1,15 +1,15 @@
 /**
- * Small shared parts of the "Product ids" section (INTL-ADMIN-3): the calm "not set up yet" line, the group picker, the maker
- * list, the failure line, and one group's checks read. Nothing here is kept in the browser: every step reads its state from
- * the server.
+ * Small shared parts of the "Product ids" section (INTL-ADMIN-3): the calm lines for a register not set up and for an older
+ * server, the group picker, the makers of the overview, the failure lines, and the reads of one group (its state, its checks).
+ * Nothing is kept in the browser: every step reads its state from the server.
  */
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Field, SelectInput } from '@/components/erp';
-import { Loading, useLoad } from '@/pages/panels/erp/shared';
+import { Loading, Notice, useLoad } from '@/pages/panels/erp/shared';
 import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
-import { Notice } from '@/pages/panels/erp/shared';
-import { productFactsApi, lostConnection } from '@/lib/v2/productFacts';
-import { GROUPS_MAX, idsNotSetUp, productIdsApi, type GatesAnswer } from '@/lib/v2/productIds';
+import { lostConnection } from '@/lib/v2/productFacts';
+import { GROUPS_MAX, idsNotServed, idsNotSetUp, productIdsApi, type GatesAnswer, type GroupState, type Overview } from '@/lib/v2/productIds';
+import { ID_NEXT_UPDATE_LINE } from '../intlWords';
 
 /** The register or the store's tables are not set up yet: plain words, no error styling, no retry. */
 export const IdsNotSetUp: React.FC = () => (
@@ -19,16 +19,19 @@ export const IdsNotSetUp: React.FC = () => (
   </p>
 );
 
-/** A failed write: lost connection (nothing typed is lost) or the server's own words. */
+/** The server is older than this screen: one calm line. */
+export const NextUpdate: React.FC = () => <p className="px-1 py-3 text-sm text-gray-700">{ID_NEXT_UPDATE_LINE}</p>;
+
+/** A failed write: an older server, not set up, a lost connection (nothing typed is lost) or the server's own words. */
 export const WriteFailure: React.FC<{ error: unknown }> = ({ error }) => (
-  idsNotSetUp(error) ? <IdsNotSetUp /> : lostConnection(error)
+  idsNotServed(error) ? <NextUpdate /> : idsNotSetUp(error) ? <IdsNotSetUp /> : lostConnection(error)
     ? <Notice tone="warn">The server could not be reached. What you typed is kept; try again when the connection is back.</Notice>
     : <OrgFailure error={error} />
 );
 
 /** A failed read. */
 export const IdsReadFailure: React.FC<{ error: unknown; what: string; onRetry: () => void }> = ({ error, what, onRetry }) => (
-  idsNotSetUp(error) ? <IdsNotSetUp /> : <ReadFailure error={error} what={what} onRetry={onRetry} />
+  idsNotServed(error) ? <NextUpdate /> : idsNotSetUp(error) ? <IdsNotSetUp /> : <ReadFailure error={error} what={what} onRetry={onRetry} />
 );
 
 /** Which group (1 to 8). Nothing is chosen for the person. */
@@ -41,45 +44,39 @@ export const GroupPicker: React.FC<{ value: number | null; onChange: (n: number 
   </Field>
 );
 
-/** The makers: the groups read's whole list (reused from Product facts), else the makers of rows no group holds. */
-export function useMakers(storeId: string) {
-  const [makers, setMakers] = useState<Array<{ id: string; name: string }>>([]);
-  const [truncated, setTruncated] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<unknown>(null);
-  useEffect(() => {
-    let live = true;
-    (async () => {
-      try {
-        const g = await productFactsApi.groups(storeId, { limit: 1 });
-        let list = (g.makers ?? []).filter((m) => m.name).map((m) => ({ id: m.brand_id, name: m.name as string }));
-        if (list.length === 0) {
-          const p = await productIdsApi.staging(storeId);
-          const seen = new Map<string, string>();
-          p.rows.forEach((r) => { if (r.keys.brand_id && r.keys.brand) seen.set(r.keys.brand_id, r.keys.brand); });
-          list = [...seen].map(([id, name]) => ({ id, name }));
-        }
-        if (live) { setMakers(list.sort((a, b) => a.name.localeCompare(b.name))); setTruncated(g.makers_truncated === true); }
-      } catch (e) {
-        if (live) setError(e);
-      } finally {
-        if (live) setLoading(false);
-      }
-    })();
-    return () => { live = false; };
-  }, [storeId]);
-  return { makers, truncated, loading, error };
+/** The makers the overview names (in a group or in none), once each, by name. */
+export function makersOf(o: Overview | null | undefined): Array<{ id: string; name: string }> {
+  const seen = new Map<string, string>();
+  [...(o?.groups.flatMap((g) => g.makers) ?? []), ...(o?.ungrouped ?? [])].forEach((m) => { if (m.brand_id && m.name) seen.set(m.brand_id, m.name); });
+  return [...seen].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The ten checks of one group now (a read; nothing is read until a group is chosen). */
+/** The overview, as every step receives it. */
+export interface OverviewRead { data: Overview | null; error: unknown; loading: boolean; reload: () => Promise<void> }
+
+/** The ten checks of one group now, with the failing rows in words (nothing is read until a group is chosen). */
 export function useGates(storeId: string, group: number | null) {
   return useLoad<GatesAnswer | null>(async () => (group ? productIdsApi.gates(storeId, group) : null), [storeId, group], group !== null);
 }
 
-/** Loading, failure or the content, for a group's checks read. */
-export const GatesState: React.FC<{ read: ReturnType<typeof useGates>; group: number | null; children: (g: GatesAnswer) => React.ReactNode }> = ({ read, group, children }) => {
+/** Where one group stands, read when the step opens (nothing is read until a group is chosen). */
+export function useGroupState(storeId: string, group: number | null) {
+  return useLoad<GroupState | null>(async () => (group ? productIdsApi.state(storeId, group) : null), [storeId, group], group !== null);
+}
+
+function Reading<T>({ read, group, what, children }: { read: { data: T | null; error: unknown; loading: boolean; reload: () => Promise<void> }; group: number | null; what: string; children: (d: T) => React.ReactNode }) {
   if (group === null) return <p className="text-sm text-gray-600">Choose a group to see where it stands.</p>;
-  if (read.loading) return <Loading label="Reading the group" />;
-  if (read.error) return <IdsReadFailure error={read.error} what="The group" onRetry={() => void read.reload()} />;
+  if (read.loading && !read.data) return <Loading label="Reading the group" />;
+  if (read.error) return <IdsReadFailure error={read.error} what={what} onRetry={() => void read.reload()} />;
   return read.data ? <>{children(read.data)}</> : null;
-};
+}
+
+/** Loading, failure or the content, for a group's checks read. */
+export const GatesState: React.FC<{ read: ReturnType<typeof useGates>; group: number | null; children: (g: GatesAnswer) => React.ReactNode }> = ({ read, group, children }) => (
+  <Reading read={read} group={group} what="The checks">{children}</Reading>
+);
+
+/** Loading, failure or the content, for a group's state read. */
+export const StateView: React.FC<{ read: ReturnType<typeof useGroupState>; group: number | null; children: (s: GroupState) => React.ReactNode }> = ({ read, group, children }) => (
+  <Reading read={read} group={group} what="The group">{children}</Reading>
+);

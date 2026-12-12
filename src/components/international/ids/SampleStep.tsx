@@ -1,65 +1,58 @@
 /**
  * Step 5, Sample (INTL-ADMIN-3): draw the sample of one group (300 rows, or every row of a smaller group) and judge each row
- * ok or error with a note. One error fails the check. The server tells how many rows of the sample are judged; the list of
- * the sampled rows is sent only when the sample is drawn, so a sample can be judged in the visit that drew it. Leave and come
- * back, and the sample is drawn again (which replaces the open one).
+ * right or wrong with a note. One error fails the check. Everything is read from the server when the step opens: the latest
+ * round (from the group's state) and its rows (a page of 50 by position, filtered to the rows not judged yet by default), so
+ * a person can leave, come back and go on from the first row not judged. Progress is the server's own counts.
  */
-import React, { useState } from 'react';
-import { Btn, Chip, EmptyRow, SectionCard, TableShell, TBody, Td, Th, THead, Tr } from '@/components/erp';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Btn, Chip, EmptyRow, Field, SectionCard, SelectInput, TableShell, TBody, Td, Th, THead, Tr } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
 import { ConfirmDialog, Loading, Notice, ReasonDialog } from '@/pages/panels/erp/shared';
-import { STAGING_PAGE, VERDICT_NOTE_MAX, productIdsApi, type SampleAnswer, type StagedRow } from '@/lib/v2/productIds';
-import { potencyText } from '../intlWords';
-import { GatesState, GroupPicker, IdsReadFailure, WriteFailure, useGates } from './parts';
+import { VERDICT_NOTE_MAX, productIdsApi, type SampleHead, type SampleRound } from '@/lib/v2/productIds';
+import { formatDateTime } from '@/utils/date';
+import { SAMPLE_STATUS_WORDS, potencyText } from '../intlWords';
+import { GroupPicker, IdsReadFailure, StateView, WriteFailure, useGroupState } from './parts';
 
-type Verdict = { verdict: 'ok' | 'error'; note?: string };
+type Show = 'no' | 'yes' | 'all';
 
-const Judging: React.FC<{ storeId: string; sample: SampleAnswer; onChanged: () => void }> = ({ storeId, sample, onChanged }) => {
-  const want = new Set(sample.variation_ids);
-  const [rows, setRows] = useState<Map<string, StagedRow>>(new Map());
-  const [after, setAfter] = useState<string | undefined>(undefined);
-  const [exhausted, setExhausted] = useState(false);
-  const [loading, setLoading] = useState(false);
+const Judging: React.FC<{ storeId: string; head: SampleHead; onHead: (h: SampleRound) => void }> = ({ storeId, head, onHead }) => {
+  const [show, setShow] = useState<Show>('no');
+  const [round, setRound] = useState<SampleRound | null>(null);
+  const [rows, setRows] = useState<SampleRound['rows']>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
-  const [verdicts, setVerdicts] = useState<Map<string, Verdict>>(new Map());
   const [erroring, setErroring] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  const seq = useRef(0);
+  const canJudge = head.status === 'open' && head.covers_keys_now;
 
-  /** Reads pages of the group until every sampled row is found (or the group has no more pages). */
-  const find = async () => {
+  const load = useCallback(async (after?: number) => {
+    const mine = ++seq.current;
     setLoading(true);
     setError(null);
     try {
-      const m = new Map(rows);
-      let cursor = after;
-      let done = exhausted;
-      while (!done && [...want].some((id) => !m.has(id))) {
-        const p = await productIdsApi.staging(storeId, { stratum: sample.stratum, ...(cursor ? { after: cursor } : {}) });
-        p.rows.forEach((r) => { if (want.has(r.variation_id)) m.set(r.variation_id, r); });
-        cursor = p.next_after ?? undefined;
-        done = p.rows.length < STAGING_PAGE;
-      }
-      setRows(m);
-      setAfter(cursor);
-      setExhausted(done);
+      const r = await productIdsApi.sampleRows(storeId, head.round_id, { ...(show === 'all' ? {} : { judged: show === 'yes' ? 'yes' as const : 'no' as const }), ...(after !== undefined ? { after } : {}) });
+      if (mine !== seq.current) return;
+      setRound(r);
+      setRows((old) => (after !== undefined ? [...old, ...r.rows] : r.rows));
+      onHead(r);
     } catch (e) {
-      setError(e);
+      if (mine === seq.current) setError(e);
     } finally {
-      setLoading(false);
+      if (mine === seq.current) setLoading(false);
     }
-  };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  React.useEffect(() => { void find(); }, []);
+  }, [storeId, head.round_id, show]);
+  useEffect(() => { void load(); return () => { seq.current += 1; }; }, [load]);
 
-  const send = async (id: string, v: Verdict) => {
+  const send = async (id: string, verdict: 'ok' | 'error', note?: string) => {
     setBusy(true);
     setFailure(null);
     try {
-      await productIdsApi.verdict(storeId, sample.round_id, id, { verdict: v.verdict, ...(v.note ? { note: v.note } : {}) });
-      setVerdicts((old) => new Map(old).set(id, v));
+      await productIdsApi.verdict(storeId, head.round_id, id, { verdict, ...(note ? { note } : {}) });
       setErroring(null);
-      onChanged();
+      await load();
     } catch (e) {
       setFailure(e);
     } finally {
@@ -67,46 +60,49 @@ const Judging: React.FC<{ storeId: string; sample: SampleAnswer; onChanged: () =
     }
   };
 
-  const list = sample.variation_ids.map((id) => rows.get(id)).filter((r): r is StagedRow => !!r);
-  const judged = verdicts.size;
-  const errors = [...verdicts.values()].filter((v) => v.verdict === 'error').length;
+  const h = round ?? head;
+  const done = h.ok + h.error;
   return (
     <div className="space-y-3">
       <p className="text-sm text-gray-800">
-        {sample.variation_ids.length} rows drawn. Judged in this visit: {judged} of {sample.variation_ids.length}.
-        {errors > 0 ? ` ${errors} ${errors === 1 ? 'error' : 'errors'} found.` : ''}
+        {SAMPLE_STATUS_WORDS[h.status] ?? h.status}{h.drawn_at ? `, drawn ${formatDateTime(h.drawn_at)}` : ''}. {done} of {h.size} rows judged: {h.ok} right, {h.error} wrong, {h.not_judged} not judged yet.
       </p>
-      {errors > 0 && <Notice tone="bad">A single error fails the sample check. Correct the rows under Review rows, then draw a new sample.</Notice>}
-      {error ? <IdsReadFailure error={error} what="The sampled rows" onRetry={() => void find()} /> : loading && list.length === 0 ? <Loading label="Reading the sampled rows" /> : (
+      {!head.covers_keys_now && <Notice tone="warn">The rows changed after this sample was drawn, so it no longer counts. Draw a new sample.</Notice>}
+      {head.covers_keys_now && h.error > 0 && <Notice tone="bad">A single error fails the sample check. Correct the rows in Review rows, then draw a new sample.</Notice>}
+      {head.covers_keys_now && h.not_judged === 0 && h.error === 0 && h.size > 0 && <Notice tone="good">Every row of the sample is judged and none is wrong. The sample check passes; sign the report next.</Notice>}
+      <Field label="Rows" className="w-56">
+        <SelectInput value={show} onChange={(e) => setShow(e.target.value as Show)}>
+          <option value="no">Not judged yet</option>
+          <option value="yes">Already judged</option>
+          <option value="all">All rows of the sample</option>
+        </SelectInput>
+      </Field>
+      {error ? <IdsReadFailure error={error} what="The sampled rows" onRetry={() => void load()} /> : loading && rows.length === 0 ? <Loading label="Reading the sampled rows" /> : (
         <TableShell>
           <table className="w-full text-sm">
-            <THead><Th>Maker</Th><Th>Remedy</Th><Th>Form</Th><Th>Potency</Th><Th>Pack</Th><Th>Barcode</Th><Th>HSN code</Th><Th>Your verdict</Th><Th><span className="sr-only">Judge</span></Th></THead>
+            <THead><Th>Maker</Th><Th>Remedy</Th><Th>Form</Th><Th>Potency</Th><Th>Pack</Th><Th>Verdict</Th><Th><span className="sr-only">Judge</span></Th></THead>
             <TBody>
-              {list.length === 0 && <EmptyRow colSpan={9}>No sampled row was read yet.</EmptyRow>}
-              {list.map((r) => {
-                const v = verdicts.get(r.variation_id);
-                return (
-                  <Tr key={r.variation_id}>
-                    <Td muted>{r.keys.brand ?? ''}</Td><Td className="text-gray-900">{r.keys.remedy ?? ''}</Td><Td muted>{r.keys.form ?? ''}</Td>
-                    <Td muted>{potencyText(r.keys.potency)}</Td><Td muted>{r.keys.pack ? `${r.keys.pack.quantity} ${r.keys.pack.unit}` : ''}</Td>
-                    <Td muted>{r.keys.gtin ?? ''}</Td><Td muted>{r.keys.hsn ?? ''}</Td>
-                    <Td>{v ? <Chip tone={v.verdict === 'ok' ? 'green' : 'red'}>{v.verdict === 'ok' ? 'Right' : 'Wrong'}</Chip> : <span className="text-xs text-gray-500">Not judged</span>}</Td>
-                    <Td className="whitespace-nowrap text-right">
-                      <Btn size="sm" variant="outline" disabled={busy} onClick={() => void send(r.variation_id, { verdict: 'ok' })}>Right</Btn>{' '}
-                      <Btn size="sm" variant="dangerOutline" disabled={busy} onClick={() => { setFailure(null); setErroring(r.variation_id); }}>Wrong</Btn>
-                    </Td>
-                  </Tr>
-                );
-              })}
+              {rows.length === 0 && <EmptyRow colSpan={7}>{show === 'no' ? 'Every row is judged.' : 'No row here.'}</EmptyRow>}
+              {rows.map((r) => (
+                <Tr key={r.variation_id}>
+                  <Td muted>{r.words.brand ?? ''}</Td><Td className="text-gray-900">{r.words.remedy ?? ''}</Td><Td muted>{r.words.form ?? ''}</Td>
+                  <Td muted>{potencyText(r.words.potency ?? null)}</Td><Td muted>{r.words.pack ? `${r.words.pack.quantity} ${r.words.pack.unit}` : ''}</Td>
+                  <Td>{r.verdict ? <span><Chip tone={r.verdict === 'ok' ? 'green' : 'red'}>{r.verdict === 'ok' ? 'Right' : 'Wrong'}</Chip>{r.note ? <span className="ml-2 text-xs text-gray-600">{r.note}</span> : null}</span> : <span className="text-xs text-gray-500">Not judged</span>}</Td>
+                  <Td className="whitespace-nowrap text-right">
+                    <Btn size="sm" variant="outline" disabled={busy || !canJudge} onClick={() => void send(r.variation_id, 'ok')}>Right</Btn>{' '}
+                    <Btn size="sm" variant="dangerOutline" disabled={busy || !canJudge} onClick={() => { setFailure(null); setErroring(r.variation_id); }}>Wrong</Btn>
+                  </Td>
+                </Tr>
+              ))}
             </TBody>
           </table>
         </TableShell>
       )}
-      {!exhausted && !loading && [...want].some((id) => !rows.has(id)) && <Btn variant="outline" size="sm" onClick={() => void find()}>Find more sampled rows</Btn>}
+      {round?.next_after != null && <Btn variant="outline" size="sm" disabled={loading} onClick={() => void load(round.next_after as number)}>{loading ? 'Reading' : 'Show 50 more rows'}</Btn>}
       {failure && !erroring ? <WriteFailure error={failure} /> : null}
       <ReasonDialog
         open={!!erroring} title="This row is wrong" confirmLabel="Record the error" label="What is wrong" min={1} max={VERDICT_NOTE_MAX} danger busy={busy} error={failure}
-        onClose={() => { if (!busy) setErroring(null); }} onConfirm={(note) => erroring && void send(erroring, { verdict: 'error', note })}
+        onClose={() => { if (!busy) setErroring(null); }} onConfirm={(note) => erroring && void send(erroring, 'error', note)}
       >
         <p>Say what is wrong, so the row can be corrected.</p>
       </ReasonDialog>
@@ -115,8 +111,7 @@ const Judging: React.FC<{ storeId: string; sample: SampleAnswer; onChanged: () =
 };
 
 export const SampleStep: React.FC<{ storeId: string; group: number | null; onGroup: (n: number | null) => void }> = ({ storeId, group, onGroup }) => {
-  const read = useGates(storeId, group);
-  const [sample, setSample] = useState<SampleAnswer | null>(null);
+  const read = useGroupState(storeId, group);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
@@ -126,7 +121,7 @@ export const SampleStep: React.FC<{ storeId: string; group: number | null; onGro
     setBusy(true);
     setFailure(null);
     try {
-      setSample(await productIdsApi.draw(storeId, group));
+      await productIdsApi.draw(storeId, group);
       setAsking(false);
       await read.reload();
     } catch (e) {
@@ -141,26 +136,21 @@ export const SampleStep: React.FC<{ storeId: string; group: number | null; onGro
       title={<>Sample <InfoTip text="A sample of 300 rows (every row of a smaller group) is drawn and a person judges each one against the label. One error fails the check; fix the rows and draw again. Drawing again replaces the open sample." /></>}
       description="Draw the sample of one group and judge its rows."
     >
-      <GroupPicker value={group} onChange={(n) => { onGroup(n); setSample(null); }} disabled={busy} />
+      <GroupPicker value={group} onChange={onGroup} disabled={busy} />
       <div className="mt-4">
-        <GatesState read={read} group={group}>
-          {(g) => (
+        <StateView read={read} group={group}>
+          {(s) => (
             <div className="space-y-3">
-              <p className="text-sm text-gray-800">
-                {g.sample
-                  ? `Server state: ${g.sample.state.reviewed} of ${g.sample.state.size} sampled rows judged, ${g.sample.state.errors} ${g.sample.state.errors === 1 ? 'error' : 'errors'}. ${g.sample.state.same_content ? '' : 'This sample was drawn before the rows last changed: draw a new one.'}`
-                  : 'No sample is drawn for the rows as they are now.'}
-              </p>
-              <Btn disabled={busy || g.rows === 0} onClick={() => { setFailure(null); if (g.sample) setAsking(true); else void draw(); }}>{busy ? 'Drawing' : g.sample ? 'Draw a new sample' : 'Draw the sample'}</Btn>
-              {g.rows === 0 && <p className="text-xs text-gray-600">This group has no staged row to sample.</p>}
+              <p className="text-sm text-gray-800">{s.sample ? 'The latest sample of this group is below.' : 'No sample is drawn for this group yet.'}</p>
+              <Btn disabled={busy || s.rows === 0} onClick={() => { setFailure(null); if (s.sample && s.sample.status === 'open' && s.sample.covers_keys_now) setAsking(true); else void draw(); }}>
+                {busy ? 'Drawing' : s.sample ? 'Draw a new sample' : 'Draw the sample'}
+              </Btn>
+              {s.rows === 0 && <p className="text-xs text-gray-600">This group has no staged row to sample.</p>}
               {failure && !asking ? <WriteFailure error={failure} /> : null}
-              {sample && sample.stratum === group && <Judging key={sample.round_id} storeId={storeId} sample={sample} onChanged={() => void read.reload()} />}
-              {!sample && g.sample && g.sample.state.reviewed < g.sample.state.size && g.sample.state.same_content && (
-                <p className="text-xs text-gray-600">This sample was drawn in an earlier visit, and the server does not send its rows again. To judge the rest, draw a new sample.</p>
-              )}
+              {s.sample && <Judging key={s.sample.round_id} storeId={storeId} head={s.sample} onHead={() => undefined} />}
             </div>
           )}
-        </GatesState>
+        </StateView>
       </div>
       <ConfirmDialog open={asking} title="Draw a new sample" confirmLabel="Draw" busy={busy} onClose={() => { if (!busy) setAsking(false); }} onConfirm={() => void draw()}>
         <p>The open sample of group {group} is replaced. Verdicts already given on it do not carry over.</p>

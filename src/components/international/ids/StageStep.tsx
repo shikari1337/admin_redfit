@@ -8,10 +8,9 @@ import InfoTip from '@/components/common/InfoTip';
 import { ConfirmDialog, Loading, Notice } from '@/pages/panels/erp/shared';
 import { SEED_DEFAULT, SEED_MAX, productIdsApi, type SeedAnswer } from '@/lib/v2/productIds';
 import { potencyText } from '../intlWords';
-import { IdsNotSetUp, WriteFailure } from './parts';
-import { idsNotSetUp } from '@/lib/v2/productIds';
+import { WriteFailure } from './parts';
 
-export const StageStep: React.FC<{ storeId: string }> = ({ storeId }) => {
+export const StageStep: React.FC<{ storeId: string; onChanged: () => void }> = ({ storeId, onChanged }) => {
   const [limit, setLimit] = useState('');
   const [preview, setPreview] = useState<SeedAnswer | null>(null);
   const [done, setDone] = useState<SeedAnswer | null>(null);
@@ -28,7 +27,7 @@ export const StageStep: React.FC<{ storeId: string }> = ({ storeId }) => {
     setFailure(null);
     try {
       const out = await productIdsApi.seed(storeId, { ...(n !== undefined ? { limit: n } : {}), ...(apply ? { apply: true } : {}) });
-      if (apply) { setDone(out); setPreview(null); setAsking(false); } else { setPreview(out); setDone(null); }
+      if (apply) { setDone(out); setPreview(null); setAsking(false); onChanged(); } else { setPreview(out); setDone(null); }
     } catch (e) {
       setFailure(e);
       setAsking(false);
@@ -53,7 +52,7 @@ export const StageStep: React.FC<{ storeId: string }> = ({ storeId }) => {
         <Btn disabled={busy || badLimit || !preview || preview.read === 0} onClick={() => { setFailure(null); setAsking(true); }}>Stage these rows</Btn>
       </div>
       {badLimit && <p className="mt-2 text-xs text-amber-700">Type a whole number from 1 to {SEED_MAX}, or leave it empty.</p>}
-      {failure && !asking ? <div className="mt-3">{idsNotSetUp(failure) ? <IdsNotSetUp /> : <WriteFailure error={failure} />}</div> : null}
+      {failure && !asking ? <div className="mt-3"><WriteFailure error={failure} /></div> : null}
       {busy && !asking && <Loading label="Reading the catalogue" className="mt-3" />}
 
       {done && (

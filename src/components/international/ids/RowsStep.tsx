@@ -9,10 +9,14 @@ import { Btn, Chip, EmptyRow, Field, SectionCard, SelectInput, TableShell, TBody
 import InfoTip from '@/components/common/InfoTip';
 import { ConfirmDialog, Loading, Notice, ReasonDialog } from '@/pages/panels/erp/shared';
 import { OrgFailure } from '@/components/organisation/OrgParts';
-import { lostConnection } from '@/lib/v2/productFacts';
-import { REASON_RULE, STAGING_PAGE, productIdsApi, rowChanged, type RowEdit, type StagedRow } from '@/lib/v2/productIds';
-import { POTENCY_SCALES, ROW_STATUS_WORDS, potencyText } from '../intlWords';
-import { GroupPicker, IdsReadFailure, useMakers } from './parts';
+import { lostConnection, refusalOf } from '@/lib/v2/productFacts';
+import { REASON_RULE, STAGING_PAGE, productIdsApi, type RowEdit, type StagedRow, type StatusFilter } from '@/lib/v2/productIds';
+import { POTENCY_SCALES, ROW_STATE_WORDS, potencyText } from '../intlWords';
+import { GroupPicker, IdsReadFailure } from './parts';
+import type { RowsPreset } from './ChecksStep';
+
+/** The server refuses an edit of a row that changed since it was read with its own code and words; the rows are read again. */
+const rowRefused = (e: unknown): boolean => refusalOf(e).code === 'commerce.registry_mint_refused';
 
 type By = 'none' | 'group' | 'maker';
 
@@ -54,7 +58,7 @@ const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: ()
       onSaved();
     } catch (e) {
       setFailure(e);
-      if (rowChanged(e)) onStale();
+      if (rowRefused(e)) onStale();
     } finally {
       setBusy(false);
     }
@@ -80,22 +84,26 @@ const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: ()
       </div>
       {k && <p className="text-xs text-gray-600">Any change to a row makes a signed report and a trial run of its group out of date.</p>}
       {problem && <p className="text-xs text-amber-700">{problem}</p>}
-      {failure ? (rowChanged(failure)
+      {failure ? (rowRefused(failure)
         ? <Notice tone="warn">{(failure as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'The row changed since it was read.'} The rows were read again; open the row again to see its current values. What you typed is gone from this window, so type it again.</Notice>
         : lostConnection(failure) ? <Notice tone="warn">The server could not be reached. What you typed is kept; save again when the connection is back.</Notice> : <OrgFailure error={failure} />) : null}
     </ConfirmDialog>
   );
 };
 
-export const RowsStep: React.FC<{ storeId: string; group: number | null; onGroup: (n: number | null) => void }> = ({ storeId, group, onGroup }) => {
-  const [by, setBy] = useState<By>('none');
+export const RowsStep: React.FC<{
+  storeId: string; group: number | null; onGroup: (n: number | null) => void; makers: Array<{ id: string; name: string }>;
+  preset: RowsPreset | null; onChanged: () => void;
+}> = ({ storeId, group, onGroup, makers, preset, onChanged }) => {
+  const [by, setBy] = useState<By>(preset ? 'group' : 'none');
   const [maker, setMaker] = useState('');
-  const makers = useMakers(storeId);
+  const [status, setStatus] = useState<StatusFilter | ''>(preset?.status ?? '');
+  const [unreadOnly, setUnreadOnly] = useState(preset?.potency === 'unread');
+  const [matching, setMatching] = useState<number | null>(null);
   const [rows, setRows] = useState<StagedRow[]>([]);
   const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [noPotencyOnly, setNoPotencyOnly] = useState(false);
   const [editing, setEditing] = useState<StagedRow | null>(null);
   const [excluding, setExcluding] = useState<StagedRow | null>(null);
   const [busy, setBusy] = useState(false);
@@ -106,8 +114,9 @@ export const RowsStep: React.FC<{ storeId: string; group: number | null; onGroup
   shown.current = rows.length;
 
   const query = useCallback((after?: string) => ({
-    ...(by === 'group' && group ? { stratum: group } : {}), ...(by === 'maker' && maker ? { brand_id: maker } : {}), ...(after ? { after } : {}),
-  }), [by, group, maker]);
+    ...(by === 'group' && group ? { stratum: group } : {}), ...(by === 'maker' && maker ? { brand_id: maker } : {}),
+    ...(status ? { status } : {}), ...(unreadOnly ? { potency: 'unread' as const } : {}), ...(after ? { after } : {}),
+  }), [by, group, maker, status, unreadOnly]);
   const ready = by === 'none' || (by === 'group' && group !== null) || (by === 'maker' && maker !== '');
 
   /** Reads the first page, or `pages` pages (a read again after a change keeps what was shown). */
@@ -124,6 +133,7 @@ export const RowsStep: React.FC<{ storeId: string; group: number | null; onGroup
         const p = await productIdsApi.staging(storeId, query(after));
         if (mine !== seq.current) return;
         all = [...all, ...p.rows];
+        if (p.matching !== undefined) setMatching(p.matching);
         after = p.next_after ?? undefined;
         last = p.rows.length < STAGING_PAGE;
         if (last) break;
@@ -148,6 +158,7 @@ export const RowsStep: React.FC<{ storeId: string; group: number | null; onGroup
       const p = await productIdsApi.staging(storeId, query(after));
       if (mine !== seq.current) return;
       setRows((old) => [...old, ...p.rows]);
+      if (p.matching !== undefined) setMatching(p.matching);
       setMore(p.rows.length >= STAGING_PAGE);
     } catch (e) {
       if (mine === seq.current) setError(e);
@@ -164,6 +175,7 @@ export const RowsStep: React.FC<{ storeId: string; group: number | null; onGroup
       await productIdsApi.exclude(storeId, excluding.variation_id, reason);
       setExcluding(null);
       setSaid('The row is left out. A signed report and a trial run of its group are out of date now.');
+      onChanged();
       await load(Math.max(1, Math.ceil(shown.current / STAGING_PAGE)));
     } catch (e) {
       setExFailure(e);
@@ -172,7 +184,7 @@ export const RowsStep: React.FC<{ storeId: string; group: number | null; onGroup
     }
   };
 
-  const view = noPotencyOnly ? rows.filter((r) => !r.keys.potency) : rows;
+  const view = rows;
   return (
     <SectionCard
       title={<>Review rows <InfoTip text="Correct what the catalogue proposed. Rows with no potency keyed are marked; if the label names a potency, key its scale here. Any change makes a signed report and a trial run of the group out of date." /></>}
@@ -189,17 +201,24 @@ export const RowsStep: React.FC<{ storeId: string; group: number | null; onGroup
         {by === 'group' && <GroupPicker value={group} onChange={onGroup} />}
         {by === 'maker' && (
           <Field label="Maker" className="w-64">
-            <SelectInput value={maker} disabled={makers.loading} onChange={(e) => setMaker(e.target.value)}>
-              <option value="">{makers.loading ? 'Reading the makers' : 'Choose a maker'}</option>
-              {makers.makers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            <SelectInput value={maker} onChange={(e) => setMaker(e.target.value)}>
+              <option value="">Choose a maker</option>
+              {makers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </SelectInput>
           </Field>
         )}
+        <Field label="State" className="w-52">
+          <SelectInput value={status} onChange={(e) => setStatus(e.target.value as StatusFilter | '')}>
+            <option value="">All states</option>
+            <option value="staged">Staged</option>
+            <option value="left_out">Left out</option>
+            <option value="issued">Has its product id</option>
+          </SelectInput>
+        </Field>
         <label className="flex items-center gap-2 pb-2 text-sm text-gray-700">
-          <input type="checkbox" checked={noPotencyOnly} onChange={(e) => setNoPotencyOnly(e.target.checked)} /> Only rows with no potency keyed
+          <input type="checkbox" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} /> Only rows whose potency was not read <InfoTip text="The catalogue names a potency that could not be turned into a scale. Open the row and choose the scale from the label." />
         </label>
       </div>
-      {makers.truncated && by === 'maker' && <p className="mt-1 text-xs text-gray-600">The list of makers is cut short by the server.</p>}
       {said && <Notice tone="good" className="mt-3">{said}</Notice>}
       <div className="mt-3">
         {!ready ? <p className="text-sm text-gray-600">Choose {by === 'group' ? 'a group' : 'a maker'} to see its rows.</p>
@@ -208,15 +227,16 @@ export const RowsStep: React.FC<{ storeId: string; group: number | null; onGroup
               <>
                 <TableShell>
                   <table className="w-full text-sm">
-                    <THead><Th>Maker</Th><Th>Remedy</Th><Th>Form</Th><Th>Potency</Th><Th>Pack</Th><Th>Barcode</Th><Th>HSN code</Th><Th>State</Th><Th><span className="sr-only">Actions</span></Th></THead>
+                    <THead><Th>Group</Th><Th>Maker</Th><Th>Remedy</Th><Th>Form</Th><Th>Potency</Th><Th>Pack</Th><Th>Barcode</Th><Th>HSN code</Th><Th>State</Th><Th><span className="sr-only">Actions</span></Th></THead>
                     <TBody>
-                      {view.length === 0 && <EmptyRow colSpan={9}>{rows.length === 0 ? 'No staged row here.' : 'No row of the rows read has an empty potency.'}</EmptyRow>}
+                      {view.length === 0 && <EmptyRow colSpan={10}>No row matches.</EmptyRow>}
                       {view.map((r) => {
-                        const st = ROW_STATUS_WORDS[r.status] ?? { text: r.status, tone: 'neutral' as const };
+                        const st = ROW_STATE_WORDS[r.status_word ?? r.status] ?? { text: r.status_word ?? r.status, tone: 'neutral' as const };
                         return (
                           <Tr key={r.variation_id}>
+                            <Td muted>{r.stratum ? `Group ${r.stratum}` : 'No group'}</Td>
                             <Td muted>{r.keys.brand ?? ''}</Td><Td className="text-gray-900">{r.keys.remedy ?? ''}</Td><Td muted>{r.keys.form ?? ''}</Td>
-                            <Td muted>{r.keys.potency ? potencyText(r.keys.potency) : <Chip tone="amber">No potency keyed</Chip>}</Td>
+                            <Td muted>{r.keys.potency ? potencyText(r.keys.potency) : r.potency_unread ? <Chip tone="amber">Potency not read</Chip> : ''}</Td>
                             <Td muted>{r.keys.pack ? `${r.keys.pack.quantity} ${r.keys.pack.unit}` : ''}</Td>
                             <Td muted>{r.keys.gtin ?? ''}</Td><Td muted>{r.keys.hsn ?? ''}</Td>
                             <Td><Chip tone={st.tone}>{st.text}</Chip></Td>
@@ -230,14 +250,14 @@ export const RowsStep: React.FC<{ storeId: string; group: number | null; onGroup
                     </TBody>
                   </table>
                 </TableShell>
-                <p className="mt-2 text-xs text-gray-600">{rows.length} {rows.length === 1 ? 'row' : 'rows'} read{more ? '; more are left' : '; that is all of them'}.</p>
+                <p className="mt-2 text-xs text-gray-600">{matching !== null ? `${matching.toLocaleString()} ${matching === 1 ? 'row matches' : 'rows match'}. ` : ''}{rows.length} shown{more ? '; more are left' : '; that is all of them'}.</p>
                 {more && <div className="pt-2"><Btn variant="outline" size="sm" disabled={loading} onClick={() => void next()}>{loading ? 'Reading' : 'Show 50 more rows'}</Btn></div>}
               </>
             )}
       </div>
       <EditDialog
         storeId={storeId} row={editing} onClose={() => setEditing(null)}
-        onSaved={() => { setEditing(null); setSaid('The row is saved. A signed report and a trial run of its group are out of date now.'); void load(Math.max(1, Math.ceil(shown.current / STAGING_PAGE))); }}
+        onSaved={() => { setEditing(null); setSaid('The row is saved. A signed report and a trial run of its group are out of date now.'); onChanged(); void load(Math.max(1, Math.ceil(shown.current / STAGING_PAGE))); }}
         onStale={() => void load(Math.max(1, Math.ceil(shown.current / STAGING_PAGE)))}
       />
       <ReasonDialog

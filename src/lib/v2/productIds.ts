@@ -5,7 +5,10 @@
  * read with `products.read` and write with `products.manage`, and take `store_id` (body or query).
  *
  *   POST /org/registry/staging/seed                   preview what the catalogue would stage; `apply` writes it
- *   GET  /org/registry/staging                        staged rows, 50 a page, by group or maker, else rows no group holds
+ *   GET  /org/registry/overview                       counts, the groups with their makers, the mint switch, the register (INTL-IDS-1)
+ *   GET  /org/registry/strata/{n}/state               where a group stands: sample, report, trial run, issue run, blocking list (INTL-IDS-1)
+ *   GET  /org/registry/samples/{round}                a sample round and its rows, paged by position, filter judged (INTL-IDS-1)
+ *   GET  /org/registry/staging                        staged rows, 50 a page, by group or maker, else rows no group holds; filters status, potency
  *   PUT  /org/registry/staging/{variation_id}         a person's keys for one row, on the row version read
  *   POST /org/registry/staging/{variation_id}/exclude leave a row out, with a reason
  *   PUT  /org/registry/strata/{brand_id}              put a maker in one of the groups 1 to 8
@@ -62,11 +65,32 @@ export interface StagedRow {
   item_key: string | null;
   gpid: string | null;
   family_gpid: string | null;
+  /** The group (1 to 8) the row's maker is in; none when no group holds it. */
+  stratum?: number | null;
+  /** `staged`, `left_out`, `issued` (a preview row: `proposal`). */
+  status_word?: string;
+  /** The catalogue label named a potency the keys do not hold. */
+  potency_unread?: boolean;
 }
-export interface StagingPage { store_id: string; rows: StagedRow[]; next_after: string | null }
+export interface StagingPage { store_id: string; rows: StagedRow[]; next_after: string | null; matching?: number }
+export type StatusFilter = 'staged' | 'left_out' | 'issued';
+export interface StagingQuery { stratum?: number; brand_id?: string; after?: string; status?: StatusFilter; potency?: 'unread' }
 export interface SeedAnswer { store_id: string; applied: boolean; read: number; written: number; preview: StagedRow[] }
 
-export interface GateResult { gate: string; rule: string; passed: boolean; failing: number; examples: string[] }
+/** A failing example in words (`example_rows`, the order of `examples`); null where the failure is the group's as a whole. */
+export interface ExampleRow {
+  variation_id: string;
+  staged: boolean;
+  status_word?: string;
+  stratum?: number | null;
+  brand: string | null;
+  remedy: string | null;
+  form?: string | null;
+  potency?: IdPotency | null;
+  pack?: IdPack | null;
+  potency_unread?: boolean;
+}
+export interface GateResult { gate: string; rule: string; passed: boolean; failing: number; examples: string[]; example_rows?: Array<ExampleRow | null> }
 export interface SampleState { size: number; reviewed: number; errors: number; same_content: boolean }
 export interface GatesAnswer {
   store_id: string;
@@ -97,6 +121,78 @@ export interface MintAnswer {
   minted_now: number;
   problems: MintProblem[];
 }
+export interface MakerState { brand_id: string | null; name: string | null; pilot: boolean; note: string | null; staged: number; left_out: number; issued: number }
+export interface GroupOverview { stratum: number; staged: number; left_out: number; issued: number; makers: MakerState[] }
+export interface Overview {
+  store_id: string;
+  active_packs: number;
+  staged: number;
+  left_out: number;
+  issued: number;
+  to_stage: number;
+  groups: GroupOverview[];
+  ungrouped: MakerState[];
+  ungrouped_truncated: boolean;
+  mint_switch_on: boolean;
+  register_ready: boolean;
+}
+export interface SampleHead {
+  round_id: string;
+  /** `open`, `passed`, `failed` or `superseded`. */
+  status: string;
+  drawn_at: string | null;
+  size: number;
+  ok: number;
+  error: number;
+  not_judged: number;
+  covers_keys_now: boolean;
+}
+export interface ReportHead { report_id: string; signed_by: string; signed_at: string | null; passed: boolean; covers_keys_now: boolean }
+export interface RunHead {
+  run_id: string;
+  /** `minting` (call again to continue), `done` or `failed`. */
+  state: string;
+  started_at: string | null;
+  finished_at: string | null;
+  counts: MintCounts | null;
+  error: string | null;
+  covers_keys_now: boolean;
+}
+/** What a real issue still lacks: `register_not_ready`, `switch_off`, `live_run_on_other_keys`, `no_passed_report`, `no_dry_run`. */
+export interface Blocking { code: string; message: string }
+export interface GroupState {
+  store_id: string;
+  stratum: number;
+  content_sha256: string;
+  rows: number;
+  gates_passed: boolean;
+  gates_failing: string[];
+  counts_now: MintCounts;
+  sample: SampleHead | null;
+  report: ReportHead | null;
+  trial_run: RunHead | null;
+  mint_run: RunHead | null;
+  mint_switch_on: boolean;
+  register_ready: boolean;
+  blocking: Blocking[];
+}
+export interface SampleRow {
+  position: number;
+  variation_id: string;
+  words: ExampleRow;
+  verdict: 'ok' | 'error' | null;
+  note: string | null;
+  reviewed_at: string | null;
+}
+export interface SampleRound extends SampleHead {
+  store_id: string;
+  stratum: number;
+  matching: number;
+  rows: SampleRow[];
+  next_after: number | null;
+}
+export type JudgedFilter = 'yes' | 'no';
+
 export interface DoneAnswer { store_id: string; changed: boolean; row_version: number | null }
 
 /** The body of a row edit: the server needs maker, remedy and form every time; potency and pack only when keyed. */
@@ -117,22 +213,13 @@ export interface RowEdit {
 const NOT_READY = ['commerce.registry_mint_unavailable', 'registry.not_provisioned', 'module.port_not_wired', 'commerce.port_not_wired'];
 export const notReadyCode = (code: string): boolean => NOT_READY.includes(code);
 
-/** True when the server says this part is not set up yet, or does not serve the route. */
+/** True when the server says this part is not set up yet (a code the server sends, never its words). */
 export function idsNotSetUp(err: unknown): boolean {
-  return notReadyCode(refusalOf(err).code) || isNotServed(err);
+  return notReadyCode(refusalOf(err).code);
 }
 
-/** The server's refusal for a step whose rule says "Minting is off" (the switch is the owner's, an environment line). */
-export function mintingSwitchedOff(err: unknown): boolean {
-  const r = refusalOf(err);
-  return r.code === 'commerce.registry_mint_refused' && /minting is off/i.test(r.message);
-}
-
-/** The refusal of a row that changed since it was read (409, the server's own words). */
-export function rowChanged(err: unknown): boolean {
-  const r = refusalOf(err);
-  return r.code === 'commerce.registry_mint_refused' && /changed since it was read|not staged any more/i.test(r.message);
-}
+/** True when the server does not serve the route (an older server): the screens say it arrives with the next update. */
+export const idsNotServed = (err: unknown): boolean => isNotServed(err);
 
 /** A batch ended on a problem every later call would repeat (the registry is not set up): the problems say so. */
 export function problemsNotReady(p: MintProblem[]): boolean {
@@ -142,10 +229,14 @@ export function problemsNotReady(p: MintProblem[]): boolean {
 /* ── the calls ───────────────────────────────────────────────────────────── */
 
 export const productIdsApi = {
+  overview: (storeId: string) => call<Overview>('GET', `${BASE}/overview`, { params: { store_id: storeId } }),
+  state: (storeId: string, stratum: number) => call<GroupState>('GET', `${BASE}/strata/${stratum}/state`, { params: { store_id: storeId } }),
+  sampleRows: (storeId: string, round: string, q: { after?: number; judged?: JudgedFilter } = {}) =>
+    call<SampleRound>('GET', `${BASE}/samples/${encodeURIComponent(round)}`, { params: { store_id: storeId, ...q } }),
   seed: (storeId: string, b: { limit?: number; brand_ids?: string[]; apply?: boolean }) =>
     call<SeedAnswer>('POST', `${BASE}/staging/seed`, { data: { store_id: storeId, ...b } }),
   /** `stratum` or `brand_id` narrows; neither answers the rows no group holds. */
-  staging: (storeId: string, q: { stratum?: number; brand_id?: string; after?: string } = {}) =>
+  staging: (storeId: string, q: StagingQuery = {}) =>
     call<StagingPage>('GET', `${BASE}/staging`, { params: { store_id: storeId, ...q } }),
   edit: (storeId: string, variationId: string, b: RowEdit) =>
     call<DoneAnswer>('PUT', `${BASE}/staging/${encodeURIComponent(variationId)}`, { data: { store_id: storeId, ...b } }),
