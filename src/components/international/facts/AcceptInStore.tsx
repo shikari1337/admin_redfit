@@ -11,7 +11,8 @@ import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
 import { ACCEPT_PACKS_MAX, lostConnection, productFactsApi, registerNotSetUp, type AcceptResult, type FactGroup } from '@/lib/v2/productFacts';
 import { groupName, keyOf, NotSetUp, packLine, useFactGroups, useGroupPacks } from './parts';
 
-const NO_FILTER = { brand_id: '', form: '' };
+// The server shows only groups that hold a waiting version (`facts=pending`); an older server is read page by page.
+const PENDING_ONLY = { brand_id: '', form: '', facts: 'pending' as const };
 
 const PackList: React.FC<{ storeId: string; group: FactGroup; onClose: () => void }> = ({ storeId, group, onClose }) => {
   const gk = useMemo(() => keyOf(group), [group]);
@@ -95,7 +96,7 @@ const PackList: React.FC<{ storeId: string; group: FactGroup; onClose: () => voi
 };
 
 export const AcceptInStore: React.FC<{ storeId: string }> = ({ storeId }) => {
-  const groups = useFactGroups(storeId, NO_FILTER);
+  const groups = useFactGroups(storeId, PENDING_ONLY);
   const [open, setOpen] = useState<FactGroup | null>(null);
   const waiting = groups.rows.filter((g) => g.with_pending_facts > 0);
   return (
@@ -127,7 +128,11 @@ export const AcceptInStore: React.FC<{ storeId: string }> = ({ storeId }) => {
                 </TBody>
               </table>
             </TableShell>
-            <p className="px-5 pt-3 text-xs text-gray-600">Looked through {groups.rows.length} {groups.rows.length === 1 ? 'group' : 'groups'} so far{groups.hasMore ? '; more are left' : '; that is all of them'}.</p>
+            <p className="px-5 pt-3 text-xs text-gray-600">
+              {groups.serverFiltered
+                ? `${groups.rows.length} ${groups.rows.length === 1 ? 'group waits' : 'groups wait'} to be accepted${groups.hasMore ? '; more are left' : ''}.`
+                : `Looked through ${groups.rows.length} ${groups.rows.length === 1 ? 'group' : 'groups'} so far${groups.hasMore ? '; more are left' : '; that is all of them'}.`}
+            </p>
             {groups.hasMore && <div className="p-4"><Btn variant="outline" size="sm" onClick={groups.more} disabled={groups.loading}>{groups.loading ? 'Reading' : 'Show more groups'}</Btn></div>}
           </>
         )}

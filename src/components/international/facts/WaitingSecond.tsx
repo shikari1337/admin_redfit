@@ -21,6 +21,12 @@ const keyedByMe = (b: FactBatch): boolean => b.keyed_by_you === true;
 const BATCH_LIST_MAX = 50;
 const STALE = ['passport.conflict', 'passport.batch_hash_mismatch', 'passport.batch_refused'];
 
+/** A pack of the batch by its words (remedy, potency, pack) where the read gives them; its product id only when it does not. */
+const itemWords = (b: FactBatch | null, gpid: string): string => {
+  const i = b?.items.find((x) => x.gpid === gpid)?.item;
+  return i ? [i.remedy, i.potency, i.pack].filter(Boolean).join(', ') : gpid;
+};
+
 const BatchPanel: React.FC<{ id: string; onClose: () => void; onDone: (said: string) => void; onStale: () => void }> = ({ id, onClose, onDone, onStale }) => {
   const read = useLoad(() => productFactsApi.batch(id), [id]);
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -31,7 +37,9 @@ const BatchPanel: React.FC<{ id: string; onClose: () => void; onDone: (said: str
   const [discardFailure, setDiscardFailure] = useState<unknown>(null);
   const b = read.data;
 
-  const heldGates = b ? GATE_FACTS.filter((f) => b.body[f] != null) : [];
+  // The gate facts to type again: the server names them (`gate_facts_held`, which also keeps their values out of the body);
+  // only an older server, which sends no such list, is read from the body.
+  const heldGates = !b ? [] : b.gate_facts_held ? GATE_FACTS.filter((f) => b.gate_facts_held?.includes(f)) : GATE_FACTS.filter((f) => b.body[f] != null);
   const shownFacts = b ? Object.entries(b.body).filter(([k, v]) => !GATE_FACTS.includes(k) && v != null && !(Array.isArray(v) && v.length === 0)) : [];
 
   const confirm = async () => {
@@ -153,7 +161,7 @@ const BatchPanel: React.FC<{ id: string; onClose: () => void; onDone: (said: str
                     <OrgFailure error={failure} />
                     {batchProblems(failure).length > 0 && (
                       <ul className="list-disc space-y-0.5 pl-5 text-sm text-gray-800">
-                        {batchProblems(failure).map((p, i) => <li key={`${p.gpid ?? ''}-${i}`}>{p.gpid ? `${p.gpid}: ` : ''}{p.message}</li>)}
+                        {batchProblems(failure).map((p, i) => <li key={`${p.gpid ?? ''}-${i}`}>{p.gpid ? `${itemWords(b, p.gpid)}: ` : ''}{p.message}</li>)}
                       </ul>
                     )}
                   </div>

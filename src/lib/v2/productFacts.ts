@@ -44,7 +44,14 @@ export interface FactGroup {
   with_pending_facts: number;
   with_no_facts: number;
 }
-export interface FactGroups { store_id: string; groups: FactGroup[]; next_skip: number | null }
+/** The makers of the WHOLE filtered set of groups (INTL-FACTS-2); absent on the first contract. */
+export interface FactMaker { brand_id: string; name: string | null }
+export interface FactGroups {
+  store_id: string; groups: FactGroup[]; next_skip: number | null;
+  makers?: FactMaker[]; makers_truncated?: boolean;
+}
+/** `facts=` filter of the groups read (INTL-FACTS-2): groups holding a pack in that state. */
+export type GroupsFactsFilter = 'pending' | 'accepted' | 'none';
 
 export type PackFacts = 'none' | 'pending' | 'accepted';
 export interface FactPack {
@@ -62,7 +69,10 @@ export interface FactPack {
 export interface FactPacks { store_id: string; packs: FactPack[]; next_cursor: string | null }
 
 export interface FactField { field: string; value: string | null; source: 'catalogue' | 'rule' | 'empty' | string; note: string }
+/** A fact the group's packs already hold (INTL-FACTS-2 `already_held`); `value` only when all agree and it is not a label fact. */
+export interface FactHeld { field: string; source: string; held: boolean; packs_holding: number; value?: unknown }
 export interface FactProposal {
+  already_held?: FactHeld[];
   store_id: string;
   packs: number;
   facts: Record<string, unknown>;
@@ -94,6 +104,10 @@ export interface FactBatch {
   body_sha256: string;
   pharmacist: { name: string; registration: string };
   first_user: string;
+  /** The gate facts the second person types again (names only). Present from INTL-FACTS-2, which also takes their values out of `body`. */
+  gate_facts_held?: string[];
+  /** Sent by INTL-FACTS-2 for the signed-in person. */
+  confirmed_by_you?: boolean;
   /** Sent by the server once it knows the signed-in person keyed the batch; absent today (never guessed from an id). */
   keyed_by_you?: boolean;
   created_at: string;
@@ -140,6 +154,8 @@ export function registerNotSetUp(err: unknown): boolean {
 export function lostConnection(err: unknown): boolean {
   if (registerNotSetUp(err)) return false;
   const r = refusalOf(err);
+  // A quota refusal is a real answer with words of its own: it is shown as the server wrote it.
+  if (r.code === 'registry.quota_unavailable' || r.code === 'registry.quota_exceeded') return false;
   return (r.status === undefined && r.code === '') || r.status === 502 || r.status === 503 || r.status === 504;
 }
 
@@ -179,7 +195,7 @@ const groupParams = (storeId: string, g: GroupKey) => ({
 });
 
 export const productFactsApi = {
-  groups: (storeId: string, p: { limit?: number; skip?: number; brand_id?: string; form?: string } = {}) =>
+  groups: (storeId: string, p: { limit?: number; skip?: number; brand_id?: string; form?: string; facts?: GroupsFactsFilter } = {}) =>
     call<FactGroups>('GET', `${COMMERCE}/fact-groups`, { params: { store_id: storeId, ...p } }),
   /** A group's packs; the proposal takes neither `limit` nor `cursor` (the server refuses a paging field a read does not use). */
   packs: (storeId: string, g: GroupKey, p: { limit?: number; cursor?: string } = {}) =>

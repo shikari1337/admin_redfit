@@ -14,7 +14,7 @@ import {
   BATCH_PACKS_MAX, NOTE_MAX, batchProblems, fieldRefusals, lostConnection, productFactsApi, registerNotSetUp,
   type FactGroup, type FactsBody,
 } from '@/lib/v2/productFacts';
-import { factLabel, OPTIONAL_LABEL_FACTS, PACK_FACTS_WORDS, SOURCE_WORDS, statusWords } from '../intlWords';
+import { factLabel, factValueText, OPTIONAL_LABEL_FACTS, PACK_FACTS_WORDS, SOURCE_WORDS, statusWords } from '../intlWords';
 import { FactInput, groupName, keyOf, NotSetUp, packLine, readFact, useFactGroups, useGroupPacks } from './parts';
 
 export interface Pharmacist { name: string; registration: string }
@@ -173,6 +173,22 @@ const KeyGroup: React.FC<{
       {proposal.error ? (
         registerNotSetUp(proposal.error) ? <NotSetUp /> : <ReadFailure error={proposal.error} what="The starting values" onRetry={() => void proposal.reload()} />
       ) : proposal.loading ? <Loading label="Reading the starting values" /> : (
+        <>
+        {(proposal.data?.already_held ?? []).length > 0 && (
+          <div className="mb-3 space-y-1">
+            <div className="text-xs font-medium text-gray-600">Already held by these packs</div>
+            <ul className="space-y-0.5 text-sm text-gray-800">
+              {(proposal.data?.already_held ?? []).map((h) => {
+                const total = proposal.data?.packs ?? 0;
+                const label = typedFromLabel.includes(h.field);
+                const who = h.held ? 'held' : h.packs_holding > 0 ? `held by ${h.packs_holding} of ${total} packs` : 'not held';
+                const shownValue = !label && h.value != null && h.value !== '' ? `: ${factValueText(h.value)}` : '';
+                return <li key={h.field}>{factLabel(h.field)}, {who}{shownValue}</li>;
+              })}
+            </ul>
+            <p className="text-xs text-amber-700">Saving replaces all the facts of a pack. A fact a pack holds today and you leave empty here is dropped.</p>
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {fields.map((f) => {
             const info = fieldInfo.get(f);
@@ -187,6 +203,7 @@ const KeyGroup: React.FC<{
             );
           })}
         </div>
+        </>
       )}
 
       <h3 className="mb-1 mt-5 text-sm font-semibold text-gray-900">
@@ -234,10 +251,11 @@ export const GroupsToKey: React.FC<{ storeId: string; pharmacist: Pharmacist; on
   const [maker, setMaker] = useState('');
   const [form, setForm] = useState('');
   const [find, setFind] = useState('');
+  const [needing, setNeeding] = useState(false);
   const [open, setOpen] = useState<FactGroup | null>(null);
-  const filter = useMemo(() => ({ brand_id: maker, form }), [maker, form]);
+  const filter = useMemo(() => ({ brand_id: maker, form, ...(needing ? { facts: 'none' as const } : {}) }), [maker, form, needing]);
   const groups = useFactGroups(storeId, filter);
-  const { reload: reloadGroups } = groups;
+  const { refresh: refreshGroups } = groups;
   const shown = useMemo(() => {
     const q = find.trim().toLowerCase();
     return q ? groups.rows.filter((g) => `${g.remedy ?? ''} ${g.brand ?? ''}`.toLowerCase().includes(q)) : groups.rows;
@@ -263,8 +281,15 @@ export const GroupsToKey: React.FC<{ storeId: string; pharmacist: Pharmacist; on
               {[...groups.forms].sort().map((f) => <option key={f} value={f}>{f}</option>)}
             </SelectInput>
           </Field>
+          <Field label="Show">
+            <SelectInput value={needing ? 'none' : 'all'} onChange={(e) => setNeeding(e.target.value === 'none')}>
+              <option value="all">All groups</option>
+              <option value="none">Groups that still need keying</option>
+            </SelectInput>
+          </Field>
           <Field label="Find in the groups shown"><TextInput value={find} onChange={(e) => setFind(e.target.value)} /></Field>
         </div>
+        {groups.makersTruncated && <p className="px-5 text-xs text-gray-600">The maker list shows only the first makers of this set; use the find box for the others.</p>}
         {groups.error ? (
           registerNotSetUp(groups.error) ? <NotSetUp /> : <ReadFailure error={groups.error} what="The groups" onRetry={groups.reload} className="m-4" />
         ) : groups.loading && groups.rows.length === 0 ? (
@@ -304,7 +329,7 @@ export const GroupsToKey: React.FC<{ storeId: string; pharmacist: Pharmacist; on
         <KeyGroup
           key={`${open.brand_id}|${open.remedy_key}|${open.pack_quantity}|${open.pack_unit}`}
           storeId={storeId} group={open} pharmacist={pharmacist} onPharmacist={onPharmacist}
-          onClose={() => setOpen(null)} onKeyed={() => { void reloadGroups(); onKeyed(); }}
+          onClose={() => setOpen(null)} onKeyed={() => { void refreshGroups(); onKeyed(); }}
         />
       )}
     </div>
