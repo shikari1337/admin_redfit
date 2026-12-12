@@ -9,6 +9,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { errorText } from '../../services/api';
 import { formatDateTime } from '../../utils/date';
 import { growshipAPI, isNotEnabled, type GsCodChoice, type GsCodRemittance } from '@/lib/v2/growship';
+import { RemittanceBankForm } from './RemittanceBankForm';
 
 /** Where the card sits on the Shipping settings page: the COD remittance page links here (`/settings/shipping#...`). */
 export const COD_REMITTANCE_ANCHOR = 'cod-remittance';
@@ -88,7 +89,7 @@ export const CodChoiceState: React.FC<{ page: GsCodRemittance }> = ({ page }) =>
       )}
       {!wallet && page.bank_on_file === false && (
         <p className={NOTICE}>
-          Growcord Ship has no bank account of yours on file for COD yet. Ask Growcord Ship&apos;s team to add it.
+          Growcord Ship has no bank account of yours on file for COD yet. Add it under Bank account for COD.
         </p>
       )}
     </div>
@@ -225,6 +226,16 @@ const CodRemittanceCard: React.FC = () => {
                   </div>
                   {error && <p className="text-sm text-red-600">{error}</p>}
                 </fieldset>
+              )}
+
+              {page.available && mayChoose && (
+                <section aria-label="Bank account for COD" className="space-y-2 border-t border-gray-100 pt-3">
+                  <h3 className="flex items-center gap-1 text-sm font-medium text-foreground">
+                    Bank account for COD
+                    <InfoTip text="Where Growcord Ship pays your COD and your withdrawals to the bank. Only the last four digits are shown here." />
+                  </h3>
+                  <RemittanceBankForm onSaved={() => { load(); }} />
+                </section>
               )}
 
               {history.length > 0 && (
