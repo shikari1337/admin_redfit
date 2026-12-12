@@ -30,7 +30,8 @@
  *   GET  /store/country-live                                      settings.manage   (INTL-BASIS-1, api/country.rs live)
  *   PUT  /store/country-live                                      settings.manage   (INTL-BASIS-1, api/country.rs set_live)
  * Legal basis (`/api/v2/commerce/legal-basis`, apps/commerce/core/src/api/legal_basis.rs, INTL-BASIS-1):
- *   GET  /risk-acceptances                                        settings.read
+ *   GET  /risk-acceptances                                        settings.manage
+ *   GET  /risk-acceptances/{id}/document                          settings.manage   ({url, expires_in}, a link for a few minutes)
  *   POST /risk-acceptances (multipart)                            settings.manage
  *   POST /risk-acceptances/{id}/events                            settings.manage
  *
@@ -338,6 +339,9 @@ export interface NewRiskAcceptance {
   file: File;
 }
 
+/** One past decision about live money for country stores. */
+export interface CountryLiveChange { on: boolean; reason: string; who: string; at: string | null }
+
 /** Whether country stores take live money, from `GET /store/country-live`. */
 export interface CountryLive {
   on: boolean;
@@ -345,6 +349,8 @@ export interface CountryLive {
   decided_by: string | null;
   decided_at: string | null;
   changes: number;
+  /** The past decisions, newest first. */
+  history: CountryLiveChange[];
   operating_mode: 'live' | 'test' | string;
   problem: string | null;
 }
@@ -397,8 +403,10 @@ export const intlApi = {
   /** Whether this store takes live money for its country stores (settings.manage). */
   countryLive: () => call<CountryLive>('GET', `${PAYMENTS}/country-live`),
   setCountryLive: (body: { on: boolean; reason: string }) => call<CountryLive>('PUT', `${PAYMENTS}/country-live`, { data: body }),
-  /** The signed risk papers, newest first (settings.read). */
+  /** The signed risk papers, newest first (settings.manage). */
   riskAcceptances: () => call<RiskAcceptances>('GET', `${LEGAL}/risk-acceptances`),
+  /** A link to the signed paper that works for a few minutes. Open it at once; never keep or show it. */
+  riskDocument: (id: string) => call<{ url: string; expires_in: number }>('GET', `${LEGAL}/risk-acceptances/${encodeURIComponent(id)}/document`),
   /** Enters a signed paper as multipart (settings.manage); the server hashes the file and names the signed-in person as signer. */
   createRiskAcceptance: (b: NewRiskAcceptance) => {
     const form = new FormData();

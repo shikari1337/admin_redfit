@@ -19,10 +19,14 @@ import {
   type RiskAcceptance, type RiskEventKind,
 } from '@/lib/v2/intlCheckout';
 import { formatDateTime, formatDay, todayIso } from '@/utils/date';
-import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
-import { oneYearAfter, parseCodes, presetName, PRESET_WORDS, RISK_EVENT_WORDS, riskStateWords, shortFingerprint, statusWords } from './intlWords';
+import { NotSwitchedOn, OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
+import { errorCode } from '@/lib/v2/erp';
+import { addDays, parseCodes, REVIEW_MAX_DAYS, presetName, PRESET_WORDS, RISK_EVENT_WORDS, riskStateWords, shortFingerprint, statusWords } from './intlWords';
 
 const ENDED = ['withdrawn', 'superseded'];
+/** The refusal for a store without the legal basis tables: read like every other "not switched on yet" answer. */
+const LEGAL_UNAVAILABLE = 'commerce.legal_basis_unavailable';
+const reviewLimit = `at most ${REVIEW_MAX_DAYS} days`;
 
 /** Country names of a list of codes, from the reference registry; codes it does not know are kept apart. */
 function useResolve() {
@@ -81,6 +85,7 @@ const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => 
       : !f.signedOn || !f.reviewOn ? 'Give the day it was signed and the day it is reviewed.'
       : f.signedOn > today ? 'The signing day cannot be in the future.'
       : f.reviewOn <= f.signedOn || f.reviewOn <= today ? 'The review day must come after the signing day and after today.'
+      : f.reviewOn > addDays(f.signedOn, REVIEW_MAX_DAYS) ? `The review day can be ${reviewLimit} after the signing day.`
       : !file ? 'Attach the signed file.'
       : '';
     setProblem(why);
@@ -104,7 +109,7 @@ const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => 
   return (
     <SectionCard
       title={<>Enter a signed paper <InfoTip text="The record names the person signed in here as the signer, so the person who signed the paper must be the one entering it. A second person then confirms it; until then it does not count. The signed file is kept private." /></>}
-      description="The person who signed the paper must be the one signed in here. A second person confirms it afterwards."
+      description="The signer must be signed in with their own Growcord ID, and must be the person signed in here. A second person confirms it afterwards."
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={<>Kind of paper <InfoTip text={PRESET_WORDS[f.preset]?.about ?? ''} /></>}>
@@ -145,11 +150,11 @@ const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => 
         <Field label="Signed on">
           <TextInput
             type="date" max={today} value={f.signedOn}
-            onChange={(e) => set({ signedOn: e.target.value, ...(f.reviewTouched ? {} : { reviewOn: oneYearAfter(e.target.value) }) })}
+            onChange={(e) => set({ signedOn: e.target.value, ...(f.reviewTouched ? {} : { reviewOn: addDays(e.target.value, REVIEW_MAX_DAYS) }) })}
           />
         </Field>
-        <Field label={<>Review on <InfoTip text="The day the paper must be looked at again. One year after the signing day is suggested; change it if the paper says otherwise. After this day the paper stops counting until it is renewed." /></>}>
-          <TextInput type="date" min={today} value={f.reviewOn} onChange={(e) => set({ reviewOn: e.target.value, reviewTouched: true })} />
+        <Field label={<>Review on <InfoTip text="The day the paper must be looked at again. One year after the signing day is suggested, and the most the server allows is 365 days after it. After this day the paper stops counting until it is renewed." /></>}>
+          <TextInput type="date" min={f.signedOn && f.signedOn > today ? f.signedOn : today} max={addDays(f.signedOn, REVIEW_MAX_DAYS) || undefined} value={f.reviewOn} onChange={(e) => set({ reviewOn: e.target.value, reviewTouched: true })} />
         </Field>
         <Field label={<>Signed file <InfoTip text="A PDF, JPEG, PNG or WebP of the signed paper, at most 10 MB." /></>}>
           <input
@@ -184,7 +189,7 @@ export const LegalBasis: React.FC = () => {
   const { hasPerm, user } = useAuth();
   const canManage = hasPerm('settings.manage');
   const resolve = useResolve();
-  const list = useLoad(() => intlApi.riskAcceptances(), [], hasPerm('settings.read'));
+  const list = useLoad(() => intlApi.riskAcceptances(), [], hasPerm('settings.manage'));
   const [entering, setEntering] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [act, setAct] = useState<Act | null>(null);
@@ -193,6 +198,10 @@ export const LegalBasis: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [done, setDone] = useState('');
+  // Papers this person opened in this visit (a confirmation needs the paper read first); nothing about the link is kept.
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
+  const [reading, setReading] = useState<string | null>(null);
+  const [readFailure, setReadFailure] = useState<unknown>(null);
   const today = list.data?.today ?? todayIso();
   const records = list.data?.records ?? [];
 
@@ -200,12 +209,31 @@ export const LegalBasis: React.FC = () => {
     (!!user?._id && r.created_by === user._id)
     || (!!user?.email && !!r.created_by_name && r.created_by_name.toLowerCase() === user.email.toLowerCase());
 
+  const readPaper = async (id: string) => {
+    // The tab opens at the click, so a pop-up blocker lets it; the link goes straight into it and is not kept.
+    const tab = window.open('', '_blank');
+    setReading(id);
+    setReadFailure(null);
+    try {
+      const { url } = await intlApi.riskDocument(id);
+      if (tab) { tab.opener = null; tab.location.href = url; }
+      setSeen((old) => new Set(old).add(id));
+    } catch (e) {
+      tab?.close();
+      setReadFailure(e);
+    } finally {
+      setReading(null);
+    }
+  };
+
   const start = (a: Act) => {
     setFailure(null);
     setDone('');
     setNewer('');
     const from = a.record.review_on > today ? a.record.review_on : today;
-    setReviewOn(a.kind === 'renew' ? oneYearAfter(from) : '');
+    const cap = addDays(today, REVIEW_MAX_DAYS);
+    const next = addDays(from, REVIEW_MAX_DAYS);
+    setReviewOn(a.kind === 'renew' ? (next < cap ? next : cap) : '');
     setAct(a);
   };
 
@@ -233,7 +261,8 @@ export const LegalBasis: React.FC = () => {
   };
 
   const candidates = act?.kind === 'replace'
-    ? records.filter((r) => r.id !== act.record.id && r.preset === act.record.preset && !ENDED.includes(r.state))
+    ? records.filter((r) => r.id !== act.record.id && r.preset === act.record.preset && !ENDED.includes(r.state)
+      && (!r.created_at || !act.record.created_at || r.created_at > act.record.created_at))
     : [];
 
   return (
@@ -245,10 +274,13 @@ export const LegalBasis: React.FC = () => {
         flush
       >
         {done && <Notice tone="good" className="m-4">{done}</Notice>}
+        {readFailure ? <OrgFailure error={readFailure} what="The signed paper" className="m-4" /> : null}
         {list.loading ? (
           <Loading label="Reading the signed papers" className="px-5" />
         ) : list.error ? (
-          <ReadFailure error={list.error} what="The signed papers" onRetry={() => void list.reload()} className="m-4" />
+          errorCode(list.error) === LEGAL_UNAVAILABLE
+            ? <NotSwitchedOn what="The signed papers" className="m-4" />
+            : <ReadFailure error={list.error} what="The signed papers" onRetry={() => void list.reload()} className="m-4" />
         ) : (
           <TableShell className="rounded-none border-0 shadow-none">
             <table className="w-full text-sm">
@@ -317,14 +349,20 @@ export const LegalBasis: React.FC = () => {
                                   </ul>
                                 )}
                               </div>
+                              {canManage && (
+                                <div>
+                                  <Btn size="sm" variant="outline" disabled={reading === r.id} onClick={() => void readPaper(r.id)}>{reading === r.id ? 'Opening' : 'Read the paper'}</Btn>
+                                </div>
+                              )}
                               {canManage && !ended && (
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <Btn size="sm" variant="success" disabled={r.confirmed || own} onClick={() => start({ kind: 'confirm', record: r })}
-                                    title={own ? 'You entered this paper. A second person must confirm it.' : r.confirmed ? 'Already confirmed.' : undefined}>Confirm</Btn>
+                                  <Btn size="sm" variant="success" disabled={r.confirmed || own || !seen.has(r.id)} onClick={() => start({ kind: 'confirm', record: r })}
+                                    title={own ? 'You entered this paper. A second person must confirm it.' : r.confirmed ? 'Already confirmed.' : !seen.has(r.id) ? 'Read the paper first.' : undefined}>Confirm</Btn>
                                   <Btn size="sm" variant="outline" disabled={!r.confirmed} onClick={() => start({ kind: 'renew', record: r })}
                                     title={!r.confirmed ? 'Only a confirmed paper can be renewed.' : undefined}>Renew</Btn>
                                   <Btn size="sm" variant="outline" onClick={() => start({ kind: 'replace', record: r })}>Replace by a newer paper</Btn>
                                   <Btn size="sm" variant="dangerOutline" onClick={() => start({ kind: 'withdraw', record: r })}>Withdraw</Btn>
+                                  {!own && !r.confirmed && !seen.has(r.id) && <span className="text-xs text-gray-600">Open the paper with "Read the paper" in this visit before you confirm it.</span>}
                                   {own && !r.confirmed && <span className="text-xs text-gray-600">You entered this paper, so a second person must confirm it.</span>}
                                 </div>
                               )}
@@ -362,12 +400,12 @@ export const LegalBasis: React.FC = () => {
         onConfirm={(reason) => void send(reason)}
       >
         {act?.kind === 'renew' && (
-          <Field label={<>New review day <InfoTip text={`It must come after today and after the current review day, ${formatDay(act.record.review_on)}.`} /></>}>
-            <TextInput type="date" min={today} value={reviewOn} onChange={(e) => setReviewOn(e.target.value)} />
+          <Field label={<>New review day <InfoTip text={`It must come after today and after the current review day, ${formatDay(act.record.review_on)}, and be ${reviewLimit} from today.`} /></>}>
+            <TextInput type="date" min={today} max={addDays(today, REVIEW_MAX_DAYS)} value={reviewOn} onChange={(e) => setReviewOn(e.target.value)} />
           </Field>
         )}
         {act?.kind === 'replace' && (
-          <Field label={<>The newer paper <InfoTip text="Another paper of the same kind that has not ended." /></>}>
+          <Field label={<>The newer paper <InfoTip text="A later paper of the same kind that has not ended." /></>}>
             <SelectInput value={newer} onChange={(e) => setNewer(e.target.value)}>
               <option value="">Choose a paper</option>
               {candidates.map((c) => (
@@ -376,7 +414,7 @@ export const LegalBasis: React.FC = () => {
                 </option>
               ))}
             </SelectInput>
-            {candidates.length === 0 && <span className="text-xs text-amber-700">No other paper of this kind is open. Enter the newer paper first.</span>}
+            {candidates.length === 0 && <span className="text-xs text-amber-700">No later paper of this kind is open. Enter the newer paper first.</span>}
           </Field>
         )}
         {act?.kind === 'confirm' && <p>Confirming says you have seen the signed file and the person who entered it is not you. Without a second person the paper does not count.</p>}

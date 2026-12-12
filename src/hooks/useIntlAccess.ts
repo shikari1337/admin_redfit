@@ -23,7 +23,7 @@ export const INTL_TABS: ReadonlyArray<{ key: IntlTabKey; label: string; perms: r
   { key: 'prices', label: 'Prices', perms: ['products.read', 'accounting.post'] },
   { key: 'payments', label: 'Payments', perms: ['orders.read', 'settings.manage'] },
   { key: 'returns', label: 'Returns policy', perms: ['settings.read'] },
-  { key: 'legal', label: 'Legal basis', perms: ['settings.read'] },
+  { key: 'legal', label: 'Legal basis', perms: ['settings.manage'] },
 ];
 
 export interface IntlAccess {

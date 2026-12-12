@@ -89,9 +89,20 @@ const LiveSection: React.FC = () => {
               {v.reason ? ` Reason: ${v.reason}` : ''}
             </p>
           )}
-          <p className="text-xs text-gray-600">
-            {v.changes === 0 ? 'No decision has been recorded yet.' : `${v.changes} ${v.changes === 1 ? 'decision has' : 'decisions have'} been recorded, the earlier ones are kept.`}
-          </p>
+          {(v.history ?? []).length === 0 ? (
+            <p className="text-xs text-gray-600">{v.changes === 0 ? 'No decision has been recorded yet.' : 'The earlier decisions are kept but cannot be listed here.'}</p>
+          ) : (
+            <div>
+              <div className="text-xs font-medium text-gray-600">Past changes, newest first</div>
+              <ul className="space-y-0.5 text-sm text-gray-800">
+                {(v.history ?? []).map((h, i) => (
+                  <li key={`${h.at ?? ''}-${i}`}>
+                    {h.on ? 'Switched on' : 'Switched off'}, by {h.who}{h.at ? `, ${formatDateTime(h.at)}` : ''}: {h.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
       <ReasonDialog

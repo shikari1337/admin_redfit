@@ -72,12 +72,14 @@ export const RISK_EVENT_WORDS: Record<string, string> = {
 /** The first characters of a document's fingerprint, enough to compare by eye. */
 export const shortFingerprint = (sha: string | null | undefined): string => (sha ? `${sha.slice(0, 10)}` : '');
 
-/** The same calendar day one year on (`YYYY-MM-DD`); 29 February becomes 1 March. Empty when the input is not a date. */
-export function oneYearAfter(iso: string | null | undefined): string {
+/** The calendar day `n` days after a `YYYY-MM-DD` day. Empty when the input is not a date. */
+export function addDays(iso: string | null | undefined, n: number): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
   if (!m) return '';
-  return new Date(Date.UTC(Number(m[1]) + 1, Number(m[2]) - 1, Number(m[3]))).toISOString().slice(0, 10);
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + n)).toISOString().slice(0, 10);
 }
+/** The longest a review day may be from the signing day (new paper) or from today (renewal), the server's own cap. */
+export const REVIEW_MAX_DAYS = 365;
 
 /** Country codes typed or pasted (comma, space, semicolon or line separated): upper case, no duplicates, in order. */
 export function parseCodes(text: string): string[] {
