@@ -255,7 +255,7 @@ export const Sources: React.FC<{ onWritten: () => void }> = ({ onWritten }) => {
           ) : null}
           {editable ? (
             <div className="flex items-center gap-3">
-              <Btn disabled={!dirty || !!mine?.chain || busy} onClick={() => { setFailure(null); setAsking({ ops, what: 'Save price sources' }); }}>Save price sources</Btn>
+              <Btn disabled={!dirty || !!mine?.chain || busy || (!!failure && staleSave(failure))} onClick={() => { setFailure(null); setAsking({ ops, what: 'Save price sources' }); }}>Save price sources</Btn>
               {!cleanOps(ops) && <Btn variant="outline" disabled={busy} onClick={() => { setOps(NO_OPS); setDone(''); }}>Undo my changes</Btn>}
             </div>
           ) : !canWrite ? <p className="text-xs text-gray-500">You do not have permission to change where prices come from.</p> : null}

@@ -36,7 +36,7 @@ import { FilledSheet } from './prices/FilledSheet';
 import { WaitingSheets } from './prices/WaitingSheets';
 import { Sources } from './prices/Sources';
 import { LinesTable, SummaryView } from './prices/Lines';
-import { QuarterPicker, quarterDate, quarterRefused, quarterWords, type OverviewRead, type QuarterChoice } from './prices/parts';
+import { PriceWriteFailure, QuarterPicker, quarterDate, quarterRefused, quarterWords, type OverviewRead, type QuarterChoice } from './prices/parts';
 
 const RATE = /^\d{1,9}(\.\d{1,8})?$/;
 const SHEET_LINES_SHOWN = 200;
@@ -93,7 +93,12 @@ const RateSection: React.FC<{ stores: readonly OrgStore[]; overview: OverviewRea
       onWritten();
     } catch (e) {
       setFailure(e);
-      if (quarterRefused(e)) void overview.reload();
+      if (quarterRefused(e)) {
+        // Close the confirm so the server's sentence is read where it stays, then read the days again; the quarter must be chosen anew.
+        setAsking(false);
+        setLockChoice('');
+        void overview.reload();
+      }
     } finally {
       setBusy(false);
     }
@@ -161,6 +166,7 @@ const RateSection: React.FC<{ stores: readonly OrgStore[]; overview: OverviewRea
           </div>
         )}
         {formError && <p className="text-sm text-amber-700">{formError}</p>}
+        {failure && !asking ? <PriceWriteFailure error={failure} what="Locking the rate" /> : null}
         {done && <Notice tone="good">{done}</Notice>}
       </div>
       <ReasonDialog
@@ -175,7 +181,7 @@ const RateSection: React.FC<{ stores: readonly OrgStore[]; overview: OverviewRea
         onConfirm={(note) => void lock(note)}
       >
         <p>1 {chosen} will be priced at {rate.trim()} INR with a buffer of {buffer.trim()} percent for {lockChoice === 'this' && !lockDate ? 'this quarter' : quarterWords(lockDate)}. It cannot be changed or locked again for that quarter; every price set by a multiplier in that currency is worked out from it.</p>
-        {failure ? <OrgFailure error={failure} /> : null}
+        {failure ? <PriceWriteFailure error={failure} what="Locking the rate" /> : null}
       </ReasonDialog>
     </SectionCard>
   );
