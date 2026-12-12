@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Receipt, Loader2, FileDown, Info } from 'lucide-react';
-import { errorText } from '../../services/api';
+import { Receipt, Loader2, FileDown } from 'lucide-react';
+import { errorText, billingAPI, blobErrorMessage } from '../../services/api';
+import { saveBlob } from '@/lib/saveBlob';
+import InfoTip from '@/components/common/InfoTip';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   isShipRefund, linkMoves, walletForParcels, walletGap, type ParcelWallet, type WalletMove,
@@ -28,6 +30,88 @@ const LINES_CAP = 200;
 const PAIR_DAYS = 7;
 /** The wallet check reads at most this many movements (every category, newest first). */
 const MOVES_CAP = 5000;
+
+/** One Growcord Ship tax invoice as the store sees it (the summary of a billing invoice of kind ship). */
+interface ShipInvoiceRow {
+  id: string; invoice_number: string; total: number; gst: number;
+  period: { label: string }; tax_invoice: { available: boolean } | null;
+}
+
+/**
+ * SHIP-INV-1: the store's monthly Growcord Ship GST tax invoices, with the parcel list behind each. Read when the
+ * screen opens, only with billing.read; without it the card says so in words. Never a Pay button: a Ship invoice is
+ * raised already paid from the wallet.
+ */
+const ShipTaxInvoices: React.FC<{ canBilling: boolean }> = ({ canBilling }) => {
+  const [rows, setRows] = useState<ShipInvoiceRow[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!canBilling) return;
+    let live = true;
+    billingAPI.getInvoices({ kind: 'ship' })
+      .then((r: any) => {
+        if (!live) return;
+        const list: any[] = Array.isArray(r) ? r : r?.invoices ?? [];
+        setRows(list.map((i) => i.summary).filter((x) => x && x.kind !== 'platform'));
+      })
+      .catch((e: any) => { if (live) { setRows([]); setErr(errorText(e)); } });
+    return () => { live = false; };
+  }, [canBilling]);
+
+  const get = async (kind: 'tax' | 'parcels', r: ShipInvoiceRow) => {
+    setBusy(`${kind}:${r.id}`); setErr(null);
+    try {
+      const blob = kind === 'tax' ? await billingAPI.downloadTaxInvoice(r.id) : await billingAPI.downloadParcelList(r.id);
+      saveBlob(blob, kind === 'tax' ? `growcord-ship-tax-invoice-${r.invoice_number}.pdf` : `growcord-ship-parcels-${r.invoice_number}.pdf`);
+    } catch (e) {
+      setErr(await blobErrorMessage(e, kind === 'tax' ? 'The tax invoice could not be downloaded.' : 'The parcel list could not be downloaded.'));
+    } finally { setBusy(null); }
+  };
+
+  return (
+    <SectionCard
+      title={<span>Tax invoices <InfoTip text="One GST tax invoice for each month of Growcord Ship courier charges, made after the month ends. It is already paid from your wallet. The parcel list shows each parcel, its charge and its GST." /></span>}
+      description="Monthly GST invoices for Growcord Ship courier services."
+    >
+      {!canBilling ? (
+        <p className="text-sm text-gray-700">Your login cannot see tax invoices. Ask the store owner to give you the billing view permission.</p>
+      ) : (
+        <>
+          {err && <p className="mb-2 text-sm text-red-700">{err}</p>}
+          <TableShell className="rounded-none border-0 shadow-none">
+            <table className="w-full text-sm">
+              <THead><Th>Month</Th><Th>Invoice</Th><Th>GST</Th><Th>Total</Th><Th>Files</Th></THead>
+              <TBody>
+                {rows === null && <EmptyRow colSpan={5}>Reading</EmptyRow>}
+                {rows && rows.length === 0 && <EmptyRow colSpan={5}>No monthly tax invoice has been made yet. The first one comes after a full month of parcels.</EmptyRow>}
+                {rows?.map((r) => (
+                  <Tr key={r.id}>
+                    <Td>{r.period.label}</Td>
+                    <Td>{r.invoice_number}</Td>
+                    <Td>{fmtRupees(r.gst)}</Td>
+                    <Td>{fmtRupees(r.total)}</Td>
+                    <Td>
+                      <div className="flex flex-wrap gap-2">
+                        <Btn variant="outline" disabled={!r.tax_invoice?.available || busy === `tax:${r.id}`} onClick={() => get('tax', r)}>
+                          {busy === `tax:${r.id}` ? <Loader2 className="animate-spin" /> : <FileDown />} Tax invoice (PDF)
+                        </Btn>
+                        <Btn variant="outline" disabled={busy === `parcels:${r.id}`} onClick={() => get('parcels', r)}>
+                          {busy === `parcels:${r.id}` ? <Loader2 className="animate-spin" /> : <FileDown />} Parcel list (PDF)
+                        </Btn>
+                      </div>
+                    </Td>
+                  </Tr>
+                ))}
+              </TBody>
+            </table>
+          </TableShell>
+        </>
+      )}
+    </SectionCard>
+  );
+};
 
 const money = (n: number | null | undefined) => (n == null ? '' : fmtRupees(n));
 const sum = (rows: GsConsignment[], f: (c: GsConsignment) => number | null | undefined) =>
@@ -289,13 +373,7 @@ const GrowshipBilling: React.FC = () => {
         description="What Growcord Ship charged for each parcel: freight, COD fee, return charges, GST and the final amount."
       />
 
-      <div className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" />
-        <span>
-          Growcord Ship does not issue tax invoices for freight yet. These figures come from each parcel's booking and any
-          later change (weight, return or cancellation), and the money itself moves through your wallet.
-        </span>
-      </div>
+      <ShipTaxInvoices canBilling={canBilling} />
 
       {/* overflow-visible: the period menu opens below the card, not clipped by it (as panelAnalytics/Kit.tsx). */}
       <SectionCard title="Period" description="Parcels booked between these dates." className="overflow-visible">

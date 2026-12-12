@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { startWalletRecharge } from '@/lib/walletRecharge';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Loader2, Wallet as WalletIcon, AlertTriangle, Plus, ArrowUpRight, ArrowDownLeft } from 'lucide-react';
-import { walletAPI } from '../services/api';
+import { ArrowLeft, Loader2, Wallet as WalletIcon, AlertTriangle, Plus, ArrowUpRight, ArrowDownLeft, FileText } from 'lucide-react';
+import { walletAPI, blobErrorMessage } from '../services/api';
+import { saveBlob } from '@/lib/saveBlob';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -98,6 +99,16 @@ const WalletPage: React.FC = () => {
   const [recharging, setRecharging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  const [receiptBusy, setReceiptBusy] = useState<string | null>(null);
+  const downloadReceipt = async (id: string) => {
+    setReceiptBusy(id);
+    try {
+      saveBlob(await walletAPI.downloadRechargeReceipt(id), `growcord-payment-receipt-${id}.pdf`);
+    } catch (err) {
+      setError(await blobErrorMessage(err, 'The receipt could not be downloaded.'));
+    } finally { setReceiptBusy(null); }
+  };
 
   const extractError = (err: any) =>
     err?.response?.data?.error?.message || err?.response?.data?.message || 'Something went wrong. Please try again.';
@@ -289,6 +300,7 @@ const WalletPage: React.FC = () => {
                   <TableHead>Amount</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Payment ID</TableHead>
+                  <TableHead>Receipt <InfoTip text="A payment receipt for this top-up. It is not a tax invoice. The tax invoices are in Billing." /></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -303,6 +315,13 @@ const WalletPage: React.FC = () => {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground font-mono">{r.razorpay_payment_id || '—'}</TableCell>
+                    <TableCell>
+                      {r.status === 'paid' && (
+                        <Button size="sm" variant="outline" disabled={receiptBusy === r.id} onClick={() => downloadReceipt(r.id)}>
+                          {receiptBusy === r.id ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />} Receipt
+                        </Button>
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

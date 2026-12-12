@@ -4629,7 +4629,7 @@ export const modulesAPI = {
 
 // ─── BILLING API ─────────────────────────────────────────────────────────────
 export const billingAPI = {
-  getInvoices: async (params?: { page?: number; limit?: number; status?: string }) => {
+  getInvoices: async (params?: { page?: number; limit?: number; status?: string; kind?: 'ship' | 'platform' }) => {
     const response = await api.get('/billing/invoices', { params });
     return response.data;
   },
@@ -4671,6 +4671,11 @@ export const billingAPI = {
   /** The order-wise statement behind the invoice — its own PDF. */
   downloadOrderStatement: async (id: string): Promise<Blob> => {
     const response = await api.get(`/billing/invoices/${id}/orders.pdf`, { responseType: 'blob', timeout: 120000 });
+    return response.data;
+  },
+  /** SHIP-INV-1: a Growcord Ship invoice's parcel list (AWB, order, day, taxable, GST, total). */
+  downloadParcelList: async (id: string): Promise<Blob> => {
+    const response = await api.get(`/billing/invoices/${id}/parcels.pdf`, { responseType: 'blob', timeout: 120000 });
     return response.data;
   },
   // Payments use Growcord's Razorpay Checkout and are posted to the linked
@@ -6023,6 +6028,11 @@ export const walletAPI = {
   },
   verifyRecharge: async (payload: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
     const response = await api.post('/wallet/recharge/verify', payload);
+    return response.data;
+  },
+  /** SHIP-INV-1: the payment receipt of one paid top-up (not a tax invoice). */
+  downloadRechargeReceipt: async (id: string): Promise<Blob> => {
+    const response = await api.get(`/wallet/recharges/${id}/receipt.pdf`, { responseType: 'blob', timeout: 120000 });
     return response.data;
   },
   getRecharges: async () => {
