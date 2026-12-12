@@ -79,3 +79,69 @@ export const REVIEW_MAX_DAYS = 365;
 export function parseCodes(text: string): string[] {
   return Array.from(new Set(text.split(/[\s,;]+/).map((c) => c.trim().toUpperCase()).filter(Boolean)));
 }
+
+/* ── product facts (INTL-ADMIN-2 part 1): one place for the plain label of every fact ──────────────────────────── */
+
+/** How a fact is typed: a yes or no, a decimal, a whole number, a word from a short list, or free text. */
+export type FactKind = 'bool' | 'decimal' | 'int' | 'choice' | 'text';
+export interface FactMeta {
+  label: string;
+  kind: FactKind;
+  /** The second person types it again (the ten gate facts of the second key). */
+  gate?: boolean;
+  /** The words the server accepts for a `choice`. */
+  choices?: readonly string[];
+  /** One line for the (i) tip. */
+  tip?: string;
+}
+
+export const FACT_META: Record<string, FactMeta> = {
+  liquid: { label: 'Is a liquid', kind: 'bool', gate: true },
+  ethanol_pct_v_v: { label: 'Alcohol, per cent of volume', kind: 'decimal', gate: true, tip: 'From 0 to 100, as printed on the label.' },
+  fill_volume_ml: { label: 'Content of the pack, ml', kind: 'decimal', gate: true },
+  ndps_controlled: { label: 'Controlled under the NDPS Act', kind: 'bool', gate: true },
+  cites_appendix: { label: 'CITES appendix', kind: 'choice', gate: true, choices: ['I', 'II', 'III', 'none'], tip: 'Choose none when the label names no CITES appendix.' },
+  disease_named: { label: 'The pack name names a disease or condition', kind: 'bool', gate: true },
+  expiry_printed: { label: 'Batch and expiry are printed on the pack', kind: 'bool', gate: true },
+  total_shelf_life_months: { label: 'Shelf life, months', kind: 'int', gate: true },
+  un_number: { label: 'UN number', kind: 'text', gate: true, tip: 'Only when the pack is dangerous goods. UN and four digits; the digits alone are accepted.' },
+  days_supply_per_unit: { label: 'Days of supply in one unit', kind: 'int', gate: true },
+  hsn: { label: 'HSN code', kind: 'text', tip: '4, 6 or 8 digits.' },
+  weight_g: { label: 'Weight, grams', kind: 'int' },
+  country_of_manufacture: { label: 'Country of manufacture', kind: 'text' },
+};
+export const factLabel = (field: string): string => FACT_META[field]?.label ?? statusWords(field);
+
+/** The gate facts in the order the second person is asked them (the contract's ten). */
+export const GATE_FACTS = Object.keys(FACT_META).filter((k) => FACT_META[k].gate);
+/** Facts a person may add when the label gives them, beside the seven the server lists as typed from the label. */
+export const OPTIONAL_LABEL_FACTS: readonly string[] = ['un_number', 'days_supply_per_unit'];
+
+/** Where a starting value came from. */
+export const SOURCE_WORDS: Record<string, string> = {
+  catalogue: 'From the catalogue',
+  rule: 'From a rule',
+  empty: 'Empty',
+};
+
+/** How a group's packs stand. */
+export const PACK_FACTS_WORDS: Record<string, { text: string; tone: 'green' | 'amber' | 'neutral' }> = {
+  none: { text: 'No facts yet', tone: 'neutral' },
+  pending: { text: 'Waiting to be accepted', tone: 'amber' },
+  accepted: { text: 'Accepted', tone: 'green' },
+};
+
+/** A fact's value as a person reads it (yes or no, a number, text). */
+export function factValueText(v: unknown): string {
+  if (v === true) return 'Yes';
+  if (v === false) return 'No';
+  if (v == null) return '';
+  if (typeof v === 'object') {
+    const d = v as { l_mm?: number; w_mm?: number; h_mm?: number };
+    return d.l_mm != null ? `${d.l_mm} by ${d.w_mm} by ${d.h_mm} mm` : '';
+  }
+  return String(v);
+}
+
+/** A potency and a pack as a pack line shows them ("30 C", "30 MLT"). */
+export const packWords = (q: string | null | undefined, u: string | null | undefined): string => [q, u].filter(Boolean).join(' ') || 'Pack not named';
