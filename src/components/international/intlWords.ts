@@ -225,7 +225,7 @@ export const PRICE_PROBLEM_WORDS: Record<string, string> = {
   bad_price: 'Price not understood',
   currency_mismatch: 'Currency differs from the store\'s',
   bad_multiplier: 'Multiplier not understood',
-  bad_condition: 'Tier, buyer or quantity not understood',
+  bad_condition: 'Tier, buyer or quantity not understood, or given on a retail line',
   no_rate: 'No pricing rate is locked for the store\'s currency',
   no_export_base: 'The pack holds no base price this quarter',
   duplicate: 'The same line appears twice',
@@ -247,6 +247,7 @@ export const SOURCE_FAULT_WORDS: Record<string, string> = {
   currency_mismatch: 'The store it takes prices from sells in another currency.',
   source_follows: 'The store it takes prices from itself takes prices from another store.',
   source_unreadable: 'The store it takes prices from could not be read.',
+  record_malformed: 'The saved price sources cannot be read.',
 };
 export const sourceFaultWords = (fault: string): string => SOURCE_FAULT_WORDS[fault] ?? `The price source has a fault (${statusWords(fault).toLowerCase()}).`;
 export const SOURCE_FAULT_TODO = 'This store sells nothing until it is fixed: choose its own prices or another store of the same currency below, and save.';

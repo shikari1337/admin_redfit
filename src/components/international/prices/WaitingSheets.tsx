@@ -15,7 +15,7 @@ import { listMeta } from '@/lib/v2/http';
 import { isNotServed } from '@/lib/v2/erp';
 import { formatDateTime } from '@/utils/date';
 import { statusWords } from '../intlWords';
-import { LinesTable } from './Lines';
+import { LinesTable, SummaryView } from './Lines';
 import { NextRelease, PriceWriteFailure, type OverviewRead } from './parts';
 
 const RUNS_READ = 200;
@@ -40,6 +40,18 @@ const LinesPanel: React.FC<{ runId: string }> = ({ runId }) => {
         <ReadFailure error={page.error} what="The lines of this sheet" onRetry={() => void page.reload()} />
       ) : page.data ? (
         <>
+          {page.data.summary ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-2 text-sm">
+                <Chip>{page.data.rows_total ?? 0} lines</Chip>
+                <Chip tone="green">{page.data.rows_ready ?? 0} ready</Chip>
+                <Chip>{page.data.rows_unchanged ?? 0} unchanged</Chip>
+                <Chip tone={page.data.rows_needing_approval ? 'amber' : 'neutral'}>{page.data.rows_needing_approval ?? 0} need approval</Chip>
+                <Chip tone={page.data.rows_problem ? 'red' : 'neutral'}>{page.data.rows_problem ?? 0} with a problem</Chip>
+              </div>
+              <SummaryView summary={page.data.summary} />
+            </div>
+          ) : <p className="text-xs text-gray-600">Only the lines are shown: this server does not send the whole sheet's counts and summary yet.</p>}
           <LinesTable lines={page.data.lines} empty="No line matches." />
           <div className="flex items-center gap-2">
             <Btn variant="outline" size="sm" disabled={offset === 0 || page.loading} onClick={() => setOffset(Math.max(0, offset - LINES_PAGE))}>Earlier lines</Btn>
@@ -118,8 +130,10 @@ export const WaitingSheets: React.FC<{ overview: OverviewRead; refreshKey: numbe
       ) : first.error ? (
         isNotServed(first.error) ? <div className="px-4"><NextRelease what="The list of sheets waiting for a second person" /></div>
           : <ReadFailure error={first.error} what="The waiting sheets" onRetry={() => void first.reload()} className="m-4" />
+      ) : isNotServed(overview.error) ? (
+        <div className="px-4"><NextRelease what="The list of sheets waiting for a second person" /></div>
       ) : !thisQuarter ? (
-        <p className="px-5 py-4 text-sm text-gray-600">This quarter is not known until what is missing has been read, so the waiting sheets cannot be picked out yet.</p>
+        <p className="px-5 py-4 text-sm text-gray-600">{overview.loading ? 'Reading this quarter.' : 'This quarter could not be read just now, so the waiting sheets cannot be picked out. Use Read again above.'}</p>
       ) : (
         <div className="space-y-3 pb-3">
           {done && <div className="px-4 pt-3"><Notice tone="good">{done}</Notice></div>}

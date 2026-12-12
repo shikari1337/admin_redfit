@@ -41,13 +41,11 @@ export const LinesTable: React.FC<{ lines: readonly SheetLine[]; empty?: string 
 );
 
 /**
- * Lines by state, by problem (the sentence of a line that carries it, else plain words for its code), by factor, and the
+ * Lines by problem (this screen's plain words for the code; each line's own sentence stays on its line), by factor, and the
  * lowest and highest price per store and track.
  */
-export const SummaryView: React.FC<{ summary: SheetSummary; lines: readonly SheetLine[] }> = ({ summary, lines }) => {
+export const SummaryView: React.FC<{ summary: SheetSummary }> = ({ summary }) => {
   const fmt = useAmounts();
-  const sentence = new Map<string, string>();
-  lines.forEach((l) => l.problems.forEach((p) => { if (!sentence.has(p.code) && p.message) sentence.set(p.code, p.message); }));
   const problems = Object.entries(summary.by_problem_code ?? {});
   const factors = Object.entries(summary.by_factor ?? {});
   const ranges = summary.price_ranges ?? [];
@@ -57,7 +55,7 @@ export const SummaryView: React.FC<{ summary: SheetSummary; lines: readonly Shee
       {problems.length > 0 && (
         <div className="space-y-0.5">
           <p className="text-xs text-gray-600">Problems, counted over every line</p>
-          {problems.map(([code, n]) => <p key={code} className="text-red-700">{n} {n === 1 ? 'line' : 'lines'}: {sentence.get(code) ?? priceProblemWords(code)}</p>)}
+          {problems.map(([code, n]) => <p key={code} className="text-red-700">{n} {n === 1 ? 'line' : 'lines'}: {priceProblemWords(code)}</p>)}
         </div>
       )}
       {factors.length > 0 && (

@@ -75,8 +75,8 @@ export const BasePrices: React.FC<{ overview: OverviewRead; onWritten: () => voi
             {choice !== '' && bases && !bases.available && <p className="text-xs text-gray-600">Base prices are not set up on this server yet.</p>}
             {choice !== '' && bases?.available && (
               <p className="text-sm text-gray-800">
-                For {quarterWords(date)}, {packsCount(bases.would_freeze)} would be frozen now. {packsCount(bases.frozen)} already hold a frozen base.
-                {skipped > 0 ? ` ${packsCount(skipped)} would be skipped: ${bases.no_selling_price} have no selling price and ${bases.no_tax_rate} have no tax rate (a pack can lack both).` : ' None would be skipped.'}
+                For {quarterWords(date)}, up to {packsCount(bases.would_freeze)} would be frozen now. {packsCount(bases.frozen)} already hold a frozen base.
+                {skipped > 0 ? ` At least ${packsCount(skipped)} would be skipped: ${bases.no_selling_price} have no selling price and ${bases.no_tax_rate} have no tax rate (a pack can lack both).` : ' None is known to be skipped.'}
               </p>
             )}
           </>
@@ -97,7 +97,7 @@ export const BasePrices: React.FC<{ overview: OverviewRead; onWritten: () => voi
       <ConfirmDialog open={asking} title="Freeze base prices" confirmLabel="Freeze" busy={busy} onClose={() => { if (!busy) setAsking(false); }} onConfirm={() => void freeze()}>
         <p>
           The base price of every pack that can hold one is frozen for {choice === 'this' && !date ? 'this quarter' : quarterWords(date)}{date ? ` (from ${formatDay(date)})` : ''}.
-          {bases?.available ? ` The overview counts ${packsCount(bases.would_freeze)} to freeze and ${packsCount(skipped)} to skip; the server's own count is shown afterwards.` : ''}
+          {bases?.available ? ` The overview counts up to ${packsCount(bases.would_freeze)} to freeze and at least ${packsCount(skipped)} to skip; the server's own count is shown afterwards.` : ''}
           {' '}A frozen base cannot be frozen again or changed for that quarter.
         </p>
         {failure ? <PriceWriteFailure error={failure} what="Freezing base prices" /> : null}

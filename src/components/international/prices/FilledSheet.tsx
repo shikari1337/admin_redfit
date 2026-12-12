@@ -14,13 +14,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { intlApi } from '@/lib/v2/intlCheckout';
 import type { OrgStore } from '@/lib/v2/org';
 import { saveBlob } from '@/lib/saveBlob';
-import { PriceWriteFailure } from './parts';
+import { isNotServed } from '@/lib/v2/erp';
+import { NextRelease, PriceWriteFailure, type OverviewRead } from './parts';
 
 /** The route takes any number of makers; the screen stops at 100 so the address stays short (the route names no limit). */
 const MAKERS_MAX = 100;
 const FACTOR = /^\d{1,3}(\.\d{1,4})?$/;
 
-export const FilledSheet: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
+export const FilledSheet: React.FC<{ stores: readonly OrgStore[]; overview: OverviewRead }> = ({ stores, overview }) => {
   const { hasPerm } = useAuth();
   const allowed = hasPerm('products.read');
   const country = useMemo(() => stores.filter((s) => s.form !== 'operating' && !!s.currency), [stores]);
@@ -32,11 +33,13 @@ export const FilledSheet: React.FC<{ stores: readonly OrgStore[] }> = ({ stores 
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [done, setDone] = useState('');
+  const [empty, setEmpty] = useState(false);
 
   const f = factor.trim();
   const factorOk = FACTOR.test(f) && Number(f) > 0 && Number(f) <= 100;
   const noMakers = byMaker && makers.length === 0;
   const ready = !!storeId && !!track && factorOk && !noMakers;
+  const followsAnother = !!storeId && (overview.data?.stores.find((s) => s.store_id === storeId)?.source_state ?? 'own') !== 'own';
   const storeName = country.find((s) => s.store_id === storeId)?.name ?? '';
 
   const download = async () => {
@@ -44,9 +47,17 @@ export const FilledSheet: React.FC<{ stores: readonly OrgStore[] }> = ({ stores 
     setBusy(true);
     setFailure(null);
     setDone('');
+    setEmpty(false);
     try {
-      saveBlob(await intlApi.sheetFilled({ store: storeId, track: track as 'retail' | 'b2b', multiplier: f, brandIds: byMaker ? makers : [] }), 'store-prices-filled.csv');
-      setDone(`The file for ${storeName} was downloaded. Nothing was written. Check it in the price sheet below, then apply it.`);
+      const blob = await intlApi.sheetFilled({ store: storeId, track: track as 'retail' | 'b2b', multiplier: f, brandIds: byMaker ? makers : [] });
+      // Say what the file holds: count the data lines of what came back (the first line is the header).
+      const lines = (await blob.text()).split(/\r?\n/).filter((l) => l.trim() !== '').length - 1;
+      if (lines <= 0) {
+        setEmpty(true);
+      } else {
+        saveBlob(blob, 'store-prices-filled.csv');
+        setDone(`The file for ${storeName} has ${lines} ${lines === 1 ? 'line' : 'lines'}. Nothing was written. Check it in the price sheet below, then apply it.`);
+      }
     } catch (e) {
       setFailure(e);
     } finally {
@@ -61,6 +72,8 @@ export const FilledSheet: React.FC<{ stores: readonly OrgStore[] }> = ({ stores 
     >
       {!allowed ? (
         <p className="text-sm text-gray-600">You do not have permission to download a sheet.</p>
+      ) : isNotServed(overview.error) ? (
+        <NextRelease what="The filled sheet" />
       ) : country.length === 0 ? (
         <p className="text-sm text-gray-600">No country store with a selling currency yet.</p>
       ) : (
@@ -93,10 +106,12 @@ export const FilledSheet: React.FC<{ stores: readonly OrgStore[] }> = ({ stores 
               <p className="text-xs text-gray-600">Up to {MAKERS_MAX} makers.{makers.length === 0 ? ' Add at least one maker, or untick the box for every maker.' : ''}</p>
             </div>
           )}
+          {followsAnother && <p className="text-xs text-amber-700">This store takes its prices from another store, so a sheet for it only reports that. Choose the store whose prices it takes, or change where its prices come from.</p>}
           {factor.trim() !== '' && !factorOk && <p className="text-xs text-amber-700">Type a number above 0 and at most 100, with up to 4 decimals.</p>}
           {busy && <Loading label="Preparing the file" />}
           {failure ? <PriceWriteFailure error={failure} what="The filled sheet" /> : null}
           {done && <Notice tone="good">{done}</Notice>}
+          {empty && <Notice tone="warn">The file has no lines: no pack of this choice holds a base price for this quarter. No file was saved. Freeze base prices first.</Notice>}
         </div>
       )}
     </SectionCard>

@@ -333,7 +333,12 @@ export interface SheetReport {
   lines: SheetLine[];
 }
 /** price_sheet.rs `PriceSheetLinesPage`: one page of a run's lines, planned again from the kept file. */
-export interface SheetLinesPage { run_id: string; status: string | null; total: number; limit: number; offset: number; lines: SheetLine[] }
+export interface SheetLinesPage {
+  run_id: string; status: string | null; total: number; limit: number; offset: number; lines: SheetLine[];
+  /** The whole sheet's counts and summary, over every line (INTL-PRICE-3 round 3; absent on a server without them). */
+  rows_total?: number; rows_ready?: number; rows_unchanged?: number; rows_needing_approval?: number; rows_problem?: number;
+  approval_required?: boolean; summary?: SheetSummary;
+}
 /** The line states a lines read can be narrowed to (store_prices.rs `LinesQuery.status`). */
 export const LINE_STATES = ['problem', 'needs_approval', 'ready', 'unchanged'] as const;
 /** The most lines a lines page returns (store_prices.rs `LINES_CAPS`). */
@@ -386,7 +391,7 @@ export interface FreezeOutcome { quarter: string; frozen: number; skipped_no_lis
 /** sources.rs `StoreSourceView`. */
 export interface PriceSourceStore {
   store_id: string; code: string; name: string | null; currency: string | null;
-  /** `own` · `follows` (its own entry) · `follows_default` (its currency's default). */
+  /** `own`, `follows` (its own entry) or `follows_default` (its currency's default). */
   state: string; source_store_id: string | null; source_code: string | null; fault: string | null;
 }
 /** sources.rs `SourceDefaultView`. */
@@ -395,6 +400,8 @@ export interface PriceSourceDefault { currency: string; source_store_id: string;
 export interface PriceSources {
   stores: PriceSourceStore[]; default: PriceSourceDefault[];
   decided_by: string | null; decided_at: string | null; reason: string | null; changes: number; problem: string | null;
+  /** The record exactly as stored (INTL-PRICE-3 round 3; absent on a server without it, which then cannot be changed from here). */
+  stored?: { default: Record<string, string>; stores: Record<string, string> };
 }
 /** The PUT's body: the WHOLE record (sources.rs `SourcesBody`; `default` and `stores` both required, `{}` allowed). */
 export interface PriceSourcesBody { default: Record<string, string>; stores: Record<string, string>; reason?: string }

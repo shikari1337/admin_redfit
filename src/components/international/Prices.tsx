@@ -68,7 +68,7 @@ const RateSection: React.FC<{ stores: readonly OrgStore[]; overview: OverviewRea
   const [lockChoice, setLockChoice] = useState<QuarterChoice>('');
   const viewDate = quarterDate(overview.data, viewChoice);
   const lockDate = quarterDate(overview.data, lockChoice);
-  const inForce = useLoad(() => intlApi.ratesInForce(viewDate), [viewDate], canRead);
+  const inForce = useLoad(() => intlApi.ratesInForce(viewDate), [viewDate], canRead && !overview.loading);
   const chosen = currency || (choices.length === 1 ? choices[0] : '');
 
   const check = (): boolean => {
@@ -107,7 +107,7 @@ const RateSection: React.FC<{ stores: readonly OrgStore[]; overview: OverviewRea
         {canRead && <QuarterPicker overview={overview.data} value={viewChoice} label="Rates shown for" onChange={setViewChoice} />}
         {!canRead ? (
           <p className="text-sm text-gray-600">You do not have permission to read the rates in force.</p>
-        ) : inForce.loading ? (
+        ) : inForce.loading || overview.loading ? (
           <Loading label="Reading the rates in force" />
         ) : inForce.error ? (
           isNotServed(inForce.error)
@@ -202,7 +202,7 @@ const ReportView: React.FC<{ report: SheetReport }> = ({ report }) => {
         <Chip tone={report.rows_problem ? 'red' : 'neutral'}>{report.rows_problem} with a problem</Chip>
         <span className="self-center text-xs text-gray-500">{quarterWords(report.quarter)}</span>
       </div>
-      {report.summary && <SummaryView summary={report.summary} lines={lines} />}
+      {report.summary && <SummaryView summary={report.summary} />}
       {report.approval_required && (
         <Notice tone="warn">
           Some prices need a second person. A person other than the one who checked this sheet must apply it.
@@ -415,10 +415,10 @@ export const Prices: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) =>
       <MissingPanel overview={overview} allowed={canRead} />
       <RateSection stores={stores} overview={overview} onWritten={written} />
       <BasePrices overview={overview} onWritten={written} />
-      <FilledSheet stores={stores} />
+      <FilledSheet stores={stores} overview={overview} />
       <SheetSection onApplied={written} />
       <WaitingSheets overview={overview} refreshKey={refresh} onApplied={written} />
-      <Sources onWritten={written} />
+      <Sources onWritten={() => void overview.reload()} />
       <RunsSection refreshKey={refresh} />
     </div>
   );

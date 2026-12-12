@@ -7,7 +7,7 @@ import { Field, SelectInput } from '@/components/erp';
 import { Notice } from '@/pages/panels/erp/shared';
 import { OrgFailure } from '@/components/organisation/OrgParts';
 import { isNotServed } from '@/lib/v2/erp';
-import { lostConnection } from '@/lib/v2/productFacts';
+import { fieldRefusals, lostConnection, refusalOf } from '@/lib/v2/productFacts';
 import type { PricesOverview } from '@/lib/v2/intlCheckout';
 import { formatDay } from '@/utils/date';
 
@@ -22,12 +22,31 @@ export const NextRelease: React.FC<{ what: string }> = ({ what }) => (
   <p className="px-1 py-2 text-sm text-gray-700">{what} arrives with the next update of the server. Nothing is wrong and there is nothing to do yet.</p>
 );
 
-/** A failed write: an older server, a lost connection (what was typed is kept) or the server's own words. */
-export const PriceWriteFailure: React.FC<{ error: unknown; what: string }> = ({ error, what }) => (
-  isNotServed(error) ? <NextRelease what={what} /> : lostConnection(error)
-    ? <Notice tone="warn">The server could not be reached. What you typed is kept; try again when the connection is back.</Notice>
-    : <OrgFailure error={error} />
+/** The code the server answers (503) while the price tables of country stores do not exist (errors.rs `PRICING_UNAVAILABLE`). */
+const PRICING_UNAVAILABLE = 'commerce.pricing_unavailable';
+export const pricesNotSetUp = (e: unknown): boolean => refusalOf(e).code === PRICING_UNAVAILABLE;
+
+/** One calm line for prices that are not set up on this server. */
+export const PricesNotSetUp: React.FC = () => (
+  <p className="px-1 py-2 text-sm text-gray-700">Prices for country stores are not set up on this server yet. Nothing is wrong with your data and there is nothing to do yet.</p>
 );
+
+/**
+ * A failed write: an older server, prices not set up, a lost connection (what was typed is kept), or the server's own words with
+ * the reason it gave for each field it refused.
+ */
+export const PriceWriteFailure: React.FC<{ error: unknown; what: string }> = ({ error, what }) => {
+  if (isNotServed(error)) return <NextRelease what={what} />;
+  if (pricesNotSetUp(error)) return <PricesNotSetUp />;
+  if (lostConnection(error)) return <Notice tone="warn">The server could not be reached. What you typed is kept; try again when the connection is back.</Notice>;
+  const why = fieldRefusals(error);
+  return (
+    <div className="space-y-1">
+      <OrgFailure error={error} />
+      {why.length > 0 && <div className="text-sm text-red-700">{why.map((r, i) => <p key={`${r.field}-${i}`}>{r.field ? `${r.field}: ` : ''}{r.message}</p>)}</div>}
+    </div>
+  );
+};
 
 /** "the quarter starting 1 Oct 2026". */
 export const quarterWords = (date: string | null | undefined): string => `the quarter starting ${formatDay(date, 'on a date not given')}`;

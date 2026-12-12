@@ -18,10 +18,10 @@ import { NextRelease, type OverviewRead } from './parts';
 const NEXT_WARN_DAYS = 30;
 
 const basesLine = (b: OverviewBases): string => {
-  if (!b.available) return 'Base prices are not set up on this server yet, so nothing can be counted.';
+  if (!b.available) return 'Base prices cannot be counted yet: the price tables are not set up on this server.';
   const cannot = Math.max(0, b.without_base - b.would_freeze);
-  return `${packsCount(b.frozen)} of ${b.packs} hold a base price. ${packsCount(b.without_base)} hold none: ${b.would_freeze} could be frozen now and ${cannot} cannot` +
-    (cannot > 0 ? ` (${b.no_selling_price} without a selling price and ${b.no_tax_rate} without a tax rate; a pack can lack both).` : '.');
+  return `${packsCount(b.frozen)} of ${b.packs} hold a frozen base price (a signed cost-plus base is not counted here). ${packsCount(b.without_base)} hold none: up to ${b.would_freeze} could be frozen now` +
+    (cannot > 0 ? `, and at least ${cannot} cannot (${b.no_selling_price} without a selling price and ${b.no_tax_rate} without a tax rate; a pack can lack both).` : '.');
 };
 
 const sourceWords = (s: OverviewStore): string =>
@@ -31,20 +31,28 @@ const sourceWords = (s: OverviewStore): string =>
 export const MissingPanel: React.FC<{ overview: OverviewRead; allowed: boolean }> = ({ overview, allowed }) => {
   const o = overview.data;
   const rollover = o?.rollover;
-  const missingNext = !!rollover && (rollover.stores_without_rate.length > 0 || rollover.packs_without_base > 0);
+  const nextBases = o?.next_quarter?.bases;
+  const nextKnown = !!nextBases?.available;
   const days = daysUntil(rollover?.starts_on);
-  const soon = missingNext && days !== null && days <= NEXT_WARN_DAYS;
+  const soon = days !== null && days <= NEXT_WARN_DAYS;
+  // Something is only lost when a store that sells now loses its rate and holds prices, or a store holds prices worked by a factor.
+  const byCode = new Map((o?.stores ?? []).map((s) => [s.code, s]));
+  const losesRate = (rollover?.stores_without_rate ?? []).some((c) => (byCode.get(c)?.priced_packs ?? 0) > 0);
+  const losesFactor = nextKnown && (rollover?.packs_without_base ?? 0) > 0 && (o?.stores ?? []).some((s) => s.multiplier_packs > 0);
+  const soonWarn = soon && (losesRate || losesFactor);
   const nextLines = o && (
     <>
       <p>
         {rollover!.stores_without_rate.length > 0
-          ? `On ${formatDay(rollover!.starts_on, 'the first day of next quarter')} selling stops in ${rollover!.stores_without_rate.join(', ')} until next quarter's rate is locked.`
+          ? `From ${formatDay(rollover!.starts_on, 'the first day of next quarter')}, ${rollover!.stores_without_rate.join(', ')} sell nothing until next quarter's rate is locked.`
           : `Every store whose currency has a rate now also has one for next quarter${rollover!.starts_on ? ` (from ${formatDay(rollover!.starts_on)})` : ''}.`}
       </p>
       <p>
-        {rollover!.packs_without_base > 0
-          ? `${packsCount(rollover!.packs_without_base)} lose their price until next quarter's base prices are frozen.`
-          : "No pack is without a base price for next quarter."}
+        {!nextKnown
+          ? "Next quarter's base prices cannot be counted yet: the price tables are not set up on this server."
+          : rollover!.packs_without_base > 0
+            ? `${packsCount(rollover!.packs_without_base)} hold no base price for next quarter: a price worked out by a factor stops for them on ${formatDay(rollover!.starts_on, 'the first day of next quarter')}. Fixed prices are not affected.`
+            : 'Every pack holds a base price for next quarter.'}
       </p>
     </>
   );
@@ -105,7 +113,7 @@ export const MissingPanel: React.FC<{ overview: OverviewRead; allowed: boolean }
               </div>
             )}
             {o.next_quarter && <p className="text-sm text-gray-800">{basesLine(o.next_quarter.bases)}</p>}
-            {soon
+            {soonWarn
               ? <Notice tone="warn">{nextLines}</Notice>
               : <div className="space-y-1 text-sm text-gray-800">{nextLines}</div>}
           </div>
