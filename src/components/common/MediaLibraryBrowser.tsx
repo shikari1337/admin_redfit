@@ -111,7 +111,8 @@ const MediaLibraryBrowser: React.FC<MediaLibraryBrowserProps> = ({
   mode = 'picker', accept = 'image', selected, onSelect, onConfirm, initialPrefix = '', uploadFolder, spec, className = '', height = '60vh',
 }) => {
   const { hasPerm } = useAuth();
-  const canUpload = hasPerm('page_editor');
+  // GT-1021: whoever may edit products adds their pictures; the server's rule is commerce upload.rs `media_editor`.
+  const canUpload = hasPerm('page_editor') || hasPerm('products.manage');
   const canDelete = hasPerm('content.delete');
   const [prefix, setPrefix] = useState(initialPrefix);
   const [files, setFiles] = useState<MediaFile[]>([]);
