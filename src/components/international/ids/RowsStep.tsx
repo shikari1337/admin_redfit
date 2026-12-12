@@ -20,7 +20,7 @@ const rowRefused = (e: unknown): boolean => refusalOf(e).code === 'commerce.regi
 
 type By = 'none' | 'group' | 'maker';
 
-const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: () => void; onSaved: () => void; onStale: () => void }> = ({ storeId, row, onClose, onSaved, onStale }) => {
+const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: () => void; onSaved: () => void; onStale: () => void; missing: boolean }> = ({ storeId, row, onClose, onSaved, onStale, missing }) => {
   const k = row?.keys;
   const [f, setF] = useState({ brand: '', remedy: '', form: '', scale: '', value: '', qty: '', unit: '', gtin: '', hsn: '' });
   const [busy, setBusy] = useState(false);
@@ -30,6 +30,7 @@ const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: ()
   // again), only the version is taken; what the person typed is kept.
   const [version, setVersion] = useState(0);
   const [reloaded, setReloaded] = useState(false);
+  const [sure, setSure] = useState(false);
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (!row) { opened.current = null; return; }
@@ -42,11 +43,13 @@ const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: ()
       });
       setVersion(row.row_version);
       setReloaded(false);
+      setSure(false);
       setFailure(null);
       setProblem('');
     } else {
       setVersion(row.row_version);
       setReloaded(true);
+      setSure(false);
     }
   }, [row?.variation_id, row?.row_version]);
   const set = (key: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -59,6 +62,8 @@ const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: ()
     if (!f.scale && f.value.trim()) { setProblem('Choose the potency scale that goes with the number.'); return; }
     if ((f.qty.trim() && !f.unit.trim()) || (!f.qty.trim() && f.unit.trim())) { setProblem('A pack needs both its quantity and its unit.'); return; }
     setProblem('');
+    // Someone else changed this row: saving now is a deliberate second step.
+    if (reloaded && !sure) { setSure(true); return; }
     const body: RowEdit = {
       row_version: version, brand: f.brand.trim(), remedy: f.remedy.trim(), form: f.form.trim(),
       ...(f.scale ? { potency: { scale: f.scale, value: f.scale === 'MT' ? 'MT' : f.value.trim() } } : {}),
@@ -72,6 +77,7 @@ const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: ()
       onSaved();
     } catch (e) {
       setFailure(e);
+      setSure(false);
       if (rowRefused(e)) onStale();
     } finally {
       setBusy(false);
@@ -79,7 +85,20 @@ const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: ()
   };
 
   return (
-    <ConfirmDialog open={!!row} title="Correct this row" confirmLabel="Save" busy={busy} onClose={() => { if (!busy) onClose(); }} onConfirm={() => void save()}>
+    <ConfirmDialog open={!!row} title="Correct this row" confirmLabel={reloaded ? (sure ? 'Yes, save my values over theirs' : 'Save my values over theirs') : 'Save'} confirmDisabled={missing} busy={busy} onClose={() => { if (!busy) onClose(); }} onConfirm={() => void save()}>
+      {reloaded && row && (() => {
+        const theirs = { brand: row.keys.brand ?? '', remedy: row.keys.remedy ?? '', form: row.keys.form ?? '', scale: row.keys.potency?.scale ?? '', value: row.keys.potency?.value ?? '', qty: row.keys.pack?.quantity ?? '', unit: row.keys.pack?.unit ?? '', gtin: row.keys.gtin ?? '', hsn: row.keys.hsn ?? '' };
+        const names: Record<string, string> = { brand: 'Maker', remedy: 'Remedy', form: 'Form', scale: 'Potency scale', value: 'Potency number', qty: 'Pack quantity', unit: 'Pack unit', gtin: 'Barcode', hsn: 'HSN code' };
+        const diff = (Object.keys(names) as Array<keyof typeof f>).filter((k) => !(k === 'value' && f.scale === 'MT') && f[k].trim() !== theirs[k].trim());
+        return (
+          <Notice tone="warn" title="This row was changed by someone else after you opened it">
+            <p>{diff.length === 0 ? 'What you typed is the same as the row now.' : 'The row now holds these values. Yours are what you typed:'}</p>
+            {diff.length > 0 && <ul className="list-disc pl-5">{diff.map((k) => <li key={k}>{names[k]}: now "{theirs[k] || 'empty'}", yours "{f[k].trim() || 'empty'}"</li>)}</ul>}
+            <p>{sure ? 'Press the button again to replace their values with yours. Nothing else is lost.' : 'Nothing you typed is lost. Saving replaces their values with yours, and asks you once more.'}</p>
+          </Notice>
+        );
+      })()}
+      {missing && <Notice tone="warn">This row is no longer in the list (it was changed, left out or filtered out). Close this window and open it again from the list.</Notice>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Maker"><TextInput value={f.brand} disabled={busy} onChange={set('brand')} /></Field>
         <Field label="Remedy"><TextInput value={f.remedy} disabled={busy} onChange={set('remedy')} /></Field>
@@ -99,7 +118,7 @@ const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: ()
       {k && <p className="text-xs text-gray-600">Any change to a row makes a signed report and a trial run of its group out of date.</p>}
       {problem && <p className="text-xs text-amber-700">{problem}</p>}
       {failure ? (rowRefused(failure)
-        ? <Notice tone="warn"><p>{refusalOf(failure).message || 'The row changed since it was read.'}</p><p>{reloaded ? "The row's newest version is loaded and what you typed is kept. Check it against the row in the list behind this window, then save again." : 'The rows are being read again. What you typed is kept.'}</p></Notice>
+        ? <Notice tone="warn"><p>{refusalOf(failure).message || 'The row changed since it was read.'}</p><p>{reloaded ? 'Its newest values are shown above.' : 'The row is being read again. What you typed is kept.'}</p></Notice>
         : lostConnection(failure) ? <Notice tone="warn">The server could not be reached. What you typed is kept; save again when the connection is back.</Notice> : <OrgFailure error={failure} />) : null}
     </ConfirmDialog>
   );
@@ -109,6 +128,7 @@ export const RowsStep: React.FC<{
   storeId: string; group: number | null; onGroup: (n: number | null) => void; makers: Array<{ id: string; name: string }>;
   preset: RowsPreset | null; onChanged: () => void;
 }> = ({ storeId, group, onGroup, makers, preset, onChanged }) => {
+  const editingId = useRef<string | null>(null);
   const [by, setBy] = useState<By>(preset ? 'group' : 'none');
   const [maker, setMaker] = useState('');
   const [status, setStatus] = useState<StatusFilter | ''>(preset?.status ?? '');
@@ -119,6 +139,8 @@ export const RowsStep: React.FC<{
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [editing, setEditing] = useState<StagedRow | null>(null);
+  const [missing, setMissing] = useState(false);
+  editingId.current = editing?.variation_id ?? null;
   const [excluding, setExcluding] = useState<StagedRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [exFailure, setExFailure] = useState<unknown>(null);
@@ -272,9 +294,9 @@ export const RowsStep: React.FC<{
             )}
       </div>
       <EditDialog
-        storeId={storeId} row={editing} onClose={() => setEditing(null)}
+        storeId={storeId} row={editing} missing={missing} onClose={() => { setEditing(null); setMissing(false); }}
         onSaved={() => { setEditing(null); setSaid('The row is saved. A signed report and a trial run of its group are out of date now.'); onChanged(); void load(Math.max(1, Math.ceil(shown.current / STAGING_PAGE))); }}
-        onStale={() => { void load(Math.max(1, Math.ceil(shown.current / STAGING_PAGE))).then(() => setEditing((cur) => latest.current.find((r) => r.variation_id === cur?.variation_id) ?? cur)); }}
+        onStale={() => { void load(Math.max(1, Math.ceil(shown.current / STAGING_PAGE))).then(() => { const id = editingId.current; const fresh = latest.current.find((r) => r.variation_id === id); if (fresh && fresh.status === 'staged') setEditing(fresh); else setMissing(true); }); }}
       />
       <ReasonDialog
         open={!!excluding} title="Leave this row out" confirmLabel="Leave out" label="Why this row is left out"

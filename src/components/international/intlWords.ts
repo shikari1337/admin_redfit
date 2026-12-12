@@ -153,9 +153,9 @@ export const ID_CHECK_WORDS: Record<string, { label: string; todo: string }> = {
   G2: { label: 'Remedy and form are keyed', todo: 'Open the rows and key the remedy and the form.' },
   G3: { label: 'Potency has its scale', todo: 'Open the rows that name a potency and key the scale, for example C or X. A bare number is not read as a scale.' },
   G4: { label: 'Pack size is a quantity and a unit', todo: 'Open the rows and key the pack quantity and its unit.' },
-  G5: { label: 'No two rows are the same item', todo: 'Find the rows that repeat and exclude or correct one of each pair.' },
+  G5: { label: 'No two rows are the same product', todo: 'Find the rows that repeat and exclude or correct one of each pair.' },
   G6: { label: 'Barcodes are valid and used once', todo: 'Correct or clear the barcodes that are wrong or shared.' },
-  G7: { label: 'Every row has its HSN code', todo: 'Open the rows and key the HSN code.' },
+  G7: { label: 'Every row has its tax code (HSN)', todo: 'Open the rows and key the HSN code.' },
   G8: { label: 'The sample is judged in full with no error', todo: 'Draw the sample and judge every row of it. One error fails this check; correct the rows and draw again.' },
   G9: { label: 'No unconfirmed dimensions', todo: 'Confirm the dimensions in the catalogue first.' },
 };

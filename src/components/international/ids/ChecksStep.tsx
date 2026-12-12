@@ -56,7 +56,7 @@ export const ChecksStep: React.FC<{ storeId: string; group: number | null; onGro
                               {whole ? 'The group as a whole does not pass this check.' : ''}{whole && rowCount > 0 ? ' ' : ''}
                               {rowCount > 0 ? `${rowCount} ${rowCount === 1 ? 'row fails' : 'rows fail'} this check.` : ''}
                             </p>
-                            <p className="text-xs text-gray-600">{ID_CHECK_WORDS[c.gate]?.todo ?? ''}</p>
+                            <p className="text-xs text-gray-600">{c.fix ?? ID_CHECK_WORDS[c.gate]?.todo ?? ''}</p>
                             {list.length > 0 && (
                               <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-gray-800">
                                 {list.map((r) => <li key={r.variation_id}>{words(r)}</li>)}

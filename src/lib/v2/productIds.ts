@@ -92,7 +92,9 @@ export interface ExampleRow {
 }
 export interface GateResult { gate: string; rule: string; passed: boolean; failing: number; examples: string[]; example_rows?: Array<ExampleRow | null>;
   /** The failure is the group's as a whole, not a row's (optional: sent by a later server). */
-  whole_group?: boolean }
+  whole_group?: boolean;
+  /** What to do next, while the check fails (optional: sent by a later server). */
+  fix?: string }
 export interface SampleState { size: number; reviewed: number; errors: number; same_content: boolean }
 export interface GatesAnswer {
   store_id: string;

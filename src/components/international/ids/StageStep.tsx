@@ -5,22 +5,20 @@
  * register by it. Changing what is asked clears the preview, so the confirm always names what is sent.
  */
 import React, { useState } from 'react';
-import { Btn, EmptyRow, Field, SectionCard, SelectInput, TableShell, TBody, TextInput, Td, Th, THead, Tr } from '@/components/erp';
+import { Btn, EmptyRow, Field, SectionCard, TableShell, TBody, TextInput, Td, Th, THead, Tr } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
 import { ConfirmDialog, Loading, Notice } from '@/pages/panels/erp/shared';
-import { productFactsApi } from '@/lib/v2/productFacts';
+import { CatalogItemPicker } from '@/components/common/CatalogItemPicker';
 import { SEED_DEFAULT, SEED_MAX, productIdsApi, type SeedAnswer } from '@/lib/v2/productIds';
 import { packWords, potencyText } from '../intlWords';
 import { WriteFailure } from './parts';
 
 const MAKERS_MAX = 200;
 
-export const StageStep: React.FC<{ storeId: string; makers: Array<{ id: string; name: string }>; onChanged: () => void }> = ({ storeId, makers, onChanged }) => {
+export const StageStep: React.FC<{ storeId: string; onChanged: () => void }> = ({ storeId, onChanged }) => {
   const [limit, setLimit] = useState('');
-  const [chosen, setChosen] = useState<Array<{ id: string; name: string }>>([]);
+  const [chosen, setChosen] = useState<string[]>([]);
   const [byMaker, setByMaker] = useState(false);
-  const [catalogueMakers, setCatalogueMakers] = useState<Array<{ id: string; name: string }> | null>(null);
-  const [pick, setPick] = useState('');
   const [preview, setPreview] = useState<SeedAnswer | null>(null);
   const [sent, setSent] = useState<{ makers: number; limit: number } | null>(null);
   const [done, setDone] = useState<SeedAnswer | null>(null);
@@ -31,26 +29,12 @@ export const StageStep: React.FC<{ storeId: string; makers: Array<{ id: string; 
   const n = limit.trim() === '' ? undefined : Number(limit);
   const badLimit = n !== undefined && (!Number.isInteger(n) || n < 1 || n > SEED_MAX);
   const per = n ?? SEED_DEFAULT;
-  const ids = byMaker ? chosen.map((c) => c.id) : [];
+  const ids = byMaker ? chosen : [];
   const noMakers = byMaker && chosen.length === 0;
 
   const forget = () => { setPreview(null); setSent(null); };
 
-  const openByMaker = async (on: boolean) => {
-    setByMaker(on);
-    forget();
-    if (on && catalogueMakers === null) {
-      // Read only when the person asks to choose makers: the catalogue's makers, beside those the overview names.
-      try {
-        const g = await productFactsApi.groups(storeId, { limit: 1 });
-        setCatalogueMakers((g.makers ?? []).filter((m) => m.name).map((m) => ({ id: m.brand_id, name: m.name as string })));
-      } catch {
-        setCatalogueMakers([]);
-      }
-    }
-  };
-  const all = new Map<string, string>([...makers, ...(catalogueMakers ?? [])].map((m) => [m.id, m.name]));
-  const options = [...all].map(([id, name]) => ({ id, name })).filter((m) => !chosen.some((c) => c.id === m.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const openByMaker = (on: boolean) => { setByMaker(on); forget(); };
 
   const run = async (apply: boolean) => {
     setBusy(true);
@@ -79,32 +63,22 @@ export const StageStep: React.FC<{ storeId: string; makers: Array<{ id: string; 
           <TextInput value={limit} inputMode="numeric" placeholder={String(SEED_DEFAULT)} disabled={busy} onChange={(e) => { setLimit(e.target.value); forget(); }} />
         </Field>
         <label className="flex items-center gap-2 pb-2 text-sm text-gray-700">
-          <input type="checkbox" checked={byMaker} disabled={busy} onChange={(e) => void openByMaker(e.target.checked)} /> Stage the packs of these makers only
+          <input type="checkbox" checked={byMaker} disabled={busy} onChange={(e) => openByMaker(e.target.checked)} /> Stage the packs of these makers only
         </label>
         <Btn variant="outline" disabled={busy || badLimit || noMakers} onClick={() => void run(false)}>{busy ? 'Reading' : 'Preview'}</Btn>
         <Btn disabled={busy || badLimit || noMakers || !preview || preview.read === 0} onClick={() => { setFailure(null); setAsking(true); }}>Stage these rows</Btn>
       </div>
       {byMaker && (
-        <div className="mt-3 space-y-2">
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label={<>Maker <InfoTip text="The makers the catalogue holds. Add up to 200." /></>} className="w-72">
-              <SelectInput value={pick} disabled={busy} onChange={(e) => setPick(e.target.value)}>
-                <option value="">{catalogueMakers === null ? 'Reading the makers' : 'Choose a maker'}</option>
-                {options.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </SelectInput>
-            </Field>
-            <Btn variant="outline" size="sm" disabled={busy || !pick || chosen.length >= MAKERS_MAX} onClick={() => { const m = options.find((o) => o.id === pick); if (m) { setChosen([...chosen, m]); setPick(''); forget(); } }}>Add this maker</Btn>
-          </div>
-          {chosen.length === 0 ? <p className="text-xs text-gray-600">Add at least one maker.</p> : (
-            <p className="flex flex-wrap items-center gap-2 text-sm text-gray-800">
-              {chosen.map((c) => (
-                <span key={c.id} className="inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-xs">
-                  {c.name}
-                  <button type="button" aria-label={`Remove ${c.name}`} disabled={busy} className="text-gray-500 hover:text-gray-900" onClick={() => { setChosen(chosen.filter((x) => x.id !== c.id)); forget(); }}>x</button>
-                </span>
-              ))}
-            </p>
-          )}
+        <div className="mt-3 max-w-xl space-y-1">
+          <CatalogItemPicker
+            kind="brand" value={chosen} max={MAKERS_MAX} ordered={false} disabled={busy}
+            label="Makers to stage"
+            onChange={(v) => { setChosen(v); forget(); }}
+          />
+          <p className="text-xs text-gray-600">
+            The catalogue's active makers, all of them. Up to {MAKERS_MAX}. Only the packs of the makers you add are read for staging. A maker that is not active is not offered.
+          </p>
+          {chosen.length === 0 && <p className="text-xs text-gray-600">Add at least one maker.</p>}
         </div>
       )}
       {badLimit && <p className="mt-2 text-xs text-amber-700">Type a whole number from 1 to {SEED_MAX}, or leave it empty.</p>}

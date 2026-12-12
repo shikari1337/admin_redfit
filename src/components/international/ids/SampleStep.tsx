@@ -152,7 +152,7 @@ export const SampleStep: React.FC<{ storeId: string; group: number | null; onGro
         </StateView>
       </div>
       <ConfirmDialog open={asking !== null} title="Draw a new sample" confirmLabel="Draw" busy={busy} onClose={() => { if (!busy) setAsking(null); }} onConfirm={() => asking !== null && void draw(asking)}>
-        <p>The latest sample of group {asking}, which still counts, is replaced. Verdicts already given on it do not carry over, and a signed report that relied on it needs signing again.</p>
+        <p>The judgements given on the current sample of group {asking} are discarded, and every row of the new sample is judged afresh.</p>
         {failure ? <WriteFailure error={failure} /> : null}
       </ConfirmDialog>
     </SectionCard>

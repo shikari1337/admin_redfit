@@ -50,7 +50,7 @@ export const GroupsStep: React.FC<{ storeId: string; onGroup: (n: number | null)
     try {
       await productIdsApi.setGroup(storeId, maker, { stratum: group, pilot, ...(note.trim() ? { note: note.trim() } : {}) });
       const name = makers.find((m) => m.id === maker)?.name ?? 'The maker';
-      setSaid(`${name} is in group ${group}. A signed report or a trial run of that group, and of the group it left, is out of date now.`);
+      setSaid(now && now.stratum === group ? `${name} is saved in group ${group}.` : `${name} is in group ${group}. A signed report or a trial run of that group, and of the group it left, is out of date now.`);
       setAsking(false);
       setMaker('');
       setGroup(null);

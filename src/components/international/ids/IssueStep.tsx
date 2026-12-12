@@ -70,6 +70,8 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
   const [failure, setFailure] = useState<unknown>(null);
   const [notReady, setNotReady] = useState(false);
   const [stopped, setStopped] = useState(false);
+  const [issuing, setIssuing] = useState(false);
+  const [halted, setHalted] = useState(false);
   const stop = useRef(false);
   const lockedNow = useHeld(group !== null ? lockKey(storeId, group) : null);
   const wasLocked = useRef(false);
@@ -107,10 +109,12 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
     setBusy(true);
     setFailure(null);
     setStopped(false);
+    setHalted(false);
+    setIssuing(true);
     setAsking(null);
     try {
       for (;;) {
-        if (!acquire(key)) { setFailure(new Error('The last call is still finishing.')); break; }
+        if (!acquire(key)) break;
         let a: MintAnswer;
         try {
           a = await productIdsApi.issue(storeId, target.stratum, backup.trim(), MINT_BATCH_DEFAULT);
@@ -121,6 +125,9 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
         setIssuedNow((n) => n + a.minted_now);
         if (a.problems.length > 0) setProblems((old) => [...old, ...a.problems].slice(-50));
         if (a.problems.length > 0 && problemsNotReady(a.problems)) { setNotReady(true); break; }
+        // A refusal of the register (throttled, quota, not a member, closed, anything unknown) ends the loop, even when the
+        // run is still part way. The next batch is the person's choice, after reading the server's words.
+        if (a.problems.some((p) => p.code.startsWith('registry.'))) { setHalted(true); break; }
         if (a.state !== 'minting') break;
         if (a.minted_now === 0) break;
         if (stop.current) { setStopped(true); break; }
@@ -129,6 +136,7 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
       setFailure(e);
     } finally {
       setBusy(false);
+      setIssuing(false);
       onChanged();
       void read.reload();
     }
@@ -159,6 +167,12 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
                 <div className="flex flex-wrap gap-2">
                   <Btn variant="outline" disabled={busy || lockedNow} onClick={() => void doTrial(s.stratum)}>Trial run</Btn>
                 </div>
+                {issuing && (
+                  <div className="flex items-center gap-3">
+                    <p className="text-sm text-gray-800">Issuing. {issuedNow} issued in this visit.</p>
+                    <Btn variant="outline" size="sm" disabled={stop.current} onClick={() => { stop.current = true; setStopped(true); }}>Stop after this batch</Btn>
+                  </div>
+                )}
                 {lockedNow && !busy && <p className="text-sm text-gray-700">The last call is still finishing. This step offers Issue again when it has returned.</p>}
                 {notYet && <p className="text-sm text-gray-700">{ID_NOT_YET_LINE}</p>}
                 {others.length > 0 && (
@@ -175,13 +189,12 @@ export const IssueStep: React.FC<{ storeId: string; group: number | null; onGrou
                     <p className="text-xs text-gray-600">{BACKUP_RULE.min} to {BACKUP_RULE.max} characters. A backup must have been taken first.</p>
                     <div className="flex gap-2">
                       <Btn disabled={busy || !backupOk} onClick={() => { setFailure(null); setAsking({ stratum: s.stratum, toIssue }); }}>{running || last?.state === 'minting' ? 'Continue issuing' : 'Issue product ids'}</Btn>
-                      {busy && <Btn variant="outline" onClick={() => { stop.current = true; }}>Stop after this batch</Btn>}
                     </div>
                   </div>
                 )}
                 {last && (last.state === 'done' ? <Notice tone="good" title="This group is finished"><p>{issuedNow} issued in this visit. {last.counts.items_to_mint ?? 0} left.</p></Notice>
                   : last.state === 'failed' ? <Notice tone="bad" title="Issuing stopped"><p>{issuedNow} issued in this visit. {last.counts.items_to_mint ?? 0} left. See the refusals below.</p></Notice>
-                    : <p className="text-sm text-gray-800">{busy ? 'Issuing.' : 'Issuing is part way.'} {issuedNow} issued in this visit. {last.counts.items_to_mint ?? 0} left.{!busy ? ' Press Continue issuing to go on.' : ''}{stopped ? ' You stopped it after a batch.' : ''}</p>)}
+                    : <p className="text-sm text-gray-800">{busy ? 'Issuing.' : 'Issuing is part way.'} {issuedNow} issued in this visit. {last.counts.items_to_mint ?? 0} left.{!busy ? ' Press Continue issuing to go on.' : ''}{stopped ? ' You stopped it after a batch.' : ''}{halted ? ' The register refused something; read its words below, then press Continue issuing when you choose.' : ''}</p>)}
                 {problems.length > 0 && (
                   <Notice tone="warn" title={`${problems.length} ${problems.length === 1 ? 'refusal' : 'refusals'} from the register in this visit`}>
                     <ul className="list-disc pl-5">{problems.slice(-10).map((p, i) => <li key={`${p.variation_id ?? p.family_key ?? ''}-${i}`}>{p.message}</li>)}</ul>
