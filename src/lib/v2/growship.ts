@@ -73,6 +73,12 @@ export interface GsConsignment {
   /** What the store was charged, GST included, and the GST inside it (FINAL-GST-1; the backend's charged figure). Empty for a cancelled parcel. */
   charged_with_gst?: number | null;
   charged_gst?: number | null;
+  /**
+   * Where the parcel's return charge stands (ANALYTICS-RTO-1 review 1 S2; growcord-rs `jobs/rto_charge.rs`
+   * charge_state): charged, waiting, not_charged (back before return charges started, or a return that cost
+   * nothing), for_person (with the Growcord Ship team) or not_returned.
+   */
+  rto_charge_state?: string | null;
   courier_id?: string | null;
   /** The courier's name as Growcord Ship shows it (ConsignmentOwnerView `courier_name`). */
   courier_name?: string | null;
@@ -747,6 +753,9 @@ export function rtoChargeTip(c: GsConsignment): string {
       : 'Worked out from this parcel\'s own booking and its trip back.';
   return `${how} Charged once, when the parcel is back at its origin, with GST as on the booking. The COD fee is not charged on a parcel that comes back.`;
 }
+
+/** Why a returned parcel is not charged for its return (the (i) beside "Not charged"). */
+export const RTO_NOT_CHARGED_TIP = 'A parcel that came back before Growcord Ship started charging returns, or a return that cost nothing, is not charged.';
 
 /** A charge stage in words. */
 export const STAGE_LABEL: Record<string, string> = {

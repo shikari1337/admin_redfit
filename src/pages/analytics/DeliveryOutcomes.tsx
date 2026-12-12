@@ -85,6 +85,8 @@ const PAYMENT_RULES = '/settings/payment-discount';
 const count = (v: number | undefined) => Number(v ?? 0).toLocaleString('en-IN');
 const pct = (v: number | undefined) => `${Number(v ?? 0).toFixed(1)}%`;
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+/** The RTO cost tile's (i) (review 1 N6): the order its figure is taken in, the last an estimate. */
+const RTO_COST_TIP = 'For each parcel that came back, in this order: what Growcord Ship charged for its return, else the return charge quoted when it was booked, else its forward charge as an estimate.';
 
 /** A segment with no orders (nothing placed, nothing decided). */
 const NO_ORDERS: Outcome = {
@@ -218,9 +220,9 @@ const DeliveryOutcomes: React.FC = () => {
                 ? `${count(Number(t.unpriced))} ${plural(Number(t.unpriced), 'parcel has', 'parcels have')} no charge saved`
                 : 'To send the parcels'}
               delta={relDelta(Number(t.forward_cost ?? 0), pt?.forward_cost, short, 'down')} />
-            <KpiTile label={<>RTO cost <InfoTip text={o.definitions?.courier_cost} /></>}
+            <KpiTile label={<>RTO cost <InfoTip text={RTO_COST_TIP} /></>}
               value={<span title={fmtRupees(t.rto_cost ?? 0)}>{short(t.rto_cost ?? 0)}</span>}
-              sub="To bring parcels back, as quoted"
+              sub="Charged or estimated"
               delta={relDelta(Number(t.rto_cost ?? 0), pt?.rto_cost, short, 'down')} />
             <KpiTile label="Still open" value={count(t.open)}
               sub={(
@@ -677,7 +679,7 @@ const GroupTable: React.FC<{
 
   const sortHead = (k: SortKey, text: string, right = false, sticky = false) => (
     <th key={k} scope="col" aria-sort={sort.key === k ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
-      className={`whitespace-nowrap px-3 py-2 font-medium ${right ? 'text-right' : 'text-left'} ${sticky ? 'sticky left-0 z-[1] bg-gray-50' : ''}`}>
+      className={`whitespace-nowrap px-3 py-2 font-medium ${right ? 'text-right' : 'text-left'} ${sticky ? 'sticky left-0 z-[1] bg-brand-50' : ''}`}>
       <button type="button" onClick={() => by(k)} className={`inline-flex items-center gap-1 hover:text-gray-800 ${right ? 'flex-row-reverse' : ''}`}>
         {text}
         {sort.key === k && (sort.dir === 'asc' ? <ArrowUp aria-hidden className="size-3" /> : <ArrowDown aria-hidden className="size-3" />)}
@@ -728,7 +730,7 @@ const GroupTable: React.FC<{
         </div>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full min-w-max text-sm">
-            <thead className="bg-gray-50 text-xs text-gray-500">
+            <thead className="bg-brand-50 text-xs text-gray-500">
               <tr>
                 {sortHead('key', label, false, true)}
                 {COLUMNS.map((c) => sortHead(c.key, c.label, true))}

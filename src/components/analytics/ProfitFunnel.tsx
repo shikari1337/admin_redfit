@@ -80,7 +80,7 @@ interface Rung {
 }
 
 /** How a return charge counts (the RTO step's (i)). */
-const RTO_HINT = 'What you paid for parcels that came back to you: the return charge Growcord Ship charged once each parcel was back (GST included; a weight difference on the trip back is inside it), or the return charge your own courier account quoted when the parcel was booked. A return not charged yet is not counted here; it is listed under Not in these figures yet.';
+const RTO_HINT = 'What you paid for parcels that came back to you: the return charge Growcord Ship charged once each parcel was back (GST included; a weight difference on the trip back is inside it), or the return charge your own courier account quoted when the parcel was booked. A returned parcel with no return charge is not counted here; it is listed under Not in these figures yet.';
 
 const n = (v: unknown) => Number(v ?? 0) || 0;
 const nonZero = (v: number) => Math.abs(v) >= 0.005;
@@ -158,7 +158,7 @@ function ladder(f: Figures, view: View): Rung[] {
   const pick = (o: { with_gst: number; without_gst: number }) => n(view === 'with' ? o.with_gst : o.without_gst);
   const ship = pick(c.shipping);
   step({ key: 'ship', label: 'Shipping charges paid', amount: ship, kind: 'less', orders: cnt('shipping'),
-    hint: 'What the parcels\' bookings priced, or what Growcord Ship charged once a charge moved, without the COD part (it is below) and without return charges (they are in RTO charges paid). A parcel shared by several orders is split between them.' }, -ship);
+    hint: 'What the parcels\' bookings priced, or what Growcord Ship charged once a charge moved, without the COD part (it is below) and without return charges (they are in RTO charges paid). A parcel shared by several orders is split between them. Its order count includes cancelled orders: a parcel booked for an order cancelled later still cost money.' }, -ship);
   const rto = c.rto;
   const rtoAmount = rto ? pick(rto) : 0;
   step({ key: 'rto', label: 'RTO charges paid', amount: rtoAmount, kind: 'less', orders: cnt('rto_charges'), hint: RTO_HINT }, -rtoAmount);
@@ -187,11 +187,21 @@ function ladder(f: Figures, view: View): Rung[] {
 
 const SIGN: Record<Rung['kind'], string> = { start: '', plus: '+', less: '-', total: '=', part: '' };
 
-/** A rung's amount colour: costs and deductions in one, what is left (the totals) in another, the rest plain. */
+/**
+ * A rung's amount colour by the design laws (one meaning per colour; red only for a problem): costs and deductions in
+ * the accent, what is left (the totals) in green, a total below zero (a loss) in red, the rest plain.
+ */
 function tone(r: Rung): string {
-  if (r.kind === 'less' || (r.kind === 'part' && r.of === 'less')) return 'text-bad-ink';
+  if (r.kind === 'less' || (r.kind === 'part' && r.of === 'less')) return 'text-brand-700';
   if (r.kind === 'total') return (r.running ?? 0) < 0 ? 'text-bad-ink' : 'text-good-ink';
   return r.kind === 'part' ? 'text-gray-500' : 'text-gray-900';
+}
+
+/** A rung's ground: a light accent tint on a cost or deduction step, green on a total, red on a loss. */
+function ground(r: Rung): string | false {
+  if (r.kind === 'less') return 'bg-brand-50/60';
+  if (r.kind === 'total') return (r.running ?? 0) < 0 ? 'bg-bad-bg/40' : 'bg-good-bg/40';
+  return false;
 }
 
 /** The ladder as a table: step, orders, amount, running total, share of the MRP value. */
@@ -211,10 +221,8 @@ const Ladder: React.FC<{ rungs: Rung[]; mrp: number; compact?: boolean }> = ({ r
         {rungs.map((r) => {
           const isTotal = r.kind === 'total' || r.kind === 'start';
           const isPart = r.kind === 'part';
-          const short = r.kind === 'total' && (r.running ?? 0) < 0;
           return (
-            <tr key={r.key} className={cn('border-b border-gray-100 last:border-0',
-              isTotal && 'font-semibold text-gray-900', r.kind === 'total' && (short ? 'bg-bad-bg/40' : 'bg-good-bg/40'))}>
+            <tr key={r.key} className={cn('border-b border-gray-100 last:border-0', isTotal && 'font-semibold text-gray-900', ground(r))}>
               <td className={cn('py-1.5 pr-2', isPart ? 'pl-6 text-gray-500' : 'text-gray-800')}>
                 <span className="inline-block w-4 text-gray-400 tabular-nums">{SIGN[r.kind]}</span>
                 <span>{r.label}</span>
@@ -292,9 +300,12 @@ function gaps(f: Figures, single: boolean): string[] {
   if (n(c.shipping.orders_without_parcel) > 0) out.push(single ? 'No parcel is booked for this order yet, so there is no shipping cost.' : o(n(c.shipping.orders_without_parcel), '1 order has no parcel booked, so no shipping cost.', '{n} orders have no parcel booked (not shipped yet, or sent outside the system), so no shipping cost.'));
   if (n(c.gateway.fee_unknown) > 0) out.push(o(n(c.gateway.fee_unknown), 'The gateway has not reported the fee of 1 payment yet.', 'The gateway has not reported the fee of {n} payments yet.'));
   const r = c.rto;
-  if (r && n(r.waiting) > 0) out.push(single
-    ? 'This order\'s parcel is back with you, but Growcord Ship has not charged its return yet, so that return charge is not known and not counted.'
-    : o(n(r.waiting), '1 parcel is back with you, but Growcord Ship has not charged its return yet, so that return charge is not known and not counted.', '{n} parcels are back with you, but Growcord Ship has not charged their return yet, so those return charges are not known and not counted.'));
+  // Review 1 S2: a return with no charge is not always waiting (back before return charges started, or one that cost
+  // nothing, is never charged); the parcel's own Growcord Ship panel says which, from Ship's state.
+  const why = 'A return is charged once the parcel is back; a parcel back before return charges started, or a return that cost nothing, is not charged. Each parcel\'s Growcord Ship panel says which.';
+  if (r && n(r.waiting) > 0) out.push(`${single
+    ? 'This order\'s parcel came back with no return charge from Growcord Ship, so none is counted.'
+    : o(n(r.waiting), '1 parcel came back with no return charge from Growcord Ship, so none is counted for it.', '{n} parcels came back with no return charge from Growcord Ship, so none is counted for them.')} ${why}`);
   if (r && n(r.returning) > 0) out.push(o(n(r.returning), '1 parcel is on its way back; Growcord Ship charges its return once it is back.', '{n} parcels are on their way back; Growcord Ship charges each return once the parcel is back.'));
   if (r && n(r.not_stated) > 0) out.push(o(n(r.not_stated), '1 parcel that came back on your own courier account has no return charge recorded, so it is missing.', '{n} parcels that came back on your own courier account have no return charge recorded, so it is missing.'));
   if (n(c.cod.orders_charge_unknown) > 0) out.push(o(n(c.cod.orders_charge_unknown), '1 delivered COD order has no COD charge recorded (no payout line and none in the booking).', '{n} delivered COD orders have no COD charge recorded (no payout line and none in the booking).'));
@@ -353,7 +364,7 @@ export const ProfitFunnel: React.FC<{ range: PanelRange; allowed: boolean }> = (
             <ChartCard title="The funnel" sub={`${count(data.orders.counted)} orders counted, ${count(data.orders.kept)} kept (${count(data.orders.delivered)} delivered, ${count(data.orders.open)} not delivered yet), ${count(data.orders.rto)} returned to origin`} dim={loading}>
               <CompareBars rows={funnelBars(data, view)} />
             </ChartCard>
-            <ChartCard title="Step by step" sub={`${view === 'with' ? 'Amounts as paid, GST inside' : 'GST on sales to pay and GST the costs state are taken out'}. Costs and deductions in red, what is left in green.`} dim={loading}>
+            <ChartCard title="Step by step" sub={`${view === 'with' ? 'Amounts as paid, GST inside' : 'GST on sales to pay and GST the costs state are taken out'}. Costs and deductions are tinted, what is left is green, a loss is red.`} dim={loading}>
               <Ladder rungs={rungs} mrp={n(data.sales.mrp_value)} />
             </ChartCard>
           </div>
