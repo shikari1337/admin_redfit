@@ -7,6 +7,9 @@
  *                  (once; never overwritten). It never guesses a rate.
  *   Price sheet    download the template, upload a sheet for a dry run (writes no price), read the report, apply the
  *                  same file; and the runs so far.
+ * INTL-ADMIN-4 adds, in the order a person works: what is missing (prices/MissingPanel), the quarter choice of the rate, base
+ * prices (prices/BasePrices), a filled sheet (prices/FilledSheet), the report's summary, waiting sheets (prices/WaitingSheets) and
+ * the price sources (prices/Sources). Contract: growcord-rs docs/PORT_NOTES/INTL-PRICE-3.md.
  * Cost, margin and contribution figures are not shown: the report carries them, this screen reads only the lines, their
  * prices, statuses and the server's own reasons. Money is shown in its own currency with that currency's own digits.
  * Reads happen only while this tab is shown; every write sits behind a confirm.
@@ -14,13 +17,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileUp } from 'lucide-react';
 import {
-  Btn, Chip, EmptyRow, Field, SectionCard, SelectInput, StatusChip, TableShell, TBody, Td, TextInput, Th, THead, Tr,
+  Btn, Chip, EmptyRow, Field, SectionCard, SelectInput, TableShell, TBody, Td, TextInput, Th, THead, Tr,
 } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
 import { Loading, Notice, ReasonDialog, useLoad } from '@/pages/panels/erp/shared';
 import { useAuth } from '@/contexts/AuthContext';
-import { intlApi, NOTE_MAX, type SheetLine, type SheetReport, type SheetRun } from '@/lib/v2/intlCheckout';
-import { isMoney } from '@/lib/v2/money';
+import { intlApi, NOTE_MAX, type SheetReport, type SheetRun } from '@/lib/v2/intlCheckout';
 import { listMeta } from '@/lib/v2/http';
 import { saveBlob } from '@/lib/saveBlob';
 import type { OrgStore } from '@/lib/v2/org';
@@ -28,8 +30,13 @@ import { useCurrencies } from '@/lib/v2/reference';
 import { isNotServed } from '@/lib/v2/erp';
 import { formatDateTime, formatDay } from '@/utils/date';
 import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
-import { statusWords } from './intlWords';
-import { useAmounts } from './useAmounts';
+import { MissingPanel } from './prices/MissingPanel';
+import { BasePrices } from './prices/BasePrices';
+import { FilledSheet } from './prices/FilledSheet';
+import { WaitingSheets } from './prices/WaitingSheets';
+import { Sources } from './prices/Sources';
+import { LinesTable, SummaryView } from './prices/Lines';
+import { PriceWriteFailure, QuarterPicker, quarterDate, quarterRefused, quarterWords, type OverviewRead, type QuarterChoice } from './prices/parts';
 
 const RATE = /^\d{1,9}(\.\d{1,8})?$/;
 const SHEET_LINES_SHOWN = 200;
@@ -37,7 +44,7 @@ const RUNS_PAGE = 20;
 
 /* ── the pricing rate ────────────────────────────────────────────────────── */
 
-const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
+const RateSection: React.FC<{ stores: readonly OrgStore[]; overview: OverviewRead; onWritten: () => void }> = ({ stores, overview, onWritten }) => {
   const { hasPerm } = useAuth();
   const canLock = hasPerm('accounting.post');
   const currencies = useCurrencies();
@@ -56,12 +63,18 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
   const [failure, setFailure] = useState<unknown>(null);
   const [done, setDone] = useState('');
   const canRead = hasPerm('products.read');
-  const inForce = useLoad(() => intlApi.ratesInForce(), [], canRead);
+  // Reading may fall back to this quarter; locking needs a quarter chosen by the person.
+  const [viewChoice, setViewChoice] = useState<QuarterChoice>('this');
+  const [lockChoice, setLockChoice] = useState<QuarterChoice>('');
+  const viewDate = quarterDate(overview.data, viewChoice);
+  const lockDate = quarterDate(overview.data, lockChoice);
+  const inForce = useLoad(() => intlApi.ratesInForce(viewDate), [viewDate], canRead && !overview.loading);
   const chosen = currency || (choices.length === 1 ? choices[0] : '');
 
   const check = (): boolean => {
     const b = Number(buffer);
     if (!chosen) { setFormError('Choose the currency.'); return false; }
+    if (lockChoice === '' || (lockChoice === 'next' && !lockDate)) { setFormError('Choose the quarter the rate is for.'); return false; }
     if (!RATE.test(rate.trim()) || Number(rate) <= 0) { setFormError('Give the rate as the rupees one unit costs, above 0, up to 8 decimals.'); return false; }
     if (!buffer.trim() || !Number.isFinite(b) || b < 0 || b > 25) { setFormError('Give the buffer as a percent from 0 to 25.'); return false; }
     setFormError('');
@@ -72,13 +85,20 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
     setBusy(true);
     setFailure(null);
     try {
-      const r = await intlApi.lockRate({ currency: chosen, rate: rate.trim(), buffer_pct: Number(buffer), ...(note ? { note } : {}) });
-      setDone(`1 ${r.currency} is locked at ${r.rate_to_inr} INR, buffer ${String(r.buffer_pct)} percent, for the quarter starting ${r.quarter}.`);
+      const r = await intlApi.lockRate({ currency: chosen, rate: rate.trim(), buffer_pct: Number(buffer), ...(lockDate ? { quarter: lockDate } : {}), ...(note ? { note } : {}) });
+      setDone(`1 ${r.currency} is locked at ${r.rate_to_inr} INR, buffer ${String(r.buffer_pct)} percent, for ${quarterWords(r.quarter)}.`);
       setAsking(false);
       setRate('');
       await inForce.reload();
+      onWritten();
     } catch (e) {
       setFailure(e);
+      if (quarterRefused(e)) {
+        // Close the confirm so the server's sentence is read where it stays, then read the days again; the quarter must be chosen anew.
+        setAsking(false);
+        setLockChoice('');
+        void overview.reload();
+      }
     } finally {
       setBusy(false);
     }
@@ -90,9 +110,10 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
       description="The exchange rates in force, and the lock of a currency's rate for this quarter."
     >
       <div className="space-y-4">
+        {canRead && <QuarterPicker overview={overview.data} value={viewChoice} label="Rates shown for" onChange={setViewChoice} />}
         {!canRead ? (
           <p className="text-sm text-gray-600">You do not have permission to read the rates in force.</p>
-        ) : inForce.loading ? (
+        ) : inForce.loading || overview.loading ? (
           <Loading label="Reading the rates in force" />
         ) : inForce.error ? (
           isNotServed(inForce.error)
@@ -100,7 +121,7 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
             : <ReadFailure error={inForce.error} what="The rates in force" onRetry={() => void inForce.reload()} />
         ) : (
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-gray-600">In force for the quarter starting {inForce.data?.quarter}</p>
+            <p className="text-xs font-semibold text-gray-600">In force for {quarterWords(inForce.data?.quarter)}</p>
             <TableShell>
               <table className="w-full text-sm">
                 <THead><Th>Currency</Th><Th num>Rupees per 1 unit</Th><Th num>Buffer</Th><Th>Valid from</Th><Th>Valid to</Th><Th>Locked</Th><Th>Note</Th></THead>
@@ -128,6 +149,7 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
           <p className="text-sm text-gray-600">No country store has a currency other than the home store's yet.</p>
         ) : (
           <div className="flex flex-wrap items-end gap-3">
+            <QuarterPicker overview={overview.data} value={lockChoice} required disabled={busy} label="Lock the rate for" onChange={setLockChoice} />
             <Field label="Currency">
               <SelectInput value={chosen} onChange={(e) => setCurrency(e.target.value)}>
                 {choices.length > 1 && <option value="">Choose a currency</option>}
@@ -144,6 +166,7 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
           </div>
         )}
         {formError && <p className="text-sm text-amber-700">{formError}</p>}
+        {failure && !asking ? <PriceWriteFailure error={failure} what="Locking the rate" /> : null}
         {done && <Notice tone="good">{done}</Notice>}
       </div>
       <ReasonDialog
@@ -157,8 +180,8 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
         onClose={() => { if (!busy) setAsking(false); }}
         onConfirm={(note) => void lock(note)}
       >
-        <p>1 {chosen} will be priced at {rate.trim()} INR with a buffer of {buffer.trim()} percent for this quarter. It cannot be changed or locked again this quarter; every price set by a multiplier in that currency is worked out from it.</p>
-        {failure ? <OrgFailure error={failure} /> : null}
+        <p>1 {chosen} will be priced at {rate.trim()} INR with a buffer of {buffer.trim()} percent for {lockChoice === 'this' && !lockDate ? 'this quarter' : quarterWords(lockDate)}. It cannot be changed or locked again for that quarter; every price set by a multiplier in that currency is worked out from it.</p>
+        {failure ? <PriceWriteFailure error={failure} what="Locking the rate" /> : null}
       </ReasonDialog>
     </SectionCard>
   );
@@ -168,29 +191,14 @@ const RateSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
 
 const RANK: Record<string, number> = { problem: 0, needs_approval: 1, ready: 2, unchanged: 3 };
 
-const LineRow: React.FC<{ l: SheetLine }> = ({ l }) => {
-  const fmt = useAmounts();
-  return (
-  <Tr>
-    <Td muted className="tabular-nums">{l.line}</Td>
-    <Td className="font-medium text-gray-900">{l.sku}</Td>
-    <Td muted>{l.store}</Td>
-    <Td muted>{[l.track, l.mode].filter(Boolean).map((w) => statusWords(w)).join(', ')}</Td>
-    <Td num>{isMoney(l.price) ? fmt.money(l.price) : ''}</Td>
-    <Td><StatusChip status={l.status} label={statusWords(l.status)} tone={l.status === 'problem' ? 'red' : l.status === 'needs_approval' ? 'amber' : l.status === 'ready' ? 'green' : 'neutral'} /></Td>
-    <Td className="max-w-md text-xs text-gray-700">
-      {l.reason}
-      {l.problems.map((p, i) => <div key={i} className="text-red-700">{p.column ? `${p.column}: ` : ''}{p.message}</div>)}
-    </Td>
-  </Tr>
-  );
-};
-
 const ReportView: React.FC<{ report: SheetReport }> = ({ report }) => {
   const lines = useMemo(
     () => [...report.lines].sort((a, b) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9) || a.line - b.line),
     [report.lines],
   );
+  const total = report.lines_total ?? report.rows_total;
+  // The server cuts the list (INTL-PRICE-3: at most 200, problems first); an older server sends every line.
+  const cut = report.lines_truncated === true || lines.length > SHEET_LINES_SHOWN;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2 text-sm">
@@ -199,22 +207,21 @@ const ReportView: React.FC<{ report: SheetReport }> = ({ report }) => {
         <Chip>{report.rows_unchanged} unchanged</Chip>
         <Chip tone={report.rows_needing_approval ? 'amber' : 'neutral'}>{report.rows_needing_approval} need approval</Chip>
         <Chip tone={report.rows_problem ? 'red' : 'neutral'}>{report.rows_problem} with a problem</Chip>
-        <span className="self-center text-xs text-gray-500">Quarter starting {report.quarter}</span>
+        <span className="self-center text-xs text-gray-500">{quarterWords(report.quarter)}</span>
       </div>
+      {report.summary && <SummaryView summary={report.summary} />}
       {report.approval_required && (
-        <Notice tone="warn">Some prices need a second person. A person other than the one who checked this sheet must apply it.</Notice>
+        <Notice tone="warn">
+          Some prices need a second person. A person other than the one who checked this sheet must apply it.
+          {report.mode === 'dry_run' ? ' Another person opens Waiting for a second person below and applies it.' : ''}
+        </Notice>
       )}
-      <TableShell maxHeight="28rem">
-        <table className="w-full text-sm">
-          <THead><Th>Line</Th><Th>SKU</Th><Th>Store</Th><Th>Track</Th><Th num>Price</Th><Th>Status</Th><Th>Reason</Th></THead>
-          <TBody>
-            {lines.length === 0 && <EmptyRow colSpan={7}>The sheet has no lines.</EmptyRow>}
-            {lines.slice(0, SHEET_LINES_SHOWN).map((l) => <LineRow key={l.line} l={l} />)}
-          </TBody>
-        </table>
-      </TableShell>
-      {lines.length > SHEET_LINES_SHOWN && (
-        <p className="text-xs text-gray-500">The first {SHEET_LINES_SHOWN} of {lines.length} lines are shown, problems first.</p>
+      <LinesTable lines={lines.slice(0, SHEET_LINES_SHOWN)} empty="The sheet has no lines." />
+      {cut && (
+        <p className="text-xs text-gray-600">
+          The list is cut: {Math.min(lines.length, SHEET_LINES_SHOWN)} of {total} lines are shown, problems first. The summary above counts every line.
+          {report.mode === 'dry_run' && report.run_id ? ' The rest can be read in Waiting for a second person when the sheet needs one.' : ''}
+        </p>
       )}
     </div>
   );
@@ -404,11 +411,21 @@ const RunsSection: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
 };
 
 export const Prices: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => {
+  const { hasPerm } = useAuth();
   const [refresh, setRefresh] = useState(0);
+  const canRead = hasPerm('products.read');
+  // What is missing is read once when the tab opens and again after a write of this tab; the other sections read it from here.
+  const overview: OverviewRead = useLoad(() => intlApi.overview(), [refresh], canRead);
+  const written = () => setRefresh((n) => n + 1);
   return (
     <div className="space-y-6">
-      <RateSection stores={stores} />
-      <SheetSection onApplied={() => setRefresh((n) => n + 1)} />
+      <MissingPanel overview={overview} allowed={canRead} />
+      <RateSection stores={stores} overview={overview} onWritten={written} />
+      <BasePrices overview={overview} onWritten={written} />
+      <FilledSheet stores={stores} overview={overview} />
+      <SheetSection onApplied={written} />
+      <WaitingSheets overview={overview} refreshKey={refresh} onApplied={written} />
+      <Sources onWritten={() => void overview.reload()} />
       <RunsSection refreshKey={refresh} />
     </div>
   );

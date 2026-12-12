@@ -19,6 +19,9 @@
  *   POST /pricing/store-prices/sheet/apply                        products.manage  pricing/store_prices.rs:139
  *   GET  /pricing/store-prices/sheet/runs                         products.read    pricing/store_prices.rs:151
  *   POST /pricing/fx/presentment                                  accounting.post  pricing/store_prices.rs:190
+ *   (INTL-PRICE-3, wt-price3 d341a9a8, docs/PORT_NOTES/INTL-PRICE-3.md) GET sheet/runs/{id}/lines, GET .../store-prices/sources,
+ *   PUT .../store-prices/sources, GET .../store-prices/overview, POST /pricing/export-bases/freeze (accounting.post); the
+ *   template takes store, track, multiplier, brand_id; the apply's `file` is optional. Not live until the next build.
  * Payments (`/api/v2/payments`, apps/payments/core/src/api/country.rs, mod.rs:345):
  *   GET  /store/country-stores                                    settings.manage
  *   PUT  /store/country-stores/{store_id}                         settings.manage
@@ -290,7 +293,7 @@ export interface PolicyBody {
   reason: string;
 }
 
-/** One line of a price sheet's report (contract price_sheet.rs:158). Cost and margin figures are not read here. */
+/** One line of a price sheet's report (contract price_sheet.rs `PriceSheetLine`). Cost and margin figures are not read here. */
 export interface SheetLine {
   line: number;
   sku: string;
@@ -303,6 +306,16 @@ export interface SheetLine {
   reason: string | null;
   problems: Array<{ column: string | null; code: string; message: string }>;
 }
+/** The lowest and highest price one sheet sets for a store and track (price_sheet.rs `PriceSheetRange`). */
+export interface SheetRange { store_id: string; store: string; track: string; lines: number; lowest: Money; highest: Money }
+/** What a whole sheet holds, over every line (price_sheet.rs `PriceSheetSummary`; INTL-PRICE-3, absent on an older server). */
+export interface SheetSummary {
+  by_status: Record<string, number>;
+  by_problem_code: Record<string, number>;
+  by_factor: Record<string, number>;
+  price_ranges: SheetRange[];
+}
+/** price_sheet.rs `PriceSheetReport`; the last four fields exist from INTL-PRICE-3 only. */
 export interface SheetReport {
   run_id: string | null;
   mode: string;
@@ -314,10 +327,24 @@ export interface SheetReport {
   rows_needing_approval: number;
   rows_problem: number;
   approval_required: boolean;
+  lines_total?: number;
+  lines_truncated?: boolean;
+  summary?: SheetSummary;
   lines: SheetLine[];
 }
+/** price_sheet.rs `PriceSheetLinesPage`: one page of a run's lines, planned again from the kept file. */
+export interface SheetLinesPage {
+  run_id: string; status: string | null; total: number; limit: number; offset: number; lines: SheetLine[];
+  /** The whole sheet's counts and summary, over every line (INTL-PRICE-3 round 3; absent on a server without them). */
+  rows_total?: number; rows_ready?: number; rows_unchanged?: number; rows_needing_approval?: number; rows_problem?: number;
+  approval_required?: boolean; summary?: SheetSummary;
+}
+/** The line states a lines read can be narrowed to (store_prices.rs `LinesQuery.status`). */
+export const LINE_STATES = ['problem', 'needs_approval', 'ready', 'unchanged'] as const;
+/** The most lines a lines page returns (store_prices.rs `LINES_CAPS`). */
+export const LINES_PAGE = 50;
 
-/** One recorded price sheet run (views.rs:566). */
+/** One recorded price sheet run (views.rs `SheetRunView`; `file_kept`, `run_by`, `applied_by`, `approved_by` from INTL-PRICE-3). */
 export interface SheetRun {
   id: string;
   mode: string;
@@ -329,10 +356,64 @@ export interface SheetRun {
   rows_unchanged: number;
   rows_problem: number;
   rows_needing_approval: number;
+  file_kept?: boolean;
+  /** The sheet's author (the person who checked it), an id. */
+  run_by?: string;
+  applied_by?: string | null;
+  /** Names of those people, when the server sends them (views.rs `SheetRunView`, INTL-PRICE-4); absent when unknown or on an older server. */
+  run_by_name?: string | null;
+  applied_by_name?: string | null;
+  approved_by_name?: string | null;
   created_at: string | null;
 }
 /** A page of runs: the rows, with the page's `total` kept as list metadata (`listMeta`, lib/v2/http.ts). */
 export type SheetRuns = SheetRun[] & ListMeta;
+
+/** overview.rs `CurrencyRateStateView`. */
+export interface OverviewRate { currency: string; locked: boolean; buffer_pct: number | string | null; stores: string[] }
+/** overview.rs `BaseCountsView`. */
+export interface OverviewBases {
+  available: boolean; packs: number; frozen: number; cost_plus_signed: number; without_base: number;
+  no_selling_price: number; no_tax_rate: number; would_freeze: number;
+}
+/** overview.rs `QuarterBlockView` (`quarter` is the quarter's first day). */
+export interface OverviewQuarter { quarter: string; rates: OverviewRate[]; bases: OverviewBases }
+/** overview.rs `StoreOverviewView`. */
+export interface OverviewStore {
+  store_id: string; code: string; name: string | null; currency: string | null; rate_locked: boolean; next_rate_locked: boolean;
+  source_state: string; source_store_id: string | null; source_code: string | null; source_fault: string | null;
+  prices_available: boolean; fixed_packs: number; multiplier_packs: number; priced_packs: number;
+}
+/** overview.rs `RolloverView`. */
+export interface OverviewRollover { starts_on: string | null; stores_without_rate: string[]; packs_without_base: number }
+/** overview.rs `StorePricesOverviewView`. */
+export interface PricesOverview { quarter: OverviewQuarter; next_quarter: OverviewQuarter | null; stores: OverviewStore[]; rollover: OverviewRollover }
+
+/** store_prices.rs `freeze` reply, views.rs `ExportFreezeView`. */
+export interface FreezeOutcome { quarter: string; frozen: number; skipped_no_list_price: string[]; skipped_no_gst_rate: string[] }
+
+/** sources.rs `StoreSourceView`. */
+export interface PriceSourceStore {
+  store_id: string; code: string; name: string | null; currency: string | null;
+  /** `own`, `follows` (its own entry) or `follows_default` (its currency's default). */
+  state: string; source_store_id: string | null; source_code: string | null; fault: string | null;
+}
+/** sources.rs `SourceDefaultView`. */
+export interface PriceSourceDefault { currency: string; source_store_id: string; source_code: string | null }
+/** sources.rs `StorePriceSourcesView` (GET and the PUT's reply). */
+export interface PriceSources {
+  stores: PriceSourceStore[]; default: PriceSourceDefault[];
+  decided_by: string | null; decided_at: string | null; reason: string | null; changes: number; problem: string | null;
+  /** The stored record's version (the time it was recorded, milliseconds; 0 when nothing is stored). sources.rs `StorePriceSourcesView.version` (INTL-PRICE-4); absent on an older server. */
+  version?: number;
+  /** The record exactly as stored (INTL-PRICE-3 round 3; absent on a server without it, which then cannot be changed from here). */
+  stored?: { default: Record<string, string>; stores: Record<string, string> };
+}
+/** The PUT's body: the WHOLE record (sources.rs `SourcesBody`; `default` and `stores` both required, `{}` allowed). */
+/** `based_on` = the `version` the screen read (sources.rs `SourcesBody.based_on`); sent only when the read carried one. */
+export interface PriceSourcesBody { default: Record<string, string>; stores: Record<string, string>; reason?: string; based_on?: number }
+/** The longest reason the sources PUT takes (sources.rs `set`: 300 characters). */
+export const SOURCES_REASON_MAX = 300;
 
 export interface LockedRate { currency: string; quarter: string; rate_to_inr: string; buffer_pct: number | string }
 
@@ -440,11 +521,23 @@ export const setExportEligibility = (batchId: string, body: { export_eligible: b
 export const decideScreening = (orderId: string, body: { decision: 'clear' | 'refuse'; reason: string }) =>
   call<{ order_id: string; decision: string }>('POST', `${COMMERCE}/country-checkout/orders/${encodeURIComponent(orderId)}/screening`, { data: body });
 
+/**
+ * A refused blob download carries its refusal as a Blob; read it once and put the JSON back, so every reader of a failure
+ * (`errorText`, `OrgFailure`) sees the server's own words.
+ */
+const blobRefusal = async (e: unknown): Promise<never> => {
+  const r = (e as { response?: { data?: unknown } } | null)?.response;
+  if (r && r.data instanceof Blob) {
+    try { r.data = JSON.parse(await r.data.text()); } catch { /* not JSON: leave the failure as it is */ }
+  }
+  throw e;
+};
+
 export const intlApi = {
   /** Country orders in one screening state with the stored capture deadline (R1; permission orders.read). */
   screenedOrders: (p: { screening?: string; store_id?: string; limit?: number; offset?: number } = {}) =>
     call<ScreenedPayments>('GET', `${COMMERCE}/country-checkout/orders`, { params: { ...p } }),
-  /** The pricing rates in force for a quarter (R2; products.read). */
+  /** The pricing rates in force for a quarter (R2; products.read). store_prices.rs `presentment_rates` (:1083), `RatesQuery` (:1076): `quarter` = the quarter's first day. */
   ratesInForce: (quarter?: string) =>
     call<RatesInForce>('GET', `${COMMERCE}/pricing/fx/presentment`, { params: quarter ? { quarter } : {} }),
   /** The providers, methods and window limits a country store's methods follow (R4; settings.manage). */
@@ -504,15 +597,32 @@ export const intlApi = {
   /** `storeId` is a country store's id, or the word `default` for the policy of all country stores. */
   setPolicy: (storeId: string, body: PolicyBody) =>
     call<CountryPolicy>('PUT', `${COMMERCE}/country-returns/policies/${encodeURIComponent(storeId)}`, { data: body }),
-  /** The blank sheet as a CSV file (a Blob). */
-  sheetTemplate: () => v2call<Blob>('GET', `${COMMERCE}/pricing/store-prices/sheet/template`, { responseType: 'blob' }),
-  /** Checks the sheet against this quarter's rates and the floor; records the run, writes no price. */
+  /**
+   * The blank sheet as a CSV file (a Blob). store_prices.rs `template` (:564): no query = the blank template.
+   */
+  sheetTemplate: () => v2call<Blob>('GET', `${COMMERCE}/pricing/store-prices/sheet/template`, { responseType: 'blob' }).catch(blobRefusal),
+  /**
+   * A filled sheet (INTL-PRICE-3 part C). store_prices.rs `template` (:564) with `TemplateQuery` (:525): `store` (country
+   * store id), `track` (`retail` | `b2b`), `multiplier` (text, above 0, at most 100, 4 decimals), `brand_id` repeated once per
+   * maker (written into the path: the shared client would send `brand_id[]`). Writes nothing; the person still checks and applies.
+   */
+  sheetFilled: (q: { store: string; track: 'retail' | 'b2b'; multiplier: string; brandIds: readonly string[] }) => {
+    const path = `${COMMERCE}/pricing/store-prices/sheet/template${q.brandIds.length ? `?${q.brandIds.map((id) => `brand_id=${encodeURIComponent(id)}`).join('&')}` : ''}`;
+    return v2call<Blob>('GET', path, { responseType: 'blob', params: { store: q.store, track: q.track, multiplier: q.multiplier } }).catch(blobRefusal);
+  },
+  /**
+   * Checks the sheet against this quarter's rates and the floor; records the run (and keeps the file), writes no price.
+   * store_prices.rs `dry_run` (:640): multipart field `file`.
+   */
   sheetDryRun: (file: File) => {
     const form = new FormData();
     form.append('file', file);
     return call<SheetReport>('POST', `${COMMERCE}/pricing/store-prices/sheet/dry-run`, { data: form });
   },
-  /** Applies the checked sheet: the SAME file and the dry run's id. */
+  /**
+   * Applies the checked sheet: the SAME file and the dry run's id. store_prices.rs `apply` (:780), `ApplyFields` (:702):
+   * text fields `dry_run_id`, `approval_note`; `file` optional.
+   */
   sheetApply: (file: File, dryRunId: string, approvalNote?: string) => {
     const form = new FormData();
     form.append('file', file);
@@ -520,9 +630,43 @@ export const intlApi = {
     if (approvalNote) form.append('approval_note', approvalNote);
     return call<SheetReport>('POST', `${COMMERCE}/pricing/store-prices/sheet/apply`, { data: form });
   },
+  /** Applies the checked sheet by its run id alone, from the file the server kept (same route and fields as above, no `file`). */
+  sheetApplyRun: (dryRunId: string, approvalNote?: string) => {
+    const form = new FormData();
+    form.append('dry_run_id', dryRunId);
+    if (approvalNote) form.append('approval_note', approvalNote);
+    return call<SheetReport>('POST', `${COMMERCE}/pricing/store-prices/sheet/apply`, { data: form });
+  },
+  /**
+   * A page of a run's lines, planned again from the kept file. store_prices.rs `run_lines` (:869), `LinesQuery` (:858):
+   * `limit` (default 50, at most 200), `offset`, `status`; reply views.rs `SheetLinesView` = price_sheet.rs `PriceSheetLinesPage`.
+   */
+  runLines: (runId: string, p: { status?: string; limit?: number; offset?: number }) =>
+    call<SheetLinesPage>('GET', `${COMMERCE}/pricing/store-prices/sheet/runs/${encodeURIComponent(runId)}/lines`, { params: { ...p } }),
   sheetRuns: (limit = 20, offset = 0) =>
     call<SheetRuns>('GET', `${COMMERCE}/pricing/store-prices/sheet/runs`, { params: { limit, offset } }),
-  /** Locks a currency's pricing rate for this quarter (once; never overwritten). `rate` is INR per one unit, as text. */
-  lockRate: (body: { currency: string; rate: string; buffer_pct: number; note?: string }) =>
+  /**
+   * Locks a currency's pricing rate for a quarter (once; never overwritten). `rate` is INR per one unit, as text.
+   * store_prices.rs `lock_rate` (:1134), `LockRateBody` (:1120): `currency`, `quarter` (the quarter's first day, absent = this
+   * quarter), `rate`, `buffer_pct`, `note` (at most 500).
+   */
+  lockRate: (body: { currency: string; quarter?: string; rate: string; buffer_pct: number; note?: string }) =>
     call<LockedRate>('POST', `${COMMERCE}/pricing/fx/presentment`, { data: body }),
+  /**
+   * What is missing before the country stores sell (INTL-PRICE-3 part E). overview.rs `get` with `OverviewQuery` (`quarter`, any
+   * day of the quarter, absent = today's); reply `StorePricesOverviewView`. products.read.
+   */
+  overview: () => call<PricesOverview>('GET', `${COMMERCE}/pricing/store-prices/overview`),
+  /**
+   * Freezes the quarter's export base of every pack that can hold one (insert only). store_prices.rs `freeze` (:984),
+   * `FreezeBody` (:977): `quarter` (first day, absent = this quarter); reply views.rs `ExportFreezeView`. accounting.post.
+   */
+  freezeBases: (body: { quarter?: string }) => call<FreezeOutcome>('POST', `${COMMERCE}/pricing/export-bases/freeze`, { data: body }),
+  /** Every country store and where its prices come from. sources.rs `list`; reply `StorePriceSourcesView`. products.read. */
+  priceSources: () => call<PriceSources>('GET', `${COMMERCE}/pricing/store-prices/sources`),
+  /**
+   * Records the WHOLE price source record. sources.rs `set`, `SourcesBody`; reply as the GET. products.manage, a person, the
+   * operating store only.
+   */
+  setPriceSources: (body: PriceSourcesBody) => call<PriceSources>('PUT', `${COMMERCE}/pricing/store-prices/sources`, { data: body }),
 };

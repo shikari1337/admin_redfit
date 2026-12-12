@@ -10,13 +10,15 @@ import InfoTip from '@/components/common/InfoTip';
 import { ConfirmDialog, Loading, Notice, ReasonDialog } from '@/pages/panels/erp/shared';
 import { OrgFailure } from '@/components/organisation/OrgParts';
 import { lostConnection, refusalOf } from '@/lib/v2/productFacts';
-import { REASON_RULE, STAGING_PAGE, productIdsApi, type RowEdit, type StagedRow, type StatusFilter } from '@/lib/v2/productIds';
+import { REASON_RULE, STAGING_PAGE, productIdsApi, refusedWhy, type RowEdit, type StagedRow, type StatusFilter } from '@/lib/v2/productIds';
 import { POTENCY_SCALES, ROW_STATE_WORDS, packWords, potencyText } from '../intlWords';
 import { GroupPicker, IdsReadFailure } from './parts';
 import type { RowsPreset } from './ChecksStep';
 
 /** The server refuses an edit of a row that changed since it was read with its own code and words; the rows are read again. */
-const rowRefused = (e: unknown): boolean => refusalOf(e).code === 'commerce.registry_mint_refused';
+const rowRefused = (e: unknown): boolean => refusalOf(e).code === 'commerce.registry_mint_refused' && refusedWhy(e) !== 'ids_being_issued';
+/** The server refuses an edit or a leave out while ids are being issued for the row's group: its own sentence, shown calmly. */
+const beingIssued = (e: unknown): boolean => refusedWhy(e) === 'ids_being_issued';
 
 type By = 'none' | 'group' | 'maker';
 
@@ -117,7 +119,7 @@ const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: ()
       </div>
       {k && <p className="text-xs text-gray-600">Any change to a row makes a signed report and a trial run of its group out of date.</p>}
       {problem && <p className="text-xs text-amber-700">{problem}</p>}
-      {failure ? (rowRefused(failure)
+      {failure && beingIssued(failure) ? <Notice tone="warn"><p>{refusalOf(failure).message}</p><p>What you typed is kept.</p></Notice> : failure ? (rowRefused(failure)
         ? <Notice tone="warn"><p>{refusalOf(failure).message || 'The row changed since it was read.'}</p><p>{reloaded ? 'Its newest values are shown above.' : 'The row is being read again. What you typed is kept.'}</p></Notice>
         : lostConnection(failure) ? <Notice tone="warn">The server could not be reached. What you typed is kept; save again when the connection is back.</Notice> : <OrgFailure error={failure} />) : null}
     </ConfirmDialog>
@@ -300,10 +302,11 @@ export const RowsStep: React.FC<{
       />
       <ReasonDialog
         open={!!excluding} title="Leave this row out" confirmLabel="Leave out" label="Why this row is left out"
-        min={REASON_RULE.min} max={REASON_RULE.max} danger busy={busy} error={exFailure}
+        min={REASON_RULE.min} max={REASON_RULE.max} danger busy={busy} error={beingIssued(exFailure) ? null : exFailure}
         onClose={() => { if (!busy) setExcluding(null); }} onConfirm={(r) => void exclude(r)}
       >
         <p>{excluding ? `${excluding.keys.remedy ?? 'This row'} gets no product id. ` : ''}It is kept in the list, marked as left out.</p>
+        {beingIssued(exFailure) ? <p className="text-amber-700">{refusalOf(exFailure).message} What you typed is kept.</p> : null}
       </ReasonDialog>
     </SectionCard>
   );

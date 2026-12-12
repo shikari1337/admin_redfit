@@ -113,7 +113,10 @@ export interface ReportAnswer { store_id: string; stratum: number; report_id: st
 export interface MintCounts {
   families?: number; families_minted?: number; items?: number; items_minted?: number; items_to_mint?: number;
 }
+/** A problem of a batch; a newer server carries `family_key` (null when it names no family) on every one. */
 export interface MintProblem { variation_id?: string | null; family_key?: string | null; code: string; message: string }
+/** The answer of closing a stuck run: always `failed`, with what is left to issue now. */
+export interface CloseRunAnswer { store_id: string; stratum: number; run_id: string; state: string; counts: MintCounts }
 export interface MintAnswer {
   store_id: string;
   stratum: number;
@@ -229,6 +232,17 @@ export function idsNotSetUp(err: unknown): boolean {
 /** True when the server does not serve the route (an older server): the screens say it arrives with the next update. */
 export const idsNotServed = (err: unknown): boolean => isNotServed(err);
 
+/** The `why` the server gives a refusal that has a calm meaning: `another_issue_call_running` or `ids_being_issued`. */
+export const refusedWhy = (err: unknown): string => String(refusalOf(err).details.why ?? '');
+
+/**
+ * A batch stopped on a problem of the server's own (a row changed during the run, the call could not confirm it holds the
+ * run, an id the register holds under other details). A newer server sends these with the refusal code and `family_key` null.
+ * The ordinary problems of a batch (a pack that already holds a different id, a refusal of the register's port) carry a family name,
+ * and an older server's problems for that code have no such key, so neither stops the loop. No text is read.
+ */
+export const stopProblem = (p: MintProblem): boolean => p.code === 'commerce.registry_mint_refused' && 'family_key' in p && p.family_key === null;
+
 /** A batch ended on a problem that only means "not set up yet" (by code). Every other refusal is shown in the server's words. */
 export function problemsNotReady(p: MintProblem[]): boolean {
   return p.length > 0 && p.every((x) => notReadyCode(x.code));
@@ -263,6 +277,9 @@ export const productIdsApi = {
   /** A trial run (the default): nothing is issued. */
   trial: (storeId: string, stratum: number) =>
     call<MintAnswer>('POST', `${BASE}/strata/${stratum}/mint`, { data: { store_id: storeId, dry_run: true } }),
+  /** Ends a group's run that is stuck because its rows changed (a newer server). The reason is 10 to 300 characters. */
+  closeRun: (storeId: string, stratum: number, reason: string) =>
+    call<CloseRunAnswer>('POST', `${BASE}/strata/${stratum}/close-run`, { data: { store_id: storeId, reason } }),
   /** One batch of the real issue; the same call again continues it. */
   issue: (storeId: string, stratum: number, backupRef: string, limit = MINT_BATCH_DEFAULT) =>
     call<MintAnswer>('POST', `${BASE}/strata/${stratum}/mint`, { data: { store_id: storeId, dry_run: false, backup_ref: backupRef, limit } }),
