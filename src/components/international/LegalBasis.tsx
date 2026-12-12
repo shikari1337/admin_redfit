@@ -19,6 +19,7 @@ import {
   type RiskAcceptance, type RiskEventKind,
 } from '@/lib/v2/intlCheckout';
 import { formatDateTime, formatDay, todayIso } from '@/utils/date';
+import { DutiesDecision } from './DutiesDecision';
 import { NotSwitchedOn, OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
 import { errorCode } from '@/lib/v2/erp';
 import { addDays } from '@/components/dashboard/periods';
@@ -61,13 +62,13 @@ function refusedFields(error: unknown): Array<{ field: string; message: string }
 }
 
 /** A refusal: each field with the server's reason when it named fields, else the server's own words and code. */
-const Refusal: React.FC<{ error: unknown; className?: string }> = ({ error, className }) => {
+const Refusal: React.FC<{ error: unknown; className?: string; hint?: (field: string) => string }> = ({ error, className, hint }) => {
   const fields = refusedFields(error);
   if (fields.length === 0) return <OrgFailure error={error} className={className} />;
   return (
     <Notice tone="bad" title="The server did not accept these" className={className}>
       <ul className="list-disc space-y-0.5 pl-5">
-        {fields.map((x, i) => <li key={`${x.field}-${i}`}>{x.field ? `${FIELD_WORDS[x.field] ?? statusWords(x.field)}: ` : ''}{x.message}</li>)}
+        {fields.map((x, i) => <li key={`${x.field}-${i}`}>{x.field ? `${FIELD_WORDS[x.field] ?? statusWords(x.field)}: ` : ''}{x.message}{hint?.(x.field) ?? ''}</li>)}
       </ul>
     </Notice>
   );
@@ -97,7 +98,16 @@ const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => 
   const fileInput = useRef<HTMLInputElement>(null);
   const codes = useMemo(() => parseCodes(f.codes), [f.codes]);
   const names = resolve(codes);
-  const set = (patch: Partial<FormState>) => setF((old) => ({ ...old, ...patch }));
+  const KEY_OF: Record<string, string> = { codes: 'codes', statement: 'statement', name: 'name', resolution: 'resolution', signedOn: 'signedOn', reviewOn: 'reviewOn' };
+  const set = (patch: Partial<FormState>) => {
+    setF((old) => ({ ...old, ...patch }));
+    // A field's own problem goes as soon as the person changes that field.
+    setBad((old) => {
+      const next = { ...old };
+      Object.keys(patch).forEach((k) => { if (KEY_OF[k]) delete next[KEY_OF[k]]; });
+      return next;
+    });
+  };
 
   const pickFile = (picked: File | null) => {
     setBad((old) => ({ ...old, file: '' }));
@@ -162,7 +172,7 @@ const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => 
         <div className="mt-2 space-y-1 text-sm text-gray-700">
           <p>{codes.length} {codes.length === 1 ? 'country' : 'countries'}: {names.known.map((c) => `${c.flag ? `${c.flag} ` : ''}${c.name}`).join(', ')}</p>
           {!loaded
-            ? <p className="text-amber-700">The country names could not be loaded, so codes are not checked here. The server checks them when you save.</p>
+            ? <p className="text-amber-700">The country names are not loaded yet, or could not be loaded, so codes are not checked here. The server checks them when you save.</p>
             : names.unknown.length > 0 && <p className="text-amber-700">Not a known country code: {names.unknown.join(', ')}. The server decides when you save.</p>}
         </div>
       )}
@@ -207,7 +217,7 @@ const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => 
           <FieldProblem text={bad.file} />
         </Field>
       </div>
-      {failure ? <Refusal error={failure} className="mt-3" /> : null}
+      {failure ? <Refusal error={failure} className="mt-3" hint={(field) => (field === 'country_list' && names.unknown.length > 0 ? ` (not recognised here: ${names.unknown.join(', ')})` : '')} /> : null}
       <div className="mt-4 flex gap-2">
         <Btn onClick={() => void submit()} disabled={busy}>{busy ? 'Saving' : 'Save the paper'}</Btn>
         <Btn variant="outline" onClick={onClose} disabled={busy}>Cancel</Btn>
@@ -244,7 +254,7 @@ export const LegalBasis: React.FC = () => {
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const [reading, setReading] = useState<string | null>(null);
   const [readFailure, setReadFailure] = useState<unknown>(null);
-  const [blocked, setBlocked] = useState(false);
+  const [blocked, setBlocked] = useState<string | null>(null);
   // A check made in the browser for the open dialog, shown in the dialog and never as a server failure.
   const [localProblem, setLocalProblem] = useState('');
   const today = list.data?.today ?? todayIso();
@@ -258,11 +268,13 @@ export const LegalBasis: React.FC = () => {
     // The tab opens at the click, so a pop-up blocker lets it; the link goes straight into it and is not kept.
     const tab = window.open('', '_blank');
     setReadFailure(null);
-    setBlocked(false);
-    if (!tab) { setBlocked(true); return; }
+    setBlocked(null);
+    if (!tab) { setBlocked(id); return; }
     setReading(id);
     try {
       const { url } = await intlApi.riskDocument(id);
+      // A tab the person closed meanwhile did not open the paper: it is not counted as read.
+      if (tab.closed) { setBlocked(id); return; }
       tab.opener = null;
       tab.location.href = url;
       setSeen((old) => new Set(old).add(id));
@@ -324,7 +336,6 @@ export const LegalBasis: React.FC = () => {
         flush
       >
         {done && <Notice tone="good" className="m-4">{done}</Notice>}
-        {blocked && <Notice tone="warn" className="m-4">Your browser blocked the new tab, so the paper was not opened and is not marked as read. Allow pop ups for this page, then press Read the paper again.</Notice>}
         {readFailure ? <OrgFailure error={readFailure} what="The signed paper" className="m-4" /> : null}
         {list.loading ? (
           <Loading label="Reading the signed papers" className="px-5" />
@@ -401,8 +412,9 @@ export const LegalBasis: React.FC = () => {
                                 )}
                               </div>
                               {canManage && (
-                                <div>
+                                <div className="space-y-2">
                                   <Btn size="sm" variant="outline" disabled={reading === r.id} onClick={() => void readPaper(r.id)}>{reading === r.id ? 'Opening' : 'Read the paper'}</Btn>
+                                  {blocked === r.id && <Notice tone="warn">The paper did not open in a new tab (your browser blocked it, or the tab was closed), so it is not marked as read. Allow pop ups for this page, then press Read the paper again.</Notice>}
                                 </div>
                               )}
                               {canManage && !ended && (
@@ -438,6 +450,8 @@ export const LegalBasis: React.FC = () => {
         />
       )}
 
+      <DutiesDecision />
+
       <ReasonDialog
         open={!!act}
         title={act ? ACT_WORDS[act.kind].title : ''}
@@ -452,12 +466,12 @@ export const LegalBasis: React.FC = () => {
       >
         {act?.kind === 'renew' && (
           <Field label={<>New review day <InfoTip text={`It must come after today and after the current review day, ${formatDay(act.record.review_on)}, and be ${reviewLimit} from today.`} /></>}>
-            <TextInput type="date" min={addDays(act.record.review_on > today ? act.record.review_on : today, 1)} max={addDays(today, REVIEW_MAX_DAYS)} value={reviewOn} onChange={(e) => setReviewOn(e.target.value)} />
+            <TextInput type="date" min={addDays(act.record.review_on > today ? act.record.review_on : today, 1)} max={addDays(today, REVIEW_MAX_DAYS)} value={reviewOn} onChange={(e) => { setReviewOn(e.target.value); setLocalProblem(''); }} />
           </Field>
         )}
         {act?.kind === 'replace' && (
           <Field label={<>The newer paper <InfoTip text="A later paper of the same kind that has not ended." /></>}>
-            <SelectInput value={newer} onChange={(e) => setNewer(e.target.value)}>
+            <SelectInput value={newer} onChange={(e) => { setNewer(e.target.value); setLocalProblem(''); }}>
               <option value="">Choose a paper</option>
               {candidates.map((c) => (
                 <option key={c.id} value={c.id}>

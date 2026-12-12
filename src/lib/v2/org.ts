@@ -287,6 +287,8 @@ export interface ServingWarehouse {
   reason?: string | null;
   set_by?: string | null;
   set_at?: string | null;
+  /** True for the row that serves every country store with none of its own (INTL-SELL-2); absent on an older server. */
+  is_default?: boolean;
 }
 /** `ready` false: this store has not applied the serving warehouse table yet. */
 export interface ServingWarehouses { ready: boolean; items: ServingWarehouse[] }
@@ -346,7 +348,8 @@ export const orgApi = {
     return { ...r, stores: r.stores.map((s) => ({ ...s, oldest_awaiting_hours: num(s.oldest_awaiting_hours) })) };
   },
   servingWarehouses: () => call<ServingWarehouses>('GET', SERVING),
-  setServingWarehouse: (body: { store_id: string; warehouse_id: string; reason: string }) =>
+  /** `store_id` names one country store; `default: true` sets the warehouse for all country stores (never both). */
+  setServingWarehouse: (body: { store_id?: string; default?: boolean; warehouse_id: string; reason: string }) =>
     call<ServingWarehouse>('POST', SERVING, { data: body }),
   hosts: (storeId: string) => call<StoreHosts>('GET', HOSTS(storeId)),
   addHost: (storeId: string, body: NewHost) => call<{ id: string; done: string }>('POST', HOSTS(storeId), { data: body }),

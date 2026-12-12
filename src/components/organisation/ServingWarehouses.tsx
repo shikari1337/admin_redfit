@@ -53,6 +53,10 @@ export const OpenWms: React.FC = () => {
   );
 };
 
+/** The row that serves every country store with none of its own: the server marks it; a row naming the home store itself is the same. */
+const isDefaultRow = (r: ServingWarehouse, home: OrgStore | null): boolean =>
+  r.is_default === true || (!!home && !!r.served_store_id && r.served_store_id === home.store_id);
+
 const servingName = (row: ServingWarehouse): string =>
   [row.warehouse_name, row.warehouse_code ? `(${row.warehouse_code})` : ''].filter(Boolean).join(' ') || row.warehouse_id || 'Warehouse';
 
@@ -77,9 +81,35 @@ export const ServingTable: React.FC<{ stores: readonly OrgStore[]; current: OrgS
   const serving = useLoad(orgApi.servingWarehouses, [], !blocked);
   const countryStores = useMemo(() => stores.filter((s) => s.form === 'shopfront'), [stores]);
   const byStore = useMemo(
-    () => new Map((serving.data?.items ?? []).filter((r) => r.served_store_id).map((r) => [r.served_store_id as string, r])),
-    [serving.data],
+    () => new Map((serving.data?.items ?? []).filter((r) => r.served_store_id && !isDefaultRow(r, current)).map((r) => [r.served_store_id as string, r])),
+    [serving.data, current],
   );
+  const forAll = (serving.data?.items ?? []).find((r) => isDefaultRow(r, current)) ?? null;
+  const facilities = useLoad(async () => readFacilities(await warehousesAPI.getAll()), [], !blocked && canManage);
+  const [pick, setPick] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [done, setDone] = useState('');
+  const choices = (facilities.data ?? []).filter((f) => f.active);
+  const chosen = choices.find((f) => f.id === pick) ?? null;
+
+  const saveForAll = async (reason: string) => {
+    if (!chosen) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await orgApi.setServingWarehouse({ default: true, warehouse_id: chosen.id, reason });
+      setAsking(false);
+      setPick('');
+      setDone(`${chosen.name} now serves every country store that has no warehouse of its own.`);
+      await serving.reload();
+    } catch (e) {
+      setFailure(e);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   if (blocked) return <Notice tone="info" className="m-4">{blocked}</Notice>;
   if (serving.loading) return <Loading label="Reading the serving warehouses" className="px-5" />;
@@ -88,6 +118,48 @@ export const ServingTable: React.FC<{ stores: readonly OrgStore[]; current: OrgS
     return <Notice tone="warn" className="m-4">The serving warehouse table is not ready in this store yet (its database update has not run). Every country store is unpicked until it is.</Notice>;
   }
   return (
+    <>
+    <div className="space-y-3 px-5 py-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-medium text-gray-900">Warehouse for all country stores</span>
+        <span className="text-gray-700">{forAll ? servingName(forAll) : 'None set yet.'}</span>
+        {forAll?.reason && <span className="text-xs text-gray-500">{forAll.reason}</span>}
+      </div>
+      {done && <Notice tone="good">{done}</Notice>}
+      {canManage && (
+        <div className="flex flex-wrap items-end gap-3">
+          {facilities.error ? (
+            <OrgFailure error={facilities.error} what="The warehouses" onRetry={() => void facilities.reload()} />
+          ) : (
+            <>
+              <Field label={forAll ? 'Change to' : 'Warehouse for all stores'}>
+                <SelectInput value={pick} onChange={(e) => { setPick(e.target.value); setDone(''); }} disabled={facilities.loading} className="min-w-[14rem]">
+                  <option value="">{facilities.loading ? 'Reading warehouses' : 'Choose a warehouse'}</option>
+                  {choices.map((f) => (
+                    <option key={f.id} value={f.id} disabled={f.id === forAll?.warehouse_id}>{f.code ? `${f.name} (${f.code})` : f.name}</option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Btn onClick={() => { setFailure(null); setAsking(true); }} disabled={!chosen}>Set for all country stores</Btn>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+    <ReasonDialog
+      open={asking}
+      title="Set the warehouse for all country stores"
+      confirmLabel="Set warehouse"
+      label="Why this warehouse serves the stores"
+      min={SERVING_REASON.min}
+      max={SERVING_REASON.max}
+      busy={busy}
+      onClose={() => { if (!busy) setAsking(false); }}
+      onConfirm={(reason) => void saveForAll(reason)}
+    >
+      <p>{chosen ? `${chosen.name} will pick and ship the orders of every country store that has no warehouse of its own.` : ''}{forAll ? ` It replaces ${servingName(forAll)}; that row is kept with your reason.` : ''} A store's own warehouse always wins.</p>
+      {failure ? <OrgFailure error={failure} /> : null}
+    </ReasonDialog>
     <TableShell className="rounded-none border-0 shadow-none">
       <table className="w-full text-sm">
         <THead>
@@ -106,9 +178,13 @@ export const ServingTable: React.FC<{ stores: readonly OrgStore[]; current: OrgS
               <Tr key={s.store_id}>
                 <Td><Link to={orgStorePath(s.store_id)} className="font-medium text-gray-900 hover:underline">{s.name}</Link></Td>
                 <Td muted>{countryName(s.country)}</Td>
-                <Td>{row ? servingName(row) : <Chip tone="amber">{NOT_SET}</Chip>}</Td>
-                <Td muted className="max-w-xs truncate" title={row?.reason ?? undefined}>{row?.reason ?? ''}</Td>
-                <Td muted className="whitespace-nowrap">{wallTimeText(row?.set_at)}</Td>
+                <Td>
+                  {row ? <>{servingName(row)}{forAll && <div className="text-xs text-gray-500">Its own</div>}</>
+                    : forAll ? <>{servingName(forAll)}<div className="text-xs text-gray-500">The one for all stores</div></>
+                    : <Chip tone="amber">{NOT_SET}</Chip>}
+                </Td>
+                <Td muted className="max-w-xs truncate" title={(row ?? forAll)?.reason ?? undefined}>{(row ?? forAll)?.reason ?? ''}</Td>
+                <Td muted className="whitespace-nowrap">{wallTimeText((row ?? forAll)?.set_at)}</Td>
                 <Td className="text-right"><SetLink storeId={s.store_id} set={!!row} canManage={canManage} /></Td>
               </Tr>
             );
@@ -116,6 +192,7 @@ export const ServingTable: React.FC<{ stores: readonly OrgStore[]; current: OrgS
         </TBody>
       </table>
     </TableShell>
+    </>
   );
 };
 
@@ -156,7 +233,8 @@ export const ServingWarehouseCard: React.FC<{ store: OrgStore; current: OrgStore
   const [failure, setFailure] = useState<unknown>(null);
   const [done, setDone] = useState('');
 
-  const row = serving.data?.items.find((r) => r.served_store_id === store.store_id) ?? null;
+  const row = serving.data?.items.find((r) => r.served_store_id === store.store_id && !isDefaultRow(r, current)) ?? null;
+  const forAll = serving.data?.items.find((r) => isDefaultRow(r, current)) ?? null;
   const choices = (facilities.data ?? []).filter((f) => f.active);
   const chosen = choices.find((f) => f.id === pick) ?? null;
 
@@ -196,9 +274,15 @@ export const ServingWarehouseCard: React.FC<{ store: OrgStore; current: OrgStore
           )}
           {row ? (
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
-              <dt className="text-gray-500">Warehouse</dt><dd className="font-medium text-gray-900">{servingName(row)}</dd>
+              <dt className="text-gray-500">Warehouse</dt><dd className="font-medium text-gray-900">{servingName(row)}{forAll && <> <Chip tone="green">Its own</Chip></>}</dd>
               <dt className="text-gray-500">Reason</dt><dd className="text-gray-800">{row.reason ?? ''}</dd>
               <dt className="text-gray-500">Set</dt><dd className="text-gray-800">{wallTimeText(row.set_at)}</dd>
+            </dl>
+          ) : forAll ? (
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[10rem_1fr]">
+              <dt className="text-gray-500">Warehouse</dt><dd className="font-medium text-gray-900">{servingName(forAll)} <Chip tone="blue">The one for all country stores</Chip></dd>
+              <dt className="text-gray-500">Reason</dt><dd className="text-gray-800">{forAll.reason ?? ''}</dd>
+              <dt className="text-gray-500">Set</dt><dd className="text-gray-800">{wallTimeText(forAll.set_at)}</dd>
             </dl>
           ) : (
             <Notice tone="warn">{NOT_SET}.</Notice>
