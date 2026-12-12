@@ -18,7 +18,7 @@ export const IntlNavItem: React.FC<{ onNavigate: () => void }> = ({ onNavigate }
   const active = pathname === INTL_PATH || pathname.startsWith(`${INTL_PATH}/`);
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild isActive={active} tooltip="Country stores: orders to check, export stock, prices, payments and returns policy">
+      <SidebarMenuButton asChild isActive={active} tooltip="Country stores: orders to check, export stock, prices, payments, returns policy and legal basis">
         <Link to={INTL_PATH} onClick={onNavigate} data-sidebar-international>
           <Globe2 />
           <span>International</span>

@@ -2,10 +2,11 @@
  * INTERNATIONAL: the screens a company needs to run a country store's checkout (INTL-ADMIN-CHK-1, lane A-CHK-1; owner
  * 7 Dec 2026: "use singlar growcord checkout like we planned so it support multi currency multi country multi national
  * chcekout system"). One entry, tabs in the lead's order: Orders to check, Export stock, Prices, Payments, Returns
- * policy. Each tab is shown by the permission of the routes that fill it (`useIntlAccess`), and only the tab that is
+ * policy, Legal basis (INTL-ADMIN-BASIS-1). Each tab is shown by the permission of the routes that fill it (`useIntlAccess`), and only the tab that is
  * shown is mounted, so nothing is read, written or polled for a tab nobody has open.
  *
- * Every list is empty until a country store sells; the server refuses live money for every country store today.
+ * Every list is empty until a country store sells; the server refuses live money for country stores until a person records
+ * the decision (Payments, Live payments) and, on a live home store, a 3-D Secure record exists.
  */
 import React, { useState } from 'react';
 import { Globe2 } from 'lucide-react';
@@ -19,9 +20,10 @@ import { ExportStock } from '@/components/international/ExportStock';
 import { Prices } from '@/components/international/Prices';
 import { Payments } from '@/components/international/Payments';
 import { ReturnsPolicy } from '@/components/international/ReturnsPolicy';
+import { LegalBasis } from '@/components/international/LegalBasis';
 import type { OrgStore } from '@/lib/v2/org';
 
-const ABOUT = 'The steps a person of the company takes before a country store can sell: check a first order, mark stock fit for export, set prices and payments, and state the returns policy.';
+const ABOUT = 'The steps a person of the company takes before a country store can sell: check a first order, mark stock fit for export, set prices and payments, state the returns policy, and hold the signed risk papers.';
 
 /** The tabs that have a screen, by key (a tab without one is not offered). */
 const VIEWS: Partial<Record<IntlTabKey, React.FC<{ stores: readonly OrgStore[] }>>> = {
@@ -30,6 +32,7 @@ const VIEWS: Partial<Record<IntlTabKey, React.FC<{ stores: readonly OrgStore[] }
   prices: Prices,
   payments: Payments,
   returns: ReturnsPolicy,
+  legal: LegalBasis,
 };
 
 const International: React.FC = () => {

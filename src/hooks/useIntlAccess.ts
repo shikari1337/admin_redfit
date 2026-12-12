@@ -2,7 +2,7 @@
  * Who sees the "International" entry and which of its tabs (INTL-ADMIN-CHK-1, lane A-CHK-1 design D1). The entry is
  * shown only when this admin's own store is a home store with at least one country store under it (the same fact the
  * header's scope switcher reads, `useOrgScope`) and the person holds a permission one of the tabs needs. Each tab is
- * shown by its own gate, which is the permission of the route that fills it (the inventory
+ * shown by its own gate, which is the permission of the route that fills it (Legal basis: `settings.manage`; the inventory
  * `.runs/INTL-2/A-CHK-1-routes.md`); the server stays the authority. Light imports: the sidebar loads this on every
  * page.
  */
@@ -11,7 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useOrgScope } from '@/hooks/useOrgScope';
 import type { OrgStore } from '@/lib/v2/org';
 
-export type IntlTabKey = 'orders' | 'stock' | 'prices' | 'payments' | 'returns';
+export type IntlTabKey = 'orders' | 'stock' | 'prices' | 'payments' | 'returns' | 'legal';
 
 /** The tabs in their order, with the permissions of which ANY ONE shows the tab. */
 export const INTL_TABS: ReadonlyArray<{ key: IntlTabKey; label: string; perms: readonly string[] }> = [
@@ -20,6 +20,7 @@ export const INTL_TABS: ReadonlyArray<{ key: IntlTabKey; label: string; perms: r
   { key: 'prices', label: 'Prices', perms: ['products.read', 'accounting.post'] },
   { key: 'payments', label: 'Payments', perms: ['orders.read', 'settings.manage'] },
   { key: 'returns', label: 'Returns policy', perms: ['settings.read'] },
+  { key: 'legal', label: 'Legal basis', perms: ['settings.manage'] },
 ];
 
 export interface IntlAccess {

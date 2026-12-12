@@ -27,6 +27,13 @@
  *   POST /store/country-payments/{intent_id}/refund               orders.approve
  *   GET  /store/three-ds-basis                                    settings.manage
  *   PUT  /store/three-ds-basis/{provider}/{mode}                  settings.manage
+ *   GET  /store/country-live                                      settings.manage   (INTL-BASIS-1, api/country.rs live)
+ *   PUT  /store/country-live                                      settings.manage   (INTL-BASIS-1, api/country.rs set_live)
+ * Legal basis (`/api/v2/commerce/legal-basis`, apps/commerce/core/src/api/legal_basis.rs, INTL-BASIS-1):
+ *   GET  /risk-acceptances                                        settings.manage
+ *   GET  /risk-acceptances/{id}/document                          settings.manage   ({url, expires_in}, a link for a few minutes)
+ *   POST /risk-acceptances (multipart)                            settings.manage
+ *   POST /risk-acceptances/{id}/events                            settings.manage
  *
  * All mount only with the server's international switch (`GC_INTL_ROUTES`); with it off they answer the host's own
  * 404, which `isNotServed` (lib/v2/erp.ts) reads as "not switched on yet". Money in the payments answers is a plain
@@ -39,6 +46,7 @@ import type { Money } from './money';
 
 const COMMERCE = '/api/v2/commerce';
 const PAYMENTS = '/api/v2/payments/store';
+const LEGAL = '/api/v2/commerce/legal-basis';
 
 /** The reason the server takes on every one of these writes (country_checkout.rs:117, payments country.rs:106). */
 export const REASON = { min: 5, max: 300 } as const;
@@ -270,6 +278,83 @@ export type SheetRuns = SheetRun[] & ListMeta;
 
 export interface LockedRate { currency: string; quarter: string; rate_to_inr: string; buffer_pct: number | string }
 
+/** The three kinds of signed risk paper the server accepts (legal_basis.rs `preset`). */
+export const RISK_PRESETS = ['export_open', 'personal_import', 'b2b_importer'] as const;
+export type RiskPreset = (typeof RISK_PRESETS)[number];
+/** What the server accepts as the signer's capacity. */
+export const RISK_CAPACITIES = ['proprietor', 'director'] as const;
+export type RiskCapacity = (typeof RISK_CAPACITIES)[number];
+/** The events a record takes (legal_basis.rs). */
+export type RiskEventKind = 'confirmed' | 'renewed' | 'withdrawn' | 'superseded';
+/** The reason the legal basis events take, and the statement's and the file's limits (legal_basis.rs). */
+export const RISK_REASON = { min: 10, max: 1000 } as const;
+export const RISK_STATEMENT = { min: 40, max: 4000 } as const;
+export const RISK_FILE_MAX_BYTES = 10 * 1024 * 1024;
+export const RISK_FILE_TYPES = 'application/pdf,image/jpeg,image/png,image/webp';
+
+/** One event in a risk paper's history. */
+export interface RiskEvent {
+  id: string;
+  event: RiskEventKind | string;
+  review_on: string | null;
+  superseded_by: string | null;
+  reason: string | null;
+  actor_id: string;
+  actor_name: string | null;
+  created_at: string | null;
+}
+/** One signed risk paper. `state` is the platform's own reading; no document or storage key is ever sent. */
+export interface RiskAcceptance {
+  id: string;
+  preset: RiskPreset | string;
+  country_list: string[];
+  statement: string;
+  signatory_name: string;
+  signatory_capacity: RiskCapacity | string;
+  board_resolution_ref: string | null;
+  signatory_person_id: string;
+  signed_on: string;
+  first_review_on: string;
+  review_on: string;
+  document_sha256: string;
+  state: string;
+  confirmed: boolean;
+  created_by: string;
+  created_by_name: string | null;
+  created_at: string | null;
+  events: RiskEvent[];
+}
+export interface RiskAcceptances { today: string; records: RiskAcceptance[] }
+
+/** The new paper's fields; `countries` are ISO codes and `file` the signed document. */
+export interface NewRiskAcceptance {
+  preset: string;
+  countries: readonly string[];
+  statement: string;
+  signatory_name: string;
+  signatory_capacity: string;
+  board_resolution_ref?: string;
+  signed_on: string;
+  review_on: string;
+  file: File;
+}
+
+/** One past decision about live money for country stores. */
+export interface CountryLiveChange { on: boolean; reason: string; who: string; at: string | null }
+
+/** Whether country stores take live money, from `GET /store/country-live`. */
+export interface CountryLive {
+  on: boolean;
+  reason: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  changes: number;
+  /** The past decisions, newest first. */
+  history: CountryLiveChange[];
+  operating_mode: 'live' | 'test' | string;
+  problem: string | null;
+}
+
 /* ── reading the loose parts of an answer ────────────────────────────────── */
 
 /** A payment's amount as the wire's Money, so `formatMoney` shows it in its own currency and digits. */
@@ -315,6 +400,30 @@ export const intlApi = {
   countryStores: () => call<{ stores: CountryStorePayments[] }>('GET', `${PAYMENTS}/country-stores`),
   setCountryStore: (storeId: string, body: { provider: string; methods: string[]; capture_window_hours: number; reason: string }) =>
     call<CountryStorePayments>('PUT', `${PAYMENTS}/country-stores/${encodeURIComponent(storeId)}`, { data: body }),
+  /** Whether this store takes live money for its country stores (settings.manage). */
+  countryLive: () => call<CountryLive>('GET', `${PAYMENTS}/country-live`),
+  setCountryLive: (body: { on: boolean; reason: string }) => call<CountryLive>('PUT', `${PAYMENTS}/country-live`, { data: body }),
+  /** The signed risk papers, newest first (settings.manage). */
+  riskAcceptances: () => call<RiskAcceptances>('GET', `${LEGAL}/risk-acceptances`),
+  /** A link to the signed paper that works for a few minutes. Open it at once; never keep or show it. */
+  riskDocument: (id: string) => call<{ url: string; expires_in: number }>('GET', `${LEGAL}/risk-acceptances/${encodeURIComponent(id)}/document`),
+  /** Enters a signed paper as multipart (settings.manage); the server hashes the file and names the signed-in person as signer. */
+  createRiskAcceptance: (b: NewRiskAcceptance) => {
+    const form = new FormData();
+    form.append('preset', b.preset);
+    form.append('country_list', b.countries.join(','));
+    form.append('statement', b.statement);
+    form.append('signatory_name', b.signatory_name);
+    form.append('signatory_capacity', b.signatory_capacity);
+    if (b.board_resolution_ref) form.append('board_resolution_ref', b.board_resolution_ref);
+    form.append('signed_on', b.signed_on);
+    form.append('review_on', b.review_on);
+    form.append('file', b.file);
+    return call<RiskAcceptance>('POST', `${LEGAL}/risk-acceptances`, { data: form });
+  },
+  /** Confirms, renews, withdraws or replaces one paper (settings.manage); answers the record. */
+  riskEvent: (id: string, body: { event: RiskEventKind; reason: string; review_on?: string; superseded_by?: string }) =>
+    call<RiskAcceptance>('POST', `${LEGAL}/risk-acceptances/${encodeURIComponent(id)}/events`, { data: body }),
   threeDsBases: () => call<{ accounts: ThreeDsBasis[] }>('GET', `${PAYMENTS}/three-ds-basis`),
   recordThreeDsBasis: (provider: string, mode: string, body: { basis: string; decision?: string; reason: string }) =>
     call<ThreeDsBasis>('PUT', `${PAYMENTS}/three-ds-basis/${encodeURIComponent(provider)}/${encodeURIComponent(mode)}`, { data: body }),
