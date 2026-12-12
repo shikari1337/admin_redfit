@@ -60,8 +60,13 @@ const FUNNEL_SHIPPING: Array<[string, string]> = [
 ];
 
 /** What the shipping panel's two courier cost tiles count (GET /api/v2/insights/panels/shipping). */
-const FORWARD_COST_TIP = 'What the parcels created in this period cost to send: the charge Growcord Ship billed, otherwise the courier quote saved when each was booked, or the amount entered for a manual parcel. Cancelled parcels and return pickups are left out.';
-const RTO_COST_TIP = 'For the parcels on their way back or back with you: the return charge the courier quoted when each was booked, otherwise its forward cost. It is a quote, not a bill.';
+const FORWARD_COST_TIP = 'What the parcels created in this period cost to send: the charge Growcord Ship billed (a return it charged is in RTO cost), otherwise the courier quote saved when each was booked, or the amount entered for a manual parcel. Cancelled parcels and return pickups are left out.';
+const RTO_COST_TIP = 'For the parcels on their way back or back with you: the return charge Growcord Ship charged once each was back, otherwise the return charge quoted when it was booked, otherwise its forward cost.';
+/**
+ * The delivered and RTO rates (ANALYTICS-RTO-1, owner 12 Dec 2026): the backend's own, over the orders placed in the
+ * period whose outcome is decided (GET /panels/shipping `orders`, the Delivery and RTO page's classification).
+ */
+const DECIDED_TIP = 'Of the orders placed in this period that reached a final outcome: delivered, returned by the customer, returned to origin (RTO), or lost or damaged. Orders still on their way and cancelled orders are not in the rate; they are counted on their own.';
 
 /** Narrowing funnel: one hue, each step's share of the first, and of the step before. */
 const FunnelBars: React.FC<{ steps: Array<[string, string]>; values: Record<string, number> }> = ({ steps, values }) => (
@@ -220,7 +225,8 @@ export const OverviewTab: React.FC = () => {
     left_warehouse: Math.max(0, shipping.total_shipments - sc.ready_to_pick - sc.pickup_scheduled),
     delivered: sc.delivered,
   } : { shipped: 0, left_warehouse: 0, delivered: 0 };
-  const rtoCount = sc ? sc.rto_in_transit + sc.rto_delivered + sc.rto_failed : 0;
+  const decided = shipping?.orders;
+  const decidedN = Number(decided?.resolved ?? 0);
 
   // ── derived tile values ──
   const placed = s ? s.orders + s.cancelled_orders : 0;
@@ -420,11 +426,16 @@ export const OverviewTab: React.FC = () => {
                 </ChartCard>
               </div>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-                <KpiTile label="Delivered" value={fmtPct(shipping.delivery_rate)} sub="Of shipments created" />
+                <KpiTile label={<>Delivered <InfoTip text={DECIDED_TIP} /></>}
+                  value={decidedN > 0 ? fmtPct(shipping.delivery_rate) : 'None yet'}
+                  sub={`of ${fmtInt(decidedN)} decided orders`} />
                 <KpiTile label="Failed delivery attempts" value={fmtPct(shipping.ndr_rate)}
                   sub={`${sc.ndr_failed_delivery} shipments${shipping.ndr_rate > 5 ? ', above 5%, worth a look' : ''}`} />
-                <KpiTile className="col-span-2 lg:col-span-1" label="Returned to you" value={fmtPct(shipping.rto_rate)}
-                  sub={`${rtoCount} shipments came back${shipping.rto_rate > 5 ? ', above 5%, worth a look' : ''}`} />
+                <KpiTile label={<>Returned to origin (RTO) <InfoTip text={DECIDED_TIP} /></>}
+                  value={decidedN > 0 ? fmtPct(shipping.rto_rate) : 'None yet'}
+                  sub={`${fmtInt(Number(decided?.rto ?? 0))} of ${fmtInt(decidedN)} decided orders${shipping.rto_rate > 5 ? ', above 5%, worth a look' : ''}`} />
+                <KpiTile label="Not decided yet" value={fmtInt(Number(decided?.open ?? 0))}
+                  sub={`orders on their way or not shipped yet; ${fmtInt(Number(decided?.cancelled ?? 0))} cancelled`} />
                 <KpiTile label={<>Forward cost <InfoTip text={FORWARD_COST_TIP} /></>}
                   value={fmtRupees(Number(shipping.forward_cost ?? 0))}
                   sub={Number(shipping.unpriced_shipments ?? 0) > 0
@@ -432,7 +443,7 @@ export const OverviewTab: React.FC = () => {
                     : 'To send the parcels'} />
                 <KpiTile label={<>RTO cost <InfoTip text={RTO_COST_TIP} /></>}
                   value={fmtRupees(Number(shipping.rto_cost ?? 0))}
-                  sub="To bring parcels back, as quoted" />
+                  sub="To bring parcels back, charged or quoted" />
               </div>
             </div>
           )}

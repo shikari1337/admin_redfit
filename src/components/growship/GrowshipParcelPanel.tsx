@@ -3,9 +3,10 @@ import { errorText } from '../../services/api';
 import { Button } from '@/components/ui/button';
 import { fmtRupees } from '@/lib/money';
 import { formatDate } from '../../utils/date';
+import InfoTip from '@/components/common/InfoTip';
 import {
   NOT_TAKEN_TEXT, STAGE_LABEL, chargeSplit, consignmentForShipment, finalAmount, gramsText, growshipAPI, gsStatusText, isCancelled, neverCharged,
-  paiseToRupees, type GsConsignment, type GsPod,
+  paiseToRupees, rtoChargeTip, rtoStage, type GsConsignment, type GsPod,
 } from '@/lib/v2/growship';
 
 const when = (d: unknown) => formatDate(d, 'dd MMM yyyy, HH:mm', '');
@@ -151,6 +152,12 @@ const GrowshipParcelPanel: React.FC<{ shipment: any; awb: string | null }> = ({ 
     ? Math.round((fin - parcel.sell_with_gst) * 100) / 100 : null;
   const pod = parcel.proof_of_delivery;
   const showPod = !!pod && !!parcel.id && pod.state !== 'not_delivered';
+  // ANALYTICS-RTO-1 (owner, 12 Dec 2026: "why rto is not charged or if charged why not clearly mentioned"): a parcel
+  // coming back always shows its return charge row: the amount once charged, else where the charge stands.
+  const rto = rtoStage(parcel);
+  const rtoText = split.rto != null
+    ? fmtRupees(split.rto)
+    : rto === 'back' ? 'Waiting to be charged' : 'Will be charged when it is back at origin';
 
   return (
     <div className="space-y-4 text-sm">
@@ -179,7 +186,9 @@ const GrowshipParcelPanel: React.FC<{ shipment: any; awb: string | null }> = ({ 
         <p className="mb-1 text-xs font-semibold text-muted-foreground">What Growcord Ship charged</p>
         {split.freight != null && <Row k="Freight" v={fmtRupees(split.freight)} />}
         {split.cod != null && <Row k="COD fee" v={fmtRupees(split.cod)} />}
-        {split.rto != null && <Row k="Return (RTO)" v={fmtRupees(split.rto)} />}
+        {(split.rto != null || rto) && (
+          <Row k={<>Return (RTO) <InfoTip text={rtoChargeTip(parcel)} /></>} v={rtoText} />
+        )}
         {split.other != null && <Row k="Other" v={fmtRupees(split.other)} />}
         {parcel.gst != null && <Row k="GST" v={fmtRupees(parcel.gst)} />}
         {parcel.sell_with_gst != null && <Row k="At booking, with GST" v={fmtRupees(parcel.sell_with_gst)} />}

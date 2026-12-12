@@ -74,6 +74,8 @@ export interface GsConsignment {
   charged_with_gst?: number | null;
   charged_gst?: number | null;
   courier_id?: string | null;
+  /** The courier's name as Growcord Ship shows it (ConsignmentOwnerView `courier_name`). */
+  courier_name?: string | null;
   awb?: string | null;
   status?: string | null;
   board_status?: string | null;
@@ -714,6 +716,36 @@ export function finalGst(c: GsConsignment, whole?: GsConsignment): number | null
   if (isCancelled(c)) return null;
   const v = c.charged_gst ?? whole?.charged_gst;
   return v == null ? null : v;
+}
+
+/* ── a parcel's return to origin (ANALYTICS-RTO-1) ───────────────────────── */
+
+/**
+ * Where a parcel's return to origin stands, from Ship's own status (`domain/lifecycle.rs`): `back` once it is back
+ * at its origin (`rto_delivered`), `returning` while it comes back (`rto_initiated`, `rto_in_transit`), null for a
+ * parcel that is not coming back. Growcord Ship charges the return once, when the parcel is back
+ * (growcord-rs `jobs/rto_charge.rs`); the charge then shows in its lines as a sell `rto` line.
+ */
+export function rtoStage(c: GsConsignment): 'back' | 'returning' | null {
+  const s = String(c.status ?? '').trim();
+  if (s === 'rto_delivered') return 'back';
+  if (s === 'rto_initiated' || s === 'rto_in_transit') return 'returning';
+  return null;
+}
+
+/**
+ * How Growcord Ship works out a parcel's return charge, in the store's words (growcord-rs `jobs/rto_charge.rs`:
+ * Xpressbees the forward freight again; Delhivery the trip back alone, for the parcel's lane and final weight; any
+ * other courier from the parcel's own booking). Never a cost or a margin.
+ */
+export function rtoChargeTip(c: GsConsignment): string {
+  const courier = String(c.courier_name ?? '').toLowerCase();
+  const how = courier.includes('xpressbees')
+    ? 'Xpressbees: the forward freight of this parcel again.'
+    : courier.includes('delhivery')
+      ? 'Delhivery: the trip back alone (not both ways), for this parcel\'s route and final weight.'
+      : 'Worked out from this parcel\'s own booking and its trip back.';
+  return `${how} Charged once, when the parcel is back at its origin, with GST as on the booking. The COD fee is not charged on a parcel that comes back.`;
 }
 
 /** A charge stage in words. */
