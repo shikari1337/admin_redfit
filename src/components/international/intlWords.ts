@@ -211,3 +211,45 @@ export const SAMPLE_STATUS_WORDS: Record<string, string> = {
   open: 'Open for judging', passed: 'Passed', failed: 'Failed with an error', superseded: 'Replaced by a newer sample',
 };
 export const RUN_STATE_WORDS: Record<string, string> = { minting: 'Part way', done: 'Finished', failed: 'Stopped on a problem' };
+
+/* ── the Prices tab (INTL-ADMIN-4) ───────────────────────────────────────── */
+
+/** A problem of a price sheet line in plain words, by the server's code (price_sheet.rs `PriceSheetProblem`); the line's own sentence is shown beside it. */
+export const PRICE_PROBLEM_WORDS: Record<string, string> = {
+  row_required: 'Line is missing a required value',
+  unknown_sku: 'Pack code not found',
+  unknown_store: 'Store not found',
+  home_store: 'Line names the home store',
+  bad_track: 'Track not understood',
+  bad_mode: 'Mode not understood',
+  bad_price: 'Price not understood',
+  currency_mismatch: 'Currency differs from the store\'s',
+  bad_multiplier: 'Multiplier not understood',
+  bad_condition: 'Tier, buyer or quantity not understood',
+  no_rate: 'No pricing rate is locked for the store\'s currency',
+  no_export_base: 'The pack holds no base price this quarter',
+  duplicate: 'The same line appears twice',
+  store_follows_source: 'The store takes its prices from another store',
+};
+export const priceProblemWords = (code: string): string => PRICE_PROBLEM_WORDS[code] ?? statusWords(code);
+
+/** Where a country store's prices come from, by the server's `state`. */
+export const SOURCE_STATE_WORDS: Record<string, string> = { own: 'Its own prices', follows: 'Takes its prices from another store', follows_default: 'Takes its prices from its currency\'s default store' };
+
+/**
+ * Why a store and its price source sell nothing, by the server's `fault`, with what to do. A word this screen does not know
+ * is shown with the same advice.
+ */
+export const SOURCE_FAULT_WORDS: Record<string, string> = {
+  source_unknown: 'The store it takes prices from is not a country store of this organisation.',
+  source_is_home: 'The home store cannot be a price source.',
+  no_currency: 'The store names no selling currency.',
+  currency_mismatch: 'The store it takes prices from sells in another currency.',
+  source_follows: 'The store it takes prices from itself takes prices from another store.',
+  source_unreadable: 'The store it takes prices from could not be read.',
+};
+export const sourceFaultWords = (fault: string): string => SOURCE_FAULT_WORDS[fault] ?? `The price source has a fault (${statusWords(fault).toLowerCase()}).`;
+export const SOURCE_FAULT_TODO = 'This store sells nothing until it is fixed: choose its own prices or another store of the same currency below, and save.';
+
+/** "1 pack" / "12 packs". */
+export const packsCount = (n: number): string => `${n} ${n === 1 ? 'pack' : 'packs'}`;
