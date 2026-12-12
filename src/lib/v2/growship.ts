@@ -310,7 +310,12 @@ export interface GsCodBank {
   bank_name?: string | null;
   ifsc?: string | null;
   account_last4?: string | null;
+  /** When it last changed; empty for an account saved before this was kept. */
+  updated_at?: string | null;
 }
+
+/** A bank account for COD as the store enters it (COD-REM-2): the server checks the IFSC and names the bank from it. */
+export interface GsCodBankAsk { holder: string; account_number: string; ifsc: string }
 
 /** A withdrawal from the wallet to the bank account (COD-REM-2, CodWithdrawalOwnerView). */
 export interface GsCodWithdrawal {
@@ -668,6 +673,20 @@ export const growshipAPI = {
    */
   withdraw: (ask: { amount_minor: number; note?: string }): Promise<GsCodWithdrawals> =>
     v2call<GsCodWithdrawals>('POST', `${SHIP}/withdrawals`, { data: ask, keepMoney: true }),
+
+  /**
+   * The store's bank account for COD (COD-REM-2), masked: holder, bank, IFSC, the account's last four, when it last
+   * changed. Needs a signed-in person of the store with billing.manage.
+   */
+  remittanceBank: (): Promise<GsCodBank> => v2call<GsCodBank>('GET', `${SHIP}/remittance-bank`),
+
+  /**
+   * Adds or changes the store's bank account for COD: the server checks the IFSC through the one RBI lookup and keeps
+   * the bank's name from it. Refusals carry a code: ship.bank_account_invalid (details.field holder or account_number),
+   * ship.bank_ifsc_invalid, ship.bank_ifsc_unchecked. Answers the account masked.
+   */
+  saveRemittanceBank: (ask: GsCodBankAsk): Promise<GsCodBank> =>
+    v2call<GsCodBank>('PUT', `${SHIP}/remittance-bank`, { data: ask }),
 
   /** Cancels a withdrawal that still waits for Growcord Ship. Answers the withdrawals again. */
   cancelWithdrawal: (id: string): Promise<GsCodWithdrawals> =>

@@ -1,10 +1,10 @@
 /**
  * Withdraw to bank (lane COD-REM-2, owner 12 Dec 2026 09:45:54 IST: "instead of auto cod , add option to submit
- * withdrawal too"; growcord-rs DEC-125): the store asks Growcord Ship to pay money from its wallet to its bank account on
+ * withdrawal too"; growcord-rs DEC-126): the store asks Growcord Ship to pay money from its wallet to its bank account on
  * file. Shows what can be withdrawn now (the wallet's balance less the withdrawals still waiting; never a credit line,
- * never COD still to come), the bank account on file masked (its bank named from its IFSC through the one RBI helper,
- * lib/v2/reference lookupIfsc), an amount and a note, and the store's requests with their state and Cancel while one
- * still waits. Nothing is taken from the wallet until Growcord Ship approves a request.
+ * never COD still to come), the bank account on file masked with Add or Change (components/growship/RemittanceBankForm,
+ * the IFSC through the one RBI helper), an amount and a note, and the store's requests with their state and Cancel
+ * while one still waits. Nothing is taken from the wallet until Growcord Ship approves a request.
  *
  * Read once this part scrolls into view (GET /api/v2/ship/withdrawals). Needs billing.manage, the permission the
  * wallet's Add money uses; without it the section says so and reads nothing. Money as on the wire, `{minor, currency}`.
@@ -21,8 +21,8 @@ import { errorText } from '../../services/api';
 import { formatDateTime } from '../../utils/date';
 import { dayText } from '@/lib/v2/erp';
 import { majorToMinor, type Money } from '@/lib/v2/money';
-import { lookupIfsc } from '@/lib/v2/reference';
-import { growshipAPI, isNotEnabled, type GsCodBank, type GsCodWithdrawal, type GsCodWithdrawals } from '@/lib/v2/growship';
+import { RemittanceBankForm } from '@/components/growship/RemittanceBankForm';
+import { growshipAPI, isNotEnabled, type GsCodWithdrawal, type GsCodWithdrawals } from '@/lib/v2/growship';
 import { ErrorNotice, Row } from '../payments/common';
 import { money } from '../payments/data';
 
@@ -42,38 +42,6 @@ const codeOf = (e: any): string => String(e?.response?.data?.code ?? e?.response
 const detailsOf = (e: any): Record<string, unknown> =>
   (e?.response?.data?.details ?? e?.response?.data?.error?.details ?? {}) as Record<string, unknown>;
 
-/** The bank account in words: holder, bank, IFSC and the account's last four; never the whole number. */
-const bankWords = (b: GsCodBank | null | undefined, bankName: string | null): string => {
-  if (!b) return '';
-  const parts = [
-    b.holder ?? '',
-    b.bank_name || bankName || '',
-    b.ifsc ? `IFSC ${b.ifsc}` : '',
-    b.account_last4 ? `account ending ${b.account_last4}` : '',
-  ].filter(Boolean);
-  return parts.join(', ');
-};
-
-const BankState: React.FC<{ bank: GsCodBank | null | undefined; bankName: string | null }> = ({ bank, bankName }) => {
-  if (!bank?.on_file) {
-    return (
-      <p className="text-sm text-amber-900">
-        No bank account is on file for this store, so nothing can be withdrawn yet. Ask Growcord Ship&apos;s team to add your
-        bank account: the account holder, account number and IFSC.
-      </p>
-    );
-  }
-  if (!bank.complete) {
-    return (
-      <p className="text-sm text-amber-900">
-        The bank account on file needs its account number and IFSC before money can go to it. Ask Growcord Ship&apos;s team to
-        enter it again.
-      </p>
-    );
-  }
-  return <p className="text-sm text-gray-900">{bankWords(bank, bankName)}</p>;
-};
-
 export const CodWithdrawSection: React.FC = () => {
   const { hasPerm } = useAuth();
   const may = hasPerm('billing.manage');
@@ -85,7 +53,6 @@ export const CodWithdrawSection: React.FC = () => {
   const [amountText, setAmountText] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [bankName, setBankName] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (!inView || !may) return undefined;
@@ -100,18 +67,6 @@ export const CodWithdrawSection: React.FC = () => {
     return () => { live = false; };
   }, [inView, may]);
   useEffect(load, [load]);
-
-  // The bank's name from its IFSC, through the one RBI helper, when the record on file does not carry it.
-  const ifsc = data?.bank?.ifsc ?? '';
-  const named = !!data?.bank?.bank_name;
-  useEffect(() => {
-    if (!ifsc || named) { setBankName(null); return undefined; }
-    let live = true;
-    lookupIfsc(ifsc).then((r) => {
-      if (live && r.ok) setBankName([r.branch.bank, r.branch.branch].filter(Boolean).join(', '));
-    });
-    return () => { live = false; };
-  }, [ifsc, named]);
 
   const currency = data?.currency || 'INR';
   const withdrawable = data?.withdrawable ?? null;
@@ -190,7 +145,7 @@ export const CodWithdrawSection: React.FC = () => {
                   <Row k={<span className="inline-flex items-center gap-1">Can withdraw now<InfoTip text="Your wallet balance less the withdrawals still waiting. COD still to come and any credit allowed on the wallet do not count, and a withdrawal never takes the wallet below zero." /></span>}>
                     <strong>{data.wallet_read ? amount(withdrawable) : ''}</strong>
                   </Row>
-                  <Row k="Bank account"><BankState bank={data.bank} bankName={bankName} /></Row>
+                  <Row k="Bank account"><RemittanceBankForm bank={data.bank ?? null} onSaved={() => { load(); }} /></Row>
                 </dl>
 
                 <div className="flex flex-wrap items-end gap-3">
