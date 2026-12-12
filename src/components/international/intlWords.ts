@@ -145,3 +145,38 @@ export function factValueText(v: unknown): string {
 
 /** A potency and a pack as a pack line shows them ("30 C", "30 MLT"). */
 export const packWords = (q: string | null | undefined, u: string | null | undefined): string => [q, u].filter(Boolean).join(' ') || 'Pack not named';
+
+/* ── Product ids (INTL-ADMIN-3): the ten checks of a group, in plain labels. The server's own rule text is shown beside each. ── */
+export const ID_CHECK_WORDS: Record<string, { label: string; todo: string }> = {
+  G0: { label: 'Every product is staged', todo: 'Stage the products that are missing, then check again.' },
+  G1: { label: 'Every row names its maker', todo: 'Open the rows and name the maker on the rows that lack one.' },
+  G2: { label: 'Remedy and form are keyed', todo: 'Open the rows and key the remedy and the form.' },
+  G3: { label: 'Potency has its scale', todo: 'Open the rows that name a potency and key the scale, for example C or X. A bare number is not read as a scale.' },
+  G4: { label: 'Pack size is a quantity and a unit', todo: 'Open the rows and key the pack quantity and its unit.' },
+  G5: { label: 'No two rows are the same item', todo: 'Find the rows that repeat and exclude or correct one of each pair.' },
+  G6: { label: 'Barcodes are valid and used once', todo: 'Correct or clear the barcodes that are wrong or shared.' },
+  G7: { label: 'Every row has its HSN code', todo: 'Open the rows and key the HSN code.' },
+  G8: { label: 'The sample has no errors', todo: 'Draw the sample and judge every row of it. One error fails this check; correct the rows and draw again.' },
+  G9: { label: 'No unconfirmed dimensions', todo: 'Confirm the dimensions in the catalogue first.' },
+};
+export const idCheckLabel = (gate: string): string => ID_CHECK_WORDS[gate]?.label ?? 'Another check';
+
+/** Potency scales the register knows, with plain words. */
+export const POTENCY_SCALES: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'X', label: 'X, decimal' },
+  { value: 'C', label: 'C, centesimal' },
+  { value: 'K', label: 'K, Korsakovian' },
+  { value: 'LM', label: 'LM, fifty millesimal' },
+  { value: 'MT', label: 'Mother tincture' },
+];
+
+/** Where a staged row stands. */
+export const ROW_STATUS_WORDS: Record<string, { text: string; tone: 'green' | 'amber' | 'neutral' }> = {
+  staged: { text: 'Staged', tone: 'neutral' },
+  excluded: { text: 'Left out', tone: 'amber' },
+  minted: { text: 'Has its product id', tone: 'green' },
+};
+
+/** A potency as a person reads it ("30 C"); empty when none is keyed. */
+export const potencyText = (p: { scale: string; value: string } | null | undefined): string =>
+  !p ? '' : p.scale === 'MT' ? 'Mother tincture' : p.scale === 'LM' ? `LM ${p.value}` : `${p.value} ${p.scale}`;

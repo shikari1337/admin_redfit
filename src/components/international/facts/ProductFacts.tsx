@@ -8,11 +8,13 @@
 import React, { useState } from 'react';
 import { TabBar } from '@/components/erp';
 import { useIntlAccess } from '@/hooks/useIntlAccess';
+import { ProductIds } from '../ids/ProductIds';
 import { AcceptInStore } from './AcceptInStore';
 import { GroupsToKey, type Pharmacist } from './GroupsToKey';
 import { WaitingSecond } from './WaitingSecond';
 
 const SECTIONS = [
+  { key: 'ids', label: 'Product ids' },
   { key: 'key', label: 'Groups to key' },
   { key: 'second', label: 'Waiting for a second person' },
   { key: 'accept', label: 'Accept in the store' },
@@ -29,6 +31,7 @@ export const ProductFacts: React.FC = () => {
   return (
     <div className="space-y-4">
       <TabBar tabs={SECTIONS} active={section} onChange={(k) => setSection(k as SectionKey)} />
+      {section === 'ids' && <ProductIds storeId={home.store_id} />}
       {section === 'key' && <GroupsToKey storeId={home.store_id} pharmacist={pharmacist} onPharmacist={setPharmacist} onKeyed={() => setKeyed((n) => n + 1)} />}
       {section === 'second' && <WaitingSecond refresh={keyed} />}
       {section === 'accept' && <AcceptInStore storeId={home.store_id} />}
