@@ -14,6 +14,7 @@ import { useCountries } from '@/lib/v2/reference';
 import { DUTIES_DOOR_SENTENCE, DUTIES_REASON, intlApi, type DutiesDecision as Decision } from '@/lib/v2/intlCheckout';
 import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
 import { formatDateTime } from '@/utils/date';
+import { isNotServed } from '@/lib/v2/erp';
 
 const CHOICE_WORDS: Record<string, string> = {
   refuse: 'Refuse such orders',
@@ -72,6 +73,8 @@ export const DutiesDecision: React.FC = () => {
     >
       {!canRead ? <p className="text-sm text-gray-600">You do not have permission to read this decision.</p> : read.loading ? (
         <Loading label="Reading the decision" />
+      ) : isNotServed(read.error) ? (
+        <p className="text-sm text-gray-600">Recording what the stores do where no import rules are on file arrives with the next update of the server. Until then such orders are refused, which is the safe state.</p>
       ) : read.error ? (
         <ReadFailure error={read.error} what="The duties decision" onRetry={() => void read.reload()} />
       ) : v && (

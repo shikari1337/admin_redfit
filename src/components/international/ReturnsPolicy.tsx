@@ -109,12 +109,14 @@ export const ReturnsPolicy: React.FC<{ stores: readonly OrgStore[] }> = ({ store
     }
   };
 
-  const allStores = (
+  const allStores = !canRead ? null : (
     <SectionCard
       title={<>Policy for all country stores <InfoTip text="A country store with no policy of its own follows this one. A store's own policy always wins, and a store with neither sells nothing." /></>}
       description="Set once; every country store without a policy of its own sells under it."
     >
-      {!canRead ? null : list.loading || list.error ? null : (
+      {list.data && !list.data.newShape ? (
+        <p className="text-sm text-gray-600">One policy for all country stores arrives with the next update of the server. Each store's own policy works as before.</p>
+      ) : list.loading || list.error ? null : (
         <div className="flex flex-wrap items-center gap-3">
           {forAll ? (
             <p className="text-sm text-gray-700">

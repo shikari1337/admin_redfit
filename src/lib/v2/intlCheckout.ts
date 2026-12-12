@@ -255,7 +255,11 @@ export interface CountryPolicy {
 /** A country store that sells under no returns policy (INTL-SELL-2 `without_policy`). */
 export interface StoreWithoutPolicy { store_id: string; code?: string | null }
 /** The policies read in either answer shape: the old `{items}` alone, or the new one with the default and the stores without. */
-export interface CountryPolicies { default: CountryPolicy | null; items: CountryPolicy[]; without_policy: StoreWithoutPolicy[] }
+export interface CountryPolicies {
+  default: CountryPolicy | null; items: CountryPolicy[]; without_policy: StoreWithoutPolicy[];
+  /** True when the answer is the INTL-SELL-2 one (it always carries `without_policy`); today's live answer is `{items}` alone. */
+  newShape: boolean;
+}
 
 /** What a country store does where Growcord Ship holds no import duty rule (INTL-SELL-2). */
 export interface DutiesChange { choice: 'door' | 'refuse' | string; reason: string; who: string; at: string | null; except: string[] }
@@ -495,7 +499,7 @@ export const intlApi = {
   policies: async (): Promise<CountryPolicies> => {
     const a = await call<{ default?: CountryPolicy | null; items?: CountryPolicy[]; without_policy?: StoreWithoutPolicy[] }>(
       'GET', `${COMMERCE}/country-returns/policies`);
-    return { default: a?.default ?? null, items: Array.isArray(a?.items) ? a.items : [], without_policy: Array.isArray(a?.without_policy) ? a.without_policy : [] };
+    return { default: a?.default ?? null, items: Array.isArray(a?.items) ? a.items : [], without_policy: Array.isArray(a?.without_policy) ? a.without_policy : [], newShape: Array.isArray(a?.without_policy) };
   },
   /** `storeId` is a country store's id, or the word `default` for the policy of all country stores. */
   setPolicy: (storeId: string, body: PolicyBody) =>

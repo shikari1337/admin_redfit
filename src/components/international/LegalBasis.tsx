@@ -105,6 +105,8 @@ const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => 
     setBad((old) => {
       const next = { ...old };
       Object.keys(patch).forEach((k) => { if (KEY_OF[k]) delete next[KEY_OF[k]]; });
+      if ('capacity' in patch) delete next.resolution;
+      if ('signedOn' in patch) delete next.reviewOn;
       return next;
     });
   };

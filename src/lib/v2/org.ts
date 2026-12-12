@@ -147,7 +147,7 @@ export interface OverviewStore {
   status: string;
   operating_store_id?: string | null;
   /** `since` is the home store's wall clock with no zone: shown as written. */
-  serving_warehouse?: { warehouse_id: string; code?: string | null; name?: string | null; since?: string | null } | null;
+  serving_warehouse?: { warehouse_id: string; code?: string | null; name?: string | null; since?: string | null; is_default?: boolean } | null;
   /** Orders on the floor now by stage (keys are `stage_words[].stage`); null when the floor is off or unread. */
   stages?: Record<string, number> | null;
 }

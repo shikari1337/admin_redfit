@@ -148,6 +148,9 @@ const MethodsSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) =
   const list = { ...answer, data: answer.data?.stores ?? null };
   const forAll: CountryDefaultPayments | null = answer.data?.default ?? null;
   const offIds = useMemo(() => new Set((answer.data?.off ?? []).map((o) => o.store_id)), [answer.data]);
+  // The answer of today's live server holds `stores` alone; one with default methods always sends `default` and `off`.
+  // The controls that need the new server wait for it, with one calm line; everything that works today stays as it is.
+  const newServer = !!answer.data && ('default' in answer.data || Array.isArray(answer.data.off));
   const [asking, setAsking] = useState<{ kind: 'remove' | 'follow'; id: string; name: string } | null>(null);
   // The providers, methods and window limits the server accepts (B-CHK-2 contract R4). Until it answers, or when it
   // fails (404 before the release), the form keeps its typed fields and the server's refusal says what it accepts.
@@ -195,6 +198,10 @@ const MethodsSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) =
     }
   };
 
+  // Names for the two dialogs that change what stores without methods of their own do.
+  const followers = forAll ? stores.filter((s) => !byStore.has(s.store_id) && !offIds.has(s.store_id)) : [];
+  const withoutOwn = stores.filter((s) => !byStore.has(s.store_id) && !offIds.has(s.store_id));
+
   const save = async (reason: string) => {
     if (!editing) return;
     const methods = form.methods.split(',').map((m) => m.trim()).filter(Boolean);
@@ -237,7 +244,8 @@ const MethodsSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) =
         <>
           {done && <Notice tone="good" className="m-4">{done}</Notice>}
           {note && <Notice tone="warn" className="m-4">{note}</Notice>}
-          <div className="flex flex-wrap items-center gap-3 px-5 py-3">
+          {!newServer && <p className="px-5 pt-3 text-xs text-gray-600">Methods for all country stores, switching a store off and following those methods arrive with the next update of the server. Each store's own methods work as before.</p>}
+          {newServer && <div className="flex flex-wrap items-center gap-3 px-5 py-3">
             <span className="text-sm font-medium text-gray-900">Payment methods for all country stores <InfoTip text="Every country store with no methods of its own, and not switched off, takes payments through these. A store's own methods always win." /></span>
             <span className="text-sm text-gray-700">
               {forAll ? `${forAll.provider ?? ''} ${forAll.methods.join(', ')}${forAll.capture_window_hours != null ? `, capture window ${forAll.capture_window_hours} hours` : ''}`.trim() : 'None set yet.'}
@@ -245,7 +253,7 @@ const MethodsSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) =
             </span>
             <Btn size="sm" variant="outline" onClick={() => open({ id: 'default', name: 'all country stores' }, forAll)}>{forAll ? 'Change' : 'Set the methods for all stores'}</Btn>
             {forAll && <Btn size="sm" variant="dangerOutline" onClick={() => { setFailure(null); setAsking({ kind: 'remove', id: 'default', name: 'all country stores' }); }}>Remove</Btn>}
-          </div>
+          </div>}
           <TableShell className="rounded-none border-0 shadow-none">
             <table className="w-full text-sm">
               <THead>
@@ -274,8 +282,8 @@ const MethodsSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) =
                       </Td>
                       <Td className="space-x-1 whitespace-nowrap text-right">
                         <Btn size="sm" variant="outline" onClick={() => open({ id: s.store_id, name: s.name }, e)}>{e ? 'Change' : 'Set methods'}</Btn>
-                        {!off && (e || follows) && <Btn size="sm" variant="dangerOutline" onClick={() => { setFailure(null); setAsking({ kind: 'remove', id: s.store_id, name: s.name }); }}>Switch off</Btn>}
-                        {(e || off) && <Btn size="sm" variant="outline" onClick={() => { setFailure(null); setAsking({ kind: 'follow', id: s.store_id, name: s.name }); }}>Use the set for all stores</Btn>}
+                        {newServer && !off && <Btn size="sm" variant="dangerOutline" onClick={() => { setFailure(null); setAsking({ kind: 'remove', id: s.store_id, name: s.name }); }}>Switch off</Btn>}
+                        {newServer && forAll && (e || off) && <Btn size="sm" variant="outline" onClick={() => { setFailure(null); setAsking({ kind: 'follow', id: s.store_id, name: s.name }); }}>Use the set for all stores</Btn>}
                       </Td>
                     </Tr>
                   );
@@ -343,6 +351,11 @@ const MethodsSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) =
           )}
         </div>
         <p>The store's payments change from now on; a payment already authorised finishes as it is.</p>
+        {editing?.id === 'default' && (
+          withoutOwn.length > 0
+            ? <p className="text-amber-700">These stores have no methods of their own and are not switched off, so they take payments through this set from now on: {withoutOwn.map((s) => s.name).join(', ')}. Switch a store off first if it must stay stopped.</p>
+            : <p>No store is left without methods of its own, so no other store starts taking payments through this set.</p>
+        )}
         {formError && <p className="text-amber-700">{formError}</p>}
         {failure ? <OrgFailure error={failure} /> : null}
       </ReasonDialog>
@@ -361,7 +374,10 @@ const MethodsSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) =
         {asking?.kind === 'follow' ? (
           <p>The store's own entry is deleted and it takes payments through the methods set for all country stores. If none are set, the server says so and nothing changes.</p>
         ) : asking?.id === 'default' ? (
-          <p>Every country store that has no methods of its own then takes no payments. The answer says which.</p>
+          <>
+            <p>Every country store that has no methods of its own then takes no payments.</p>
+            {followers.length > 0 ? <p className="text-amber-700">These stores follow the set today and stop: {followers.map((s) => s.name).join(', ')}.</p> : <p>No store follows the set today.</p>}
+          </>
         ) : (
           <p>The store takes no payments from now on, and stays stopped even if methods for all stores are set later. A payment already authorised finishes as it is.</p>
         )}

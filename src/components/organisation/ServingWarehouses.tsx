@@ -85,6 +85,63 @@ export const ServingTable: React.FC<{ stores: readonly OrgStore[]; current: OrgS
     [serving.data, current],
   );
   const forAll = (serving.data?.items ?? []).find((r) => isDefaultRow(r, current)) ?? null;
+
+  if (blocked) return <Notice tone="info" className="m-4">{blocked}</Notice>;
+  if (serving.loading) return <Loading label="Reading the serving warehouses" className="px-5" />;
+  if (serving.error) return <ReadFailure error={serving.error} what="Serving warehouses" onRetry={() => void serving.reload()} className="m-4" />;
+  if (serving.data && !serving.data.ready) {
+    return <Notice tone="warn" className="m-4">The serving warehouse table is not ready in this store yet (its database update has not run). Every country store is unpicked until it is.</Notice>;
+  }
+  return (
+    <>
+    <ServingForAll current={current} onChanged={() => void serving.reload()} />
+    <TableShell className="rounded-none border-0 shadow-none">
+      <table className="w-full text-sm">
+        <THead>
+          <Th>Country store</Th>
+          <Th>Country</Th>
+          <Th>Serving warehouse</Th>
+          <Th>Reason</Th>
+          <Th>Set</Th>
+          <Th><span className="sr-only">Open</span></Th>
+        </THead>
+        <TBody>
+          {countryStores.length === 0 && <EmptyRow colSpan={6}>No country stores in this organisation yet.</EmptyRow>}
+          {countryStores.map((s) => {
+            const row = byStore.get(s.store_id);
+            return (
+              <Tr key={s.store_id}>
+                <Td><Link to={orgStorePath(s.store_id)} className="font-medium text-gray-900 hover:underline">{s.name}</Link></Td>
+                <Td muted>{countryName(s.country)}</Td>
+                <Td>
+                  {row ? <>{servingName(row)}{forAll && <div className="text-xs text-gray-500">Its own</div>}</>
+                    : forAll ? <>{servingName(forAll)}<div className="text-xs text-gray-500">The one for all stores</div></>
+                    : <Chip tone="amber">{NOT_SET}</Chip>}
+                </Td>
+                <Td muted className="max-w-xs truncate" title={(row ?? forAll)?.reason ?? undefined}>{(row ?? forAll)?.reason ?? ''}</Td>
+                <Td muted className="whitespace-nowrap">{wallTimeText((row ?? forAll)?.set_at)}</Td>
+                <Td className="text-right"><SetLink storeId={s.store_id} set={!!row} canManage={canManage} /></Td>
+              </Tr>
+            );
+          })}
+        </TBody>
+      </table>
+    </TableShell>
+    </>
+  );
+};
+
+/**
+ * The warehouse for all country stores (INTL-SELL-2): the row the server marks `is_default`. It serves every country store
+ * that has none of its own. Read and set here, on the organisation page as it normally reads and in its fallback table alike;
+ * it reads only for a home store and a person who may read, and sets only for one who may manage. An older server sends no
+ * mark and no such row, and this then reads "None set yet".
+ */
+export const ServingForAll: React.FC<{ current: OrgStore | null; onChanged?: () => void }> = ({ current, onChanged }) => {
+  const { canRead, canManage } = useWarehousePerms();
+  const blocked = blockedReason(current, canRead);
+  const serving = useLoad(orgApi.servingWarehouses, [], !blocked);
+  const forAll = (serving.data?.items ?? []).find((r) => isDefaultRow(r, current)) ?? null;
   const facilities = useLoad(async () => readFacilities(await warehousesAPI.getAll()), [], !blocked && canManage);
   const [pick, setPick] = useState('');
   const [asking, setAsking] = useState(false);
@@ -93,6 +150,9 @@ export const ServingTable: React.FC<{ stores: readonly OrgStore[]; current: OrgS
   const [done, setDone] = useState('');
   const choices = (facilities.data ?? []).filter((f) => f.active);
   const chosen = choices.find((f) => f.id === pick) ?? null;
+  // A server before INTL-SELL-2 marks no row `is_default`; with rows on the answer and none marked, the control waits for the update.
+  const items = serving.data?.items ?? [];
+  const olderServer = items.length > 0 && items.every((r) => r.is_default === undefined);
 
   const saveForAll = async (reason: string) => {
     if (!chosen) return;
@@ -104,6 +164,7 @@ export const ServingTable: React.FC<{ stores: readonly OrgStore[]; current: OrgS
       setPick('');
       setDone(`${chosen.name} now serves every country store that has no warehouse of its own.`);
       await serving.reload();
+      onChanged?.();
     } catch (e) {
       setFailure(e);
     } finally {
@@ -111,12 +172,8 @@ export const ServingTable: React.FC<{ stores: readonly OrgStore[]; current: OrgS
     }
   };
 
-  if (blocked) return <Notice tone="info" className="m-4">{blocked}</Notice>;
-  if (serving.loading) return <Loading label="Reading the serving warehouses" className="px-5" />;
-  if (serving.error) return <ReadFailure error={serving.error} what="Serving warehouses" onRetry={() => void serving.reload()} className="m-4" />;
-  if (serving.data && !serving.data.ready) {
-    return <Notice tone="warn" className="m-4">The serving warehouse table is not ready in this store yet (its database update has not run). Every country store is unpicked until it is.</Notice>;
-  }
+
+  if (blocked || serving.loading || serving.error || serving.data?.ready === false) return null;
   return (
     <>
     <div className="space-y-3 px-5 py-3">
@@ -126,7 +183,8 @@ export const ServingTable: React.FC<{ stores: readonly OrgStore[]; current: OrgS
         {forAll?.reason && <span className="text-xs text-gray-500">{forAll.reason}</span>}
       </div>
       {done && <Notice tone="good">{done}</Notice>}
-      {canManage && (
+      {canManage && olderServer && <p className="text-xs text-gray-600">Setting one warehouse for all country stores arrives with the next update of the server. Each store's own warehouse works as before.</p>}
+      {canManage && !olderServer && (
         <div className="flex flex-wrap items-end gap-3">
           {facilities.error ? (
             <OrgFailure error={facilities.error} what="The warehouses" onRetry={() => void facilities.reload()} />
@@ -160,38 +218,6 @@ export const ServingTable: React.FC<{ stores: readonly OrgStore[]; current: OrgS
       <p>{chosen ? `${chosen.name} will pick and ship the orders of every country store that has no warehouse of its own.` : ''}{forAll ? ` It replaces ${servingName(forAll)}; that row is kept with your reason.` : ''} A store's own warehouse always wins.</p>
       {failure ? <OrgFailure error={failure} /> : null}
     </ReasonDialog>
-    <TableShell className="rounded-none border-0 shadow-none">
-      <table className="w-full text-sm">
-        <THead>
-          <Th>Country store</Th>
-          <Th>Country</Th>
-          <Th>Serving warehouse</Th>
-          <Th>Reason</Th>
-          <Th>Set</Th>
-          <Th><span className="sr-only">Open</span></Th>
-        </THead>
-        <TBody>
-          {countryStores.length === 0 && <EmptyRow colSpan={6}>No country stores in this organisation yet.</EmptyRow>}
-          {countryStores.map((s) => {
-            const row = byStore.get(s.store_id);
-            return (
-              <Tr key={s.store_id}>
-                <Td><Link to={orgStorePath(s.store_id)} className="font-medium text-gray-900 hover:underline">{s.name}</Link></Td>
-                <Td muted>{countryName(s.country)}</Td>
-                <Td>
-                  {row ? <>{servingName(row)}{forAll && <div className="text-xs text-gray-500">Its own</div>}</>
-                    : forAll ? <>{servingName(forAll)}<div className="text-xs text-gray-500">The one for all stores</div></>
-                    : <Chip tone="amber">{NOT_SET}</Chip>}
-                </Td>
-                <Td muted className="max-w-xs truncate" title={(row ?? forAll)?.reason ?? undefined}>{(row ?? forAll)?.reason ?? ''}</Td>
-                <Td muted className="whitespace-nowrap">{wallTimeText((row ?? forAll)?.set_at)}</Td>
-                <Td className="text-right"><SetLink storeId={s.store_id} set={!!row} canManage={canManage} /></Td>
-              </Tr>
-            );
-          })}
-        </TBody>
-      </table>
-    </TableShell>
     </>
   );
 };
