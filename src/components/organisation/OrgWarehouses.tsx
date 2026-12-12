@@ -24,7 +24,7 @@ import { orgApi, type OrgStore, type OverviewOperating, type OverviewStore, type
 import { useStoreNames } from '@/hooks/useOrganisation';
 import { FormChip, NotSwitchedOn, OrgFailure, UnreadNotice } from './OrgParts';
 import { wallTimeText } from './orgWords';
-import { NOT_SET, OpenWms, ServingTable, SetLink, useWarehousePerms } from './ServingWarehouses';
+import { NOT_SET, OpenWms, ServingForAll, ServingTable, SetLink, useWarehousePerms } from './ServingWarehouses';
 import { orgStorePath } from './ScopeSwitcher';
 
 const nameCode = (w: { name?: string | null; code?: string | null; warehouse_id: string }): string =>
@@ -79,7 +79,7 @@ function servingCell(s: OverviewStore, readHomes: ReadonlySet<string>): React.Re
   if (s.form !== 'shopfront') return <span className="text-gray-500">Picks from its own warehouses</span>;
   if (!s.operating_store_id || !readHomes.has(s.operating_store_id)) return <span className="text-gray-400">Not read</span>;
   if (!s.serving_warehouse) return <Chip tone="amber">{NOT_SET}</Chip>;
-  return nameCode(s.serving_warehouse);
+  return <>{nameCode(s.serving_warehouse)}{s.serving_warehouse.is_default === true && <div className="text-xs text-gray-500">The one for all stores</div>}</>;
 }
 
 const StoresFloor: React.FC<{ data: WarehouseOverview; canManage: boolean }> = ({ data, canManage }) => {
@@ -138,6 +138,7 @@ export const WarehousesSection: React.FC<{ stores: readonly OrgStore[]; current:
             Stores and the floor
             <InfoTip text="Orders on the warehouse floor now, by stage. Empty when the home store's floor by order line is off or it was not read. Orders not yet released to the floor are not counted here; Awaiting dispatch above counts orders by their status." />
           </div>
+          <ServingForAll current={current} />
           <StoresFloor data={data} canManage={canManage} />
         </>
       ) : (

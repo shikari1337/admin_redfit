@@ -1,8 +1,9 @@
 /**
- * Returns policy (INTL-ADMIN-CHK-1, design D6): one row per country store, the policy in force, and the form that
+ * Returns policy (INTL-ADMIN-CHK-1, design D6; INTL-ADMIN-2 part 2 adds the policy for all country stores): one row per country store, the policy in force, and the form that
  * sets it. A country store with no policy sells nothing (`commerce.returns_policy_missing`). The list route holds only
  * stores that have a policy (`GET /country-returns/policies`, country_returns.rs:116), so the stores without one come
- * from the organisation's own list. The write REPLACES the whole entry (country_returns.rs:866), so the form starts
+ * from the organisation's own list. A store with no policy of its own follows the one for all country stores when it
+ * is set (answer field `source`); an older answer without `source` reads as before (every item is a store's own). The write REPLACES the whole entry (country_returns.rs:866), so the form starts
  * from what is stored and a field left empty takes the server's default. Rupee amounts are the policy's own rupees.
  */
 import React, { useMemo, useState } from 'react';
@@ -69,16 +70,18 @@ export const ReturnsPolicy: React.FC<{ stores: readonly OrgStore[] }> = ({ store
   const { hasPerm } = useAuth();
   const canRead = hasPerm('settings.read');
   const canSet = hasPerm('settings.manage');
-  const list = useLoad(async () => (await intlApi.policies()).items, [], canRead);
-  const byStore = useMemo(() => new Map((list.data ?? []).map((p) => [p.store_id, p])), [list.data]);
-  const [editing, setEditing] = useState<OrgStore | null>(null);
+  const list = useLoad(() => intlApi.policies(), [], canRead);
+  const byStore = useMemo(() => new Map((list.data?.items ?? []).filter((p) => p.store_id).map((p) => [p.store_id as string, p])), [list.data]);
+  const forAll = list.data?.default ?? null;
+  // What is edited: a country store, or all country stores (the id `default`).
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const [form, setForm] = useState<Form>(formOf(undefined));
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [done, setDone] = useState('');
 
-  const open = (s: OrgStore, p: CountryPolicy | undefined) => {
+  const open = (s: { id: string; name: string }, p: CountryPolicy | undefined | null) => {
     setForm(formOf(p?.entry));
     setFormError('');
     setFailure(null);
@@ -95,8 +98,8 @@ export const ReturnsPolicy: React.FC<{ stores: readonly OrgStore[] }> = ({ store
     setBusy(true);
     setFailure(null);
     try {
-      await intlApi.setPolicy(editing.store_id, body);
-      setDone(`The returns policy of ${editing.name} was saved.`);
+      await intlApi.setPolicy(editing.id, body);
+      setDone(editing.id === 'default' ? 'The returns policy for all country stores was saved.' : `The returns policy of ${editing.name} was saved.`);
       setEditing(null);
       await list.reload();
     } catch (e) {
@@ -106,7 +109,32 @@ export const ReturnsPolicy: React.FC<{ stores: readonly OrgStore[] }> = ({ store
     }
   };
 
+  const allStores = !canRead ? null : (
+    <SectionCard
+      title={<>Policy for all country stores <InfoTip text="A country store with no policy of its own follows this one. A store's own policy always wins, and a store with neither sells nothing." /></>}
+      description="Set once; every country store without a policy of its own sells under it."
+    >
+      {list.data && !list.data.newShape ? (
+        <p className="text-sm text-gray-600">One policy for all country stores arrives with the next update of the server. Each store's own policy works as before.</p>
+      ) : list.loading || list.error ? null : (
+        <div className="flex flex-wrap items-center gap-3">
+          {forAll ? (
+            <p className="text-sm text-gray-700">
+              Change of mind days: {plain(forAll.entry.window_days)}. Fast lane hours: {plain(forAll.entry.fast_lane_hours)}. Photo refund limit: {rupees(forAll.entry.auto_approve_photo_max)}.
+              {forAll.problem && <span className="text-red-700"> {forAll.problem}</span>}
+            </p>
+          ) : <p className="text-sm text-gray-700">No policy is set for all country stores yet.</p>}
+          <Btn size="sm" variant="outline" disabled={!canSet} onClick={() => open({ id: 'default', name: 'all country stores' }, forAll)}>
+            {forAll ? 'Change' : 'Set policy for all stores'}
+          </Btn>
+        </div>
+      )}
+    </SectionCard>
+  );
+
   return (
+    <div className="space-y-6">
+    {allStores}
     <SectionCard
       title={<span className="inline-flex items-center gap-1.5"><Undo2 className="h-4 w-4 text-gray-400" aria-hidden />Returns policy</span>}
       description="The terms each country store sells under. A store without them sells nothing."
@@ -144,6 +172,8 @@ export const ReturnsPolicy: React.FC<{ stores: readonly OrgStore[] }> = ({ store
                       <Td className="font-medium text-gray-900">
                         {s.name}
                         {!p && <div><Chip tone="amber">{NO_POLICY}</Chip></div>}
+                        {p?.source === 'default' && <div><Chip tone="blue">Follows the policy for all stores</Chip></div>}
+                        {p?.source === 'own' && forAll && <div><Chip tone="green">Has its own policy</Chip></div>}
                         {p?.problem && <div className="text-xs text-red-700">{p.problem}</div>}
                       </Td>
                       {p ? (
@@ -157,7 +187,7 @@ export const ReturnsPolicy: React.FC<{ stores: readonly OrgStore[] }> = ({ store
                           <Td num>{rupees(p.entry.b2b_return_min_fob)}</Td>
                         </>
                       ) : <Td colSpan={7} />}
-                      <Td className="text-right"><Btn size="sm" variant="outline" disabled={!canSet} onClick={() => open(s, p)}>{p ? 'Change' : 'Set policy'}</Btn></Td>
+                      <Td className="text-right"><Btn size="sm" variant="outline" disabled={!canSet} onClick={() => open({ id: s.store_id, name: s.name }, p)}>{p?.source === 'default' ? 'Set its own policy' : p ? 'Change' : 'Set policy'}</Btn></Td>
                     </Tr>
                   );
                 })}
@@ -168,7 +198,7 @@ export const ReturnsPolicy: React.FC<{ stores: readonly OrgStore[] }> = ({ store
       )}
       <ReasonDialog
         open={!!editing}
-        title={`Returns policy of ${editing?.name ?? 'the store'}`}
+        title={editing?.id === 'default' ? 'Returns policy for all country stores' : `Returns policy of ${editing?.name ?? 'the store'}`}
         confirmLabel="Save policy"
         label="Why this is set"
         min={REASON.min}
@@ -211,6 +241,7 @@ export const ReturnsPolicy: React.FC<{ stores: readonly OrgStore[] }> = ({ store
         {failure ? <OrgFailure error={failure} /> : null}
       </ReasonDialog>
     </SectionCard>
+    </div>
   );
 };
 

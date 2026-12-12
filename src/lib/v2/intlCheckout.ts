@@ -27,6 +27,10 @@
  *   POST /store/country-payments/{intent_id}/refund               orders.approve
  *   GET  /store/three-ds-basis                                    settings.manage
  *   PUT  /store/three-ds-basis/{provider}/{mode}                  settings.manage
+ *   POST /store/country-stores/{store_id}/remove                  settings.manage   (INTL-MONEY-2: switch off; the id `default` removes the default)
+ *   POST /store/country-stores/{store_id}/follow-default          settings.manage
+ *   GET  /country-checkout/duties-decision                        settings.read     (INTL-SELL-2)
+ *   PUT  /country-checkout/duties-decision                        settings.manage
  *   GET  /store/country-live                                      settings.manage   (INTL-BASIS-1, api/country.rs live)
  *   PUT  /store/country-live                                      settings.manage   (INTL-BASIS-1, api/country.rs set_live)
  * Legal basis (`/api/v2/commerce/legal-basis`, apps/commerce/core/src/api/legal_basis.rs, INTL-BASIS-1):
@@ -188,6 +192,27 @@ export interface CountryStorePayments {
   capture_window_hours: number | null;
   three_ds: string;
   problem: string | null;
+  /** `own` (a store's own entry) or `default`; absent on a server that has no default methods yet. */
+  source?: 'own' | 'default' | string;
+}
+/** The methods set once for every country store with no entry of its own (INTL-MONEY-2); it has no store id. */
+export interface CountryDefaultPayments {
+  provider: string | null;
+  methods: string[];
+  capture_window_hours: number | null;
+  three_ds: string;
+  problem: string | null;
+  source?: string;
+}
+/**
+ * `GET /store/country-stores`: `stores` are the stores with methods of their own; `default`, `off` and `note` exist only on
+ * a server with INTL-MONEY-2 (an older answer holds `stores` alone, which every reader keeps working with).
+ */
+export interface CountryStoresAnswer {
+  stores: CountryStorePayments[];
+  default?: CountryDefaultPayments | null;
+  off?: Array<{ store_id: string }>;
+  note?: string | null;
 }
 
 /** What counts as 3-D Secure on one gateway account (payments country.rs:674). */
@@ -218,7 +243,40 @@ export interface PolicyEntry {
   returnless_per_customer_12m?: number | string | null;
   b2b_return_min_fob?: number | string | null;
 }
-export interface CountryPolicy { store_id: string; entry: PolicyEntry; problem: string | null }
+export interface CountryPolicy {
+  /** Null for the policy set for all country stores. */
+  store_id: string | null;
+  code?: string | null;
+  /** `own`, `default` (the store follows the one for all stores) or `none`; absent on a server before INTL-SELL-2. */
+  source?: 'own' | 'default' | 'none' | string;
+  entry: PolicyEntry;
+  problem: string | null;
+}
+/** A country store that sells under no returns policy (INTL-SELL-2 `without_policy`). */
+export interface StoreWithoutPolicy { store_id: string; code?: string | null }
+/** The policies read in either answer shape: the old `{items}` alone, or the new one with the default and the stores without. */
+export interface CountryPolicies {
+  default: CountryPolicy | null; items: CountryPolicy[]; without_policy: StoreWithoutPolicy[];
+  /** True when the answer is the INTL-SELL-2 one (it always carries `without_policy`); today's live answer is `{items}` alone. */
+  newShape: boolean;
+}
+
+/** What a country store does where Growcord Ship holds no import duty rule (INTL-SELL-2). */
+export interface DutiesChange { choice: 'door' | 'refuse' | string; reason: string; who: string; at: string | null; except: string[] }
+export interface DutiesDecision {
+  choice: 'door' | 'refuse' | string;
+  reason: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  changes: number;
+  except: string[];
+  history: DutiesChange[];
+  problem: string | null;
+}
+/** The words a person reads before choosing to sell where no duty estimate exists (INTL-SELL-2 round 3, word for word). */
+export const DUTIES_DOOR_SENTENCE = 'For a country with no import rules on file, the store gives the buyer no duty estimate and does not check whether that country makes a foreign seller collect its tax at the time of sale.';
+/** The reason the duties decision takes (country_returns.rs decision_reason). */
+export const DUTIES_REASON = { min: 10, max: 300 } as const;
 
 /** What a policy write sends: a field left out takes the server's default (the entry is replaced whole). */
 export interface PolicyBody {
@@ -397,7 +455,17 @@ export const intlApi = {
   unmatched: (limit = 100) => call<{ payments: UnmatchedPayment[] }>('GET', `${PAYMENTS}/country-payments/unmatched`, { params: { limit } }),
   refundUnmatched: (intentId: string, reason: string) =>
     call<CountryRefund>('POST', `${PAYMENTS}/country-payments/${encodeURIComponent(intentId)}/refund`, { data: { reason } }),
-  countryStores: () => call<{ stores: CountryStorePayments[] }>('GET', `${PAYMENTS}/country-stores`),
+  countryStores: () => call<CountryStoresAnswer>('GET', `${PAYMENTS}/country-stores`),
+  /** Switches a country store off (an own entry that says off); the id `default` removes the default methods. The answer is the list, with a `note`. */
+  removeCountryStore: (storeId: string, reason: string) =>
+    call<CountryStoresAnswer>('POST', `${PAYMENTS}/country-stores/${encodeURIComponent(storeId)}/remove`, { data: { reason } }),
+  /** A store follows the default methods again (refused with the server's words while there is none). */
+  followDefaultMethods: (storeId: string, reason: string) =>
+    call<CountryStoresAnswer>('POST', `${PAYMENTS}/country-stores/${encodeURIComponent(storeId)}/follow-default`, { data: { reason } }),
+  dutiesDecision: () => call<DutiesDecision>('GET', `${COMMERCE}/country-checkout/duties-decision`),
+  /** Records the decision; `except` is always sent (an empty list is a valid answer). */
+  setDutiesDecision: (body: { choice: 'door' | 'refuse'; reason: string; except: string[] }) =>
+    call<DutiesDecision>('PUT', `${COMMERCE}/country-checkout/duties-decision`, { data: body }),
   setCountryStore: (storeId: string, body: { provider: string; methods: string[]; capture_window_hours: number; reason: string }) =>
     call<CountryStorePayments>('PUT', `${PAYMENTS}/country-stores/${encodeURIComponent(storeId)}`, { data: body }),
   /** Whether this store takes live money for its country stores (settings.manage). */
@@ -427,7 +495,13 @@ export const intlApi = {
   threeDsBases: () => call<{ accounts: ThreeDsBasis[] }>('GET', `${PAYMENTS}/three-ds-basis`),
   recordThreeDsBasis: (provider: string, mode: string, body: { basis: string; decision?: string; reason: string }) =>
     call<ThreeDsBasis>('PUT', `${PAYMENTS}/three-ds-basis/${encodeURIComponent(provider)}/${encodeURIComponent(mode)}`, { data: body }),
-  policies: () => call<{ items: CountryPolicy[] }>('GET', `${COMMERCE}/country-returns/policies`),
+  /** Either answer shape: the old `{items}` (every item is a store's own) or the new one with `default`, `source` and `without_policy`. */
+  policies: async (): Promise<CountryPolicies> => {
+    const a = await call<{ default?: CountryPolicy | null; items?: CountryPolicy[]; without_policy?: StoreWithoutPolicy[] }>(
+      'GET', `${COMMERCE}/country-returns/policies`);
+    return { default: a?.default ?? null, items: Array.isArray(a?.items) ? a.items : [], without_policy: Array.isArray(a?.without_policy) ? a.without_policy : [], newShape: Array.isArray(a?.without_policy) };
+  },
+  /** `storeId` is a country store's id, or the word `default` for the policy of all country stores. */
   setPolicy: (storeId: string, body: PolicyBody) =>
     call<CountryPolicy>('PUT', `${COMMERCE}/country-returns/policies/${encodeURIComponent(storeId)}`, { data: body }),
   /** The blank sheet as a CSV file (a Blob). */

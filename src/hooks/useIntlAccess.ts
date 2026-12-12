@@ -11,7 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useOrgScope } from '@/hooks/useOrgScope';
 import type { OrgStore } from '@/lib/v2/org';
 
-export type IntlTabKey = 'orders' | 'stock' | 'prices' | 'payments' | 'returns' | 'legal';
+export type IntlTabKey = 'orders' | 'stock' | 'prices' | 'payments' | 'returns' | 'legal' | 'facts';
 
 /** The tabs in their order, with the permissions of which ANY ONE shows the tab. */
 export const INTL_TABS: ReadonlyArray<{ key: IntlTabKey; label: string; perms: readonly string[] }> = [
@@ -21,6 +21,7 @@ export const INTL_TABS: ReadonlyArray<{ key: IntlTabKey; label: string; perms: r
   { key: 'payments', label: 'Payments', perms: ['orders.read', 'settings.manage'] },
   { key: 'returns', label: 'Returns policy', perms: ['settings.read'] },
   { key: 'legal', label: 'Legal basis', perms: ['settings.manage'] },
+  { key: 'facts', label: 'Product facts', perms: ['products.manage'] },
 ];
 
 export interface IntlAccess {

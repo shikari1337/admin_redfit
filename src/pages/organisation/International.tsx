@@ -21,9 +21,10 @@ import { Prices } from '@/components/international/Prices';
 import { Payments } from '@/components/international/Payments';
 import { ReturnsPolicy } from '@/components/international/ReturnsPolicy';
 import { LegalBasis } from '@/components/international/LegalBasis';
+import { ProductFacts } from '@/components/international/facts/ProductFacts';
 import type { OrgStore } from '@/lib/v2/org';
 
-const ABOUT = 'The steps a person of the company takes before a country store can sell: check a first order, mark stock fit for export, set prices and payments, state the returns policy, and hold the signed risk papers.';
+const ABOUT = 'The steps a person of the company takes before a country store can sell: check a first order, mark stock fit for export, set prices and payments, state the returns policy, hold the signed risk papers, and key the product facts.';
 
 /** The tabs that have a screen, by key (a tab without one is not offered). */
 const VIEWS: Partial<Record<IntlTabKey, React.FC<{ stores: readonly OrgStore[] }>>> = {
@@ -33,6 +34,7 @@ const VIEWS: Partial<Record<IntlTabKey, React.FC<{ stores: readonly OrgStore[] }
   payments: Payments,
   returns: ReturnsPolicy,
   legal: LegalBasis,
+  facts: ProductFacts,
 };
 
 const International: React.FC = () => {
