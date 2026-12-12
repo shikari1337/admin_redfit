@@ -1,6 +1,7 @@
 /**
- * Payments (INTL-ADMIN-CHK-1, design D5), four sections over the payments routes of a country store's checkout
+ * Payments (INTL-ADMIN-CHK-1, design D5; INTL-ADMIN-BASIS-1 adds the first), five sections over the payments routes of a country store's checkout
  * (inventory `A-CHK-1-routes.md`, rows 12 to 19; payments apps/payments/core/src/api/country.rs):
+ *   Live payments       whether country stores take real money on the home store's own gateway (country-live)
  *   Payment methods     per country store: provider, methods, capture window; set by a person with a reason
  *   3-D Secure          what counts as 3-D Secure on each gateway account of this store; recording is a person's act
  *   Country payments    every country payment of this store's account, with the 3-D Secure result it was judged on
@@ -19,7 +20,7 @@ import { Loading, Notice, ReasonDialog, useLoad } from '@/pages/panels/erp/share
 import { useAuth } from '@/contexts/AuthContext';
 import { useCountryPayments } from '@/hooks/useCountryPayments';
 import { useStoreNames } from '@/hooks/useOrganisation';
-import { intlApi, REASON, type CountryStorePayments, type ThreeDsBasis, type UnmatchedPayment } from '@/lib/v2/intlCheckout';
+import { intlApi, REASON, type CountryLive, type CountryStorePayments, type ThreeDsBasis, type UnmatchedPayment } from '@/lib/v2/intlCheckout';
 import type { OrgStore } from '@/lib/v2/org';
 import { formatDateTime } from '@/utils/date';
 import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
@@ -29,6 +30,95 @@ import { useAmounts } from './useAmounts';
 const NEEDS = (what: string) => (
   <p className="px-5 py-4 text-sm text-gray-600">You do not have permission to {what}.</p>
 );
+
+/* ── live payments for country stores ────────────────────────────────────── */
+
+const LiveSection: React.FC = () => {
+  const { hasPerm } = useAuth();
+  const allowed = hasPerm('settings.manage');
+  const read = useLoad(() => intlApi.countryLive(), [], allowed);
+  const [asking, setAsking] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [done, setDone] = useState('');
+  const v: CountryLive | null = read.data;
+  const live = v?.operating_mode === 'live';
+
+  const save = async (reason: string) => {
+    if (asking === null) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      const out = await intlApi.setCountryLive({ on: asking, reason });
+      setDone(out.on ? 'Country stores now take live payments.' : 'Country stores no longer take live payments. New payments are refused; payments already authorised finish as they are.');
+      setAsking(null);
+      await read.reload();
+    } catch (e) {
+      setFailure(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SectionCard
+      title={<>Live payments for country stores <InfoTip text="Until this is on, a home store that runs live takes no country payments at all. In test mode nothing changes. Switching it off refuses new payments at once; a payment already authorised is not touched." /></>}
+      description="Whether country stores take real money."
+    >
+      {!allowed ? NEEDS('read or change live payments') : read.loading ? (
+        <Loading label="Reading the live payments decision" />
+      ) : read.error ? (
+        <ReadFailure error={read.error} what="The live payments decision" onRetry={() => void read.reload()} />
+      ) : v && (
+        <div className="space-y-3">
+          {done && <Notice tone="good">{done}</Notice>}
+          {v.problem && <Notice tone="warn" title="The stored decision is ignored, so live payments read as off">{v.problem}</Notice>}
+          <div className="flex flex-wrap items-center gap-3">
+            <Chip tone={v.on ? 'green' : 'neutral'}>{v.on ? 'On' : 'Off'}</Chip>
+            <span className="text-sm text-gray-700">
+              This home store runs <span className="font-medium">{live ? 'live' : 'in test mode'}</span>
+              {live ? '' : ', so the decision does not matter yet'}.
+            </span>
+            <Btn size="sm" variant={v.on ? 'dangerOutline' : 'primary'} onClick={() => { setFailure(null); setDone(''); setAsking(!v.on); }}>
+              {v.on ? 'Switch off' : 'Switch on'}
+            </Btn>
+          </div>
+          {(v.decided_by || v.decided_at || v.reason) && (
+            <p className="text-sm text-gray-700">
+              Decided by {v.decided_by ?? 'a staff member'}{v.decided_at ? `, ${formatDateTime(v.decided_at)}` : ''}.
+              {v.reason ? ` Reason: ${v.reason}` : ''}
+            </p>
+          )}
+          <p className="text-xs text-gray-600">
+            {v.changes === 0 ? 'No decision has been recorded yet.' : `${v.changes} ${v.changes === 1 ? 'decision has' : 'decisions have'} been recorded, the earlier ones are kept.`}
+          </p>
+        </div>
+      )}
+      <ReasonDialog
+        open={asking !== null}
+        title={asking ? 'Switch on live payments for country stores' : 'Switch off live payments for country stores'}
+        confirmLabel={asking ? 'Switch on' : 'Switch off'}
+        label="Why this is changed"
+        min={REASON.min}
+        max={REASON.max}
+        danger={asking === false}
+        busy={busy}
+        onClose={() => { if (!busy) setAsking(null); }}
+        onConfirm={(reason) => void save(reason)}
+      >
+        {asking ? (
+          <>
+            <p>Real cards will be charged, on this home store's own gateway account.</p>
+            <p>The 3-D Secure section below must hold a record for the live account, or every payment is still refused.</p>
+          </>
+        ) : (
+          <p>New country payments are refused at once. A payment already authorised is not touched; it is judged again only after live payments are switched on.</p>
+        )}
+        {failure ? <OrgFailure error={failure} /> : null}
+      </ReasonDialog>
+    </SectionCard>
+  );
+};
 
 /* ── payment methods of each country store ───────────────────────────────── */
 
@@ -466,6 +556,7 @@ const UnmatchedSection: React.FC<{ stores: readonly OrgStore[] }> = ({ stores })
 
 export const Payments: React.FC<{ stores: readonly OrgStore[] }> = ({ stores }) => (
   <div className="space-y-6">
+    <LiveSection />
     <MethodsSection stores={stores} />
     <BasisSection />
     <PaymentsListSection stores={stores} />

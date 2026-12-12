@@ -11,7 +11,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useOrgScope } from '@/hooks/useOrgScope';
 import type { OrgStore } from '@/lib/v2/org';
 
-export type IntlTabKey = 'orders' | 'stock' | 'prices' | 'payments' | 'returns';
+export type IntlTabKey = 'orders' | 'stock' | 'prices' | 'payments' | 'returns' | 'legal';
+
+/** The tabs a home store sees before its first country store exists (the signed papers come first). */
+const BEFORE_COUNTRY_STORES: readonly IntlTabKey[] = ['legal'];
 
 /** The tabs in their order, with the permissions of which ANY ONE shows the tab. */
 export const INTL_TABS: ReadonlyArray<{ key: IntlTabKey; label: string; perms: readonly string[] }> = [
@@ -20,6 +23,7 @@ export const INTL_TABS: ReadonlyArray<{ key: IntlTabKey; label: string; perms: r
   { key: 'prices', label: 'Prices', perms: ['products.read', 'accounting.post'] },
   { key: 'payments', label: 'Payments', perms: ['orders.read', 'settings.manage'] },
   { key: 'returns', label: 'Returns policy', perms: ['settings.read'] },
+  { key: 'legal', label: 'Legal basis', perms: ['settings.read'] },
 ];
 
 export interface IntlAccess {
@@ -30,7 +34,7 @@ export interface IntlAccess {
   /** The country stores of the organisation this session reaches. */
   countryStores: OrgStore[];
   tabs: ReadonlyArray<{ key: IntlTabKey; label: string }>;
-  /** The entry shows: a home store with a country store, and one tab this person may open. */
+  /** The entry shows: a home store with one tab this person may open (all tabs with a country store, else the legal basis). */
   show: boolean;
 }
 
@@ -41,7 +45,10 @@ export function useIntlAccess(): IntlAccess {
     if (scope.kind !== 'on') return { ready: false, home: null, countryStores: [], tabs: [], show: false };
     const home = scope.current && scope.current.form === 'operating' ? scope.current : null;
     const countryStores = scope.data.stores.filter((s) => s.form === 'shopfront');
-    const tabs = INTL_TABS.filter((t) => t.perms.some((p) => hasPerm(p))).map(({ key, label }) => ({ key, label }));
-    return { ready: true, home, countryStores, tabs, show: !!home && countryStores.length > 0 && tabs.length > 0 };
+    const tabs = INTL_TABS
+      .filter((t) => countryStores.length > 0 || BEFORE_COUNTRY_STORES.includes(t.key))
+      .filter((t) => t.perms.some((p) => hasPerm(p)))
+      .map(({ key, label }) => ({ key, label }));
+    return { ready: true, home, countryStores, tabs, show: !!home && tabs.length > 0 };
   }, [scope, hasPerm]);
 }

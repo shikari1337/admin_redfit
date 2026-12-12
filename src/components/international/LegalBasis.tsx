@@ -1,0 +1,390 @@
+/**
+ * Legal basis (INTL-ADMIN-BASIS-1, program INTL-3): the signed risk papers a company holds before a country store may
+ * sell to buyers abroad (backend `apps/commerce/core/src/api/legal_basis.rs`, doc INTL-BASIS-1). One list with each
+ * paper's kind, state, countries, signer, dates, document fingerprint and history; a form to enter a signed paper
+ * (multipart, the server hashes the file and names the signed-in person as signer); and per paper Confirm, Renew,
+ * Withdraw and Replace, each with a person's reason. A paper counts only once a SECOND person confirmed it, so the
+ * person who entered it is not offered Confirm. Reads only while this tab is shown; the server stays the authority.
+ */
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Btn, Chip, EmptyRow, Field, SectionCard, SelectInput, TableShell, TBody, Td, TextInput, Th, THead, Tr,
+} from '@/components/erp';
+import InfoTip from '@/components/common/InfoTip';
+import { Loading, Notice, ReasonDialog, useLoad } from '@/pages/panels/erp/shared';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCountries } from '@/lib/v2/reference';
+import {
+  intlApi, RISK_CAPACITIES, RISK_FILE_MAX_BYTES, RISK_FILE_TYPES, RISK_PRESETS, RISK_REASON, RISK_STATEMENT,
+  type RiskAcceptance, type RiskEventKind,
+} from '@/lib/v2/intlCheckout';
+import { formatDateTime, formatDay, todayIso } from '@/utils/date';
+import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
+import { oneYearAfter, parseCodes, presetName, PRESET_WORDS, RISK_EVENT_WORDS, riskStateWords, shortFingerprint, statusWords } from './intlWords';
+
+const ENDED = ['withdrawn', 'superseded'];
+
+/** Country names of a list of codes, from the reference registry; codes it does not know are kept apart. */
+function useResolve() {
+  const countries = useCountries();
+  return useMemo(() => {
+    const byCode = new Map(countries.map((c) => [c.code.toUpperCase(), c]));
+    return (codes: readonly string[]) => ({
+      known: codes.filter((c) => byCode.has(c)).map((c) => ({ code: c, name: byCode.get(c)!.name, flag: byCode.get(c)!.flag })),
+      unknown: codes.filter((c) => !byCode.has(c)),
+    });
+  }, [countries]);
+}
+
+/* ── enter a signed paper ────────────────────────────────────────────────── */
+
+interface FormState {
+  preset: string; codes: string; statement: string; name: string; capacity: string; resolution: string;
+  signedOn: string; reviewOn: string; reviewTouched: boolean;
+}
+const BLANK: FormState = {
+  preset: RISK_PRESETS[0], codes: '', statement: '', name: '', capacity: RISK_CAPACITIES[0], resolution: '',
+  signedOn: '', reviewOn: '', reviewTouched: false,
+};
+
+const EnterPaper: React.FC<{ today: string; onSaved: () => void; onClose: () => void }> = ({ today, onSaved, onClose }) => {
+  const resolve = useResolve();
+  const [f, setF] = useState<FormState>(BLANK);
+  const [file, setFile] = useState<File | null>(null);
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const codes = useMemo(() => parseCodes(f.codes), [f.codes]);
+  const names = resolve(codes);
+  const set = (patch: Partial<FormState>) => setF((old) => ({ ...old, ...patch }));
+
+  const pickFile = (picked: File | null) => {
+    setProblem('');
+    if (picked && picked.size > RISK_FILE_MAX_BYTES) {
+      setFile(null);
+      setProblem('That file is larger than 10 MB. Scan it again at a lower size.');
+      if (fileInput.current) fileInput.current.value = '';
+      return;
+    }
+    setFile(picked);
+  };
+
+  const submit = async () => {
+    const statement = f.statement.trim();
+    const why =
+      codes.length === 0 ? 'Give at least one country code.'
+      : names.unknown.length > 0 ? `These codes are not countries: ${names.unknown.join(', ')}.`
+      : statement.length < RISK_STATEMENT.min || statement.length > RISK_STATEMENT.max ? `The statement must be ${RISK_STATEMENT.min} to ${RISK_STATEMENT.max} characters.`
+      : !f.name.trim() ? 'Give the signer\'s name.'
+      : f.capacity === 'director' && !f.resolution.trim() ? 'A director needs the board resolution reference.'
+      : !f.signedOn || !f.reviewOn ? 'Give the day it was signed and the day it is reviewed.'
+      : f.signedOn > today ? 'The signing day cannot be in the future.'
+      : f.reviewOn <= f.signedOn || f.reviewOn <= today ? 'The review day must come after the signing day and after today.'
+      : !file ? 'Attach the signed file.'
+      : '';
+    setProblem(why);
+    if (why || !file) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await intlApi.createRiskAcceptance({
+        preset: f.preset, countries: codes, statement, signatory_name: f.name.trim(), signatory_capacity: f.capacity,
+        ...(f.capacity === 'director' ? { board_resolution_ref: f.resolution.trim() } : {}),
+        signed_on: f.signedOn, review_on: f.reviewOn, file,
+      });
+      onSaved();
+    } catch (e) {
+      setFailure(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SectionCard
+      title={<>Enter a signed paper <InfoTip text="The record names the person signed in here as the signer, so the person who signed the paper must be the one entering it. A second person then confirms it; until then it does not count. The signed file is kept private." /></>}
+      description="The person who signed the paper must be the one signed in here. A second person confirms it afterwards."
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={<>Kind of paper <InfoTip text={PRESET_WORDS[f.preset]?.about ?? ''} /></>}>
+          <SelectInput value={f.preset} onChange={(e) => set({ preset: e.target.value })}>
+            {RISK_PRESETS.map((p) => <option key={p} value={p}>{presetName(p)}</option>)}
+          </SelectInput>
+        </Field>
+        <Field label={<>Country codes <InfoTip text="Two letter codes, separated by commas or spaces. You may paste a whole list. The server checks every code." /></>}>
+          <TextInput value={f.codes} onChange={(e) => set({ codes: e.target.value })} />
+        </Field>
+      </div>
+      {codes.length > 0 && (
+        <div className="mt-2 space-y-1 text-sm text-gray-700">
+          <p>{codes.length} {codes.length === 1 ? 'country' : 'countries'}: {names.known.map((c) => `${c.flag ? `${c.flag} ` : ''}${c.name}`).join(', ')}</p>
+          {names.unknown.length > 0 && <p className="text-amber-700">Not a known country code: {names.unknown.join(', ')}</p>}
+        </div>
+      )}
+      <Field label={<>Statement <InfoTip text={`What the company accepts, in its own words. ${RISK_STATEMENT.min} to ${RISK_STATEMENT.max} characters.`} /></>} className="mt-3">
+        <textarea
+          value={f.statement} maxLength={RISK_STATEMENT.max} rows={4}
+          onChange={(e) => set({ statement: e.target.value })}
+          className="w-full rounded-lg border border-gray-200 bg-white p-2 text-sm text-gray-900 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-200"
+        />
+        <span className={f.statement.trim().length < RISK_STATEMENT.min ? 'text-xs text-amber-700' : 'text-xs text-gray-500'}>
+          {f.statement.trim().length} of {RISK_STATEMENT.max} characters, at least {RISK_STATEMENT.min}
+        </span>
+      </Field>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <Field label="Signer's name"><TextInput value={f.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+        <Field label="Signed as">
+          <SelectInput value={f.capacity} onChange={(e) => set({ capacity: e.target.value })}>
+            {RISK_CAPACITIES.map((c) => <option key={c} value={c}>{statusWords(c)}</option>)}
+          </SelectInput>
+        </Field>
+        {f.capacity === 'director' && (
+          <Field label="Board resolution reference"><TextInput value={f.resolution} onChange={(e) => set({ resolution: e.target.value })} /></Field>
+        )}
+        <Field label="Signed on">
+          <TextInput
+            type="date" max={today} value={f.signedOn}
+            onChange={(e) => set({ signedOn: e.target.value, ...(f.reviewTouched ? {} : { reviewOn: oneYearAfter(e.target.value) }) })}
+          />
+        </Field>
+        <Field label={<>Review on <InfoTip text="The day the paper must be looked at again. One year after the signing day is suggested; change it if the paper says otherwise. After this day the paper stops counting until it is renewed." /></>}>
+          <TextInput type="date" min={today} value={f.reviewOn} onChange={(e) => set({ reviewOn: e.target.value, reviewTouched: true })} />
+        </Field>
+        <Field label={<>Signed file <InfoTip text="A PDF, JPEG, PNG or WebP of the signed paper, at most 10 MB." /></>}>
+          <input
+            ref={fileInput} type="file" accept={RISK_FILE_TYPES}
+            onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+            className="text-sm text-gray-700"
+          />
+        </Field>
+      </div>
+      {problem && <p className="mt-3 text-sm text-amber-700">{problem}</p>}
+      {failure ? <OrgFailure error={failure} className="mt-3" /> : null}
+      <div className="mt-4 flex gap-2">
+        <Btn onClick={() => void submit()} disabled={busy}>{busy ? 'Saving' : 'Save the paper'}</Btn>
+        <Btn variant="outline" onClick={onClose} disabled={busy}>Cancel</Btn>
+      </div>
+    </SectionCard>
+  );
+};
+
+/* ── the list and the actions ────────────────────────────────────────────── */
+
+type Act = { kind: 'confirm' | 'renew' | 'withdraw' | 'replace'; record: RiskAcceptance };
+
+const ACT_WORDS: Record<Act['kind'], { title: string; confirm: string; label: string; event: RiskEventKind }> = {
+  confirm: { title: 'Confirm this paper', confirm: 'Confirm', label: 'Why this paper is confirmed', event: 'confirmed' },
+  renew: { title: 'Renew this paper', confirm: 'Renew', label: 'Why this paper is renewed', event: 'renewed' },
+  withdraw: { title: 'Withdraw this paper', confirm: 'Withdraw', label: 'Why this paper is withdrawn', event: 'withdrawn' },
+  replace: { title: 'Replace this paper by a newer one', confirm: 'Replace', label: 'Why this paper is replaced', event: 'superseded' },
+};
+
+export const LegalBasis: React.FC = () => {
+  const { hasPerm, user } = useAuth();
+  const canManage = hasPerm('settings.manage');
+  const resolve = useResolve();
+  const list = useLoad(() => intlApi.riskAcceptances(), [], hasPerm('settings.read'));
+  const [entering, setEntering] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [act, setAct] = useState<Act | null>(null);
+  const [reviewOn, setReviewOn] = useState('');
+  const [newer, setNewer] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [done, setDone] = useState('');
+  const today = list.data?.today ?? todayIso();
+  const records = list.data?.records ?? [];
+
+  const mine = (r: RiskAcceptance) =>
+    (!!user?._id && r.created_by === user._id)
+    || (!!user?.email && !!r.created_by_name && r.created_by_name.toLowerCase() === user.email.toLowerCase());
+
+  const start = (a: Act) => {
+    setFailure(null);
+    setDone('');
+    setNewer('');
+    const from = a.record.review_on > today ? a.record.review_on : today;
+    setReviewOn(a.kind === 'renew' ? oneYearAfter(from) : '');
+    setAct(a);
+  };
+
+  const send = async (reason: string) => {
+    if (!act) return;
+    const w = ACT_WORDS[act.kind];
+    if (act.kind === 'renew' && !reviewOn) { setFailure(new Error('Pick the new review day.')); return; }
+    if (act.kind === 'replace' && !newer) { setFailure(new Error('Pick the newer paper that replaces this one.')); return; }
+    setBusy(true);
+    setFailure(null);
+    try {
+      await intlApi.riskEvent(act.record.id, {
+        event: w.event, reason,
+        ...(act.kind === 'renew' ? { review_on: reviewOn } : {}),
+        ...(act.kind === 'replace' ? { superseded_by: newer } : {}),
+      });
+      setDone(`${w.confirm === 'Confirm' ? 'The paper was confirmed' : w.confirm === 'Renew' ? 'The review day was moved' : w.confirm === 'Withdraw' ? 'The paper was withdrawn' : 'The paper was replaced'}.`);
+      setAct(null);
+      await list.reload();
+    } catch (e) {
+      setFailure(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const candidates = act?.kind === 'replace'
+    ? records.filter((r) => r.id !== act.record.id && r.preset === act.record.preset && !ENDED.includes(r.state))
+    : [];
+
+  return (
+    <div className="space-y-6">
+      <SectionCard
+        title={<>Signed risk papers <InfoTip text="A paper counts only once a second person confirmed it, and only until its review day. Country stores sell to a country only while a paper in force covers it." /></>}
+        description="The papers in which the company accepts the risk of selling to buyers abroad."
+        action={canManage && !entering ? <Btn size="sm" onClick={() => { setDone(''); setEntering(true); }}>Enter a signed paper</Btn> : undefined}
+        flush
+      >
+        {done && <Notice tone="good" className="m-4">{done}</Notice>}
+        {list.loading ? (
+          <Loading label="Reading the signed papers" className="px-5" />
+        ) : list.error ? (
+          <ReadFailure error={list.error} what="The signed papers" onRetry={() => void list.reload()} className="m-4" />
+        ) : (
+          <TableShell className="rounded-none border-0 shadow-none">
+            <table className="w-full text-sm">
+              <THead>
+                <Th>Kind</Th><Th>State</Th><Th num>Countries</Th><Th>Signed by</Th><Th>Signed on</Th><Th>Review on</Th>
+                <Th>Fingerprint <InfoTip text="The first characters of the signed file's fingerprint. Two files with the same fingerprint are the same file." /></Th>
+                <Th><span className="sr-only">Actions</span></Th>
+              </THead>
+              <TBody>
+                {records.length === 0 && <EmptyRow colSpan={8}>No signed paper yet. Enter the first one with the button above.</EmptyRow>}
+                {records.map((r) => {
+                  const st = riskStateWords(r.state);
+                  const ended = ENDED.includes(r.state);
+                  const own = mine(r);
+                  const shown = open === r.id;
+                  const names = resolve(r.country_list);
+                  return (
+                    <React.Fragment key={r.id}>
+                      <Tr>
+                        <Td className="font-medium text-gray-900">{presetName(r.preset)}</Td>
+                        <Td><Chip tone={st.tone}>{st.text}</Chip></Td>
+                        <Td num>{r.country_list.length}</Td>
+                        <Td muted>
+                          {r.signatory_name}, {statusWords(r.signatory_capacity).toLowerCase()}
+                          {r.board_resolution_ref && <div className="text-xs">Resolution {r.board_resolution_ref}</div>}
+                        </Td>
+                        <Td muted className="whitespace-nowrap">{formatDay(r.signed_on)}</Td>
+                        <Td muted className="whitespace-nowrap">{formatDay(r.review_on)}</Td>
+                        <Td muted className="font-mono text-xs">{shortFingerprint(r.document_sha256)}</Td>
+                        <Td className="text-right">
+                          <Btn size="sm" variant="ghost" onClick={() => setOpen(shown ? null : r.id)}>{shown ? 'Hide details' : 'Details'}</Btn>
+                        </Td>
+                      </Tr>
+                      {shown && (
+                        <Tr>
+                          <Td colSpan={8}>
+                            <div className="space-y-3 py-1">
+                              <div>
+                                <div className="text-xs font-medium text-gray-600">Countries</div>
+                                <p className="text-sm text-gray-800">
+                                  {names.known.map((c) => `${c.flag ? `${c.flag} ` : ''}${c.name}`).join(', ')}
+                                  {names.unknown.length > 0 && `${names.known.length ? ', ' : ''}${names.unknown.join(', ')}`}
+                                </p>
+                              </div>
+                              <div>
+                                <div className="text-xs font-medium text-gray-600">Statement</div>
+                                <p className="whitespace-pre-wrap text-sm text-gray-800">{r.statement}</p>
+                              </div>
+                              <div className="text-xs text-gray-600">
+                                Entered by {r.created_by_name ?? 'a staff member'}{r.created_at ? `, ${formatDateTime(r.created_at)}` : ''}.
+                                First review day {formatDay(r.first_review_on)}.
+                              </div>
+                              <div>
+                                <div className="text-xs font-medium text-gray-600">History</div>
+                                {r.events.length === 0 ? <p className="text-sm text-gray-600">Nothing has happened to this paper since it was entered.</p> : (
+                                  <ul className="space-y-0.5 text-sm text-gray-800">
+                                    {r.events.map((e) => (
+                                      <li key={e.id}>
+                                        {RISK_EVENT_WORDS[e.event] ?? statusWords(e.event)}
+                                        {e.review_on ? `, review on ${formatDay(e.review_on)}` : ''}
+                                        {`, by ${e.actor_name ?? 'a staff member'}`}
+                                        {e.created_at ? `, ${formatDateTime(e.created_at)}` : ''}
+                                        {e.reason ? `: ${e.reason}` : ''}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                              {canManage && !ended && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <Btn size="sm" variant="success" disabled={r.confirmed || own} onClick={() => start({ kind: 'confirm', record: r })}
+                                    title={own ? 'You entered this paper. A second person must confirm it.' : r.confirmed ? 'Already confirmed.' : undefined}>Confirm</Btn>
+                                  <Btn size="sm" variant="outline" disabled={!r.confirmed} onClick={() => start({ kind: 'renew', record: r })}
+                                    title={!r.confirmed ? 'Only a confirmed paper can be renewed.' : undefined}>Renew</Btn>
+                                  <Btn size="sm" variant="outline" onClick={() => start({ kind: 'replace', record: r })}>Replace by a newer paper</Btn>
+                                  <Btn size="sm" variant="dangerOutline" onClick={() => start({ kind: 'withdraw', record: r })}>Withdraw</Btn>
+                                  {own && !r.confirmed && <span className="text-xs text-gray-600">You entered this paper, so a second person must confirm it.</span>}
+                                </div>
+                              )}
+                            </div>
+                          </Td>
+                        </Tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </TBody>
+            </table>
+          </TableShell>
+        )}
+      </SectionCard>
+
+      {entering && canManage && (
+        <EnterPaper
+          today={today}
+          onClose={() => setEntering(false)}
+          onSaved={() => { setEntering(false); setDone('The paper was saved. A second person now needs to confirm it.'); void list.reload(); }}
+        />
+      )}
+
+      <ReasonDialog
+        open={!!act}
+        title={act ? ACT_WORDS[act.kind].title : ''}
+        confirmLabel={act ? ACT_WORDS[act.kind].confirm : 'Save'}
+        label={act ? ACT_WORDS[act.kind].label : 'Reason'}
+        min={RISK_REASON.min}
+        max={RISK_REASON.max}
+        danger={act?.kind === 'withdraw'}
+        busy={busy}
+        onClose={() => { if (!busy) setAct(null); }}
+        onConfirm={(reason) => void send(reason)}
+      >
+        {act?.kind === 'renew' && (
+          <Field label={<>New review day <InfoTip text={`It must come after today and after the current review day, ${formatDay(act.record.review_on)}.`} /></>}>
+            <TextInput type="date" min={today} value={reviewOn} onChange={(e) => setReviewOn(e.target.value)} />
+          </Field>
+        )}
+        {act?.kind === 'replace' && (
+          <Field label={<>The newer paper <InfoTip text="Another paper of the same kind that has not ended." /></>}>
+            <SelectInput value={newer} onChange={(e) => setNewer(e.target.value)}>
+              <option value="">Choose a paper</option>
+              {candidates.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {`${presetName(c.preset)}, signed ${formatDay(c.signed_on)} by ${c.signatory_name}, ${c.country_list.length} countries`}
+                </option>
+              ))}
+            </SelectInput>
+            {candidates.length === 0 && <span className="text-xs text-amber-700">No other paper of this kind is open. Enter the newer paper first.</span>}
+          </Field>
+        )}
+        {act?.kind === 'confirm' && <p>Confirming says you have seen the signed file and the person who entered it is not you. Without a second person the paper does not count.</p>}
+        {act?.kind === 'withdraw' && <p>A withdrawn paper stops counting at once and cannot be brought back; enter a new paper instead.</p>}
+        {failure ? <OrgFailure error={failure} /> : null}
+      </ReasonDialog>
+    </div>
+  );
+};
+
+export default LegalBasis;

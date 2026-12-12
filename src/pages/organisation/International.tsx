@@ -19,9 +19,10 @@ import { ExportStock } from '@/components/international/ExportStock';
 import { Prices } from '@/components/international/Prices';
 import { Payments } from '@/components/international/Payments';
 import { ReturnsPolicy } from '@/components/international/ReturnsPolicy';
+import { LegalBasis } from '@/components/international/LegalBasis';
 import type { OrgStore } from '@/lib/v2/org';
 
-const ABOUT = 'The steps a person of the company takes before a country store can sell: check a first order, mark stock fit for export, set prices and payments, and state the returns policy.';
+const ABOUT = 'The steps a person of the company takes before a country store can sell: check a first order, mark stock fit for export, set prices and payments, state the returns policy, and hold the signed risk papers.';
 
 /** The tabs that have a screen, by key (a tab without one is not offered). */
 const VIEWS: Partial<Record<IntlTabKey, React.FC<{ stores: readonly OrgStore[] }>>> = {
@@ -30,6 +31,7 @@ const VIEWS: Partial<Record<IntlTabKey, React.FC<{ stores: readonly OrgStore[] }
   prices: Prices,
   payments: Payments,
   returns: ReturnsPolicy,
+  legal: LegalBasis,
 };
 
 const International: React.FC = () => {
@@ -48,9 +50,7 @@ const International: React.FC = () => {
         <p className="text-sm text-gray-700">
           {!access.home
             ? 'This page belongs to a home store that has country stores under it. Open it from the home store\'s admin.'
-            : access.countryStores.length === 0
-              ? 'This store has no country store yet. This page fills in once one is opened.'
-              : 'Your role holds none of the permissions these tabs need.'}
+            : 'Your role holds none of the permissions these tabs need.'}
         </p>
       )}
       {access.show && View && (

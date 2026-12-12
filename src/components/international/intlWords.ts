@@ -39,3 +39,47 @@ export function statusWords(status: string | null | undefined): string {
   const s = String(status ?? '').replace(/[_-]+/g, ' ').trim();
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : 'Not given';
 }
+
+/* ── the signed risk papers (INTL-ADMIN-BASIS-1) ─────────────────────────── */
+
+/** The three kinds of paper the server accepts, in plain words, with what each one covers. */
+export const PRESET_WORDS: Record<string, { name: string; about: string }> = {
+  export_open: { name: 'Sell abroad, open', about: 'The company accepts the risk of selling to buyers in these countries on its own responsibility.' },
+  personal_import: { name: 'Buyer imports for own use', about: 'The buyer is the importer and brings the goods in for personal use.' },
+  b2b_importer: { name: 'Business importer', about: 'The buyer is a business that holds its own import papers.' },
+};
+export const presetName = (p: string | null | undefined): string => PRESET_WORDS[String(p)]?.name ?? statusWords(p);
+
+/** The platform's reading of a paper, in plain words, with the chip colour. */
+export const RISK_STATE_WORDS: Record<string, { text: string; tone: 'green' | 'amber' | 'red' | 'neutral' }> = {
+  awaiting_confirmation: { text: 'Waiting for a second person to confirm', tone: 'amber' },
+  active: { text: 'In force', tone: 'green' },
+  past_review: { text: 'Review date has passed', tone: 'red' },
+  not_yet_signed: { text: 'Signing date is still ahead', tone: 'amber' },
+  withdrawn: { text: 'Withdrawn', tone: 'neutral' },
+  superseded: { text: 'Replaced by a newer paper', tone: 'neutral' },
+};
+export const riskStateWords = (s: string | null | undefined) => RISK_STATE_WORDS[String(s)] ?? { text: statusWords(s), tone: 'neutral' as const };
+
+/** What a history line says. */
+export const RISK_EVENT_WORDS: Record<string, string> = {
+  confirmed: 'Confirmed',
+  renewed: 'Review date moved',
+  withdrawn: 'Withdrawn',
+  superseded: 'Replaced by a newer paper',
+};
+
+/** The first characters of a document's fingerprint, enough to compare by eye. */
+export const shortFingerprint = (sha: string | null | undefined): string => (sha ? `${sha.slice(0, 10)}` : '');
+
+/** The same calendar day one year on (`YYYY-MM-DD`); 29 February becomes 1 March. Empty when the input is not a date. */
+export function oneYearAfter(iso: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
+  if (!m) return '';
+  return new Date(Date.UTC(Number(m[1]) + 1, Number(m[2]) - 1, Number(m[3]))).toISOString().slice(0, 10);
+}
+
+/** Country codes typed or pasted (comma, space, semicolon or line separated): upper case, no duplicates, in order. */
+export function parseCodes(text: string): string[] {
+  return Array.from(new Set(text.split(/[\s,;]+/).map((c) => c.trim().toUpperCase()).filter(Boolean)));
+}
