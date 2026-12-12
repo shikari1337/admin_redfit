@@ -692,18 +692,35 @@ export function cancellationFee(c: GsConsignment | undefined): number | null {
   return Math.round(minor) / 100;
 }
 
+/** Every sell line of the parcel added, GST included (what the wallet took); null when its lines are not read. */
+export function linesTotal(c: GsConsignment | undefined): number | null {
+  if (!c || !Array.isArray(c.charges) || !c.charges.length) return null;
+  const minor = c.charges.reduce((s, l) => s + (Number(l.amount_minor) || 0), 0);
+  return Math.round(minor) / 100;
+}
+
+/** The GST lines of the parcel in rupees; null when its lines are not read. */
+export function linesGst(c: GsConsignment | undefined): number | null {
+  if (!c || !Array.isArray(c.charges) || !c.charges.length) return null;
+  const minor = c.charges.filter((l) => String(l.kind ?? '').toLowerCase() === 'gst').reduce((s, l) => s + (Number(l.amount_minor) || 0), 0);
+  return Math.round(minor) / 100;
+}
+
 /**
- * What the parcel finally costs the store, in rupees. Cancelled: only the cancellation fee. Never taken by a
- * courier: nothing. Otherwise Growcord Ship's own final amount, else the booking plus any adjustment lines.
+ * What the parcel finally costs the store, in rupees, WITH GST. Cancelled: only the cancellation fee. Never taken
+ * by a courier: nothing. Otherwise every sell line of the parcel added (GST included, exactly what the wallet paid).
+ * Without the lines: the booking amount with GST when Growcord Ship's final (which is before GST, `final_sell`)
+ * equals the booking before GST, so nothing changed; else null (never a GST guess).
  * `whole` is the parcel read with its lines; without it a cancelled parcel's fee is not known (null).
  */
 export function finalAmount(c: GsConsignment, whole?: GsConsignment): number | null {
   if (neverCharged(c)) return 0;
   if (isCancelled(c)) return cancellationFee(whole ?? c);
-  if (c.final_sell != null) return c.final_sell;
+  const lines = linesTotal(whole ?? c);
+  if (lines != null) return lines;
   if (c.sell_with_gst == null) return null;
-  const adj = adjustmentsOf(whole ?? c);
-  return Math.round((c.sell_with_gst + (adj ?? 0)) * 100) / 100;
+  if (c.final_sell == null || (c.sell_price != null && Math.abs(c.final_sell - c.sell_price) < 0.005)) return c.sell_with_gst;
+  return null;
 }
 
 /** A charge stage in words. */

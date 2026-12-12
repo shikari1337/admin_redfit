@@ -15,7 +15,7 @@ import {
 } from '../../components/erp';
 import { PeriodSortBar, usePeriodFilter } from '../../hooks/usePeriodFilter';
 import {
-  chargeSplit, finalAmount, growshipAPI, gsStatusText, gramsText, isCancelled, neverCharged, readConsignments, readWalletLegs,
+  chargeSplit, finalAmount, linesGst, growshipAPI, gsStatusText, gramsText, isCancelled, neverCharged, readConsignments, readWalletLegs,
   type GsChargeSplit, type GsConsignment, type GsWalletLeg,
 } from '@/lib/v2/growship';
 
@@ -175,6 +175,21 @@ const GrowshipBilling: React.FC = () => {
   };
 
   /**
+   * The final's part before GST: the final less the parcel's own GST lines when its lines are read; when the final
+   * is the booking unchanged, the booking's own before GST amount; else (a refund kept part) the parcel's own GST
+   * share. Never a rate.
+   */
+  const beforeGstOf = (m: Record<string, GsConsignment>, c: GsConsignment, f: number): number => {
+    const g = linesGst(m[c.id]);
+    const lines = m[c.id] && !isCancelled(c) ? finalAmount(c, m[c.id]) : null;
+    if (g != null && lines != null && Math.abs(lines - f) < 0.005) return f - g;
+    if (c.sell_price != null && c.sell_with_gst != null && Math.abs(f - c.sell_with_gst) < 0.005) return Number(c.sell_price);
+    const whole = Number(c.sell_with_gst) || 0;
+    const net = c.sell_price != null ? Number(c.sell_price) : whole - (Number(c.gst) || 0);
+    return whole > 0 ? f * (net / whole) : f;
+  };
+
+  /**
    * Each parcel against the wallet, with the Finals known in `m`: what the wallet took and gave back for its order
    * (parcels of one order together), the warning when that differs from the Final, and the totals of the check. Null
    * when the wallet was not read, or had more movements than were read (a partial wallet would warn wrongly). A
@@ -216,10 +231,8 @@ const GrowshipBilling: React.FC = () => {
     for (const c of counted) {
       const f = finalIn(details, c);
       if (f == null) { unknown += 1; continue; }
-      const whole = Number(c.sell_with_gst) || 0;
-      const net = c.sell_price != null ? Number(c.sell_price) : whole - (Number(c.gst) || 0);
       paid += f;
-      before += whole > 0 ? f * (net / whole) : f;
+      before += beforeGstOf(details, c, f);
     }
     const kept = counted.filter((c) => !notCharged(c));
     return {
@@ -254,7 +267,8 @@ const GrowshipBilling: React.FC = () => {
     { key: 'sell_price', label: 'Before GST', format: (c) => c.sell_price?.toFixed(2) ?? '' },
     { key: 'gst', label: 'GST', format: (c) => c.gst?.toFixed(2) ?? '' },
     { key: 'sell_with_gst', label: 'At booking with GST', format: (c) => c.sell_with_gst?.toFixed(2) ?? '' },
-    { key: 'final', label: 'Final (what it cost)', format: (c) => { const f = finalIn(m, c); return f == null ? (isCancelled(c) ? 'fee not read' : '') : f.toFixed(2); } },
+    { key: 'final', label: 'Final with GST (what it cost)', format: (c) => { const f = finalIn(m, c); return f == null ? (isCancelled(c) ? 'fee not read' : '') : f.toFixed(2); } },
+    { key: 'final_before_gst', label: 'Final before GST', format: (c) => { const f = finalIn(m, c); return f == null ? '' : beforeGstOf(m, c, f).toFixed(2); } },
     { key: 'note', label: 'Note', format: noteOf },
     { key: 'wallet_net', label: 'Wallet net for the order', format: (c) => (w?.of.get(c.id) ? w.of.get(c.id)!.net.toFixed(2) : '') },
     {
@@ -341,7 +355,7 @@ const GrowshipBilling: React.FC = () => {
                 : wallet?.capped ? 'The wallet has more movements than are read for these dates. Choose fewer days.' : '...') : undefined}
         />
         <StatCard
-          label="Paid, final"
+          label="Paid, final, with GST"
           value={rows ? fmtRupees(totals.paid) : '...'}
           sub={rows ? `The Final column added up; kept cancellation fees count.${totals.unknown ? ` ${totals.unknown} cancel${totals.unknown === 1 ? '' : 's'} whose fee is not known yet left out.` : ''} COD to collect: ${fmtRupees(totals.cod)}.` : undefined}
         />
@@ -365,7 +379,7 @@ const GrowshipBilling: React.FC = () => {
           <table className="w-full text-sm">
             <THead>
               <Th>Booked</Th><Th>Parcel</Th><Th>Order</Th><Th>To</Th><Th>Status</Th>
-              <Th num>Freight</Th><Th num>COD fee</Th><Th num>Return</Th><Th num>Other</Th><Th num>GST</Th><Th num>At booking</Th><Th num>Final</Th>
+              <Th num>Freight</Th><Th num>COD fee</Th><Th num>Return</Th><Th num>Other</Th><Th num>GST</Th><Th num>At booking, with GST</Th><Th num>Final, with GST</Th>
             </THead>
             <TBody>
               {rows === null && <EmptyRow colSpan={12}>Reading...</EmptyRow>}
