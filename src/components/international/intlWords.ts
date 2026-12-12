@@ -201,8 +201,6 @@ export const ROW_STATE_WORDS: Record<string, { text: string; tone: 'green' | 'am
 export const ID_BLOCKING_WORDS: Record<string, string> = {
   no_passed_report: 'No signed report covers the rows as they are now. Sign the report in step 6.',
   no_dry_run: 'No trial run covers the rows as they are now. Run the trial run below.',
-  live_run_on_other_keys: 'Issuing of this group was started on rows that have changed since, so it cannot go on as it is. Close this run below; then draw a new sample, sign a new report and do a new trial run.',
-  live_run_on_other_keys_unserved: 'Issuing of this group was started on rows that have changed since, so it cannot go on as it is. Closing a run comes with the next update of the server; until then ask Growcord.',
 };
 /** Blockers that mean "not yet": one calm line, no button. */
 export const ID_NOT_YET_CODES: readonly string[] = ['register_not_ready', 'switch_off'];

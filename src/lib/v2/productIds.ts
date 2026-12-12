@@ -237,10 +237,11 @@ export const refusedWhy = (err: unknown): string => String(refusalOf(err).detail
 
 /**
  * A batch stopped on a problem of the server's own (a row changed during the run, the call could not confirm it holds the
- * run, an id the register holds under other details). A newer server sends these with `family_key` present and the refusal
- * code; an older server's problems for that code have no such key, so its loop is unchanged. No text is read.
+ * run, an id the register holds under other details). A newer server sends these with the refusal code and `family_key` null.
+ * The ordinary problems of a batch (a pack that already holds a different id, a refusal of the register's port) carry a family name,
+ * and an older server's problems for that code have no such key, so neither stops the loop. No text is read.
  */
-export const stopProblem = (p: MintProblem): boolean => p.code === 'commerce.registry_mint_refused' && 'family_key' in p;
+export const stopProblem = (p: MintProblem): boolean => p.code === 'commerce.registry_mint_refused' && 'family_key' in p && p.family_key === null;
 
 /** A batch ended on a problem that only means "not set up yet" (by code). Every other refusal is shown in the server's words. */
 export function problemsNotReady(p: MintProblem[]): boolean {
