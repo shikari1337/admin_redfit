@@ -10,7 +10,7 @@ import InfoTip from '@/components/common/InfoTip';
 import { ConfirmDialog, Loading, Notice, ReasonDialog } from '@/pages/panels/erp/shared';
 import { VERDICT_NOTE_MAX, productIdsApi, type SampleHead, type SampleRound } from '@/lib/v2/productIds';
 import { formatDateTime } from '@/utils/date';
-import { SAMPLE_STATUS_WORDS, potencyText } from '../intlWords';
+import { SAMPLE_STATUS_WORDS, packWords, potencyText } from '../intlWords';
 import { GroupPicker, IdsReadFailure, StateView, WriteFailure, useGroupState } from './parts';
 
 type Show = 'no' | 'yes' | 'all';
@@ -86,7 +86,7 @@ const Judging: React.FC<{ storeId: string; head: SampleHead; onHead: (h: SampleR
               {rows.map((r) => (
                 <Tr key={r.variation_id}>
                   <Td muted>{r.words.brand ?? ''}</Td><Td className="text-gray-900">{r.words.remedy ?? ''}</Td><Td muted>{r.words.form ?? ''}</Td>
-                  <Td muted>{potencyText(r.words.potency ?? null)}</Td><Td muted>{r.words.pack ? `${r.words.pack.quantity} ${r.words.pack.unit}` : ''}</Td>
+                  <Td muted>{potencyText(r.words.potency ?? null)}</Td><Td muted>{r.words.pack ? packWords(r.words.pack.quantity, r.words.pack.unit) : ''}</Td>
                   <Td>{r.verdict ? <span><Chip tone={r.verdict === 'ok' ? 'green' : 'red'}>{r.verdict === 'ok' ? 'Right' : 'Wrong'}</Chip>{r.note ? <span className="ml-2 text-xs text-gray-600">{r.note}</span> : null}</span> : <span className="text-xs text-gray-500">Not judged</span>}</Td>
                   <Td className="whitespace-nowrap text-right">
                     <Btn size="sm" variant="outline" disabled={busy || !canJudge} onClick={() => void send(r.variation_id, 'ok')}>Right</Btn>{' '}
@@ -112,17 +112,16 @@ const Judging: React.FC<{ storeId: string; head: SampleHead; onHead: (h: SampleR
 
 export const SampleStep: React.FC<{ storeId: string; group: number | null; onGroup: (n: number | null) => void }> = ({ storeId, group, onGroup }) => {
   const read = useGroupState(storeId, group);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
 
-  const draw = async () => {
-    if (group === null) return;
+  const draw = async (target: number) => {
     setBusy(true);
     setFailure(null);
     try {
-      await productIdsApi.draw(storeId, group);
-      setAsking(false);
+      await productIdsApi.draw(storeId, target);
+      setAsking(null);
       await read.reload();
     } catch (e) {
       setFailure(e);
@@ -142,7 +141,7 @@ export const SampleStep: React.FC<{ storeId: string; group: number | null; onGro
           {(s) => (
             <div className="space-y-3">
               <p className="text-sm text-gray-800">{s.sample ? 'The latest sample of this group is below.' : 'No sample is drawn for this group yet.'}</p>
-              <Btn disabled={busy || s.rows === 0} onClick={() => { setFailure(null); if (s.sample && s.sample.status === 'open' && s.sample.covers_keys_now) setAsking(true); else void draw(); }}>
+              <Btn disabled={busy || s.rows === 0} onClick={() => { setFailure(null); if (s.sample && s.sample.covers_keys_now && (s.sample.status === 'open' || s.sample.status === 'passed')) setAsking(s.stratum); else void draw(s.stratum); }}>
                 {busy ? 'Drawing' : s.sample ? 'Draw a new sample' : 'Draw the sample'}
               </Btn>
               {s.rows === 0 && <p className="text-xs text-gray-600">This group has no staged row to sample.</p>}
@@ -152,8 +151,8 @@ export const SampleStep: React.FC<{ storeId: string; group: number | null; onGro
           )}
         </StateView>
       </div>
-      <ConfirmDialog open={asking} title="Draw a new sample" confirmLabel="Draw" busy={busy} onClose={() => { if (!busy) setAsking(false); }} onConfirm={() => void draw()}>
-        <p>The open sample of group {group} is replaced. Verdicts already given on it do not carry over.</p>
+      <ConfirmDialog open={asking !== null} title="Draw a new sample" confirmLabel="Draw" busy={busy} onClose={() => { if (!busy) setAsking(null); }} onConfirm={() => asking !== null && void draw(asking)}>
+        <p>The latest sample of group {asking}, which still counts, is replaced. Verdicts already given on it do not carry over, and a signed report that relied on it needs signing again.</p>
         {failure ? <WriteFailure error={failure} /> : null}
       </ConfirmDialog>
     </SectionCard>

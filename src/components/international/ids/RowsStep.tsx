@@ -11,7 +11,7 @@ import { ConfirmDialog, Loading, Notice, ReasonDialog } from '@/pages/panels/erp
 import { OrgFailure } from '@/components/organisation/OrgParts';
 import { lostConnection, refusalOf } from '@/lib/v2/productFacts';
 import { REASON_RULE, STAGING_PAGE, productIdsApi, type RowEdit, type StagedRow, type StatusFilter } from '@/lib/v2/productIds';
-import { POTENCY_SCALES, ROW_STATE_WORDS, potencyText } from '../intlWords';
+import { POTENCY_SCALES, ROW_STATE_WORDS, packWords, potencyText } from '../intlWords';
 import { GroupPicker, IdsReadFailure } from './parts';
 import type { RowsPreset } from './ChecksStep';
 
@@ -26,17 +26,31 @@ const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: ()
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [problem, setProblem] = useState('');
+  // The fields are set when a row is opened. When the same row comes back with a newer version (a refused save, the rows read
+  // again), only the version is taken; what the person typed is kept.
+  const [version, setVersion] = useState(0);
+  const [reloaded, setReloaded] = useState(false);
+  const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (!row) return;
-    setF({
-      brand: row.keys.brand ?? '', remedy: row.keys.remedy ?? '', form: row.keys.form ?? '',
-      scale: row.keys.potency?.scale ?? '', value: row.keys.potency?.value ?? '',
-      qty: row.keys.pack?.quantity ?? '', unit: row.keys.pack?.unit ?? '', gtin: row.keys.gtin ?? '', hsn: row.keys.hsn ?? '',
-    });
-    setFailure(null);
-    setProblem('');
-  }, [row]);
-  const set = (key: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [key]: e.target.value });
+    if (!row) { opened.current = null; return; }
+    if (opened.current !== row.variation_id) {
+      opened.current = row.variation_id;
+      setF({
+        brand: row.keys.brand ?? '', remedy: row.keys.remedy ?? '', form: row.keys.form ?? '',
+        scale: row.keys.potency?.scale ?? '', value: row.keys.potency?.value ?? '',
+        qty: row.keys.pack?.quantity ?? '', unit: row.keys.pack?.unit ?? '', gtin: row.keys.gtin ?? '', hsn: row.keys.hsn ?? '',
+      });
+      setVersion(row.row_version);
+      setReloaded(false);
+      setFailure(null);
+      setProblem('');
+    } else {
+      setVersion(row.row_version);
+      setReloaded(true);
+    }
+  }, [row?.variation_id, row?.row_version]);
+  const set = (key: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setF({ ...f, [key]: e.target.value, ...(key === 'scale' && e.target.value === 'MT' ? { value: '' } : {}) });
 
   const save = async () => {
     if (!row) return;
@@ -46,8 +60,8 @@ const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: ()
     if ((f.qty.trim() && !f.unit.trim()) || (!f.qty.trim() && f.unit.trim())) { setProblem('A pack needs both its quantity and its unit.'); return; }
     setProblem('');
     const body: RowEdit = {
-      row_version: row.row_version, brand: f.brand.trim(), remedy: f.remedy.trim(), form: f.form.trim(),
-      ...(f.scale ? { potency: { scale: f.scale, value: f.scale === 'MT' && !f.value.trim() ? 'MT' : f.value.trim() } } : {}),
+      row_version: version, brand: f.brand.trim(), remedy: f.remedy.trim(), form: f.form.trim(),
+      ...(f.scale ? { potency: { scale: f.scale, value: f.scale === 'MT' ? 'MT' : f.value.trim() } } : {}),
       ...(f.qty.trim() ? { pack: { quantity: f.qty.trim(), unit: f.unit.trim().toUpperCase() } } : {}),
       ...(f.gtin.trim() ? { gtin: f.gtin.trim() } : {}), ...(f.hsn.trim() ? { hsn: f.hsn.trim() } : {}),
     };
@@ -85,7 +99,7 @@ const EditDialog: React.FC<{ storeId: string; row: StagedRow | null; onClose: ()
       {k && <p className="text-xs text-gray-600">Any change to a row makes a signed report and a trial run of its group out of date.</p>}
       {problem && <p className="text-xs text-amber-700">{problem}</p>}
       {failure ? (rowRefused(failure)
-        ? <Notice tone="warn">{(failure as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'The row changed since it was read.'} The rows were read again; open the row again to see its current values. What you typed is gone from this window, so type it again.</Notice>
+        ? <Notice tone="warn"><p>{refusalOf(failure).message || 'The row changed since it was read.'}</p><p>{reloaded ? "The row's newest version is loaded and what you typed is kept. Check it against the row in the list behind this window, then save again." : 'The rows are being read again. What you typed is kept.'}</p></Notice>
         : lostConnection(failure) ? <Notice tone="warn">The server could not be reached. What you typed is kept; save again when the connection is back.</Notice> : <OrgFailure error={failure} />) : null}
     </ConfirmDialog>
   );
@@ -111,6 +125,7 @@ export const RowsStep: React.FC<{
   const [said, setSaid] = useState('');
   const seq = useRef(0);
   const shown = useRef(0);
+  const latest = useRef<StagedRow[]>([]);
   shown.current = rows.length;
 
   const query = useCallback((after?: string) => ({
@@ -139,6 +154,7 @@ export const RowsStep: React.FC<{
         if (last) break;
       }
       setRows(all);
+      latest.current = all;
       setMore(!last);
     } catch (e) {
       if (mine === seq.current) { setError(e); setRows([]); }
@@ -237,7 +253,7 @@ export const RowsStep: React.FC<{
                             <Td muted>{r.stratum ? `Group ${r.stratum}` : 'No group'}</Td>
                             <Td muted>{r.keys.brand ?? ''}</Td><Td className="text-gray-900">{r.keys.remedy ?? ''}</Td><Td muted>{r.keys.form ?? ''}</Td>
                             <Td muted>{r.keys.potency ? potencyText(r.keys.potency) : r.potency_unread ? <Chip tone="amber">Potency not read</Chip> : ''}</Td>
-                            <Td muted>{r.keys.pack ? `${r.keys.pack.quantity} ${r.keys.pack.unit}` : ''}</Td>
+                            <Td muted>{r.keys.pack ? packWords(r.keys.pack.quantity, r.keys.pack.unit) : ''}</Td>
                             <Td muted>{r.keys.gtin ?? ''}</Td><Td muted>{r.keys.hsn ?? ''}</Td>
                             <Td><Chip tone={st.tone}>{st.text}</Chip></Td>
                             <Td className="whitespace-nowrap text-right">
@@ -258,7 +274,7 @@ export const RowsStep: React.FC<{
       <EditDialog
         storeId={storeId} row={editing} onClose={() => setEditing(null)}
         onSaved={() => { setEditing(null); setSaid('The row is saved. A signed report and a trial run of its group are out of date now.'); onChanged(); void load(Math.max(1, Math.ceil(shown.current / STAGING_PAGE))); }}
-        onStale={() => void load(Math.max(1, Math.ceil(shown.current / STAGING_PAGE)))}
+        onStale={() => { void load(Math.max(1, Math.ceil(shown.current / STAGING_PAGE))).then(() => setEditing((cur) => latest.current.find((r) => r.variation_id === cur?.variation_id) ?? cur)); }}
       />
       <ReasonDialog
         open={!!excluding} title="Leave this row out" confirmLabel="Leave out" label="Why this row is left out"

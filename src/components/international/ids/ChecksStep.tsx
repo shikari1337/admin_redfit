@@ -10,7 +10,7 @@ import InfoTip from '@/components/common/InfoTip';
 import { Notice } from '@/pages/panels/erp/shared';
 import type { ExampleRow, StatusFilter } from '@/lib/v2/productIds';
 import { ID_CHECK_WORDS, idCheckLabel, potencyText } from '../intlWords';
-import { GatesState, GroupPicker, useGates } from './parts';
+import { GatesState, GroupPicker, rowsWords, useGates } from './parts';
 
 /** What Review rows opens with. */
 export interface RowsPreset { group: number; potency?: 'unread'; status?: StatusFilter }
@@ -36,12 +36,15 @@ export const ChecksStep: React.FC<{ storeId: string; group: number | null; onGro
           {(g) => (
             <div className="space-y-3">
               <Notice tone={g.passed ? 'good' : 'warn'} title={g.passed ? 'All ten checks pass' : 'Some checks do not pass yet'}>
-                <p>{g.rows} staged {g.rows === 1 ? 'row' : 'rows'} in group {g.stratum}. {g.passed ? 'Draw and judge the sample if that is not done, then sign the report.' : 'Work through the failed checks below, then check again.'}</p>
+                <p>Group {g.stratum}: {rowsWords(g.rows, g.staged)}. {g.passed ? 'Draw and judge the sample if that is not done, then sign the report.' : 'Work through the failed checks below, then check again.'}</p>
               </Notice>
               <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
                 {g.gates.map((c) => {
                   const rows = (c.example_rows ?? []).filter((r): r is ExampleRow => !!r);
                   const list = more[c.gate] ? rows : rows.slice(0, SHOWN);
+                  // A failure of the group as a whole (no sample, an empty group) is not a row: it is left out of the row count.
+                  const whole = c.whole_group === true || (c.example_rows ?? []).some((r) => r === null);
+                  const rowCount = Math.max(0, c.failing - (whole ? 1 : 0));
                   return (
                     <li key={c.gate} className="flex flex-wrap items-start gap-3 px-4 py-3">
                       <Chip tone={c.passed ? 'green' : 'red'}>{c.passed ? 'Passed' : 'Failed'}</Chip>
@@ -49,7 +52,10 @@ export const ChecksStep: React.FC<{ storeId: string; group: number | null; onGro
                         <p className="text-sm font-medium text-gray-900">{idCheckLabel(c.gate)} <InfoTip text={c.rule} /></p>
                         {!c.passed && (
                           <>
-                            <p className="text-xs text-gray-700">{c.failing} {c.failing === 1 ? 'row fails' : 'rows fail'} this check.</p>
+                            <p className="text-xs text-gray-700">
+                              {whole ? 'The group as a whole does not pass this check.' : ''}{whole && rowCount > 0 ? ' ' : ''}
+                              {rowCount > 0 ? `${rowCount} ${rowCount === 1 ? 'row fails' : 'rows fail'} this check.` : ''}
+                            </p>
                             <p className="text-xs text-gray-600">{ID_CHECK_WORDS[c.gate]?.todo ?? ''}</p>
                             {list.length > 0 && (
                               <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-gray-800">

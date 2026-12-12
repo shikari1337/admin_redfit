@@ -9,22 +9,24 @@ import InfoTip from '@/components/common/InfoTip';
 import { ConfirmDialog, Notice } from '@/pages/panels/erp/shared';
 import { SIGNER_MAX, productIdsApi } from '@/lib/v2/productIds';
 import { formatDateTime } from '@/utils/date';
-import { GroupPicker, StateView, WriteFailure, useGroupState } from './parts';
+import { GroupPicker, StateView, WriteFailure, rowsWords, useGroupState } from './parts';
 
 export const ReportStep: React.FC<{ storeId: string; group: number | null; onGroup: (n: number | null) => void }> = ({ storeId, group, onGroup }) => {
   const read = useGroupState(storeId, group);
   const [name, setName] = useState('');
-  const [asking, setAsking] = useState(false);
+  // What the confirm showed: the group and the figures of the state it was opened from. The sign call sends that group.
+  const [asking, setAsking] = useState<{ stratum: number; rows: number; staged?: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
 
   const sign = async () => {
-    if (group === null) return;
+    if (!asking) return;
+    const target = asking.stratum;
     setBusy(true);
     setFailure(null);
     try {
-      await productIdsApi.sign(storeId, group, name.trim());
-      setAsking(false);
+      await productIdsApi.sign(storeId, target, name.trim());
+      setAsking(null);
       setName('');
       await read.reload();
     } catch (e) {
@@ -48,7 +50,7 @@ export const ReportStep: React.FC<{ storeId: string; group: number | null; onGro
             return (
               <div className="space-y-3">
                 <p className="text-sm text-gray-800">
-                  The report would cover group {s.stratum}, {s.rows} staged {s.rows === 1 ? 'row' : 'rows'}. Result now: {s.gates_passed ? 'all ten checks pass' : 'some checks fail'}.
+                  The report would cover group {s.stratum}, {rowsWords(s.rows, s.staged)}. Result now: {s.gates_passed ? 'all ten checks pass' : 'some checks fail'}.
                   {s.sample ? ` Sample: ${s.sample.ok + s.sample.error} of ${s.sample.size} judged, ${s.sample.error} ${s.sample.error === 1 ? 'error' : 'errors'}${s.sample.covers_keys_now ? '' : ', drawn before the rows last changed'}.` : ' No sample is drawn.'}
                 </p>
                 {r ? (
@@ -62,7 +64,7 @@ export const ReportStep: React.FC<{ storeId: string; group: number | null; onGro
                     <Field label="Your full name" className="w-72">
                       <TextInput value={name} maxLength={SIGNER_MAX} autoComplete="off" disabled={busy} onChange={(e) => setName(e.target.value)} />
                     </Field>
-                    <Btn disabled={busy || name.trim().length === 0} onClick={() => { setFailure(null); setAsking(true); }}>Sign the report</Btn>
+                    <Btn disabled={busy || name.trim().length === 0} onClick={() => { setFailure(null); setAsking({ stratum: s.stratum, rows: s.rows, staged: s.staged }); }}>Sign the report</Btn>
                   </div>
                 )}
                 {failure && !asking ? <WriteFailure error={failure} /> : null}
@@ -71,8 +73,8 @@ export const ReportStep: React.FC<{ storeId: string; group: number | null; onGro
           }}
         </StateView>
       </div>
-      <ConfirmDialog open={asking} title="Sign the report" confirmLabel="Sign" busy={busy} onClose={() => { if (!busy) setAsking(false); }} onConfirm={() => void sign()}>
-        <p>You sign for group {group}, {read.data?.rows ?? 0} staged rows, as {name.trim()}. The signed report is kept and cannot be changed.</p>
+      <ConfirmDialog open={!!asking} title="Sign the report" confirmLabel="Sign" busy={busy} onClose={() => { if (!busy) setAsking(null); }} onConfirm={() => void sign()}>
+        <p>You sign for group {asking?.stratum}, {asking ? rowsWords(asking.rows, asking.staged) : ''}, as {name.trim()}. The signed report is kept and cannot be changed.</p>
         {failure ? <WriteFailure error={failure} /> : null}
       </ConfirmDialog>
     </SectionCard>

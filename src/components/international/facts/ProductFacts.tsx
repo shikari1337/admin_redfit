@@ -25,15 +25,20 @@ type SectionKey = (typeof SECTIONS)[number]['key'];
 
 export const ProductFacts: React.FC = () => {
   const { home } = useIntlAccess();
-  const [section, setSection] = useState<SectionKey>('key');
+  // The section opens once, after the overview read has settled (no section is mounted, or read, before that).
+  const [section, setSection] = useState<SectionKey | null>(null);
   // The overview of product ids is read once for this tab. It decides which section opens: "Product ids" while no pack has an id.
   const overview = useLoad(() => productIdsApi.overview(home?.store_id as string), [home?.store_id], !!home);
   const touched = useRef(false);
-  useEffect(() => { if (!touched.current && overview.data && overview.data.issued === 0) setSection('ids'); }, [overview.data]);
+  useEffect(() => {
+    if (touched.current || !home || !(overview.data || overview.error)) return;
+    setSection((cur) => cur ?? (overview.data && overview.data.issued === 0 ? 'ids' : 'key'));
+  }, [home, overview.data, overview.error]);
   const [pharmacist, setPharmacist] = useState<Pharmacist>({ name: '', registration: '' });
   // Bumped when a batch is keyed, so the waiting list reads again the next time it is opened.
   const [keyed, setKeyed] = useState(0);
   if (!home) return <p className="text-sm text-gray-700">Product facts belong to the home store. Open this page from the home store's admin.</p>;
+  if (section === null) return <p className="text-sm text-gray-600">Reading where product ids stand</p>;
   return (
     <div className="space-y-4">
       <TabBar tabs={SECTIONS} active={section} onChange={(k) => { touched.current = true; setSection(k as SectionKey); }} />

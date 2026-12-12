@@ -50,9 +50,9 @@ export const ProductIds: React.FC<{ storeId: string; overview: OverviewRead }> =
       </p>
       <OverviewPanel read={overview} />
       <TabBar tabs={STEPS} active={step} onChange={(k) => setStep(k as StepKey)} />
-      {step === 'stage' && <StageStep storeId={storeId} onChanged={changed} />}
+      {step === 'stage' && <StageStep storeId={storeId} makers={makers} onChanged={changed} />}
       {step === 'rows' && <RowsStep key={presetKey} storeId={storeId} group={group} onGroup={setGroup} makers={makers} preset={preset} onChanged={changed} />}
-      {step === 'groups' && <GroupsStep storeId={storeId} onGroup={setGroup} makers={makers} truncated={overview.data?.ungrouped_truncated === true} onChanged={changed} />}
+      {step === 'groups' && <GroupsStep storeId={storeId} onGroup={setGroup} overview={overview.data} onChanged={changed} />}
       {step === 'checks' && (
         <ChecksStep storeId={storeId} group={group} onGroup={setGroup} onOpenRows={(p) => { setPreset(p); setPresetKey((k) => k + 1); setGroup(p.group); setStep('rows'); }} />
       )}

@@ -14,8 +14,8 @@ import { ID_NEXT_UPDATE_LINE } from '../intlWords';
 /** The register or the store's tables are not set up yet: plain words, no error styling, no retry. */
 export const IdsNotSetUp: React.FC = () => (
   <p className="px-1 py-3 text-sm text-gray-700">
-    This part fills in once the product register is set up. Growcord sets that up for you, and product ids are issued after
-    that. Nothing is wrong with your catalogue and there is nothing to do yet.
+    This part fills in once the product register is set up. Growcord sets that up for you. Nothing is wrong with your
+    catalogue and there is nothing to do yet.
   </p>
 );
 
@@ -33,6 +33,10 @@ export const WriteFailure: React.FC<{ error: unknown }> = ({ error }) => (
 export const IdsReadFailure: React.FC<{ error: unknown; what: string; onRetry: () => void }> = ({ error, what, onRetry }) => (
   idsNotServed(error) ? <NextUpdate /> : idsNotSetUp(error) ? <IdsNotSetUp /> : <ReadFailure error={error} what={what} onRetry={onRetry} />
 );
+
+/** "12 rows" or "12 rows, 9 staged" (the staged count only when the server sends it). */
+export const rowsWords = (rows: number, staged?: number): string =>
+  `${rows} ${rows === 1 ? 'row' : 'rows'}${staged !== undefined ? `, ${staged} staged` : ''}`;
 
 /** Which group (1 to 8). Nothing is chosen for the person. */
 export const GroupPicker: React.FC<{ value: number | null; onChange: (n: number | null) => void; disabled?: boolean; label?: string }> = ({ value, onChange, disabled, label = 'Group' }) => (
@@ -66,7 +70,9 @@ export function useGroupState(storeId: string, group: number | null) {
 
 function Reading<T>({ read, group, what, children }: { read: { data: T | null; error: unknown; loading: boolean; reload: () => Promise<void> }; group: number | null; what: string; children: (d: T) => React.ReactNode }) {
   if (group === null) return <p className="text-sm text-gray-600">Choose a group to see where it stands.</p>;
-  if (read.loading && !read.data) return <Loading label="Reading the group" />;
+  // The previous group's answer stays in the read while the new group is read: it is not shown as the new group's.
+  const stale = !!read.data && (read.data as { stratum?: number }).stratum !== undefined && (read.data as { stratum?: number }).stratum !== group;
+  if ((read.loading && !read.data) || stale) return <Loading label="Reading the group" />;
   if (read.error) return <IdsReadFailure error={read.error} what={what} onRetry={() => void read.reload()} />;
   return read.data ? <>{children(read.data)}</> : null;
 }

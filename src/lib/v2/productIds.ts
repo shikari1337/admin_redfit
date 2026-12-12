@@ -90,12 +90,16 @@ export interface ExampleRow {
   pack?: IdPack | null;
   potency_unread?: boolean;
 }
-export interface GateResult { gate: string; rule: string; passed: boolean; failing: number; examples: string[]; example_rows?: Array<ExampleRow | null> }
+export interface GateResult { gate: string; rule: string; passed: boolean; failing: number; examples: string[]; example_rows?: Array<ExampleRow | null>;
+  /** The failure is the group's as a whole, not a row's (optional: sent by a later server). */
+  whole_group?: boolean }
 export interface SampleState { size: number; reviewed: number; errors: number; same_content: boolean }
 export interface GatesAnswer {
   store_id: string;
   stratum: number;
   rows: number;
+  /** Rows that are staged, not left out or issued (optional: sent by a later server). */
+  staged?: number;
   content_sha256: string;
   passed: boolean;
   gates: GateResult[];
@@ -165,6 +169,8 @@ export interface GroupState {
   stratum: number;
   content_sha256: string;
   rows: number;
+  /** Rows that are staged, not left out or issued (optional: sent by a later server). */
+  staged?: number;
   gates_passed: boolean;
   gates_failing: string[];
   counts_now: MintCounts;
@@ -184,7 +190,7 @@ export interface SampleRow {
   note: string | null;
   reviewed_at: string | null;
 }
-export interface SampleRound extends SampleHead {
+export interface SampleRound extends Omit<SampleHead, 'covers_keys_now'> {
   store_id: string;
   stratum: number;
   matching: number;
@@ -221,9 +227,9 @@ export function idsNotSetUp(err: unknown): boolean {
 /** True when the server does not serve the route (an older server): the screens say it arrives with the next update. */
 export const idsNotServed = (err: unknown): boolean => isNotServed(err);
 
-/** A batch ended on a problem every later call would repeat (the registry is not set up): the problems say so. */
+/** A batch ended on a problem that only means "not set up yet" (by code). Every other refusal is shown in the server's words. */
 export function problemsNotReady(p: MintProblem[]): boolean {
-  return p.length > 0 && p.every((x) => notReadyCode(x.code) || x.code.startsWith('registry.'));
+  return p.length > 0 && p.every((x) => notReadyCode(x.code));
 }
 
 /* ── the calls ───────────────────────────────────────────────────────────── */
