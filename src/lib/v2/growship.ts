@@ -261,9 +261,99 @@ export interface GsCodLine {
   cod_amount?: Money | null;
   collected?: Money | null;
   charge?: Money | null;
+  /** What the charge is made of (COD-REM-2): shipping without the COD fee and GST. Empty on an older line the server could not split. */
+  shipping?: Money | null;
+  cod_fee?: Money | null;
+  gst?: Money | null;
   wallet_paid?: Money | null;
   deducted?: Money | null;
   net?: Money | null;
+}
+
+/**
+ * One parcel of a row of the COD remittance page (COD-REM-2, GET /cod-remittance/parcels, ship views/door.rs
+ * CodParcelOwnerView): the order, the COD and what Growcord Ship charged for the parcel (shipping, COD fee, GST; the
+ * store's own charges only), what the wallet paid when it was booked, what is kept out of its COD, and the net.
+ */
+export interface GsCodParcel {
+  consignment_id?: string | null;
+  awb?: string | null;
+  /** The store's own order reference of the parcel (an order number, maybe with -P2 or -R1), when it has one. */
+  order_number?: string | null;
+  /** The order reference, else Growcord Ship's consignment number. */
+  reference?: string | null;
+  /** YYYY-MM-DD. */
+  delivered_on?: string | null;
+  cod?: Money | null;
+  collected?: Money | null;
+  shipping?: Money | null;
+  cod_fee?: Money | null;
+  gst?: Money | null;
+  charge?: Money | null;
+  wallet_paid?: Money | null;
+  kept_out?: Money | null;
+  net?: Money | null;
+}
+
+/** The parcels of one row, a page at a time; `more` when the page read more parcels than one read holds. */
+export interface GsCodParcelPage { items: GsCodParcel[]; total: number; more: boolean }
+
+/**
+ * The bank account on file as Growcord Ship shows it (COD-REM-2, CodBankOwnerView): masked only, never the whole
+ * number. `complete` when it has both its account number and IFSC (money can go to it).
+ */
+export interface GsCodBank {
+  on_file?: boolean | null;
+  complete?: boolean | null;
+  unreadable?: boolean | null;
+  holder?: string | null;
+  bank_name?: string | null;
+  ifsc?: string | null;
+  account_last4?: string | null;
+}
+
+/** A withdrawal from the wallet to the bank account (COD-REM-2, CodWithdrawalOwnerView). */
+export interface GsCodWithdrawal {
+  id: string;
+  amount?: Money | null;
+  note?: string | null;
+  /** submitted, approved, paid, rejected or cancelled. */
+  status?: string | null;
+  /** The bank account it goes to, as it was on file when it was asked. */
+  bank?: GsCodBank | null;
+  requested_by?: string | null;
+  requested_name?: string | null;
+  requested_at?: string | null;
+  approved_at?: string | null;
+  /** YYYY-MM-DD: the day the bank transfer was made. */
+  paid_on?: string | null;
+  /** The bank transfer's reference (UTR). */
+  paid_reference?: string | null;
+  rejected_at?: string | null;
+  reject_reason?: string | null;
+  cancelled_at?: string | null;
+  cancel_reason?: string | null;
+}
+
+/**
+ * The store's withdrawals (COD-REM-2, GET /withdrawals, CodWithdrawalsOwnerView): what may be withdrawn now (the
+ * wallet's balance less the withdrawals still waiting; never a credit line, never COD still to come), the bank account
+ * on file masked, and the requests newest first. Money as on the wire.
+ */
+export interface GsCodWithdrawals {
+  available?: boolean | null;
+  currency?: string | null;
+  /** The organisation wallet was read; false: no figures. */
+  wallet_read?: boolean | null;
+  balance?: Money | null;
+  /** Waiting for Growcord Ship: not taken from the wallet yet, held back. */
+  open?: Money | null;
+  /** Approved: taken from the wallet, the bank transfer waiting. */
+  approved?: Money | null;
+  withdrawable?: Money | null;
+  bank?: GsCodBank | null;
+  items?: GsCodWithdrawal[] | null;
+  total?: number | null;
 }
 
 /**
@@ -551,6 +641,37 @@ export const growshipAPI = {
    */
   chooseCod: (ask: GsCodChoiceAsk): Promise<GsCodRemittance> =>
     v2call<GsCodRemittance>('POST', `${SHIP}/cod-remittance/choice`, { data: ask, keepMoney: true }),
+
+  /**
+   * The parcels of one row of the COD remittance page (COD-REM-2): the row as the page gives it (`due_on`, `state`, and
+   * `statement_id` for a row on a statement), oldest delivery first, up to 100 a page. Money kept as `{minor, currency}`.
+   */
+  codParcels: async (row: { due_on: string; state: string; statement_id?: string | null }, page: { limit?: number; offset?: number } = {}): Promise<GsCodParcelPage> => {
+    const params: Record<string, unknown> = { due_on: row.due_on, state: row.state, ...page };
+    if (row.statement_id) params.statement_id = row.statement_id;
+    const d = await v2call<any>('GET', `${SHIP}/cod-remittance/parcels`, { params, keepMoney: true });
+    const p = pageOf<GsCodParcel>(d);
+    return { ...p, more: !!d?.more };
+  },
+
+  /**
+   * The store's withdrawals to its bank account (COD-REM-2): what may be withdrawn now, the bank on file masked, the
+   * requests newest first. Needs a signed-in person of the store with billing.manage. Money kept as `{minor, currency}`.
+   */
+  withdrawals: (page: { limit?: number; offset?: number } = {}): Promise<GsCodWithdrawals> =>
+    v2call<GsCodWithdrawals>('GET', `${SHIP}/withdrawals`, { params: page, keepMoney: true }),
+
+  /**
+   * Asks Growcord Ship to pay `amount_minor` (minor units) of the wallet to the bank account on file; nothing moves until
+   * Growcord Ship approves it. Answers the withdrawals again. Refusals carry a code: ship.withdrawal_over_balance (with
+   * details.withdrawable_minor), ship.withdrawal_no_bank, ship.withdrawal_unavailable, ship.withdrawal_invalid.
+   */
+  withdraw: (ask: { amount_minor: number; note?: string }): Promise<GsCodWithdrawals> =>
+    v2call<GsCodWithdrawals>('POST', `${SHIP}/withdrawals`, { data: ask, keepMoney: true }),
+
+  /** Cancels a withdrawal that still waits for Growcord Ship. Answers the withdrawals again. */
+  cancelWithdrawal: (id: string): Promise<GsCodWithdrawals> =>
+    v2call<GsCodWithdrawals>('POST', `${SHIP}/withdrawals/${seg(id)}/cancel`, { data: {}, keepMoney: true }),
 };
 
 /**

@@ -11,6 +11,11 @@
  * view, a statement opening in a drawer bound to `?id=` (payments/common useDrawerParam). The courier payouts stay on
  * the shared COD reconciliation page, linked from the header. The store sees only what Growcord Ship charged it, never a
  * courier's cost; every amount is shown in its own currency (payments/data money, Money kept as `{minor, currency}`).
+ *
+ * Lane COD-REM-2 (owner 9 Dec 2026: "agains each cod show oder containing cod and fees"; 12 Dec 2026: "add option to
+ * submit withdrawal too"): each due day row opens its parcels in a drawer (CodParcelsDrawer: order, AWB, delivered,
+ * COD, shipping, COD fee, GST, kept out, net), a statement's parcels show shipping, COD fee and GST too, and the store
+ * asks for a withdrawal from its wallet to its bank account (CodWithdrawSection).
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -34,6 +39,8 @@ import {
 } from '../../components/erp';
 import { ErrorNotice, Row, useDrawerParam } from '../payments/common';
 import { money } from '../payments/data';
+import { CodParcelsDrawer, KEPT_OUT_TIP } from './CodParcelsDrawer';
+import { CodWithdrawSection } from './CodWithdrawSection';
 
 const PAGE_SIZE = 25;
 /** The shared COD reconciliation page, on Growcord Ship's own payouts (kept as it is; linked from here). */
@@ -198,10 +205,12 @@ const StatementDrawer: React.FC<{ id: string | null; onClose: () => void }> = ({
                   <table className="w-full text-sm">
                     <THead>
                       <Th>AWB</Th><Th>Order reference</Th><Th>Delivered on</Th><Th num>COD amount</Th><Th num>Collected</Th>
+                      <Th num><Label text="Shipping" tip="What Growcord Ship charged to ship the parcel, without the COD fee and GST." /></Th>
+                      <Th num>COD fee</Th><Th num>GST</Th>
                       <Th num>Charge</Th><Th num>Paid from wallet</Th><Th num>Deducted</Th><Th num>Net</Th>
                     </THead>
                     <TBody>
-                      {lines.length === 0 && <EmptyRow colSpan={9}>No parcel in this statement.</EmptyRow>}
+                      {lines.length === 0 && <EmptyRow colSpan={12}>No parcel in this statement.</EmptyRow>}
                       {lines.map((l, i) => (
                         <Tr key={l.consignment_id ?? l.awb ?? i}>
                           <Td className="whitespace-nowrap font-mono text-xs">{l.awb ?? ''}</Td>
@@ -209,6 +218,9 @@ const StatementDrawer: React.FC<{ id: string | null; onClose: () => void }> = ({
                           <Td muted className="whitespace-nowrap">{day(l.delivered_on)}</Td>
                           <Td num>{amount(l.cod_amount)}</Td>
                           <Td num>{amount(l.collected)}</Td>
+                          <Td num>{amount(l.shipping)}</Td>
+                          <Td num>{amount(l.cod_fee)}</Td>
+                          <Td num>{amount(l.gst)}</Td>
                           <Td num>{amount(l.charge)}</Td>
                           <Td num>{amount(l.wallet_paid)}</Td>
                           <Td num>{amount(l.deducted)}</Td>
@@ -265,13 +277,13 @@ const landedText = (r: GsCodDueRow): string => {
   return '';
 };
 
-const DueTable: React.FC<{ page: GsCodRemittance | null; onOpen: (id: string) => void }> = ({ page, onOpen }) => {
+const DueTable: React.FC<{ page: GsCodRemittance | null; onOpenRow: (r: GsCodDueRow) => void }> = ({ page, onOpenRow }) => {
   const rows = page?.rows ?? [];
   return (
     <SectionCard
       flush
       title="By due day"
-      description="Your COD grouped by the day it is due, with where it stands. Open a paid row for its statement."
+      description="Your COD grouped by the day it is due, with where it stands. Open a row for its parcels: each order with its COD and fees."
     >
       <TableShell className="rounded-none border-0 shadow-none">
         <table className="w-full text-sm">
@@ -280,7 +292,7 @@ const DueTable: React.FC<{ page: GsCodRemittance | null; onOpen: (id: string) =>
             <Th>Delivered</Th>
             <Th num>Parcels</Th>
             <Th num>Collected</Th>
-            <Th num><Label text="Kept out" tip="Shipping charges for these parcels not paid from your wallet already: they are kept out of the COD." /></Th>
+            <Th num><Label text="Kept out" tip={KEPT_OUT_TIP} /></Th>
             <Th num><Label text="Net" tip="Collected less what is kept out: what reaches your wallet or your bank account." /></Th>
             <Th>Goes to</Th>
             <Th>Where it stands</Th>
@@ -289,15 +301,15 @@ const DueTable: React.FC<{ page: GsCodRemittance | null; onOpen: (id: string) =>
             <TBody>
               {rows.length === 0 && <EmptyRow colSpan={8}>No COD waiting, and none paid in the last 60 days.</EmptyRow>}
               {rows.map((r, i) => {
-                const opens = !!r.statement_id && OPENS.has(String(r.state ?? ''));
-                const open = () => { if (opens && r.statement_id) onOpen(r.statement_id); };
+                const open = () => onOpenRow(r);
                 return (
                   <Tr
                     key={`${r.due_on ?? ''}-${r.state ?? ''}-${r.statement_id ?? i}`}
-                    className={opens ? 'cursor-pointer' : undefined}
-                    onClick={opens ? open : undefined}
-                    tabIndex={opens ? 0 : undefined}
-                    onKeyDown={opens ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } : undefined}
+                    className="cursor-pointer"
+                    onClick={open}
+                    tabIndex={0}
+                    aria-label={`Parcels of the COD due on ${day(r.due_on)}`}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}
                   >
                     <Td className="whitespace-nowrap font-medium">{day(r.due_on)}</Td>
                     <Td muted className="whitespace-nowrap">{deliveredText(r)}</Td>
@@ -410,6 +422,7 @@ const GrowshipCodRemittance: React.FC = () => {
   const [page, setPage] = useState<GsCodRemittance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useDrawerParam();
+  const [openRow, setOpenRow] = useState<GsCodDueRow | null>(null);
 
   const load = useCallback(() => {
     let live = true;
@@ -465,9 +478,19 @@ const GrowshipCodRemittance: React.FC = () => {
 
       {page && <ChoiceSummary page={page} />}
 
-      {(page || !error) && <DueTable page={page} onOpen={open} />}
+      {(page || !error) && <DueTable page={page} onOpenRow={setOpenRow} />}
+
+      <CodWithdrawSection />
 
       <StatementsSection onOpen={open} />
+
+      <CodParcelsDrawer
+        key={openRow ? `${openRow.due_on ?? ''}-${openRow.state ?? ''}-${openRow.statement_id ?? ''}` : 'closed'}
+        row={openRow}
+        stateText={openRow ? DUE_STATE[String(openRow.state ?? '')]?.text : undefined}
+        onClose={() => setOpenRow(null)}
+        onOpenStatement={openRow && OPENS.has(String(openRow.state ?? '')) ? (id) => { setOpenRow(null); open(id); } : undefined}
+      />
 
       <StatementDrawer id={openId} onClose={() => setOpenId(null)} />
     </Page>
