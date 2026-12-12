@@ -10,17 +10,21 @@ import { Btn, Chip, EmptyRow, SectionCard, SelectInput, TableShell, TBody, Td, T
 import { Loading, Notice, ReasonDialog, useLoad } from '@/pages/panels/erp/shared';
 import { ReadFailure } from '@/components/organisation/OrgParts';
 import { useAuth } from '@/contexts/AuthContext';
-import { intlApi, LINE_STATES, LINES_PAGE, NOTE_MAX, type SheetRun } from '@/lib/v2/intlCheckout';
+import { intlApi, LINE_STATES, LINES_PAGE, NOTE_MAX, type SheetRange, type SheetRun } from '@/lib/v2/intlCheckout';
 import { listMeta } from '@/lib/v2/http';
 import { isNotServed } from '@/lib/v2/erp';
 import { formatDateTime } from '@/utils/date';
 import { statusWords } from '../intlWords';
+import { useAmounts } from '../useAmounts';
 import { LinesTable, SummaryView } from './Lines';
 import { NextRelease, PriceWriteFailure, type OverviewRead } from './parts';
 
 const RUNS_READ = 200;
 
-const LinesPanel: React.FC<{ runId: string }> = ({ runId }) => {
+/** What the second person saw of the whole sheet, repeated in the Apply confirm (null counts: only the lines were shown). */
+interface Seen { runId: string; counts: { total: number; write: number; approval: number; problem: number } | null; ranges: SheetRange[] }
+
+const LinesPanel: React.FC<{ runId: string; mine: boolean; canApply: boolean; busy: boolean; onApply: (seen: Seen) => void }> = ({ runId, mine, canApply, busy, onApply }) => {
   const [status, setStatus] = useState('');
   const [offset, setOffset] = useState(0);
   const page = useLoad(() => intlApi.runLines(runId, { limit: LINES_PAGE, offset, ...(status ? { status } : {}) }), [runId, status, offset]);
@@ -58,6 +62,21 @@ const LinesPanel: React.FC<{ runId: string }> = ({ runId }) => {
             <Btn variant="outline" size="sm" disabled={offset + LINES_PAGE >= total || page.loading} onClick={() => setOffset(offset + LINES_PAGE)}>Later lines</Btn>
             <span className="text-xs text-gray-600">{total === 0 ? '' : `Lines ${offset + 1} to ${Math.min(total, offset + LINES_PAGE)}`}</span>
           </div>
+          <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-2">
+            {mine ? <Chip tone="amber">A different person must apply this</Chip> : (
+              <Btn size="sm" disabled={!canApply || busy} onClick={() => {
+                const d = page.data!;
+                onApply({
+                  runId,
+                  counts: d.summary && d.rows_total !== undefined
+                    ? { total: d.rows_total, write: (d.rows_ready ?? 0) + (d.rows_needing_approval ?? 0), approval: d.rows_needing_approval ?? 0, problem: d.rows_problem ?? 0 }
+                    : null,
+                  ranges: d.summary?.price_ranges ?? [],
+                });
+              }}>Apply</Btn>
+            )}
+            <span className="text-xs text-gray-600">Apply is offered here, after the sheet has been read.</span>
+          </div>
         </>
       ) : null}
     </div>
@@ -66,6 +85,7 @@ const LinesPanel: React.FC<{ runId: string }> = ({ runId }) => {
 
 export const WaitingSheets: React.FC<{ overview: OverviewRead; refreshKey: number; onApplied: () => void }> = ({ overview, refreshKey, onApplied }) => {
   const { hasPerm, user } = useAuth();
+  const fmt = useAmounts();
   const canRead = hasPerm('products.read');
   const canApply = hasPerm('products.manage');
   const first = useLoad(async () => {
@@ -78,6 +98,7 @@ export const WaitingSheets: React.FC<{ overview: OverviewRead; refreshKey: numbe
   const [moreError, setMoreError] = useState<unknown>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [applyId, setApplyId] = useState<string | null>(null);
+  const [seen, setSeen] = useState<Seen | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [done, setDone] = useState('');
@@ -156,14 +177,13 @@ export const WaitingSheets: React.FC<{ overview: OverviewRead; refreshKey: numbe
                             <span className="text-xs text-gray-700">The server kept no file of this check. Upload the same file again in the price sheet above and check it again.</span>
                           ) : (
                             <div className="flex flex-wrap items-center gap-2">
-                              <Btn variant="outline" size="sm" onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? 'Hide the lines' : 'Look at the lines'}</Btn>
-                              {mine ? <Chip tone="amber">A different person must apply this</Chip>
-                                : <Btn size="sm" disabled={!canApply || busy} onClick={() => { setFailure(null); setApplyId(r.id); }}>Apply</Btn>}
+                              <Btn variant="outline" size="sm" onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? 'Hide the sheet' : 'Look at the sheet'}</Btn>
+                              {mine && <Chip tone="amber">A different person must apply this</Chip>}
                             </div>
                           )}
                         </Td>
                       </Tr>
-                      {open === r.id && r.file_kept && <tr><td colSpan={8} className="p-0"><LinesPanel runId={r.id} /></td></tr>}
+                      {open === r.id && r.file_kept && <tr><td colSpan={8} className="p-0"><LinesPanel runId={r.id} mine={mine} canApply={canApply} busy={busy} onApply={(sn) => { setFailure(null); setSeen(sn); setApplyId(sn.runId); }} /></td></tr>}
                     </React.Fragment>
                   );
                 })}
@@ -186,14 +206,20 @@ export const WaitingSheets: React.FC<{ overview: OverviewRead; refreshKey: numbe
         max={NOTE_MAX}
         busy={busy}
         error={failure}
-        onClose={() => { if (!busy) setApplyId(null); }}
+        onClose={() => { if (!busy) { setApplyId(null); setSeen(null); } }}
         onConfirm={(note) => void apply(note)}
       >
         <p>
           The sheet checked {target ? formatDateTime(target.created_at, 'earlier') : ''} is planned again on today's facts when you apply it, so what is written can differ from the check
-          {target ? ` (${target.rows_ready + target.rows_needing_approval} lines were to be written and ${target.rows_problem} left out)` : ''}.
+          {seen?.counts ? '' : target ? ` (at the check, ${target.rows_ready + target.rows_needing_approval} lines were to be written and ${target.rows_problem} left out)` : ''}.
           Prices that need approval are recorded under your name as the approver. The result appears in Past runs.
         </p>
+        {seen?.counts ? (
+          <div className="space-y-1">
+            <p>As you saw it: {seen.counts.total} lines in the sheet, {seen.counts.write} to write, {seen.counts.approval} of them needing approval, and {seen.counts.problem} with a problem that will not be written.</p>
+            {seen.ranges.map((r) => <p key={`${r.store_id}-${r.track}`}>{r.store}, {statusWords(r.track).toLowerCase()}: {r.lines} {r.lines === 1 ? 'line' : 'lines'}, lowest {fmt.money(r.lowest)}, highest {fmt.money(r.highest)}.</p>)}
+          </div>
+        ) : <p>You saw only the lines of the sheet: this server does not send the whole sheet's counts and summary yet.</p>}
       </ReasonDialog>
     </SectionCard>
   );
