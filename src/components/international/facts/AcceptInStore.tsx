@@ -108,15 +108,15 @@ export const AcceptInStore: React.FC<{ storeId: string }> = ({ storeId }) => {
       >
         {groups.error ? (
           registerNotSetUp(groups.error) ? <NotSetUp /> : <ReadFailure error={groups.error} what="The groups" onRetry={groups.reload} className="m-4" />
-        ) : groups.loading && groups.rows.length === 0 ? <Loading label="Reading the groups" className="px-5" /> : groups.rows.length === 0 ? (
-          <NotSetUp />
+        ) : groups.loading && groups.rows.length === 0 ? <Loading label="Reading the groups" className="px-5" /> : groups.rows.length === 0 && !groups.hasMore ? (
+          <p className="px-5 py-4 text-sm text-gray-700">Nothing is waiting to be accepted.</p>
         ) : (
           <>
             <TableShell className="rounded-none border-0 shadow-none">
               <table className="w-full text-sm">
                 <THead><Th>Maker</Th><Th>Remedy</Th><Th>Form</Th><Th>Pack</Th><Th num>Waiting to be accepted</Th><Th><span className="sr-only">Action</span></Th></THead>
                 <TBody>
-                  {waiting.length === 0 && <EmptyRow colSpan={6}>Nothing waits in the {groups.rows.length} groups read so far.{groups.hasMore ? ' Show more groups to look further.' : ''}</EmptyRow>}
+                  {waiting.length === 0 && <EmptyRow colSpan={6}>{groups.hasMore ? `Nothing waiting among the ${groups.looked} groups looked through so far. Show more groups to look further.` : 'Nothing is waiting to be accepted.'}</EmptyRow>}
                   {waiting.map((g, i) => (
                     <Tr key={`${g.brand_id ?? ''}|${g.remedy_key}|${g.pack_quantity ?? ''}|${g.pack_unit ?? ''}|${i}`}>
                       <Td muted>{g.brand ?? ''}</Td><Td className="font-medium text-gray-900">{g.remedy ?? ''}</Td><Td muted>{g.form ?? ''}</Td>
@@ -130,8 +130,8 @@ export const AcceptInStore: React.FC<{ storeId: string }> = ({ storeId }) => {
             </TableShell>
             <p className="px-5 pt-3 text-xs text-gray-600">
               {groups.serverFiltered
-                ? `${groups.rows.length} ${groups.rows.length === 1 ? 'group waits' : 'groups wait'} to be accepted${groups.hasMore ? '; more are left' : ''}.`
-                : `Looked through ${groups.rows.length} ${groups.rows.length === 1 ? 'group' : 'groups'} so far${groups.hasMore ? '; more are left' : '; that is all of them'}.`}
+                ? `${groups.rows.length} ${groups.rows.length === 1 ? 'group' : 'groups'} shown${groups.hasMore ? ' so far; more are left' : ''}.`
+                : `Looked through ${groups.looked} ${groups.looked === 1 ? 'group' : 'groups'} so far${groups.hasMore ? '; more are left' : '; that is all of them'}.`}
             </p>
             {groups.hasMore && <div className="p-4"><Btn variant="outline" size="sm" onClick={groups.more} disabled={groups.loading}>{groups.loading ? 'Reading' : 'Show more groups'}</Btn></div>}
           </>

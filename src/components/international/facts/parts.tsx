@@ -78,6 +78,9 @@ export const FactInput: React.FC<{
   );
 };
 
+/** A fact's plain label; a fact the label map does not hold reads "Another fact", never its field name. */
+export const heldLabel = (field: string): string => FACT_META[field]?.label ?? 'Another fact';
+
 /** A typed value as the contract wants it, or an error line for the field; empty is "not given". */
 export function readFact(field: string, text: string): { value?: string | number | boolean; problem?: string } {
   const t = text.trim();
@@ -125,6 +128,8 @@ export function useFactGroups(storeId: string | undefined, filter: GroupFilter) 
   const [serverMakers, setServerMakers] = useState<{ list: Map<string, string>; truncated: boolean } | null>(null);
   const [forms, setForms] = useState<Set<string>>(new Set());
   const [serverFilters, setServerFilters] = useState(true);
+  // How many groups the server sent in all, before any filtering the screen does itself.
+  const [looked, setLooked] = useState(0);
   const seq = useRef(0);
   const shown = useRef(0);
   shown.current = rows.length;
@@ -159,6 +164,7 @@ export function useFactGroups(storeId: string | undefined, filter: GroupFilter) 
       let useFacts = serverFilters;
       let from = skip ?? 0;
       let got: FactGroup[] = [];
+      let readRaw = 0;
       let nextSkip: number | null = null;
       for (;;) {
         let p: FactGroups;
@@ -169,6 +175,7 @@ export function useFactGroups(storeId: string | undefined, filter: GroupFilter) 
         }
         if (mine !== seq.current) return;
         take(p);
+        readRaw += p.groups.length;
         got = [...got, ...p.groups.filter((g) => useFacts || keepsFilter(g, filter.facts))];
         nextSkip = p.next_skip ?? null;
         from = nextSkip ?? 0;
@@ -176,6 +183,7 @@ export function useFactGroups(storeId: string | undefined, filter: GroupFilter) 
       }
       setRows((old) => (skip ? [...old, ...got] : got));
       setNext(nextSkip);
+      setLooked((old) => (skip ? old : 0) + readRaw);
     } catch (e) {
       if (mine === seq.current) { setError(e); if (!skip) setRows([]); }
     } finally {
@@ -199,6 +207,8 @@ export function useFactGroups(storeId: string | undefined, filter: GroupFilter) 
     makers: new Map([...seenMakers, ...(serverMakers?.list ?? [])]), makersTruncated: serverMakers?.truncated === true, forms,
     /** True while the server filters by `facts` (else the screen filters the pages it reads). */
     serverFiltered: serverFilters,
+    /** Groups read from the server so far (what "looked through" counts on a server that cannot filter). */
+    looked,
   };
 }
 
