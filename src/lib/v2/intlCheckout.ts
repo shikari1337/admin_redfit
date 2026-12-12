@@ -360,6 +360,10 @@ export interface SheetRun {
   /** The sheet's author (the person who checked it), an id. */
   run_by?: string;
   applied_by?: string | null;
+  /** Names of those people, when the server sends them (views.rs `SheetRunView`, INTL-PRICE-4); absent when unknown or on an older server. */
+  run_by_name?: string | null;
+  applied_by_name?: string | null;
+  approved_by_name?: string | null;
   created_at: string | null;
 }
 /** A page of runs: the rows, with the page's `total` kept as list metadata (`listMeta`, lib/v2/http.ts). */
@@ -400,11 +404,14 @@ export interface PriceSourceDefault { currency: string; source_store_id: string;
 export interface PriceSources {
   stores: PriceSourceStore[]; default: PriceSourceDefault[];
   decided_by: string | null; decided_at: string | null; reason: string | null; changes: number; problem: string | null;
+  /** The stored record's version (the time it was recorded, milliseconds; 0 when nothing is stored). sources.rs `StorePriceSourcesView.version` (INTL-PRICE-4); absent on an older server. */
+  version?: number;
   /** The record exactly as stored (INTL-PRICE-3 round 3; absent on a server without it, which then cannot be changed from here). */
   stored?: { default: Record<string, string>; stores: Record<string, string> };
 }
 /** The PUT's body: the WHOLE record (sources.rs `SourcesBody`; `default` and `stores` both required, `{}` allowed). */
-export interface PriceSourcesBody { default: Record<string, string>; stores: Record<string, string>; reason?: string }
+/** `based_on` = the `version` the screen read (sources.rs `SourcesBody.based_on`); sent only when the read carried one. */
+export interface PriceSourcesBody { default: Record<string, string>; stores: Record<string, string>; reason?: string; based_on?: number }
 /** The longest reason the sources PUT takes (sources.rs `set`: 300 characters). */
 export const SOURCES_REASON_MAX = 300;
 

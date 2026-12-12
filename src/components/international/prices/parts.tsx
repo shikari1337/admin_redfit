@@ -26,6 +26,12 @@ export const NextRelease: React.FC<{ what: string }> = ({ what }) => (
 const PRICING_UNAVAILABLE = 'commerce.pricing_unavailable';
 export const pricesNotSetUp = (e: unknown): boolean => refusalOf(e).code === PRICING_UNAVAILABLE;
 
+/** The server refused a quarter on a write (422, field `quarter`): the days the screen offered are no longer the server's. */
+export const quarterRefused = (e: unknown): boolean => fieldRefusals(e).some((r) => r.field === 'quarter');
+
+/** The price sources save was refused because someone saved after this was read (409, field `based_on`). */
+export const staleSave = (e: unknown): boolean => refusalOf(e).status === 409 && fieldRefusals(e).some((r) => r.field === 'based_on');
+
 /** One calm line for prices that are not set up on this server. */
 export const PricesNotSetUp: React.FC = () => (
   <p className="px-1 py-2 text-sm text-gray-700">Prices for country stores are not set up on this server yet. Nothing is wrong with your data and there is nothing to do yet.</p>

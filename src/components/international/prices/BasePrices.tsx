@@ -14,7 +14,7 @@ import { intlApi, type FreezeOutcome, type OverviewBases } from '@/lib/v2/intlCh
 import { saveBlob } from '@/lib/saveBlob';
 import { formatDay } from '@/utils/date';
 import { packsCount } from '../intlWords';
-import { PriceWriteFailure, QuarterPicker, quarterDate, quarterWords, type OverviewRead, type QuarterChoice } from './parts';
+import { PriceWriteFailure, QuarterPicker, quarterRefused, quarterDate, quarterWords, type OverviewRead, type QuarterChoice } from './parts';
 
 const idsFile = (out: FreezeOutcome): Blob => {
   const rows = [
@@ -51,6 +51,8 @@ export const BasePrices: React.FC<{ overview: OverviewRead; onWritten: () => voi
       onWritten();
     } catch (e) {
       setFailure(e);
+      // The days offered are the server's as of the last read: read again so they are its current ones.
+      if (quarterRefused(e)) void overview.reload();
     } finally {
       setBusy(false);
     }

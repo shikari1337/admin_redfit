@@ -36,7 +36,7 @@ import { FilledSheet } from './prices/FilledSheet';
 import { WaitingSheets } from './prices/WaitingSheets';
 import { Sources } from './prices/Sources';
 import { LinesTable, SummaryView } from './prices/Lines';
-import { QuarterPicker, quarterDate, quarterWords, type OverviewRead, type QuarterChoice } from './prices/parts';
+import { QuarterPicker, quarterDate, quarterRefused, quarterWords, type OverviewRead, type QuarterChoice } from './prices/parts';
 
 const RATE = /^\d{1,9}(\.\d{1,8})?$/;
 const SHEET_LINES_SHOWN = 200;
@@ -93,6 +93,7 @@ const RateSection: React.FC<{ stores: readonly OrgStore[]; overview: OverviewRea
       onWritten();
     } catch (e) {
       setFailure(e);
+      if (quarterRefused(e)) void overview.reload();
     } finally {
       setBusy(false);
     }

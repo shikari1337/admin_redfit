@@ -170,7 +170,7 @@ export const WaitingSheets: React.FC<{ overview: OverviewRead; refreshKey: numbe
                       <Tr>
                         <Td muted className="whitespace-nowrap">{formatDateTime(r.created_at, 'Not given')}</Td>
                         <Td muted className="max-w-xs truncate" title={r.file_name ?? undefined}>{r.file_name ?? ''}</Td>
-                        <Td muted>{mine ? 'You' : 'Another person'}</Td>
+                        <Td muted>{mine ? 'You' : r.run_by_name?.trim() || 'Another person'}</Td>
                         <Td num>{r.rows_total}</Td><Td num>{r.rows_needing_approval}</Td><Td num>{r.rows_ready}</Td><Td num>{r.rows_problem}</Td>
                         <Td>
                           {!r.file_kept ? (

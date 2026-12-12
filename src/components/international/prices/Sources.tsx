@@ -21,7 +21,8 @@ import { intlApi, SOURCES_REASON_MAX, type PriceSourceStore } from '@/lib/v2/int
 import { isNotServed } from '@/lib/v2/erp';
 import { formatDateTime } from '@/utils/date';
 import { SOURCE_FAULT_TODO, SOURCE_STATE_WORDS, sourceFaultWords } from '../intlWords';
-import { NextRelease, PriceWriteFailure, PricesNotSetUp, pricesNotSetUp } from './parts';
+import { fieldRefusals } from '@/lib/v2/productFacts';
+import { NextRelease, PriceWriteFailure, PricesNotSetUp, pricesNotSetUp, staleSave } from './parts';
 
 const OWN = 'own';
 
@@ -116,17 +117,26 @@ export const Sources: React.FC<{ onWritten: () => void }> = ({ onWritten }) => {
     setBusy(true);
     setFailure(null);
     try {
-      await intlApi.setPriceSources({ default: p.body.default, stores: p.body.stores, ...(reason ? { reason } : {}) });
+      await intlApi.setPriceSources({ default: p.body.default, stores: p.body.stores, ...(reason ? { reason } : {}), ...(typeof data.version === 'number' ? { based_on: data.version } : {}) });
       setAsking(null);
       setOps(NO_OPS);
       setDone('The price sources were saved. They are read again below.');
       await read.reload();
       onWritten();
     } catch (e) {
+      // A stale save is shown outside the confirm, with its own Read again button.
+      if (staleSave(e)) setAsking(null);
       setFailure(e);
     } finally {
       setBusy(false);
     }
+  };
+
+  const readAgain = async () => {
+    setFailure(null);
+    setOps(NO_OPS);
+    setDone('');
+    await read.reload();
   };
 
   const askPlan = asking ? plan(asking.ops) : null;
@@ -234,7 +244,15 @@ export const Sources: React.FC<{ onWritten: () => void }> = ({ onWritten }) => {
           )}
           {mine?.chain && <p className="text-sm text-amber-700">A store that others take prices from cannot itself take prices from another store. Change one of them before saving.</p>}
           {done && <Notice tone="good">{done}</Notice>}
-          {failure && !asking ? <PriceWriteFailure error={failure} what="Saving the price sources" /> : null}
+          {failure && !asking ? (
+            staleSave(failure) ? (
+              <Notice tone="warn">
+                {fieldRefusals(failure).filter((r) => r.field === 'based_on').map((r, i) => <p key={i}>{r.message}</p>)}
+                <p>Nothing was saved.</p>
+                <Btn variant="outline" size="sm" disabled={read.loading} onClick={() => void readAgain()}>Read again</Btn>
+              </Notice>
+            ) : <PriceWriteFailure error={failure} what="Saving the price sources" />
+          ) : null}
           {editable ? (
             <div className="flex items-center gap-3">
               <Btn disabled={!dirty || !!mine?.chain || busy} onClick={() => { setFailure(null); setAsking({ ops, what: 'Save price sources' }); }}>Save price sources</Btn>
