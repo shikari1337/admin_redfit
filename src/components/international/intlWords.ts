@@ -83,7 +83,7 @@ export function parseCodes(text: string): string[] {
 /* ── product facts (INTL-ADMIN-2 part 1): one place for the plain label of every fact ──────────────────────────── */
 
 /** How a fact is typed: a yes or no, a decimal, a whole number, a word from a short list, or free text. */
-export type FactKind = 'bool' | 'decimal' | 'int' | 'choice' | 'text';
+export type FactKind = 'bool' | 'decimal' | 'int' | 'choice' | 'text' | 'country';
 export interface FactMeta {
   label: string;
   kind: FactKind;
@@ -104,11 +104,11 @@ export const FACT_META: Record<string, FactMeta> = {
   disease_named: { label: 'The pack name names a disease or condition', kind: 'bool', gate: true },
   expiry_printed: { label: 'Batch and expiry are printed on the pack', kind: 'bool', gate: true },
   total_shelf_life_months: { label: 'Shelf life, months', kind: 'int', gate: true },
-  un_number: { label: 'UN number', kind: 'text', gate: true, tip: 'Only when the pack is dangerous goods. UN and four digits; the digits alone are accepted.' },
+  un_number: { label: 'UN number', kind: 'text', gate: true, tip: 'Only when the label shows one. UN and four digits; the digits alone are accepted.' },
   days_supply_per_unit: { label: 'Days of supply in one unit', kind: 'int', gate: true },
   hsn: { label: 'HSN code', kind: 'text', tip: '4, 6 or 8 digits.' },
   weight_g: { label: 'Weight, grams', kind: 'int' },
-  country_of_manufacture: { label: 'Country of manufacture', kind: 'text' },
+  country_of_manufacture: { label: 'Country of manufacture', kind: 'country' },
 };
 export const factLabel = (field: string): string => FACT_META[field]?.label ?? statusWords(field);
 

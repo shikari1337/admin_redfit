@@ -94,6 +94,8 @@ export interface FactBatch {
   body_sha256: string;
   pharmacist: { name: string; registration: string };
   first_user: string;
+  /** Sent by the server once it knows the signed-in person keyed the batch; absent today (never guessed from an id). */
+  keyed_by_you?: boolean;
   created_at: string;
   note: string | null;
   item_count: number;
@@ -126,16 +128,29 @@ export function refusalOf(err: unknown): Refusal {
   return { status: e?.response?.status, code: String(data?.code ?? ''), message: String(data?.message ?? e?.message ?? ''), details: data?.details ?? {} };
 }
 
-/** True when the product register is not set up on this server (every registry route answers 503) or the route is not served. */
+/** The code the registry answers (503) while its database is not configured on this server (registry errors.rs NOT_PROVISIONED). */
+export const REGISTER_NOT_PROVISIONED = 'registry.not_provisioned';
+
+/** True only when the server says the product register is not set up (or the route is not served). Any other 503 is an outage. */
 export function registerNotSetUp(err: unknown): boolean {
-  const r = refusalOf(err);
-  return r.status === 503 || isNotServed(err);
+  return refusalOf(err).code === REGISTER_NOT_PROVISIONED || isNotServed(err);
 }
 
-/** True when the call never reached the server (nothing typed is lost; the person may send again). */
+/** True when the call did not get a real answer (no reply, or a 502, 503 or 504 that is not "not set up"): nothing typed is lost; try again. */
 export function lostConnection(err: unknown): boolean {
+  if (registerNotSetUp(err)) return false;
   const r = refusalOf(err);
-  return r.status === undefined && r.code === '';
+  return (r.status === undefined && r.code === '') || r.status === 502 || r.status === 503 || r.status === 504;
+}
+
+/** One refused fact: the fact's own name (the server's `facts.` prefix dropped) and the server's own sentence (`details.errors`). */
+export interface FieldRefusal { field: string; message: string }
+export function fieldRefusals(err: unknown): FieldRefusal[] {
+  const list = refusalOf(err).details.errors;
+  if (!Array.isArray(list)) return [];
+  return (list as Array<{ field?: string; message?: string }>)
+    .filter((e) => e && typeof e.message === 'string' && e.message.trim())
+    .map((e) => ({ field: String(e.field ?? '').replace(/^facts\./, '').replace(/\[\d+\].*$/, ''), message: String(e.message).trim() }));
 }
 
 /** The rows of a mixed batch refusal (`details.problems`). `facts` names the facts that need one pack size. */
@@ -153,11 +168,12 @@ export function mismatchFields(err: unknown): string[] {
 
 /* ── the calls ───────────────────────────────────────────────────────────── */
 
+// `form` is not sent: `remedy_key` with the maker and the pack names the group, and the form filter is case exact while the
+// group key is not (packs whose form differs only in case would fall out of their group).
 const groupParams = (storeId: string, g: GroupKey) => ({
   store_id: storeId,
   ...(g.brand_id ? { brand_id: g.brand_id } : {}),
   remedy_key: g.remedy_key,
-  ...(g.form ? { form: g.form } : {}),
   ...(g.pack_quantity ? { pack_quantity: g.pack_quantity } : {}),
   ...(g.pack_unit ? { pack_unit: g.pack_unit } : {}),
 });

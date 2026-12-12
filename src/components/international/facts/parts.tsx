@@ -5,25 +5,44 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Field, SelectInput, TextInput } from '@/components/erp';
+import { countryFor, useCountries } from '@/lib/v2/reference';
 import InfoTip from '@/components/common/InfoTip';
 import { productFactsApi, type FactGroup, type FactPack, type GroupKey } from '@/lib/v2/productFacts';
 import { FACT_META, factLabel, packWords } from '../intlWords';
 
 /** The product register is not set up on this server yet: plain words, no error styling, no retry. */
-export const NotSetUp: React.FC<{ what: string }> = ({ what }) => (
+export const NotSetUp: React.FC = () => (
   <p className="px-5 py-4 text-sm text-gray-700">
-    {what} appears here once the product register is set up. Every product gets its product id first, and Growcord sets that
+    This part fills in once the product register is set up. Every product gets its product id first, and Growcord sets that
     up for you. Nothing is wrong with your catalogue and there is nothing to do yet.
   </p>
 );
 
+/** Country of manufacture: a pick from the reference list (the value is the country's code), never typed text. */
+const CountryInput: React.FC<{ value: string; onChange: (v: string) => void; disabled?: boolean; label: React.ReactNode; problem?: string }> = ({ value, onChange, disabled, label, problem }) => {
+  const countries = useCountries();
+  const code = countryFor(value, countries)?.code ?? '';
+  return (
+    <Field label={label}>
+      <SelectInput value={code} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Not typed yet</option>
+        {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+      </SelectInput>
+      {value && !code && <span className="text-xs text-amber-700">The catalogue's value is not a country the list knows. Choose the country from the list.</span>}
+      {problem && <span className="text-xs text-amber-700">{problem}</span>}
+    </Field>
+  );
+};
+
 /** One fact's input, by the kind the contract gives it. `value` is the text typed; a yes or no is 'true' or 'false'. */
 export const FactInput: React.FC<{
-  field: string; value: string; onChange: (v: string) => void; disabled?: boolean; extraTip?: string;
-}> = ({ field, value, onChange, disabled, extraTip }) => {
+  field: string; value: string; onChange: (v: string) => void; disabled?: boolean; extraTip?: string; problem?: string;
+}> = ({ field, value, onChange, disabled, extraTip, problem }) => {
   const meta = FACT_META[field];
   const tip = [meta?.tip, extraTip].filter(Boolean).join(' ');
   const label = <>{factLabel(field)}{tip ? <> <InfoTip text={tip} /></> : null}</>;
+  const why = problem ? <span className="text-xs text-amber-700">{problem}</span> : null;
+  if (meta?.kind === 'country') return <CountryInput value={value} onChange={onChange} disabled={disabled} label={label} problem={problem} />;
   if (meta?.kind === 'bool') {
     return (
       <Field label={label}>
@@ -32,6 +51,7 @@ export const FactInput: React.FC<{
           <option value="true">Yes</option>
           <option value="false">No</option>
         </SelectInput>
+        {why}
       </Field>
     );
   }
@@ -42,6 +62,7 @@ export const FactInput: React.FC<{
           <option value="">Not typed yet</option>
           {(meta.choices ?? []).map((c) => <option key={c} value={c}>{c}</option>)}
         </SelectInput>
+        {why}
       </Field>
     );
   }
@@ -52,6 +73,7 @@ export const FactInput: React.FC<{
         inputMode={meta?.kind === 'decimal' ? 'decimal' : meta?.kind === 'int' ? 'numeric' : undefined}
         onChange={(e) => onChange(e.target.value)}
       />
+      {why}
     </Field>
   );
 };
@@ -62,6 +84,7 @@ export function readFact(field: string, text: string): { value?: string | number
   if (!t) return {};
   const kind = FACT_META[field]?.kind;
   if (kind === 'bool') return { value: t === 'true' };
+  if (kind === 'country') return { value: countryFor(t)?.code ?? t };
   if (kind === 'int') return /^\d{1,9}$/.test(t) ? { value: Number(t) } : { problem: `${factLabel(field)}: whole number only.` };
   if (kind === 'decimal') return /^\d+(\.\d+)?$/.test(t) ? { value: t } : { problem: `${factLabel(field)}: a number such as 12 or 0.5.` };
   return { value: t };

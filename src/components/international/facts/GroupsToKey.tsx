@@ -11,10 +11,10 @@ import InfoTip from '@/components/common/InfoTip';
 import { Loading, Notice, useLoad } from '@/pages/panels/erp/shared';
 import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
 import {
-  BATCH_PACKS_MAX, NOTE_MAX, batchProblems, lostConnection, productFactsApi, registerNotSetUp,
+  BATCH_PACKS_MAX, NOTE_MAX, batchProblems, fieldRefusals, lostConnection, productFactsApi, registerNotSetUp,
   type FactGroup, type FactsBody,
 } from '@/lib/v2/productFacts';
-import { OPTIONAL_LABEL_FACTS, PACK_FACTS_WORDS, SOURCE_WORDS, statusWords } from '../intlWords';
+import { factLabel, OPTIONAL_LABEL_FACTS, PACK_FACTS_WORDS, SOURCE_WORDS, statusWords } from '../intlWords';
 import { FactInput, groupName, keyOf, NotSetUp, packLine, readFact, useFactGroups, useGroupPacks } from './parts';
 
 export interface Pharmacist { name: string; registration: string }
@@ -35,6 +35,8 @@ const KeyGroup: React.FC<{
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [done, setDone] = useState('');
+  // The packs just keyed in this visit: shown as waiting for the second person, and not ticked again.
+  const [waiting, setWaiting] = useState<Set<string>>(new Set());
 
   const typedFromLabel = proposal.data?.typed_from_the_label ?? [];
   // The starting values, once: only the facts the catalogue or a rule filled, never one the label decides.
@@ -98,10 +100,11 @@ const KeyGroup: React.FC<{
         ...(note.trim() ? { note: note.trim() } : {}),
       });
       setDone(`Keyed for ${out.item_count} ${out.item_count === 1 ? 'pack' : 'packs'}. A different person now confirms it under "Waiting for a second person".`);
+      setWaiting((old) => new Set([...old, ...chosen]));
       setValues({});
       setStarted(true);
       setNote('');
-      setTicked(null);
+      setTicked(new Set());
       onKeyed();
     } catch (e) {
       setFailure(e);
@@ -111,6 +114,13 @@ const KeyGroup: React.FC<{
   };
 
   const refused = failure ? batchProblems(failure) : [];
+  // A refused fact is named by its plain label, with the server's sentence beside its input; one the form has no input for is listed.
+  const refusedFacts = failure ? fieldRefusals(failure) : [];
+  const refusedBy = new Map(refusedFacts.filter((r) => fields.includes(r.field)).map((r) => [r.field, r.message]));
+  // Each refused pack once, named as the list shows it, with the server's own sentence.
+  const packNames = new Map(packs.rows.filter((p) => p.gpid).map((p) => [p.gpid as string, packLine(p)]));
+  const refusedPacks = [...new Map(refused.filter((p) => p.gpid).map((p) => [p.gpid as string, p.message])).entries()];
+  const refusedOther = refused.filter((p) => !p.gpid && p.field !== 'remedy' && p.field !== 'pack_quantity' && p.field !== 'pack_unit');
   const mixedRemedy = refused.some((p) => p.field === 'remedy');
   const mixedPack = refused.some((p) => p.field === 'pack_quantity' || p.field === 'pack_unit');
 
@@ -124,7 +134,7 @@ const KeyGroup: React.FC<{
 
       <h3 className="mb-1 text-sm font-semibold text-gray-900">Packs <InfoTip text={`All packs with a product id are ticked, up to ${BATCH_PACKS_MAX} at a time. Untick a pack to key it apart, for example one potency.`} /></h3>
       {packs.error ? (
-        registerNotSetUp(packs.error) ? <NotSetUp what="The packs of this group" /> : <ReadFailure error={packs.error} what="The packs" onRetry={packs.reload} />
+        registerNotSetUp(packs.error) ? <NotSetUp /> : <ReadFailure error={packs.error} what="The packs" onRetry={packs.reload} />
       ) : packs.loading && packs.rows.length === 0 ? <Loading label="Reading the packs" /> : (
         <>
           <TableShell>
@@ -133,7 +143,9 @@ const KeyGroup: React.FC<{
               <TBody>
                 {packs.rows.length === 0 && <EmptyRow colSpan={3}>This group holds no pack.</EmptyRow>}
                 {packs.rows.map((p) => {
-                  const st = PACK_FACTS_WORDS[p.facts] ?? { text: statusWords(p.facts), tone: 'neutral' as const };
+                  const st = p.gpid && waiting.has(p.gpid)
+                    ? { text: 'Waiting for the second person', tone: 'amber' as const }
+                    : PACK_FACTS_WORDS[p.facts] ?? { text: statusWords(p.facts), tone: 'neutral' as const };
                   return (
                     <Tr key={p.variation_id}>
                       <Td>
@@ -156,10 +168,10 @@ const KeyGroup: React.FC<{
       )}
 
       <h3 className="mb-1 mt-5 text-sm font-semibold text-gray-900">
-        Facts <InfoTip text="Starting values come from the catalogue or a rule and say where from; check each against the label. The facts the label decides are empty: type each one from the label. A fact you leave empty is recorded as not known, and the pack then stays unsellable abroad." />
+        Facts <InfoTip text="Starting values come from the catalogue or a rule and say where from; check each against the label. The facts the label decides are empty: type each one from the label. A fact you leave empty is recorded as not known." />
       </h3>
       {proposal.error ? (
-        registerNotSetUp(proposal.error) ? <NotSetUp what="The starting values" /> : <ReadFailure error={proposal.error} what="The starting values" onRetry={() => void proposal.reload()} />
+        registerNotSetUp(proposal.error) ? <NotSetUp /> : <ReadFailure error={proposal.error} what="The starting values" onRetry={() => void proposal.reload()} />
       ) : proposal.loading ? <Loading label="Reading the starting values" /> : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {fields.map((f) => {
@@ -167,7 +179,7 @@ const KeyGroup: React.FC<{
             const fromLabel = typedFromLabel.includes(f);
             return (
               <div key={f} className="space-y-1">
-                <FactInput field={f} value={values[f] ?? ''} disabled={busy} onChange={(v) => setValues({ ...values, [f]: v })} />
+                <FactInput field={f} value={values[f] ?? ''} disabled={busy} problem={refusedBy.get(f)} onChange={(v) => setValues({ ...values, [f]: v })} />
                 {fromLabel
                   ? <p className="text-xs text-gray-600">Type from the label.</p>
                   : info && <p className="text-xs text-gray-600">{SOURCE_WORDS[info.source] ?? info.source}{info.note ? <> <InfoTip text={info.note} /></> : null}</p>}
@@ -193,13 +205,19 @@ const KeyGroup: React.FC<{
         lostConnection(failure) ? (
           <Notice tone="warn" className="mt-3">The server could not be reached. Nothing you typed was lost; press Save the first key again when the connection is back.</Notice>
         ) : registerNotSetUp(failure) ? (
-          <NotSetUp what="Keying facts" />
+          <NotSetUp />
         ) : refused.length > 0 ? (
           <Notice tone="bad" title="These packs cannot be keyed together" className="mt-3">
             {mixedRemedy && <p>The ticked packs belong to more than one remedy. Key one remedy at a time.</p>}
             {mixedPack && <p>The facts you typed depend on the pack size, and the ticked packs have more than one. Key one pack size at a time.</p>}
-            {!mixedRemedy && !mixedPack && refused.map((p, i) => <p key={`${p.gpid ?? ''}-${i}`}>{p.message}</p>)}
-            <p>Nothing was saved. Untick the packs that do not belong and save again.</p>
+            {refusedPacks.map(([gpid, message]) => <p key={gpid}>{packNames.get(gpid) ?? 'A pack'}: {message}</p>)}
+            {refusedOther.map((p, i) => <p key={`o-${i}`}>{p.message}</p>)}
+            <p>Nothing was saved. Remove the packs named here, or correct them, and save again.</p>
+          </Notice>
+        ) : refusedFacts.length > 0 ? (
+          <Notice tone="bad" title="Some facts were not accepted" className="mt-3">
+            {refusedFacts.map((r, i) => <p key={`${r.field}-${i}`}>{factLabel(r.field)}: {r.message}</p>)}
+            <p>Nothing was saved. Correct them and save again.</p>
           </Notice>
         ) : <OrgFailure error={failure} className="mt-3" />
       ) : null}
@@ -219,6 +237,7 @@ export const GroupsToKey: React.FC<{ storeId: string; pharmacist: Pharmacist; on
   const [open, setOpen] = useState<FactGroup | null>(null);
   const filter = useMemo(() => ({ brand_id: maker, form }), [maker, form]);
   const groups = useFactGroups(storeId, filter);
+  const { reload: reloadGroups } = groups;
   const shown = useMemo(() => {
     const q = find.trim().toLowerCase();
     return q ? groups.rows.filter((g) => `${g.remedy ?? ''} ${g.brand ?? ''}`.toLowerCase().includes(q)) : groups.rows;
@@ -247,11 +266,11 @@ export const GroupsToKey: React.FC<{ storeId: string; pharmacist: Pharmacist; on
           <Field label="Find in the groups shown"><TextInput value={find} onChange={(e) => setFind(e.target.value)} /></Field>
         </div>
         {groups.error ? (
-          registerNotSetUp(groups.error) ? <NotSetUp what="The groups to key" /> : <ReadFailure error={groups.error} what="The groups" onRetry={groups.reload} className="m-4" />
+          registerNotSetUp(groups.error) ? <NotSetUp /> : <ReadFailure error={groups.error} what="The groups" onRetry={groups.reload} className="m-4" />
         ) : groups.loading && groups.rows.length === 0 ? (
           <Loading label="Reading the groups" className="px-5" />
         ) : groups.rows.length === 0 && !maker && !form ? (
-          <NotSetUp what="The groups to key" />
+          <NotSetUp />
         ) : (
           <>
             <TableShell className="rounded-none border-0 shadow-none">
@@ -285,7 +304,7 @@ export const GroupsToKey: React.FC<{ storeId: string; pharmacist: Pharmacist; on
         <KeyGroup
           key={`${open.brand_id}|${open.remedy_key}|${open.pack_quantity}|${open.pack_unit}`}
           storeId={storeId} group={open} pharmacist={pharmacist} onPharmacist={onPharmacist}
-          onClose={() => setOpen(null)} onKeyed={onKeyed}
+          onClose={() => setOpen(null)} onKeyed={() => { void reloadGroups(); onKeyed(); }}
         />
       )}
     </div>

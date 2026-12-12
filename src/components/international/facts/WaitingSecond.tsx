@@ -5,23 +5,23 @@
  * The person who keyed a batch is not offered the form. A mismatch names the facts that differ and keeps what was typed.
  */
 import React, { useState } from 'react';
-import { Btn, Chip, EmptyRow, SectionCard, TableShell, TBody, Td, Th, THead, Tr } from '@/components/erp';
+import { Btn, EmptyRow, SectionCard, TableShell, TBody, Td, Th, THead, Tr } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
 import { Loading, Notice, ReasonDialog, useLoad } from '@/pages/panels/erp/shared';
 import { OrgFailure, ReadFailure } from '@/components/organisation/OrgParts';
-import { sessionClaims } from '@/lib/v2/session';
-import { DISCARD_REASON, lostConnection, mismatchFields, productFactsApi, refusalOf, registerNotSetUp, type FactBatch } from '@/lib/v2/productFacts';
+import { DISCARD_REASON, batchProblems, fieldRefusals, lostConnection, mismatchFields, productFactsApi, refusalOf, registerNotSetUp, type FactBatch } from '@/lib/v2/productFacts';
 import { formatDateTime } from '@/utils/date';
 import { factLabel, factValueText, FACT_META, GATE_FACTS } from '../intlWords';
 import { FactInput, NotSetUp, readFact } from './parts';
 
-/** Whether the signed-in person keyed this batch (the registry compares the Growcord ID person; the server stays the judge). */
-const keyedByMe = (b: FactBatch): boolean => {
-  const me = sessionClaims()?.sub;
-  return !!me && b.first_user === me;
-};
+/** The server says the signed-in person keyed this batch (an optional answer field; nothing is guessed from an id). */
+const keyedByMe = (b: FactBatch): boolean => b.keyed_by_you === true;
 
-const BatchPanel: React.FC<{ id: string; onClose: () => void; onDone: (said: string) => void }> = ({ id, onClose, onDone }) => {
+/** Refusals that say the batch is no longer what was read. */
+const BATCH_LIST_MAX = 50;
+const STALE = ['passport.conflict', 'passport.batch_hash_mismatch', 'passport.batch_refused'];
+
+const BatchPanel: React.FC<{ id: string; onClose: () => void; onDone: (said: string) => void; onStale: () => void }> = ({ id, onClose, onDone, onStale }) => {
   const read = useLoad(() => productFactsApi.batch(id), [id]);
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [problems, setProblems] = useState<string[]>([]);
@@ -54,6 +54,8 @@ const BatchPanel: React.FC<{ id: string; onClose: () => void; onDone: (said: str
       onDone(`Confirmed. The facts were published for ${out.published.length} ${out.published.length === 1 ? 'pack' : 'packs'}; accept them in the store under "Accept in the store".`);
     } catch (e) {
       setFailure(e);
+      // The batch changed meanwhile (closed, hash no longer matches, a pack taken down): the list is read again.
+      if (STALE.includes(refusalOf(e).code)) onStale();
     } finally {
       setBusy(false);
     }
@@ -84,11 +86,11 @@ const BatchPanel: React.FC<{ id: string; onClose: () => void; onDone: (said: str
       action={<Btn variant="outline" size="sm" onClick={onClose} disabled={busy}>Close</Btn>}
     >
       {read.loading ? <Loading label="Reading the batch" /> : read.error ? (
-        registerNotSetUp(read.error) ? <NotSetUp what="This batch" /> : <ReadFailure error={read.error} what="The batch" onRetry={() => void read.reload()} />
+        registerNotSetUp(read.error) ? <NotSetUp /> : <ReadFailure error={read.error} what="The batch" onRetry={() => void read.reload()} />
       ) : b && (
         <div className="space-y-4">
           <p className="text-sm text-gray-700">
-            Keyed {keyedByMe(b) ? 'by you' : 'by a colleague'}, {formatDateTime(b.created_at)}. Pharmacist {b.pharmacist.name}, registration {b.pharmacist.registration}.
+            Keyed {formatDateTime(b.created_at)}. Pharmacist {b.pharmacist.name}, registration {b.pharmacist.registration}.
             {b.note ? ` Note: ${b.note}` : ''}
           </p>
           <div>
@@ -134,12 +136,28 @@ const BatchPanel: React.FC<{ id: string; onClose: () => void; onDone: (said: str
               {failure ? (
                 lostConnection(failure) ? (
                   <Notice tone="warn" className="mt-3">The server could not be reached. What you typed is kept; confirm again when the connection is back.</Notice>
+                ) : code === 'passport.same_keyer' ? (
+                  <Notice tone="warn" className="mt-3">You keyed this batch. A different person must confirm it. What you typed is kept. You may still discard the batch.</Notice>
                 ) : code === 'passport.second_key_mismatch' ? (
                   <Notice tone="bad" title="Your entries do not match the first key" className="mt-3">
-                    <p>These facts differ: {differ.length ? differ.map((f) => FACT_META[f]?.label ?? factLabel(f)).join(', ') : 'see the server words below'}.</p>
+                    {differ.length > 0 ? <p>These facts differ: {differ.map((f) => FACT_META[f]?.label ?? factLabel(f)).join(', ')}.</p> : <p>{refusalOf(failure).message}</p>}
                     <p>Nothing was published. Look at the label again, correct them and confirm again.</p>
                   </Notice>
-                ) : <OrgFailure error={failure} className="mt-3" />
+                ) : fieldRefusals(failure).length > 0 ? (
+                  <Notice tone="bad" title="Some facts were not accepted" className="mt-3">
+                    {fieldRefusals(failure).map((r, i) => <p key={`${r.field}-${i}`}>{factLabel(r.field)}: {r.message}</p>)}
+                    <p>Nothing was published. Correct them and confirm again.</p>
+                  </Notice>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    <OrgFailure error={failure} />
+                    {batchProblems(failure).length > 0 && (
+                      <ul className="list-disc space-y-0.5 pl-5 text-sm text-gray-800">
+                        {batchProblems(failure).map((p, i) => <li key={`${p.gpid ?? ''}-${i}`}>{p.gpid ? `${p.gpid}: ` : ''}{p.message}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                )
               ) : null}
               <div className="mt-3 flex flex-wrap gap-2">
                 <Btn onClick={() => void confirm()} disabled={busy}>{busy ? 'Confirming' : 'Confirm the facts'}</Btn>
@@ -174,17 +192,16 @@ export const WaitingSecond: React.FC<{ refresh: number }> = ({ refresh }) => {
       >
         {done && <Notice tone="good" className="m-4">{done}</Notice>}
         {list.loading ? <Loading label="Reading the batches" className="px-5" /> : list.error ? (
-          registerNotSetUp(list.error) ? <NotSetUp what="Batches waiting for a second person" /> : <ReadFailure error={list.error} what="The batches" onRetry={() => void list.reload()} className="m-4" />
+          registerNotSetUp(list.error) ? <NotSetUp /> : <ReadFailure error={list.error} what="The batches" onRetry={() => void list.reload()} className="m-4" />
         ) : (
           <TableShell className="rounded-none border-0 shadow-none">
             <table className="w-full text-sm">
-              <THead><Th>Keyed</Th><Th>By</Th><Th>Pharmacist</Th><Th num>Packs</Th><Th>Note</Th><Th><span className="sr-only">Action</span></Th></THead>
+              <THead><Th>Keyed</Th><Th>Pharmacist</Th><Th num>Packs</Th><Th>Note</Th><Th><span className="sr-only">Action</span></Th></THead>
               <TBody>
-                {(list.data ?? []).length === 0 && <EmptyRow colSpan={6}>No batch is waiting. Facts keyed under "Groups to key" appear here.</EmptyRow>}
+                {(list.data ?? []).length === 0 && <EmptyRow colSpan={5}>No batch is waiting. Facts keyed under "Groups to key" appear here.</EmptyRow>}
                 {(list.data ?? []).map((b) => (
                   <Tr key={b.id}>
                     <Td muted className="whitespace-nowrap">{formatDateTime(b.created_at)}</Td>
-                    <Td muted>{keyedByMe(b) ? <Chip tone="neutral">You</Chip> : 'A colleague'}</Td>
                     <Td className="text-gray-900">{b.pharmacist.name}</Td>
                     <Td num>{b.item_count}</Td>
                     <Td muted className="max-w-xs truncate" title={b.note ?? undefined}>{b.note ?? ''}</Td>
@@ -195,11 +212,13 @@ export const WaitingSecond: React.FC<{ refresh: number }> = ({ refresh }) => {
             </table>
           </TableShell>
         )}
+        {(list.data ?? []).length >= BATCH_LIST_MAX && <p className="px-5 pb-3 text-xs text-gray-600">Showing the newest {BATCH_LIST_MAX} batches. Older ones that still wait appear once these are confirmed or discarded.</p>}
       </SectionCard>
       {open && (
         <BatchPanel
           key={open} id={open} onClose={() => setOpen(null)}
           onDone={(said) => { setOpen(null); setDone(said); void list.reload(); }}
+          onStale={() => void list.reload()}
         />
       )}
     </div>

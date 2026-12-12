@@ -59,7 +59,7 @@ const PackList: React.FC<{ storeId: string; group: FactGroup; onClose: () => voi
           {result.items.filter((i) => !i.accepted).map((i) => <p key={i.gpid}>{nameOf.get(i.gpid) ?? i.gpid}: {i.message ?? 'Refused.'}</p>)}
         </Notice>
       )}
-      {packs.error ? <ReadFailure error={packs.error} what="The packs" onRetry={packs.reload} /> : packs.loading && packs.rows.length === 0 ? <Loading label="Reading the packs" /> : (
+      {packs.error ? (registerNotSetUp(packs.error) ? <NotSetUp /> : <ReadFailure error={packs.error} what="The packs" onRetry={packs.reload} />) : packs.loading && packs.rows.length === 0 ? <Loading label="Reading the packs" /> : (
         <>
           <TableShell>
             <table className="w-full text-sm">
@@ -106,9 +106,9 @@ export const AcceptInStore: React.FC<{ storeId: string }> = ({ storeId }) => {
         flush
       >
         {groups.error ? (
-          registerNotSetUp(groups.error) ? <NotSetUp what="Facts waiting to be accepted" /> : <ReadFailure error={groups.error} what="The groups" onRetry={groups.reload} className="m-4" />
+          registerNotSetUp(groups.error) ? <NotSetUp /> : <ReadFailure error={groups.error} what="The groups" onRetry={groups.reload} className="m-4" />
         ) : groups.loading && groups.rows.length === 0 ? <Loading label="Reading the groups" className="px-5" /> : groups.rows.length === 0 ? (
-          <NotSetUp what="Facts waiting to be accepted" />
+          <NotSetUp />
         ) : (
           <>
             <TableShell className="rounded-none border-0 shadow-none">
@@ -127,6 +127,7 @@ export const AcceptInStore: React.FC<{ storeId: string }> = ({ storeId }) => {
                 </TBody>
               </table>
             </TableShell>
+            <p className="px-5 pt-3 text-xs text-gray-600">Looked through {groups.rows.length} {groups.rows.length === 1 ? 'group' : 'groups'} so far{groups.hasMore ? '; more are left' : '; that is all of them'}.</p>
             {groups.hasMore && <div className="p-4"><Btn variant="outline" size="sm" onClick={groups.more} disabled={groups.loading}>{groups.loading ? 'Reading' : 'Show more groups'}</Btn></div>}
           </>
         )}
