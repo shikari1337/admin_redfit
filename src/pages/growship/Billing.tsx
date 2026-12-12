@@ -15,7 +15,7 @@ import {
 } from '../../components/erp';
 import { PeriodSortBar, usePeriodFilter } from '../../hooks/usePeriodFilter';
 import {
-  chargeSplit, finalAmount, growshipAPI, gsStatusText, gramsText, isCancelled, neverCharged, readConsignments, readWalletLegs,
+  chargeSplit, finalAmount, finalGst, growshipAPI, gsStatusText, gramsText, isCancelled, neverCharged, readConsignments, readWalletLegs,
   type GsChargeSplit, type GsConsignment, type GsWalletLeg,
 } from '@/lib/v2/growship';
 
@@ -175,6 +175,18 @@ const GrowshipBilling: React.FC = () => {
   };
 
   /**
+   * The final's part before GST: the backend's charged figure less the GST inside it. Null when either is not
+   * known, or when the final is not the charged figure (a refund kept part, a cancellation fee). Never prorated.
+   */
+  const beforeGstOf = (m: Record<string, GsConsignment>, c: GsConsignment, f: number): number | null => {
+    if (isCancelled(c)) return null;
+    const total = finalAmount(c, m[c.id]);
+    const g = finalGst(c, m[c.id]);
+    if (total == null || g == null || Math.abs(total - f) >= 0.005) return null;
+    return Math.round((total - g) * 100) / 100;
+  };
+
+  /**
    * Each parcel against the wallet, with the Finals known in `m`: what the wallet took and gave back for its order
    * (parcels of one order together), the warning when that differs from the Final, and the totals of the check. Null
    * when the wallet was not read, or had more movements than were read (a partial wallet would warn wrongly). A
@@ -211,15 +223,14 @@ const GrowshipBilling: React.FC = () => {
    * GST in that parcel's own share. A final not known yet (a cancel whose fee is not read) is counted apart.
    */
   const totals = useMemo(() => {
-    let paid = 0; let before = 0; let unknown = 0;
+    let paid = 0; let before = 0; let unknown = 0; let noSplit = 0; let split = 0;
     const counted = all.filter((c) => !neverCharged(c));
     for (const c of counted) {
       const f = finalIn(details, c);
       if (f == null) { unknown += 1; continue; }
-      const whole = Number(c.sell_with_gst) || 0;
-      const net = c.sell_price != null ? Number(c.sell_price) : whole - (Number(c.gst) || 0);
       paid += f;
-      before += whole > 0 ? f * (net / whole) : f;
+      const b = beforeGstOf(details, c, f);
+      if (b == null) { noSplit += 1; } else { before += b; split += f; }
     }
     const kept = counted.filter((c) => !notCharged(c));
     return {
@@ -230,7 +241,8 @@ const GrowshipBilling: React.FC = () => {
       booked: sum(counted, (c) => c.sell_with_gst),
       paid: Math.round(paid * 100) / 100,
       before: Math.round(before * 100) / 100,
-      gst: Math.round((paid - before) * 100) / 100,
+      gst: Math.round((split - before) * 100) / 100,
+      noSplit,
       unknown,
       cod: sum(kept.filter((c) => c.payment_mode === 'cod'), (c) => c.cod_amount),
     };
@@ -254,7 +266,8 @@ const GrowshipBilling: React.FC = () => {
     { key: 'sell_price', label: 'Before GST', format: (c) => c.sell_price?.toFixed(2) ?? '' },
     { key: 'gst', label: 'GST', format: (c) => c.gst?.toFixed(2) ?? '' },
     { key: 'sell_with_gst', label: 'At booking with GST', format: (c) => c.sell_with_gst?.toFixed(2) ?? '' },
-    { key: 'final', label: 'Final (what it cost)', format: (c) => { const f = finalIn(m, c); return f == null ? (isCancelled(c) ? 'fee not read' : '') : f.toFixed(2); } },
+    { key: 'final', label: 'Final with GST (what it cost)', format: (c) => { const f = finalIn(m, c); return f == null ? (isCancelled(c) ? 'fee not read' : '') : f.toFixed(2); } },
+    { key: 'final_before_gst', label: 'Final before GST', format: (c) => { const f = finalIn(m, c); if (f == null) return ''; const b = beforeGstOf(m, c, f); return b == null ? '' : b.toFixed(2); } },
     { key: 'note', label: 'Note', format: noteOf },
     { key: 'wallet_net', label: 'Wallet net for the order', format: (c) => (w?.of.get(c.id) ? w.of.get(c.id)!.net.toFixed(2) : '') },
     {
@@ -341,14 +354,14 @@ const GrowshipBilling: React.FC = () => {
                 : wallet?.capped ? 'The wallet has more movements than are read for these dates. Choose fewer days.' : '...') : undefined}
         />
         <StatCard
-          label="Paid, final"
+          label="Paid, final, with GST"
           value={rows ? fmtRupees(totals.paid) : '...'}
           sub={rows ? `The Final column added up; kept cancellation fees count.${totals.unknown ? ` ${totals.unknown} cancel${totals.unknown === 1 ? '' : 's'} whose fee is not known yet left out.` : ''} COD to collect: ${fmtRupees(totals.cod)}.` : undefined}
         />
         <StatCard
           label="Of which GST"
           value={rows ? fmtRupees(totals.gst) : '...'}
-          sub={rows ? `Before GST ${fmtRupees(totals.before)}, in each parcel's own GST share.` : undefined}
+          sub={rows ? `Before GST ${fmtRupees(totals.before)}, from the GST Growcord Ship charged on each parcel.${totals.noSplit ? ` ${totals.noSplit} parcel${totals.noSplit === 1 ? '' : 's'} (a cancellation fee, a refund or not read yet) left out of this split.` : ''}` : undefined}
         />
       </StatGrid>
 
@@ -365,7 +378,7 @@ const GrowshipBilling: React.FC = () => {
           <table className="w-full text-sm">
             <THead>
               <Th>Booked</Th><Th>Parcel</Th><Th>Order</Th><Th>To</Th><Th>Status</Th>
-              <Th num>Freight</Th><Th num>COD fee</Th><Th num>Return</Th><Th num>Other</Th><Th num>GST</Th><Th num>At booking</Th><Th num>Final</Th>
+              <Th num>Freight</Th><Th num>COD fee</Th><Th num>Return</Th><Th num>Other</Th><Th num>GST</Th><Th num>At booking, with GST</Th><Th num>Final, with GST</Th>
             </THead>
             <TBody>
               {rows === null && <EmptyRow colSpan={12}>Reading...</EmptyRow>}

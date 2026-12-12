@@ -70,6 +70,9 @@ export interface GsConsignment {
   gst?: number | null;
   sell_with_gst?: number | null;
   final_sell?: number | null;
+  /** What the store was charged, GST included, and the GST inside it (FINAL-GST-1; the backend's charged figure). Empty for a cancelled parcel. */
+  charged_with_gst?: number | null;
+  charged_gst?: number | null;
   courier_id?: string | null;
   awb?: string | null;
   status?: string | null;
@@ -833,17 +836,24 @@ export function cancellationFee(c: GsConsignment | undefined): number | null {
 }
 
 /**
- * What the parcel finally costs the store, in rupees. Cancelled: only the cancellation fee. Never taken by a
- * courier: nothing. Otherwise Growcord Ship's own final amount, else the booking plus any adjustment lines.
+ * What the parcel finally costs the store, in rupees, WITH GST: the backend's own charged figure
+ * (`charged_with_gst`, growcord-rs charged::figure, which knows GST on top or inside). Cancelled: only the
+ * cancellation fee, from the lines. Never taken by a courier: nothing. Not known: null (never a guess).
  * `whole` is the parcel read with its lines; without it a cancelled parcel's fee is not known (null).
  */
 export function finalAmount(c: GsConsignment, whole?: GsConsignment): number | null {
   if (neverCharged(c)) return 0;
   if (isCancelled(c)) return cancellationFee(whole ?? c);
-  if (c.final_sell != null) return c.final_sell;
-  if (c.sell_with_gst == null) return null;
-  const adj = adjustmentsOf(whole ?? c);
-  return Math.round((c.sell_with_gst + (adj ?? 0)) * 100) / 100;
+  const v = c.charged_with_gst ?? whole?.charged_with_gst;
+  return v == null ? null : v;
+}
+
+/** The GST inside the final (`charged_gst`); null when not known or the parcel was cancelled. */
+export function finalGst(c: GsConsignment, whole?: GsConsignment): number | null {
+  if (neverCharged(c)) return 0;
+  if (isCancelled(c)) return null;
+  const v = c.charged_gst ?? whole?.charged_gst;
+  return v == null ? null : v;
 }
 
 /** A charge stage in words. */
