@@ -15,7 +15,7 @@ import {
   type FactGroup, type FactsBody,
 } from '@/lib/v2/productFacts';
 import { factLabel, factValueText, OPTIONAL_LABEL_FACTS, PACK_FACTS_WORDS, SOURCE_WORDS, statusWords } from '../intlWords';
-import { FactInput, groupName, keyOf, NotSetUp, packLine, readFact, useFactGroups, useGroupPacks } from './parts';
+import { FactInput, groupName, heldLabel, keyOf, NotSetUp, packLine, readFact, useFactGroups, useGroupPacks } from './parts';
 
 export interface Pharmacist { name: string; registration: string }
 
@@ -183,7 +183,7 @@ const KeyGroup: React.FC<{
                 const label = typedFromLabel.includes(h.field);
                 const who = h.held ? 'held' : h.packs_holding > 0 ? `held by ${h.packs_holding} of ${total} packs` : 'not held';
                 const shownValue = !label && h.value != null && h.value !== '' ? `: ${factValueText(h.value)}` : '';
-                return <li key={h.field}>{factLabel(h.field)}, {who}{shownValue}</li>;
+                return <li key={h.field}>{heldLabel(h.field)}, {who}{shownValue}</li>;
               })}
             </ul>
             <p className="text-xs text-amber-700">Saving replaces all the facts of a pack. A fact a pack holds today and you leave empty here is dropped.</p>
@@ -294,7 +294,7 @@ export const GroupsToKey: React.FC<{ storeId: string; pharmacist: Pharmacist; on
           registerNotSetUp(groups.error) ? <NotSetUp /> : <ReadFailure error={groups.error} what="The groups" onRetry={groups.reload} className="m-4" />
         ) : groups.loading && groups.rows.length === 0 ? (
           <Loading label="Reading the groups" className="px-5" />
-        ) : groups.rows.length === 0 && !maker && !form ? (
+        ) : groups.rows.length === 0 && !groups.hasMore && !maker && !form && !needing ? (
           <NotSetUp />
         ) : (
           <>

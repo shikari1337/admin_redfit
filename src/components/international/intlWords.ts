@@ -109,6 +109,23 @@ export const FACT_META: Record<string, FactMeta> = {
   hsn: { label: 'HSN code', kind: 'text', tip: '4, 6 or 8 digits.' },
   weight_g: { label: 'Weight, grams', kind: 'int' },
   country_of_manufacture: { label: 'Country of manufacture', kind: 'country' },
+  dg_class: { label: 'Dangerous goods class', kind: 'text' },
+  packing_group: { label: 'Dangerous goods packing group', kind: 'text' },
+  eq_code: { label: 'Excepted quantity code', kind: 'text' },
+  source_kingdom: { label: 'Source of the material', kind: 'text' },
+  source_species_latin: { label: 'Source species, Latin name', kind: 'text' },
+  human_origin: { label: 'Of human origin', kind: 'bool' },
+  ruminant_tissue: { label: 'Holds ruminant tissue', kind: 'bool' },
+  porcine: { label: 'Holds porcine material', kind: 'bool' },
+  wpa_schedule: { label: 'Wildlife Protection Act schedule', kind: 'text' },
+  route: { label: 'Route of administration', kind: 'text' },
+  label_indication: { label: 'Indication printed on the label', kind: 'text' },
+  pharmacopoeia_method: { label: 'Pharmacopoeia method', kind: 'text' },
+  hs6: { label: 'HS code, 6 digits', kind: 'text' },
+  tariff_codes: { label: 'Tariff codes by country', kind: 'text' },
+  dims: { label: 'Measured size', kind: 'text' },
+  dims_source: { label: 'Where weight and size came from', kind: 'text' },
+  dims_confirmed: { label: 'Weight and size confirmed by a person', kind: 'bool' },
 };
 export const factLabel = (field: string): string => FACT_META[field]?.label ?? statusWords(field);
 
