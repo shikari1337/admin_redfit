@@ -151,6 +151,13 @@ export const PLATFORM_ROUTES: V2Route[] = [
   { m: 'POST', from: '/staff/:id/link', row: 'identity F18 (DEC-061: Growcord ID sign-in for an existing account, never a password)', to: '/api/v2/identity/staff/{id}/link', bs: 'j' }, // StaffAccountView {.., access} (identity views/staff.rs:125)
   // USERS-1 D1 (DEC-109), contract 1: a staff member's password reset is the e-mailed link only, staff.manage. A server without the lane answers 404.
   { m: 'POST', from: '/staff/:id/password-reset', row: 'identity USERS-1A contract 1 (staff.manage: e-mail a one-time reset link)', to: '/api/v2/identity/staff/{id}/password-reset', bs: 'j' }, // {sent, to, detail}
+  // STAFF-SETUP-1 contract 3 and 4 (DEC-132): the read says which password help a member can have; the set is an owner's,
+  // only for a sign-in on this organisation's own mailbox (the server checks every rule). A server without lane 1A answers
+  // 404 RESOURCE_NOT_FOUND, and the dialog then offers the e-mailed link only, as before.
+  { m: 'GET', from: '/staff/:id/password', row: 'identity STAFF-SETUP-1A contract 3 (staff.manage)', to: '/api/v2/identity/staff/{id}/password' }, // {link: {allowed, reason}, set: {allowed, reason}}
+  { m: 'POST', from: '/staff/:id/password', row: 'identity STAFF-SETUP-1A contract 4 (staff.manage, owner, own mailbox)', to: '/api/v2/identity/staff/{id}/password', bs: {'password':'s'} }, // {set, sessions_ended, told, detail}; the password is never logged here or there
+  // The sales channels a member can be limited to (identity staff.rs `channels`, staff.read): ChannelsView {channels}.
+  { m: 'GET', from: '/staff/channels', row: 'identity staff.ts:77', to: '/api/v2/identity/staff/channels' },
   { m: 'PUT', from: '/staff/:id/warehouse-access', row: 'identity staff.ts:201', method: 'PATCH', to: '/api/v2/identity/staff/{id}', bs: {'channel_access':['s'],'dial_code':'j','email':'j','is_active':'b','name':'j','permissions':['s'],'phone_number':'j','role':'s','warehouse_access':['s'],'warehouse_node_access':['s']} },
   { m: 'GET', from: '/staff/permissions', row: 'identity staff.ts:27', to: '/api/v2/identity/staff/permissions', reply: (d) => (d && typeof d === 'object' && !Array.isArray(d) ? { ...d, legacy: d.legacy ?? d.module_grants ?? [] } : d) }, // StaffCatalogueView {catalog, module_grants, roles} (identity views/staff.rs:33); PermissionPicker reads catalog.legacy.length (crashed when absent)
   { m: 'GET', from: '/users', row: 'identity users.ts:10', to: '/api/v2/identity/staff', qs: ['limit','offset','page','sort','q','role','is_active'] },

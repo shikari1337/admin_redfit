@@ -1,9 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { staffAPI } from '../services/api';
-import { ASSIGNABLE_ROLES, ROLE_LABELS, effectivePermissionsFor } from '../lib/rbac';
-import PermissionPicker, { usePermissionCatalog, type Catalog } from '../components/PermissionPicker';
+import { ASSIGNABLE_ROLES, effectivePermissionsFor } from '../lib/rbac';
+import PermissionPicker, { CUSTOM_ROLE, offersCustom, usePermissionCatalog, type Catalog } from '../components/PermissionPicker';
 import WarehouseAreaPicker, { type WarehouseAreaValue } from '../components/staff/WarehouseAreaPicker';
+import ChannelPicker, { channelLabel, useStaffChannels } from '../components/staff/ChannelPicker';
+import RoleSelect from '../components/staff/RoleSelect';
+import StaffEditDialog from '../components/staff/StaffEditDialog';
+import StaffPasswordDialog from '../components/staff/StaffPasswordDialog';
+import StaffModules from '../components/staff/StaffModules';
+import { errText, roleWords } from '../components/staff/staffWords';
+import PhoneInput, { DEFAULT_DIAL } from '../components/PhoneInput';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -27,9 +34,9 @@ import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from '@/components/ui/tooltip';
 import {
-  UserPlus, Pencil, UserX, Loader2, ShieldCheck, ShieldOff,
+  UserPlus, Pencil, UserX, Loader2, ShieldOff,
   Eye, EyeOff, AlertCircle, Info, KeyRound, History, RefreshCw,
-  Mail, Phone, LockKeyhole, Send,
+  Mail, Phone, LockKeyhole, ChevronDown, ChevronRight,
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 
@@ -42,16 +49,18 @@ import { toast } from '@/hooks/use-toast';
  *
  * USERS-1: each row shows the phone under the e-mail; a search box filters the list here (the server cannot
  * search personal fields); a name opens the member's details beside the list (also by `?member=<id>`), with
- * the actions the viewer may take there; and a password reset (DEC-109) e-mails them a one-time link, the
- * only way: a store never sets another person's password.
+ * the actions the viewer may take there; and a password reset (DEC-109) e-mails them a one-time link.
+ *
+ * STAFF-SETUP-1 (owner 14 Dec 2026, DEC-132): Add takes the phone, sales channels and warehouse area too; Edit is one
+ * dialog (components/staff/StaffEditDialog: details, access, where they work, password) that sends only what changed,
+ * Details only on your own account; the `custom` role holds exactly what is ticked; the details panel lists every
+ * module the person can use; and the password dialog also offers an owner "Set a new password now" when the server
+ * says it is open for that member (their sign-in is this organisation's own mailbox).
  */
 
 /** A message that used to be a blocking alert(): now a toast (the shell mounts the Toaster). */
 const notify = (message: string) =>
   toast({ title: message, variant: /fail|could not|error|not /i.test(message) ? 'destructive' : 'default' });
-
-const errText = (e: any, fallback: string): string =>
-  e?.response?.data?.message || e?.response?.data?.error?.message || e?.message || fallback;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -62,12 +71,6 @@ function initials(name: string): string {
 function formatDate(d?: string): string {
   if (!d) return 'Never';
   return localeDate(d, { day: 'numeric', month: 'short', year: 'numeric' }, 'en-IN');
-}
-
-/** A role in words: the admin's labels, else the server's own word. */
-function roleLabel(role?: string): string {
-  const r = role || 'staff';
-  return (ROLE_LABELS as Record<string, string>)[r] ?? r.replace(/_/g, ' ');
 }
 
 /** A grant in words, from the server's catalogue (`Orders: Manage`); an unknown key as it is. */
@@ -111,24 +114,6 @@ const listOf = (m: any, snake: string, camel: string): string[] => {
 /** An owner account: its role or grants hold everything (`*`), as the server's owner guard reads it. */
 const isOwnerAccount = (m: any): boolean => effectivePermissionsFor(m?.role, m?.permissions ?? []).includes('*');
 
-/**
- * The reset-link route is not on this server: the API's own "No such route" answer (404 RESOURCE_NOT_FOUND,
- * hosts/api/src/serve.rs not_found), a 404 or 405 with no code, or a local backend gap. A staff account that is
- * not found answers identity.not_found: that is the server's own refusal and is shown as it is.
- */
-function routeMissing(e: any): boolean {
-  const status = e?.response?.status;
-  const code = e?.response?.data?.code;
-  if (e?.code === 'V2_BACKEND_GAP') return true;
-  if (status === 404 && code === 'RESOURCE_NOT_FOUND') return true;
-  return (status === 404 || status === 405) && !code;
-}
-
-/** The reset-link call's refusal in words; a server without the USERS-1A route answers a 404. */
-function passwordErr(e: any, fallback: string): string {
-  return routeMissing(e) ? 'Not available yet on this server.' : errText(e, fallback);
-}
-
 /** One label and value line of the detail panel. */
 const Fact: React.FC<{ label: React.ReactNode; children: React.ReactNode }> = ({ label, children }) => (
   <div className="grid grid-cols-[8rem_1fr] gap-3 py-1.5 text-sm">
@@ -136,71 +121,6 @@ const Fact: React.FC<{ label: React.ReactNode; children: React.ReactNode }> = ({
     <dd className="min-w-0 break-words">{children}</dd>
   </div>
 );
-
-/**
- * Reset a staff member's password (USERS-1 D1, DEC-109): e-mail them a one-time reset link, the only way. Nobody
- * sets another person's Growcord ID password from a store (identity cannot see Growcord Mail mailbox holders or
- * Mail admin roles), so no password is typed, kept or sent here.
- */
-const ResetPasswordDialog: React.FC<{ member: any; onClose: () => void }> = ({ member, onClose }) => {
-  const id: string = member?._id || member?.id;
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<{ tone: 'ok' | 'warn' | 'bad'; text: string } | null>(null);
-  const [done, setDone] = useState(false);
-
-  const sendLink = async () => {
-    setBusy(true); setNote(null);
-    try {
-      const r = await staffAPI.sendPasswordReset(id);
-      const sent = r?.sent !== false;
-      setNote({
-        tone: sent ? 'ok' : 'warn',
-        text: r?.detail || (sent ? `Reset link sent${r?.to ? ` to ${r.to}` : ''}.` : 'The reset link was not sent.'),
-      });
-      if (sent) setDone(true);
-    } catch (e: any) {
-      setNote({ tone: 'bad', text: passwordErr(e, 'Could not send the reset link.') });
-    } finally { setBusy(false); }
-  };
-
-  const noteClass = note?.tone === 'ok'
-    ? 'text-green-800 bg-green-50 border-green-200'
-    : note?.tone === 'warn' ? 'text-amber-900 bg-amber-50 border-amber-200' : 'text-red-700 bg-red-50 border-red-200';
-
-  return (
-    <Dialog open onOpenChange={(open: boolean) => { if (!open) onClose(); }}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <LockKeyhole className="h-5 w-5" /> Reset password
-          </DialogTitle>
-          <DialogDescription>
-            {member?.name || member?.email}{member?.name && member?.email ? ` (${member.email})` : ''}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3 pt-1">
-          {!done && (
-            <div className="space-y-2 rounded-md border p-3">
-              <div className="text-sm font-medium">E-mail them a reset link</div>
-              <Button size="sm" onClick={sendLink} disabled={busy} className="gap-2">
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                Send the link
-              </Button>
-              <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                How the link works
-                <InfoTip text="The link goes to the e-mail they sign in with. It works once and then expires. Someone who signs in with a Growcord Mail mailbox gets a new password from their mail admin in Growcord Mail. Nobody can see or set another person's password here." />
-              </p>
-            </div>
-          )}
-          {note && <div className={`rounded border px-3 py-2 text-sm ${noteClass}`}>{note.text}</div>}
-          <div className="flex justify-end">
-            <Button variant="outline" onClick={onClose}>{done ? 'Done' : 'Close'}</Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-};
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -214,8 +134,12 @@ const Staff: React.FC = () => {
   // An owner's account is reset only by an owner (the server's owner guard).
   const viewerIsOwner = hasPerm('*');
   const { catalog } = usePermissionCatalog();
+  /** A role in words: the server catalogue's label, else the admin's own table. */
+  const roleLabel = (role?: string) => roleWords(catalog, role);
+  // The server's list; until it answers, the admin's own list without Custom (Custom shows only when the server
+  // lists it: a server without it refuses the role).
   const roleChoices: string[] = useMemo(
-    () => (catalog?.roles?.length ? catalog.roles.map((r) => r.role) : [...ASSIGNABLE_ROLES]),
+    () => (catalog?.roles?.length ? catalog.roles.map((r) => r.role) : ASSIGNABLE_ROLES.filter((r) => r !== CUSTOM_ROLE)),
     [catalog],
   );
 
@@ -251,11 +175,18 @@ const Staff: React.FC = () => {
   const [areas, setAreas] = useState<Awaited<ReturnType<typeof staffAPI.warehouseAreas>> | null>(null);
   const areasAsked = React.useRef(false);
 
-  // Create form
-  const [createForm, setCreateForm] = useState({ name: '', email: '', password: '', role: 'staff', permissions: [] as string[] });
+  // Create form (STAFF-SETUP-1: the phone, sales channels and warehouse area too, all optional)
+  const emptyCreate = () => ({
+    name: '', email: '', password: '', role: 'staff', permissions: [] as string[],
+    phone: '', dial: DEFAULT_DIAL, channels: [] as string[],
+    area: { facilities: [], nodes: [] } as WarehouseAreaValue,
+  });
+  const [createForm, setCreateForm] = useState(emptyCreate);
   const [createError, setCreateError]     = useState('');
   const [creating, setCreating]           = useState(false);
   const [showPassword, setShowPassword]   = useState(false);
+  // "Where they work" opens on a tap: the warehouse tree is read only then.
+  const [createWhere, setCreateWhere]     = useState(false);
 
   useEffect(() => { fetchStaff(); }, []);
 
@@ -289,6 +220,11 @@ const Staff: React.FC = () => {
 
   const viewing = memberParam ? staff.find((m) => idOf(m) === memberParam) ?? null : null;
 
+  // Channel names: read only when an open member has channels, or Add has some ticked (active screen only).
+  const { channels: channelList } = useStaffChannels(
+    (!!viewing && listOf(viewing, 'channel_access', 'channelAccess').length > 0) || createForm.channels.length > 0,
+  );
+
   useEffect(() => {
     if (!viewing || areasAsked.current) return;
     const scoped = listOf(viewing, 'warehouse_access', 'warehouseAccess').length > 0
@@ -311,10 +247,10 @@ const Staff: React.FC = () => {
     return [...f, ...n].join(', ');
   };
 
-  /** Sales channels in words; an empty list means every channel. */
+  /** Sales channels in words (the server's labels); an empty list means every channel. */
   const channelWords = (m: any): string => {
     const ch = listOf(m, 'channel_access', 'channelAccess');
-    return ch.length ? ch.map((c) => c.replace(/[_-]+/g, ' ')).join(', ') : 'Every sales channel';
+    return ch.length ? ch.map((c) => channelLabel(channelList, c)).join(', ') : 'Every sales channel';
   };
 
   // What to act on first: accounts that are on but have never signed in.
@@ -353,15 +289,22 @@ const Staff: React.FC = () => {
     setCreating(true);
     setCreateError('');
     try {
+      const phone = createForm.phone.trim();
       const created = await staffAPI.create({
         name: createForm.name.trim(),
         email: createForm.email.trim(),
         ...(createForm.password ? { password: createForm.password } : {}),
         role: createForm.role,
         permissions: createForm.permissions,
+        // Optional: sent only when filled; an empty list means every channel and everywhere.
+        ...(phone ? { phone_number: phone, dial_code: createForm.dial || DEFAULT_DIAL } : {}),
+        ...(createForm.channels.length ? { channel_access: createForm.channels } : {}),
+        ...(createForm.area.facilities.length ? { warehouse_access: createForm.area.facilities } : {}),
+        ...(createForm.area.nodes.length ? { warehouse_node_access: createForm.area.nodes } : {}),
       });
       setShowCreate(false);
-      setCreateForm({ name: '', email: '', password: '', role: 'staff', permissions: [] });
+      setCreateWhere(false);
+      setCreateForm(emptyCreate());
       const msg = accessMessage(created?.access);
       notify(msg ? `Staff member added. ${msg}` : 'Staff member added');
       await fetchStaff();
@@ -394,60 +337,32 @@ const Staff: React.FC = () => {
     finally { setSavingId(null); }
   };
 
-  // ── Edit role, permissions and warehouse area (modal) ─────────────────────
-  const [editRole, setEditRole] = useState<string>('staff');
-  const [editPerms, setEditPerms] = useState<string[]>([]);
-  // The second and third axes beside permissions (migration 217): which
-  // facility, and which part of it. EMPTY in both = everywhere.
-  const [editArea, setEditArea] = useState<WarehouseAreaValue>({ facilities: [], nodes: [] });
-  const [areaNote, setAreaNote] = useState<string>('');
-  const openEdit = (member: any) => {
-    setEditingStaff(member);
-    setEditRole(member.role || 'staff');
-    setEditPerms([...(member.permissions || [])]);
-    setEditArea({
-      facilities: [...(member.warehouse_access || member.warehouseAccess || [])],
-      nodes: [...(member.warehouse_node_access || member.warehouseNodeAccess || [])],
-    });
-    setAreaNote('');
+  // ── Edit: one dialog for details, access, where they work and password (components/staff/StaffEditDialog) ──
+  const openEdit = (member: any) => setEditingStaff(member);
+
+  /** After a save in the edit dialog: the row takes the written fields, then the server's own record of the account. */
+  const afterEdit = (id: string, fields: Record<string, unknown>, saved: any) => {
+    const { access, ...record } = (saved && typeof saved === 'object') ? saved : ({} as any);
+    setStaff(prev => prev.map(s => (idOf(s) === id ? { ...s, ...fields, ...record } : s)));
+    if ('email' in fields) {
+      const msg = accessMessage(access);
+      notify(msg ? `Sign-in e-mail changed. ${msg}` : 'Sign-in e-mail changed');
+    } else {
+      notify('Changes saved');
+    }
   };
 
-  /** Drops every EXTRA grant; the role's own baseline is untouched. */
-  const clearAll = () => setEditPerms([]);
-
-  const saveEdit = async () => {
-    if (!editingStaff) return;
-    const id = idOf(editingStaff);
-    const roleChanged = editRole !== (editingStaff.role || 'staff');
-    setSavingId(id);
-    try {
-      await staffAPI.update(id, { permissions: editPerms, ...(roleChanged ? { role: editRole } : {}) });
-      // The warehouse scope is its own call (it validates ids and reports a
-      // store that has not received migration 217 yet), so a failure there must
-      // not be reported as a permission save that did not happen, or the other
-      // way round.
-      let areaOk = true;
-      try {
-        await staffAPI.setWarehouseAccess(id, {
-          warehouse_access: editArea.facilities,
-          warehouse_node_access: editArea.nodes,
-        });
-      } catch (e: any) {
-        areaOk = false;
-        setAreaNote(errText(e, 'The warehouse area could not be saved. The role and permissions were saved.'));
-      }
-      setStaff(prev => prev.map(s => idOf(s) === id
-        ? { ...s, permissions: editPerms, role: editRole,
-            ...(areaOk ? { warehouse_access: editArea.facilities, warehouse_node_access: editArea.nodes } : {}) }
-        : s));
-      if (areaOk) setEditingStaff(null);
-    } catch (e: any) { notify(errText(e, 'Failed to save access.')); }
-    finally { setSavingId(null); }
+  /** Why the password part is closed for this member, or null when it is open (the same rule as the row's button). */
+  const passwordBlocked = (m: any): string | null => {
+    if (canReset(m)) return null;
+    if (!isActive(m)) return 'The account is switched off. Switch it on first, then help with the password.';
+    if (!ownerOk(m)) return "Only the account owner can help with an owner's password.";
+    return 'You cannot change the password of this account here.';
   };
 
-  /** The extra grants in words (the role's baseline is not repeated here). */
-  const permissionSummary = (perms: string[]) => {
-    if (!perms?.length) return 'Role only';
+  /** The extra grants in words (the role's baseline is not repeated here); for Custom they are the whole of it. */
+  const permissionSummary = (perms: string[], role?: string) => {
+    if (!perms?.length) return role === CUSTOM_ROLE ? 'Nothing ticked' : 'Role only';
     if (perms.includes('*')) return 'Everything';
     const shown = perms.slice(0, 2).map((p) => grantLabel(catalog, p)).join(', ');
     return perms.length > 2 ? `${shown} +${perms.length - 2}` : shown;
@@ -500,7 +415,8 @@ const Staff: React.FC = () => {
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
             Each person signs in with their own Growcord ID and reaches this store only. The role sets what they
-            may do; extra permissions add to it. Every change here is kept on the store&apos;s activity log.
+            may do; extra permissions add to it{offersCustom(catalog) ? ', or pick Custom to tick exactly what they get' : ''}.
+            Every change here is kept on the store&apos;s activity log.
           </span>
         </div>
 
@@ -508,7 +424,7 @@ const Staff: React.FC = () => {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Team ({staff.length})</CardTitle>
-            <CardDescription>Open a name for their details. Edit a row to change the role, extra permissions or warehouse area.</CardDescription>
+            <CardDescription>Open a name for their details. Edit a row to change their details, access, where they work or password.</CardDescription>
             {!loading && !loadError && staff.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 pt-2">
                 <SearchBox value={search} onChange={setSearch} placeholder="Name, e-mail, phone or role"
@@ -594,13 +510,13 @@ const Staff: React.FC = () => {
                             <Tooltip>
                               <TooltipTrigger>
                                 <span className="text-sm text-muted-foreground hover:text-foreground cursor-help">
-                                  {permissionSummary(member.permissions)}
+                                  {permissionSummary(member.permissions, member.role)}
                                 </span>
                               </TooltipTrigger>
                               <TooltipContent side="bottom" className="max-w-xs">
                                 {member.permissions?.length
                                   ? member.permissions.map((p: string) => grantLabel(catalog, p)).join(', ')
-                                  : 'Only what the role gives'}
+                                  : member.role === CUSTOM_ROLE ? 'Custom role with nothing ticked yet' : 'Only what the role gives'}
                               </TooltipContent>
                             </Tooltip>
                           </TableCell>
@@ -632,14 +548,14 @@ const Staff: React.FC = () => {
                                 ? <Loader2 className="h-4 w-4 animate-spin text-primary" />
                                 : (
                                   <>
-                                    {canManageStaff && !isCurrentUser && ownerOk(member) && (
+                                    {canManageStaff && ownerOk(member) && (
                                       <Tooltip>
                                         <TooltipTrigger asChild>
-                                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(member)} aria-label="Edit access">
+                                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(member)} aria-label={isCurrentUser ? 'Edit your details' : 'Edit'}>
                                             <Pencil className="h-3.5 w-3.5" />
                                           </Button>
                                         </TooltipTrigger>
-                                        <TooltipContent>Edit role and access</TooltipContent>
+                                        <TooltipContent>{isCurrentUser ? 'Your name, phone and e-mail' : 'Details, access, where they work, password'}</TooltipContent>
                                       </Tooltip>
                                     )}
                                     {canReset(member) && (
@@ -726,9 +642,9 @@ const Staff: React.FC = () => {
                   </SheetHeader>
 
                   <div className="mt-4 flex flex-wrap gap-2">
-                    {canManageStaff && !isSelf && ownerOk(viewing) && (
+                    {canManageStaff && ownerOk(viewing) && (
                       <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(viewing)}>
-                        <Pencil className="h-3.5 w-3.5" /> Edit access
+                        <Pencil className="h-3.5 w-3.5" /> {isSelf ? 'Edit my details' : 'Edit'}
                       </Button>
                     )}
                     {canReset(viewing) && (
@@ -776,7 +692,9 @@ const Staff: React.FC = () => {
                     </Fact>
                     <Fact label="Role">{roleLabel(viewing.role)}</Fact>
                     <Fact label="Extra permissions">
-                      {grants.length ? grants.map((g) => grantLabel(catalog, g)).join(', ') : 'None, only what the role gives'}
+                      {grants.length
+                        ? grants.map((g) => grantLabel(catalog, g)).join(', ')
+                        : viewing.role === CUSTOM_ROLE ? 'Nothing ticked yet' : 'None, only what the role gives'}
                     </Fact>
                     <Fact label="Warehouse area">{areaWords(viewing)}</Fact>
                     <Fact label="Sales channels">{channelWords(viewing)}</Fact>
@@ -797,6 +715,15 @@ const Staff: React.FC = () => {
                       {(viewing.lastLogin || viewing.last_login) ? localeDateTime(viewing.lastLogin || viewing.last_login) : 'Never'}
                     </Fact>
                   </dl>
+
+                  {/* STAFF-SETUP-1 G3c: the whole of what they can use, module by module, not only the extras. */}
+                  <section className="mt-5 space-y-2">
+                    <h3 className="flex items-center gap-1 text-sm font-semibold">
+                      Modules they can use
+                      <InfoTip text="What comes with their role and what was ticked for them, read together. Each call is still checked by the server." />
+                    </h3>
+                    <StaffModules catalog={catalog} role={viewing.role || 'staff'} permissions={grants} />
+                  </section>
                 </>
               );
             })()}
@@ -804,7 +731,21 @@ const Staff: React.FC = () => {
         </Sheet>
 
         {resetTarget && (
-          <ResetPasswordDialog key={idOf(resetTarget)} member={resetTarget} onClose={() => setResetTarget(null)} />
+          <StaffPasswordDialog key={idOf(resetTarget)} member={resetTarget} onClose={() => setResetTarget(null)} />
+        )}
+
+        {editingStaff && (
+          <StaffEditDialog
+            key={idOf(editingStaff)}
+            member={editingStaff}
+            catalog={catalog}
+            roleChoices={roleChoices}
+            isSelf={idOf(editingStaff) === currentUser?._id}
+            viewerIsOwner={viewerIsOwner}
+            passwordBlocked={passwordBlocked(editingStaff)}
+            onClose={() => setEditingStaff(null)}
+            onSaved={afterEdit}
+          />
         )}
 
         {/* ── Create Staff Modal ─────────────────────────────────────────────── */}
@@ -818,7 +759,9 @@ const Staff: React.FC = () => {
                 They sign in with their Growcord ID: an existing one is linked by e-mail, otherwise one is made for them.
               </DialogDescription>
             </DialogHeader>
-            <form onSubmit={handleCreate} className="space-y-5 pt-2">
+            {/* The form holds the typed fields only; the pickers below sit outside it, so a button or Enter inside them
+                (the warehouse area search) never sends the form. Add staff member submits it by its id. */}
+            <form id="staff-add-form" onSubmit={handleCreate} className="space-y-5 pt-2">
               {/* A password manager files the first password under the new member, never the viewer's own login. */}
               <input type="text" name="username" autoComplete="username" value={createForm.email} readOnly hidden />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -843,23 +786,25 @@ const Staff: React.FC = () => {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="staff-role">Role *</Label>
-                <select
-                  id="staff-role"
-                  value={createForm.role}
-                  onChange={e => setCreateForm(p => ({ ...p, role: e.target.value }))}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                >
-                  {roleChoices.map(r => (
-                    <option key={r} value={r}>{roleLabel(r)}</option>
-                  ))}
-                </select>
-                <p className="text-xs text-muted-foreground">
-                  The role decides which panels they work in and what they may do there. Extra permissions below add to it.
-                </p>
+                <Label>Phone (optional)</Label>
+                <PhoneInput
+                  value={createForm.phone}
+                  dialCode={createForm.dial}
+                  onChange={({ number, dialCode }) => setCreateForm(p => ({ ...p, phone: number, dial: dialCode }))}
+                />
               </div>
+              <RoleSelect
+                id="staff-role"
+                value={createForm.role}
+                onChange={role => setCreateForm(p => ({ ...p, role }))}
+                choices={roleChoices}
+                catalog={catalog}
+              />
               <div className="space-y-1.5">
-                <Label htmlFor="staff-password">First password (optional)</Label>
+                <Label htmlFor="staff-password" className="flex items-center gap-1">
+                  First password (optional)
+                  <InfoTip text="Used only when this e-mail has no Growcord ID yet. Someone who already has one keeps their own password." />
+                </Label>
                 <div className="relative">
                   <Input
                     id="staff-password"
@@ -878,15 +823,53 @@ const Staff: React.FC = () => {
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Used only when this e-mail has no Growcord ID yet. Someone who already has one keeps their own password.
-                </p>
+              </div>
+            </form>
+
+            <div className="space-y-5 pt-5">
+              {/* Where they work (optional): nothing chosen means every sales channel and everywhere in the warehouse. */}
+              <div className="rounded-md border">
+                <button
+                  type="button"
+                  onClick={() => setCreateWhere(v => !v)}
+                  className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left hover:bg-primary/5"
+                  aria-expanded={createWhere}
+                >
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium">Where they work (optional)</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {createForm.channels.length
+                        ? createForm.channels.map(c => channelLabel(channelList, c)).join(', ')
+                        : 'Every sales channel'}
+                      {', '}
+                      {(createForm.area.facilities.length || createForm.area.nodes.length)
+                        ? `${createForm.area.facilities.length + createForm.area.nodes.length} warehouse ${createForm.area.facilities.length + createForm.area.nodes.length === 1 ? 'place' : 'places'}`
+                        : 'anywhere in the warehouse'}
+                    </span>
+                  </span>
+                  {createWhere ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                </button>
+                {createWhere && (
+                  <div className="space-y-5 border-t px-3 py-3">
+                    <div>
+                      <h4 className="mb-2 flex items-center gap-1 text-sm font-medium">
+                        Sales channels
+                        <InfoTip text="The channels whose orders and sales this person works with. Nothing ticked means every channel." />
+                      </h4>
+                      <ChannelPicker value={createForm.channels} onChange={channels => setCreateForm(p => ({ ...p, channels }))} />
+                    </div>
+                    <div className="border-t pt-4">
+                      <h4 className="mb-2 text-sm font-medium">Warehouse area</h4>
+                      <WarehouseAreaPicker value={createForm.area} onChange={area => setCreateForm(p => ({ ...p, area }))} />
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Permissions */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <Label className="text-sm font-semibold">Extra permissions</Label>
+                  <Label className="text-sm font-semibold">{createForm.role === CUSTOM_ROLE ? 'Modules they can use' : 'Extra permissions'}</Label>
                   {/* No "select all": every permission is what the Administrator role is
                       for, and a staff account holding all of them defeats least privilege. */}
                   <Button type="button" variant="outline" size="sm" className="h-7 text-xs"
@@ -909,76 +892,9 @@ const Staff: React.FC = () => {
 
               <div className="flex gap-2 justify-end pt-1">
                 <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-                <Button type="submit" disabled={creating} className="gap-2">
+                <Button type="submit" form="staff-add-form" disabled={creating} className="gap-2">
                   {creating && <Loader2 className="h-4 w-4 animate-spin" />}
                   {creating ? 'Adding...' : 'Add staff member'}
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
-
-        {/* ── Edit Access Modal ──────────────────────────────────────────────── */}
-        <Dialog open={!!editingStaff} onOpenChange={(open: boolean) => { if (!open) setEditingStaff(null); }}>
-          <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5" /> Edit access
-              </DialogTitle>
-              <DialogDescription>
-                {editingStaff?.name || editingStaff?.email} ({editingStaff?.email}). Change the role, grant extra
-                permissions on top of it, and say where in the warehouse they may work.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 pt-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-role">Role</Label>
-                <select
-                  id="edit-role"
-                  value={editRole}
-                  onChange={e => setEditRole(e.target.value)}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                >
-                  {!roleChoices.includes(editRole) && <option value={editRole}>{roleLabel(editRole)}</option>}
-                  {roleChoices.map(r => (
-                    <option key={r} value={r}>{roleLabel(r)}</option>
-                  ))}
-                </select>
-                <p className="text-xs text-muted-foreground">To take access away, pick a narrower role.</p>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-muted-foreground">
-                  {editPerms.length} extra permission{editPerms.length === 1 ? '' : 's'} granted
-                </span>
-                {/* No "select all": granting every permission is what the admin
-                    ROLE is for; a staff account with all of them is an admin
-                    with extra steps, and it defeats least privilege. */}
-                <Button variant="outline" size="sm" className="h-7 text-xs" onClick={clearAll}>
-                  Clear extras
-                </Button>
-              </div>
-              <PermissionPicker
-                value={editPerms}
-                role={editRole}
-                onChange={setEditPerms}
-              />
-
-              {/* Where they may work: migration 217, plan 4.2, ask A10. */}
-              <div className="pt-4 border-t">
-                <h4 className="text-sm font-medium mb-2">Warehouse area</h4>
-                <WarehouseAreaPicker value={editArea} onChange={setEditArea} />
-                {areaNote && (
-                  <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2 mt-2">
-                    {areaNote}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex gap-2 justify-end pt-2">
-                <Button variant="outline" onClick={() => setEditingStaff(null)}>Cancel</Button>
-                <Button onClick={saveEdit} disabled={savingId === idOf(editingStaff)} className="gap-2">
-                  {savingId === idOf(editingStaff) && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Save access
                 </Button>
               </div>
             </div>
