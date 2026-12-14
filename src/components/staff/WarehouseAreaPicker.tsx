@@ -103,7 +103,7 @@ const WarehouseAreaPicker: React.FC<{
             : <>Ticked areas only. Picking an area includes everything inside it.</>}
         </p>
         {!everywhere && (
-          <Button variant="outline" size="sm" className="h-7 text-xs shrink-0"
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs shrink-0"
             onClick={() => onChange({ facilities: [], nodes: [] })}>
             Allow everywhere
           </Button>

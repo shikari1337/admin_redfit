@@ -14,7 +14,9 @@ export type ErpRole =
   // Growcord Warehouse (program 11, W2) — the shift lead.
   | 'warehouse_supervisor'
   // Growcord Ship — the courier shop / aggregator organisation's own staff.
-  | 'ship_counter' | 'ship_ops' | 'ship_finance';
+  | 'ship_counter' | 'ship_ops' | 'ship_finance'
+  // STAFF-SETUP-1 D1 (DEC-132): a role with nothing of its own; the person holds exactly what is ticked for them.
+  | 'custom';
 
 export const ROLE_LABELS: Record<ErpRole, string> = {
   admin: 'Administrator',
@@ -34,6 +36,7 @@ export const ROLE_LABELS: Record<ErpRole, string> = {
   ship_counter: 'Ship Counter Clerk',
   ship_ops: 'Ship Operations',
   ship_finance: 'Ship Finance',
+  custom: 'Custom (only what you tick)',
 };
 
 export const ASSIGNABLE_ROLES: ErpRole[] = [
@@ -41,6 +44,19 @@ export const ASSIGNABLE_ROLES: ErpRole[] = [
   'warehouse_supervisor', 'marketing_manager', 'warehouse_worker', 'picker', 'packer', 'dispatcher',
   'purchasing_officer', 'pos_operator',
   'ship_counter', 'ship_ops', 'ship_finance',
+  // Not `custom`: this list also feeds the approver roles (pages/panels/Approvals.tsx), where a rule naming Custom would
+  // make every Custom person an approver. The Staff page offers Custom only when the server's catalogue lists it.
+];
+
+/**
+ * Roles whose NAME opens their own phone or counter screen, beyond permissions: moving such a person to `custom` loses
+ * that screen. Sources (read 14 Dec 2026): the LIVE suite copy growcord-rs/.runs/TICKETS/live/suite/apps/wms/src
+ * floor.tsx:326 (picker, packer) and config.tsx about :1980 to :1998 (the `landing` table: picker, packer, dispatcher,
+ * warehouse_supervisor, warehouse_worker); this admin's `ROLE_SURFACE` below (warehouse_worker, pos_operator) and
+ * components/ProtectedRoute.tsx:83 (picker, packer). warehouse_manager by the lead's decision (STAFF-SETUP-1 review 1).
+ */
+export const ROLES_WITH_OWN_SCREEN: readonly string[] = [
+  'warehouse_worker', 'warehouse_supervisor', 'warehouse_manager', 'picker', 'packer', 'dispatcher', 'pos_operator',
 ];
 
 /**
@@ -139,6 +155,8 @@ const ROLE_PERMISSIONS: Record<ErpRole, string[]> = {
   ship_counter: ['ship.book', 'orders.manage', 'customers.manage', 'products.read'],
   ship_ops: ['ship.ops', 'ship.book'],
   ship_finance: ['ship.finance', 'ship.read', 'billing.read', 'accounting.read', 'reports.read'],
+  // Nothing of its own: the person's ticked permissions are the whole of what they hold.
+  custom: [],
 };
 
 // `run` (payroll.run) implies payroll.read — mirrors the backend's IMPLIES_READ.
@@ -153,7 +171,10 @@ const IMPLIES_READ = ['manage', 'delete', 'post', 'adjust', 'receive', 'send', '
                       // cannot see. `count_approve`/`dispose` likewise.
                       'operate', 'count_approve', 'dispose'];
 
-function withImpliedReads(perms: string[]): string[] {
+/** Whether an action (the part after the dot) brings its area's `read` with it, as the server's IMPLIES_READ. */
+export const impliesRead = (action: string): boolean => IMPLIES_READ.includes(action);
+
+export function withImpliedReads(perms: string[]): string[] {
   const out = new Set(perms);
   for (const p of perms) {
     const dot = p.lastIndexOf('.');
@@ -218,6 +239,8 @@ export const ROLE_WORKSPACES: Record<ErpRole, WorkspaceKey[]> = {
   ship_counter: ['orders'],
   ship_ops: ['orders'],
   ship_finance: ['accounting'],
+  // All six: the menu and every route are gated by permission, so a custom login sees only what it holds.
+  custom: ['commerce', 'orders', 'inventory', 'purchasing', 'accounting', 'marketing'],
 };
 
 export function workspacesFor(role?: string): WorkspaceKey[] {

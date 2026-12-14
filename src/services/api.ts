@@ -797,13 +797,54 @@ export const staffAPI = {
     const response = await api.get('/staff/permissions');
     return response.data?.data ?? response.data;
   },
-  update: async (id: string, data: { permissions?: string[]; isActive?: boolean; name?: string; role?: string }) => {
+  /**
+   * STAFF-SETUP-1: the screen sends only the fields that changed. `email` is an owner's change only (403
+   * `identity.owner_only` otherwise); `""` clears `phone_number`; `dial_code` is never cleared (a blank one is refused),
+   * so it is sent only with a number; empty `channel_access` = every channel.
+   */
+  update: async (id: string, data: {
+    permissions?: string[]; isActive?: boolean; name?: string; role?: string;
+    email?: string; phone_number?: string; dial_code?: string; channel_access?: string[];
+  }) => {
     const response = await api.put(`/staff/${id}`, data);
     return response.data?.data ?? response.data;
   },
-  /** `password` is the person's FIRST Growcord ID password, used only when the e-mail has none yet. */
-  create: async (data: { email: string; password?: string; name: string; role?: string; permissions?: string[] }) => {
+  /**
+   * `password` is the person's FIRST Growcord ID password, used only when the e-mail has none yet. The phone, sales
+   * channels and warehouse area are optional (STAFF-SETUP-1 contract 5); an empty list means everywhere.
+   */
+  create: async (data: {
+    email: string; password?: string; name: string; role?: string; permissions?: string[];
+    phone_number?: string; dial_code?: string; channel_access?: string[];
+    warehouse_access?: string[]; warehouse_node_access?: string[];
+  }) => {
     const response = await api.post('/staff', data);
+    return response.data?.data ?? response.data;
+  },
+  /** The sales channels a member can be limited to (`{channels: [{code, label, description, tone, sellable}]}`). */
+  channels: async (): Promise<Array<{ code: string; label: string; description?: string; tone?: string; sellable?: boolean }>> => {
+    const response = await api.get('/staff/channels');
+    const d = response.data?.data ?? response.data;
+    return Array.isArray(d?.channels) ? d.channels : Array.isArray(d) ? d : [];
+  },
+  /**
+   * STAFF-SETUP-1 contract 3: which password help this member can have, before the dialog offers it.
+   * `{link: {allowed, reason}, set: {allowed, reason}}`; `reason` is words for the viewer when not allowed.
+   */
+  passwordOptions: async (id: string): Promise<{
+    link: { allowed: boolean; reason: string | null };
+    set: { allowed: boolean; reason: string | null };
+  }> => {
+    const response = await api.get(`/staff/${id}/password`);
+    return response.data?.data ?? response.data;
+  },
+  /**
+   * STAFF-SETUP-1 contract 4 (DEC-132): an account owner sets a new password for a member whose sign-in is this
+   * organisation's own mailbox. The password is sent once and never kept, logged or returned; their sessions end.
+   * Answers `{set, sessions_ended, told, detail}`.
+   */
+  setPassword: async (id: string, password: string): Promise<{ set: boolean; sessions_ended: number; told: boolean; detail: string }> => {
+    const response = await api.post(`/staff/${id}/password`, { password });
     return response.data?.data ?? response.data;
   },
   /** v2: deactivates the account (never a delete; the sales and activity records key on it). */
@@ -817,8 +858,8 @@ export const staffAPI = {
   },
   /**
    * USERS-1 D1: e-mails the staff member a one-time reset link to their Growcord ID e-mail (staff.manage;
-   * never your own account; an owner's only by an owner). Answers `{sent, to (masked), detail}`. The only reset
-   * a store has: nobody sets another person's password from here (DEC-109).
+   * never your own account; an owner's only by an owner). Answers `{sent, to (masked), detail}`. Beside it, only
+   * `setPassword` above, under the narrow rule of DEC-132 that the server checks (DEC-109 narrowed).
    */
   sendPasswordReset: async (id: string): Promise<{ sent: boolean; to: string | null; detail: string }> => {
     const response = await api.post(`/staff/${id}/password-reset`, {});
