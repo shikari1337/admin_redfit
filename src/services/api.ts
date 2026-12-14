@@ -799,7 +799,8 @@ export const staffAPI = {
   },
   /**
    * STAFF-SETUP-1: the screen sends only the fields that changed. `email` is an owner's change only (403
-   * `identity.owner_only` otherwise); `""` clears `phone_number` and `dial_code`; empty `channel_access` = every channel.
+   * `identity.owner_only` otherwise); `""` clears `phone_number`; `dial_code` is never cleared (a blank one is refused),
+   * so it is sent only with a number; empty `channel_access` = every channel.
    */
   update: async (id: string, data: {
     permissions?: string[]; isActive?: boolean; name?: string; role?: string;

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { staffAPI } from '../services/api';
 import { ASSIGNABLE_ROLES, effectivePermissionsFor } from '../lib/rbac';
@@ -134,12 +134,12 @@ const Staff: React.FC = () => {
   // An owner's account is reset only by an owner (the server's owner guard).
   const viewerIsOwner = hasPerm('*');
   const { catalog } = usePermissionCatalog();
-  /** A role in words: the server catalogue's label, else the admin's own table. */
-  const roleLabel = (role?: string) => roleWords(catalog, role);
-  // The server's list; until it answers, the admin's own list without Custom (Custom shows only when the server
-  // lists it: a server without it refuses the role).
+  /** A role in words: the server catalogue's label, else the admin's own table (the search below reads it too). */
+  const roleLabel = useCallback((role?: string) => roleWords(catalog, role), [catalog]);
+  // The server's list; until it answers, the admin's own list, which has no Custom (Custom shows only when the
+  // server's catalogue lists it: a server without it refuses the role).
   const roleChoices: string[] = useMemo(
-    () => (catalog?.roles?.length ? catalog.roles.map((r) => r.role) : ASSIGNABLE_ROLES.filter((r) => r !== CUSTOM_ROLE)),
+    () => (catalog?.roles?.length ? catalog.roles.map((r) => r.role) : [...ASSIGNABLE_ROLES]),
     [catalog],
   );
 
@@ -188,6 +188,15 @@ const Staff: React.FC = () => {
   // "Where they work" opens on a tap: the warehouse tree is read only then.
   const [createWhere, setCreateWhere]     = useState(false);
 
+  /** Closing or cancelling Add forgets the form, the typed first password included. */
+  const closeCreate = () => {
+    setShowCreate(false);
+    setCreateError('');
+    setCreateForm(emptyCreate());
+    setCreateWhere(false);
+    setShowPassword(false);
+  };
+
   useEffect(() => { fetchStaff(); }, []);
 
   const fetchStaff = async () => {
@@ -216,7 +225,7 @@ const Staff: React.FC = () => {
     const { dial, phone } = phoneOf(m);
     return [m.name, m.email, phone, phoneText(dial, phone), m.role, roleLabel(m.role)]
       .filter(Boolean).join(' ').toLowerCase().includes(q);
-  })), [staff, q]);
+  })), [staff, q, roleLabel]);
 
   const viewing = memberParam ? staff.find((m) => idOf(m) === memberParam) ?? null : null;
 
@@ -302,9 +311,7 @@ const Staff: React.FC = () => {
         ...(createForm.area.facilities.length ? { warehouse_access: createForm.area.facilities } : {}),
         ...(createForm.area.nodes.length ? { warehouse_node_access: createForm.area.nodes } : {}),
       });
-      setShowCreate(false);
-      setCreateWhere(false);
-      setCreateForm(emptyCreate());
+      closeCreate();
       const msg = accessMessage(created?.access);
       notify(msg ? `Staff member added. ${msg}` : 'Staff member added');
       await fetchStaff();
@@ -341,14 +348,15 @@ const Staff: React.FC = () => {
   const openEdit = (member: any) => setEditingStaff(member);
 
   /** After a save in the edit dialog: the row takes the written fields, then the server's own record of the account. */
-  const afterEdit = (id: string, fields: Record<string, unknown>, saved: any) => {
+  const afterEdit = (id: string, fields: Record<string, unknown>, saved: any, areaRefused: boolean) => {
     const { access, ...record } = (saved && typeof saved === 'object') ? saved : ({} as any);
     setStaff(prev => prev.map(s => (idOf(s) === id ? { ...s, ...fields, ...record } : s)));
+    const exceptArea = areaRefused ? ' Everything else was saved, except the warehouse area.' : '';
     if ('email' in fields) {
       const msg = accessMessage(access);
-      notify(msg ? `Sign-in e-mail changed. ${msg}` : 'Sign-in e-mail changed');
+      notify(`Sign-in e-mail changed.${msg ? ` ${msg}` : ''}${exceptArea}`);
     } else {
-      notify('Changes saved');
+      notify(areaRefused ? 'Changes saved, except the warehouse area.' : 'Changes saved');
     }
   };
 
@@ -749,7 +757,7 @@ const Staff: React.FC = () => {
         )}
 
         {/* ── Create Staff Modal ─────────────────────────────────────────────── */}
-        <Dialog open={showCreate} onOpenChange={open => { setShowCreate(open); if (!open) setCreateError(''); }}>
+        <Dialog open={showCreate} onOpenChange={open => { if (open) setShowCreate(true); else closeCreate(); }}>
           <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
@@ -891,7 +899,7 @@ const Staff: React.FC = () => {
               )}
 
               <div className="flex gap-2 justify-end pt-1">
-                <Button type="button" variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
+                <Button type="button" variant="outline" onClick={closeCreate}>Cancel</Button>
                 <Button type="submit" form="staff-add-form" disabled={creating} className="gap-2">
                   {creating && <Loader2 className="h-4 w-4 animate-spin" />}
                   {creating ? 'Adding...' : 'Add staff member'}

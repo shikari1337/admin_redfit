@@ -44,14 +44,20 @@ export const ASSIGNABLE_ROLES: ErpRole[] = [
   'warehouse_supervisor', 'marketing_manager', 'warehouse_worker', 'picker', 'packer', 'dispatcher',
   'purchasing_officer', 'pos_operator',
   'ship_counter', 'ship_ops', 'ship_finance',
-  'custom',
+  // Not `custom`: this list also feeds the approver roles (pages/panels/Approvals.tsx), where a rule naming Custom would
+  // make every Custom person an approver. The Staff page offers Custom only when the server's catalogue lists it.
 ];
 
 /**
- * Roles whose NAME opens something beyond permissions: the warehouse phone screens open by role (ProtectedRoute
- * picker and packer, suite apps/wms floor.tsx), so moving such a person to `custom` changes their screens.
+ * Roles whose NAME opens their own phone or counter screen, beyond permissions: moving such a person to `custom` loses
+ * that screen. Sources (read 14 Dec 2026): the LIVE suite copy growcord-rs/.runs/TICKETS/live/suite/apps/wms/src
+ * floor.tsx:326 (picker, packer) and config.tsx about :1980 to :1998 (the `landing` table: picker, packer, dispatcher,
+ * warehouse_supervisor, warehouse_worker); this admin's `ROLE_SURFACE` below (warehouse_worker, pos_operator) and
+ * components/ProtectedRoute.tsx:83 (picker, packer). warehouse_manager by the lead's decision (STAFF-SETUP-1 review 1).
  */
-export const FLOOR_ROLES: readonly string[] = ['warehouse_worker', 'warehouse_supervisor', 'warehouse_manager', 'picker', 'packer'];
+export const ROLES_WITH_OWN_SCREEN: readonly string[] = [
+  'warehouse_worker', 'warehouse_supervisor', 'warehouse_manager', 'picker', 'packer', 'dispatcher', 'pos_operator',
+];
 
 /**
  * MUST stay identical to backend/src/kernel/rbac/roles.ts ROLE_PERMISSIONS.

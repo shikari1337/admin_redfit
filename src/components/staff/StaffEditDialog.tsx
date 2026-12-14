@@ -46,8 +46,11 @@ export interface StaffEditProps {
   /** Null when the password part is offered; else the words why not (an account that is off ...). */
   passwordBlocked: string | null;
   onClose: () => void;
-  /** After a save: the fields written (snake_case) and the server's answer (the account and its `access`). */
-  onSaved: (id: string, fields: Record<string, unknown>, saved: any) => void;
+  /**
+   * After a save: the fields written (snake_case), the server's answer (the account and its `access`), and whether the
+   * warehouse area was refused after the rest was saved.
+   */
+  onSaved: (id: string, fields: Record<string, unknown>, saved: any, areaRefused: boolean) => void;
 }
 
 const StaffEditDialog: React.FC<StaffEditProps> = ({
@@ -85,9 +88,10 @@ const StaffEditDialog: React.FC<StaffEditProps> = ({
     if (name.trim() !== orig.name) body.name = name.trim();
     const numberNow = phone.number.trim();
     if (numberNow !== orig.phone || (numberNow && (phone.dialCode || DEFAULT_DIAL) !== (orig.dial || DEFAULT_DIAL))) {
-      // An emptied number clears both (the server takes "" as a clear).
+      // An emptied number clears the number only: the server never clears a dial code (a blank one is refused, and
+      // that would refuse the whole save), so the stored dial code stays.
       body.phone_number = numberNow;
-      body.dial_code = numberNow ? (phone.dialCode || DEFAULT_DIAL) : '';
+      if (numberNow) body.dial_code = phone.dialCode || DEFAULT_DIAL;
     }
     if (viewerIsOwner && email.trim() !== orig.email) body.email = email.trim();
     if (!isSelf) {
@@ -129,7 +133,7 @@ const StaffEditDialog: React.FC<StaffEditProps> = ({
         ...o,
         ...('name' in b ? { name: b.name } : {}),
         ...('email' in b ? { email: b.email } : {}),
-        ...('phone_number' in b ? { phone: b.phone_number, dial: b.dial_code } : {}),
+        ...('phone_number' in b ? { phone: b.phone_number, dial: b.dial_code ?? o.dial } : {}),
         ...('role' in b ? { role: b.role } : {}),
         ...('permissions' in b ? { perms: b.permissions } : {}),
         ...('channel_access' in b ? { channels: b.channel_access } : {}),
@@ -149,7 +153,7 @@ const StaffEditDialog: React.FC<StaffEditProps> = ({
       }
     }
     // Tell the page only what was written: an area-only change that was refused wrote nothing.
-    if (Object.keys(changes.body).length || (changes.areaChanged && areaOk)) onSaved(id, fields, saved);
+    if (Object.keys(changes.body).length || (changes.areaChanged && areaOk)) onSaved(id, fields, saved, !areaOk);
     setSaving(false);
     if (areaOk) onClose();
   };
@@ -172,9 +176,11 @@ const StaffEditDialog: React.FC<StaffEditProps> = ({
       <div className="space-y-1.5">
         <Label htmlFor="edit-email" className="flex items-center gap-1">
           Signs in with
-          <InfoTip text={viewerIsOwner
-            ? 'The e-mail they type at sign-in. A new address moves this account, with its role and modules, to the Growcord ID of that address, or one is made for it. They sign in with the new address from then on, and reset links go there.'
-            : 'The e-mail they type at sign-in. Only the account owner can change it.'} />
+          <InfoTip text={!viewerIsOwner
+            ? `The e-mail ${isSelf ? 'you type' : 'they type'} at sign-in. Only the account owner can change it.`
+            : isSelf
+              ? 'The e-mail you type at sign-in. A new address moves your account, with its role and modules, to the Growcord ID of that address, or one is made for it. You sign in with the new address from then on, and reset links go there.'
+              : 'The e-mail they type at sign-in. A new address moves this account, with its role and modules, to the Growcord ID of that address, or one is made for it. They sign in with the new address from then on, and reset links go there.'} />
         </Label>
         {viewerIsOwner ? (
           <>
@@ -182,7 +188,7 @@ const StaffEditDialog: React.FC<StaffEditProps> = ({
             {'email' in changes.body && (
               <p className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                From the next sign-in they use the new address, not {orig.email || 'the old one'}.
+                {isSelf ? 'From your next sign-in you use' : 'From the next sign-in they use'} the new address, not {orig.email || 'the old one'}.
               </p>
             )}
           </>
