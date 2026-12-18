@@ -239,7 +239,7 @@ function ShipInvoiceDetail({ invoice, onDownload, busy }: {
       </dl>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" variant="outline" disabled={!invoice.tax_invoice?.available || busy === `tax:${invoice.id}`} onClick={() => onDownload('tax', invoice)}>
-          <FileText className="size-3.5" /> Tax invoice (PDF)
+          <FileText className="size-3.5" /> Download GST invoice
         </Button>
         <Button size="sm" variant="outline" disabled={busy === `parcels:${invoice.id}`} onClick={() => onDownload('parcels', invoice)}>
           <ListOrdered className="size-3.5" /> Parcel list (PDF)
@@ -358,7 +358,7 @@ function InvoiceDetail({ invoice, onDownload, onPay, busy }: {
               </Button>
             )}
             <Button size="sm" variant="outline" disabled={!invoice.tax_invoice?.available || busy === `tax:${invoice.id}`} onClick={() => onDownload('tax', invoice)}>
-              <FileText className="size-3.5" /> Tax invoice (PDF)
+              <FileText className="size-3.5" /> Download GST invoice
             </Button>
             <Button size="sm" variant="outline" disabled={busy === `orders:${invoice.id}`} onClick={() => onDownload('orders', invoice)}>
               <ListOrdered className="size-3.5" /> Order list (PDF)
@@ -469,21 +469,32 @@ export default function Billing() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [find, setFind] = useState('');
+  const [kindFilter, setKindFilter] = useState<'' | 'ship' | 'platform'>('');
   const [statusFilter, setStatusFilter] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    Promise.all([billingAPI.getInvoices(), billingAPI.getUsage({ period: 'current' })])
-      .then(([inv, use]) => {
+    setLoading(true);
+    setError(null);
+    billingAPI.getInvoices(kindFilter ? { kind: kindFilter } : undefined)
+      .then((inv) => {
         if (!live) return;
         const list: any[] = Array.isArray(inv) ? inv : inv?.invoices ?? [];
         setInvoices(list.map((i) => (i.summary ? { ...i.summary, kind: i.summary.kind ?? i.kind } : null)).filter(Boolean));
-        setUsage(use as Usage);
+
       })
-      .catch((e: any) => { if (live) setError(e?.response?.data?.message || e?.response?.data?.error?.message || 'Billing could not be loaded.'); })
+      .catch((e: any) => { if (live) { setInvoices([]); setError(e?.response?.data?.message || e?.response?.data?.error?.message || 'Billing could not be loaded.'); } })
       .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [kindFilter]);
+
+  useEffect(() => {
+    let live = true;
+    billingAPI.getUsage({ period: 'current' })
+      .then((data) => { if (live) setUsage(data as Usage); })
+      .catch(() => { if (live) setUsage(null); });
     return () => { live = false; };
   }, []);
 
@@ -559,12 +570,13 @@ export default function Billing() {
   }, []);
 
   const shown = useMemo(() => invoices.filter((inv) => {
+    if (kindFilter && (inv.kind ?? 'platform') !== kindFilter) return false;
     if (statusFilter && statusFilter !== 'cancelled' && inv.status !== statusFilter) return false;
     const q = find.trim().toLowerCase();
     if (!q) return true;
-    return [inv.invoice_number, inv.reference, inv.period.label, inv.status, ...(inv.cancelled ?? []).map((c) => c.number)]
+    return [inv.invoice_number, inv.tax_invoice?.number, inv.kind === 'ship' ? 'GrowShip Growcord Ship' : 'Platform', inv.reference, inv.period.label, inv.status, ...(inv.cancelled ?? []).map((c) => c.number)]
       .some((v) => String(v ?? '').toLowerCase().includes(q));
-  }), [invoices, find, statusFilter]);
+  }), [invoices, find, statusFilter, kindFilter]);
   /** The register in serial order, newest number first; a bill not yet numbered sits on top. */
   const register = useMemo<RegisterRow[]>(() => {
     const rows: RegisterRow[] = [];
@@ -594,7 +606,7 @@ export default function Billing() {
       <div>
         <h1 className="text-2xl font-semibold text-gray-900">What Growcord charges you</h1>
         <p className="mt-1 text-sm text-gray-500">
-          One invoice a month, raised on the 1st for the month before. Each has a tax invoice and an order-by-order list.
+          GrowShip courier charges appear separately from platform fees. Download the GST invoice and parcel list here once issued.
         </p>
         <Link to="/settings/billing/product-services" className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-gray-900 underline underline-offset-2 hover:text-gray-700" data-product-services-link>
           <PackageCheck className="size-4" /> Product services: A+ content, pictures and written content for your products
@@ -614,7 +626,7 @@ export default function Billing() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-billing-tiles>
+          {usage ? <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-billing-tiles>
             <Tile
               label="Due now" value={fmtRupees(usage?.totalDue ?? 0)} tone={(usage?.totalDue ?? 0) > 0 ? 'warn' : 'plain'}
               sub={(usage?.openInvoices ?? 0) === 0 ? 'Nothing is outstanding.'
@@ -636,7 +648,7 @@ export default function Billing() {
               sub={(msg?.amount ?? 0) > 0 ? `${msg!.units} message${msg!.units === 1 ? '' : 's'} sent on Growcord accounts`
                 : notCharged > 0 ? `${notCharged.toLocaleString('en-IN')} sent on your own accounts, not charged` : 'Nothing to charge.'}
             />
-          </div>
+          </div> : <p className="text-sm text-gray-500">Current usage is unavailable. Invoices load separately.</p>}
 
           <PlanCard usage={usage} />
 
@@ -644,6 +656,12 @@ export default function Billing() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
               <h2 className="text-base font-semibold text-gray-900">Invoices</h2>
               <div className="flex flex-wrap items-center gap-2">
+                <select className="h-8 rounded-md border border-input bg-surface px-2 text-sm" aria-label="Invoice type"
+                  value={kindFilter} onChange={(e) => { setKindFilter(e.target.value as typeof kindFilter); setOpen(null); setStatusFilter(''); setFind(''); }}>
+                  <option value="">All invoices</option>
+                  <option value="ship">GrowShip GST invoices</option>
+                  <option value="platform">Platform invoices</option>
+                </select>
                 <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find an invoice…" className="h-8 w-44 text-sm" aria-label="Find an invoice" />
                 <select
                   className="h-8 rounded-md border border-input bg-surface px-2 text-sm"
@@ -660,7 +678,7 @@ export default function Billing() {
 
             {register.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-gray-500">
-                {invoices.length === 0 ? 'No invoices yet. The first is raised on the 1st of the month after your first billable orders.' : 'No invoice matches those filters.'}
+                {error ? 'Invoice list unavailable.' : invoices.length === 0 ? (kindFilter === 'ship' ? 'No GrowShip invoice issued yet. Billing uses completed parcels.' : 'No invoices yet.') : 'No invoice matches those filters.'}
               </p>
             ) : (
               <Table>
@@ -715,7 +733,7 @@ export default function Billing() {
                           </TableCell>
                           <TableCell>
                             <span className="font-semibold text-gray-900">{inv.invoice_number}</span>
-                            {inv.kind === 'ship' && <span className="block text-xs text-gray-500">Growcord Ship</span>}
+                            {inv.kind === 'ship' && <span className="block text-xs text-gray-500">GrowShip · Paid from wallet</span>}
                             {!inv.tax_invoice?.available && (
                               <span className="block text-xs text-gray-400">{inv.status === 'waived' ? 'No tax invoice (waived)' : 'Tax invoice not issued yet'}</span>
                             )}
@@ -746,7 +764,7 @@ export default function Billing() {
                               <Button
                                 size="sm" variant="outline" title={inv.tax_invoice?.available ? 'Download the tax invoice' : 'No tax invoice was issued for this bill'}
                                 disabled={!inv.tax_invoice?.available || busy === `tax:${inv.id}`} onClick={() => download('tax', inv)}>
-                                {busy === `tax:${inv.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />} Tax invoice
+                                {busy === `tax:${inv.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />} Download GST invoice
                               </Button>
                               {inv.kind === 'ship' ? (
                               <Button

@@ -85,7 +85,7 @@ const ShipTaxInvoices: React.FC<{ canBilling: boolean }> = ({ canBilling }) => {
               <THead><Th>Month</Th><Th>Invoice</Th><Th>GST</Th><Th>Total</Th><Th>Files</Th></THead>
               <TBody>
                 {rows === null && <EmptyRow colSpan={5}>Reading</EmptyRow>}
-                {rows && rows.length === 0 && <EmptyRow colSpan={5}>No monthly tax invoice has been made yet. The first one comes after a full month of parcels.</EmptyRow>}
+                {rows && rows.length === 0 && <EmptyRow colSpan={5}>No GrowShip invoice issued yet. Billing uses completed parcels, including earlier unbilled deliveries and returns.</EmptyRow>}
                 {rows?.map((r) => (
                   <Tr key={r.id}>
                     <Td>{r.period.label}</Td>
@@ -95,7 +95,7 @@ const ShipTaxInvoices: React.FC<{ canBilling: boolean }> = ({ canBilling }) => {
                     <Td>
                       <div className="flex flex-wrap gap-2">
                         <Btn variant="outline" disabled={!r.tax_invoice?.available || busy === `tax:${r.id}`} onClick={() => get('tax', r)}>
-                          {busy === `tax:${r.id}` ? <Loader2 className="animate-spin" /> : <FileDown />} Tax invoice (PDF)
+                          {busy === `tax:${r.id}` ? <Loader2 className="animate-spin" /> : <FileDown />} Download GST invoice
                         </Btn>
                         <Btn variant="outline" disabled={busy === `parcels:${r.id}`} onClick={() => get('parcels', r)}>
                           {busy === `parcels:${r.id}` ? <Loader2 className="animate-spin" /> : <FileDown />} Parcel list (PDF)
