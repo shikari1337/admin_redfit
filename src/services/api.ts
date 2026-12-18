@@ -6440,6 +6440,7 @@ export const documentsAPI = {
 
 /** One line as the SERVER priced it — every figure on the composer comes from here. */
 export interface ManualOrderPreviewLine {
+  erp_managed?: boolean;
   product_id: string;
   variation_id?: string | null;
   product_name: string;
@@ -6468,6 +6469,7 @@ export interface ManualOrderPreviewLine {
 }
 
 export interface ManualOrderPreview {
+  erp_tiers?: string[];
   items: ManualOrderPreviewLine[];
   subtotal: number;
   discount: number;
@@ -6559,13 +6561,9 @@ export const salesAPI = {
     problems: Array<{ line: number; sku: string; reason: string }>;
     read: number; matched: number; headers: string[];
   }> => {
-    const form = new FormData();
-    form.append('file', file);
-    // The shared client defaults to JSON; without this multer receives no file (400).
-    const r = await api.post('/orders/manual/lines/from-sheet', form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: BULK_TRANSFER_TIMEOUT_MS,
-    });
+    if (!/\.(xlsx|csv)$/i.test(file.name)) throw Error('Choose an .xlsx or .csv file.');
+    if (!file.size || file.size > 8 * 1024 * 1024) throw Error('Choose a non-empty sheet up to 8 MB.');
+    const r = await api.post('/orders/manual/lines/from-sheet', file);
     return r.data?.data ?? r.data;
   },
 };

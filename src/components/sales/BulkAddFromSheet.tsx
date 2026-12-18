@@ -14,7 +14,7 @@ import type { BasketLine } from './OrderLinesTable';
  *
  * The file is read by the SERVER (`POST /orders/manual/lines/from-sheet`), the
  * one workbook reader on this platform — so .xlsx and .csv behave identically
- * and the admin gains no parser of its own. It resolves and prices nothing:
+ * and the browser only writes a blank template. It resolves and prices nothing:
  * the lines land in the basket and the normal server preview prices them.
  *
  * A SKU that matched nothing is LISTED with its spreadsheet row. It is never
@@ -24,14 +24,27 @@ import type { BasketLine } from './OrderLinesTable';
 const TEMPLATE_HEADERS = ['SKU', 'Qty', 'Rate', 'Discount %'];
 
 /** A four-column CSV every spreadsheet opens. Built here — no dependency, no round trip. */
-function downloadTemplate() {
+function downloadCsv() {
   const rows = [
     TEMPLATE_HEADERS.join(','),
     'SKU-EXAMPLE-1,2,,',
-    'SKU-EXAMPLE-2,10,118.50,',
+    'SKU-EXAMPLE-2,10,,0',
     'SKU-EXAMPLE-3,6,,7.5',
   ].join('\r\n');
   saveBlob(new Blob([`﻿${rows}`], { type: 'text/csv;charset=utf-8' }), 'order-lines-template.csv');
+}
+
+async function downloadTemplate() {
+  const { Workbook } = (await import('exceljs')).default;
+  const book = new Workbook();
+  const sheet = book.addWorksheet('Order', { views: [{state:'frozen', ySplit:1}] });
+  sheet.addRow(TEMPLATE_HEADERS).font = { bold:true };
+  sheet.columns.forEach(column => { column.width = 22; });
+  sheet.getColumn(1).numFmt = '@';
+  sheet.getColumn(4).numFmt = 'General';
+  sheet.getCell('D1').note = 'Enter 7.5 for 7.5% off, 0 for full ERP MRP, or leave blank for order pricing.';
+  sheet.getCell('C1').note = 'Leave Rate blank for ERP items.';
+  saveBlob(new Blob([await book.xlsx.writeBuffer()], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), 'order-lines-template.xlsx');
 }
 
 interface Props {
@@ -104,7 +117,7 @@ const BulkAddFromSheet: React.FC<Props> = ({ onAdd }) => {
         <div>
           <p className="text-sm font-semibold text-ink">Add lines from a spreadsheet</p>
           <p className="mt-0.5 text-xs text-ink-soft">
-            One row per pack. Prices still come from the price book unless a row names its own.
+            One row per pack. Leave Rate blank for ERP items. A sheet discount replaces the order discount for that SKU, including units already added.
           </p>
         </div>
         <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Close"
@@ -116,9 +129,10 @@ const BulkAddFromSheet: React.FC<Props> = ({ onAdd }) => {
       <ol className="mt-3 grid gap-2 sm:grid-cols-3">
         <li className="rounded-md border border-line bg-surface p-2.5">
           <p className="text-xs font-semibold text-ink"><span className="text-ink-mute">1</span> Get the template</p>
-          <Button type="button" size="sm" variant="outline" className="mt-1.5 h-7 text-xs" onClick={downloadTemplate}>
-            <Download className="mr-1.5 h-3 w-3" /> Download template
+          <Button type="button" size="sm" variant="outline" className="mt-1.5 h-7 text-xs" onClick={() => void downloadTemplate().catch(() => setError('Could not download the Excel template. Try CSV.'))}>
+            <Download className="mr-1.5 h-3 w-3" /> Excel template
           </Button>
+          <Button type="button" size="sm" variant="outline" className="mt-1.5 h-7 text-xs" onClick={downloadCsv}>CSV template</Button>
         </li>
         <li className="rounded-md border border-line bg-surface p-2.5">
           <p className="text-xs font-semibold text-ink"><span className="text-ink-mute">2</span> Fill it in</p>
@@ -134,7 +148,7 @@ const BulkAddFromSheet: React.FC<Props> = ({ onAdd }) => {
         </li>
         <li className="rounded-md border border-line bg-surface p-2.5">
           <p className="text-xs font-semibold text-ink"><span className="text-ink-mute">3</span> Send it back</p>
-          <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="sr-only"
+          <input ref={fileRef} type="file" accept=".xlsx,.csv" className="sr-only"
             aria-label="Choose an order sheet"
             onChange={(e) => pick(e.target.files?.[0])} />
           <Button type="button" size="sm" className="mt-1.5 h-7 text-xs" disabled={busy}
@@ -142,7 +156,7 @@ const BulkAddFromSheet: React.FC<Props> = ({ onAdd }) => {
             {busy ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" /> : <Upload className="mr-1.5 h-3 w-3" />}
             {busy ? 'Reading…' : 'Choose file'}
           </Button>
-          <p className="mt-1 text-[11px] text-ink-mute">.xlsx or .csv, up to 2,000 rows</p>
+          <p className="mt-1 text-[11px] text-ink-mute">.xlsx or .csv, up to 8 MB and 2,000 rows</p>
         </li>
       </ol>
 

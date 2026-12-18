@@ -36,7 +36,7 @@ export interface BasketLine {
   quantity: number;
   /** A price named outright by the operator. Blank = let the price book decide. */
   unitPrice?: string;
-  /** A cut off the resolved rate, in %. Ignored when `unitPrice` is filled in. */
+  /** A cut off ERP MRP or the resolved non-ERP rate, in %. Ignored when `unitPrice` is filled in. */
   discountPercent?: string;
   /** Which spreadsheet rows produced this line, when it came from a sheet. */
   sheetLines?: number[];
@@ -112,7 +112,7 @@ const OrderLinesTable: React.FC<Props> = ({ lines, priced, stale, onChange, onRe
             const p = at(i);
             const attrs = { ...(l.attributes ?? {}), ...(p?.attributes ?? {}) };
             const rate = p ? Number(p.price) : l.price;
-            const listed = p?.listed_price ?? l.price;
+            const listed = p?.erp_managed ? Number(p.mrp) : p?.listed_price ?? l.price;
             const mrp = p?.mrp != null ? Number(p.mrp) : l.mrp;
             const amount = rate * l.quantity;
             const scheme = mrp && mrp > rate ? (mrp - rate) * l.quantity : 0;
@@ -169,14 +169,14 @@ const OrderLinesTable: React.FC<Props> = ({ lines, priced, stale, onChange, onRe
                   {mrp ? <span className="text-ink">{money(mrp)}</span> : mute()}
                 </td>
                 <td className={`${td} w-24 text-right`}>
-                  <Input type="number" min={0} max={100} step="0.01" placeholder="0"
+                  <Input type="number" min={0} max={p?.erp_managed ? 99.9999 : 100} step="0.0001" placeholder="Auto"
                     aria-label={`Discount % on line ${i + 1}`}
                     className="h-8 text-right tabular-nums"
                     value={l.discountPercent ?? ''}
                     disabled={!!l.unitPrice}
                     onChange={(e) => onChange(i, { discountPercent: e.target.value, unitPrice: '' })} />
-                  {p && (p.effective_discount_pct ?? 0) > 0 && !l.discountPercent && (
-                    <span className="mt-0.5 block text-[11px] text-good-ink">{pct(p.effective_discount_pct ?? 0)} off</span>
+                  {p && listed > rate && !l.discountPercent && (
+                    <span className="mt-0.5 block text-[11px] text-good-ink">{pct((listed - rate) * 100 / listed)} off</span>
                   )}
                 </td>
                 <td className={num}>
@@ -191,11 +191,12 @@ const OrderLinesTable: React.FC<Props> = ({ lines, priced, stale, onChange, onRe
                   {p?.price_source && p.price_source !== 'retail' && (
                     <span className="block text-[11px] text-info-ink">{p.price_source.replace(/_/g, ' ')}</span>
                   )}
+                  {p?.erp_managed ? <span className="block text-[11px] text-ink-soft">ERP MRP</span> :
                   <Input type="number" min={0} step="0.01" placeholder="Set rate"
                     aria-label={`Set the sale rate on line ${i + 1}`}
                     className="mt-1 h-8 text-right tabular-nums"
                     value={l.unitPrice ?? ''}
-                    onChange={(e) => onChange(i, { unitPrice: e.target.value, discountPercent: '' })} />
+                    onChange={(e) => onChange(i, { unitPrice: e.target.value, discountPercent: '' })} />}
                 </td>
                 <td className={num}>
                   <span className="text-ink-soft">{gst || dash}</span>

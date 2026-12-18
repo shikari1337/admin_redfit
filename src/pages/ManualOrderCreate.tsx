@@ -96,6 +96,12 @@ const ManualOrderCreate: React.FC = () => {
 
   // ── Lines ──
   const [lines, setLines] = useState<BasketLine[]>([]);
+  const [priceMode, setPriceMode] = useState('auto');
+  const [mrpDiscount, setMrpDiscount] = useState('');
+  const [tiers, setTiers] = useState<string[]>([]);
+  const [hasErp, setHasErp] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [reviewedKey, setReviewedKey] = useState('');
   const [productSearch, setProductSearch] = useState('');
   const [productResults, setProductResults] = useState<any[]>([]);
   const [searching, setSearching] = useState(false);
@@ -126,6 +132,8 @@ const ManualOrderCreate: React.FC = () => {
   const stockRefusalRef = useRef<HTMLDivElement | null>(null);
 
   const pickCustomer = (c: PickedCustomer) => {
+    setPriceMode('auto');
+    setMrpDiscount('');
     setCustomer(c);
     const book = c.addresses.find((a: any) => a.is_default ?? a.isDefault) ?? c.addresses[0] ?? c.lastOrderAddress ?? null;
     setAddress({
@@ -236,7 +244,10 @@ const ManualOrderCreate: React.FC = () => {
       const next = [...ls];
       for (const add of incoming) {
         const at = next.findIndex((l) => l.productId === add.productId && l.variationId === add.variationId);
-        if (at >= 0) next[at] = { ...next[at], quantity: next[at].quantity + add.quantity };
+        if (at >= 0) next[at] = {
+          ...next[at], quantity: next[at].quantity + add.quantity,
+          ...(add.discountPercent || add.unitPrice ? {discountPercent: add.discountPercent, unitPrice: add.unitPrice} : {}),
+        };
         else next.push(add);
       }
       return next;
@@ -245,9 +256,12 @@ const ManualOrderCreate: React.FC = () => {
   }, [toast]);
 
   /** The body BOTH the preview and the create send — one shape, never two. */
-  const buildPayload = useCallback(() => ({
+  const buildPayload = useCallback((reviewed?: ManualOrderPreview | null) => ({
     customerId: customer?.id ?? undefined,
-    items: lines.map((l) => ({
+    items: lines.map((l, i) => ({
+      erpTier: !l.discountPercent && priceMode.startsWith('tier:') ? priceMode.slice(5) : undefined,
+      erpDiscountPercent: !l.discountPercent && priceMode === 'percent' ? Number(mrpDiscount) : undefined,
+      expectedErpPrice: reviewed?.items[i]?.erp_managed ? Number(reviewed.items[i].price) : undefined,
       productId: l.productId,
       variationId: l.variationId,
       sku: l.sku,
@@ -263,25 +277,36 @@ const ManualOrderCreate: React.FC = () => {
     shippingCost: shippingCost !== '' ? parseFloat(shippingCost) : undefined,
     notes: [poRef.trim() ? `PO Ref: ${poRef.trim()}` : '', notes.trim()].filter(Boolean).join('; ') || undefined,
     hold,
-  }), [customer, lines, address, gstin, paymentMethod, orderDiscount, discountReason, shippingCost, notes, poRef, hold]);
+  }), [customer, lines, address, gstin, paymentMethod, orderDiscount, discountReason, shippingCost, notes, poRef, hold, priceMode, mrpDiscount]);
 
   /** Everything the price depends on, as one string — the debounce's trigger. */
   const priceKey = useMemo(() => JSON.stringify({
-    c: customer?.id ?? null,
+    c: customer?.id ?? null, priceMode, mrpDiscount,
     i: lines.map((l) => [l.productId, l.variationId, l.quantity, l.unitPrice ?? '', l.discountPercent ?? '']),
     s: address.state, p: address.pincode,
     m: paymentMethod, d: orderDiscount, sh: shippingCost, g: gstin.trim(),
-  }), [customer, lines, address.state, address.pincode, paymentMethod, orderDiscount, shippingCost, gstin]);
+  }), [customer, lines, address.state, address.pincode, paymentMethod, orderDiscount, shippingCost, gstin, priceMode, mrpDiscount]);
 
   useEffect(() => {
     setStockRefusal(null);
-    if (!lines.length) { setPreview(null); setPriceError(null); setPricing(false); return; }
     const seq = ++previewSeq.current;
+    setReviewedKey('');
+    if (!lines.length) {
+      setPriceMode('auto'); setMrpDiscount(''); setHasErp(false); setTiers([]);
+      setPreview(null); setPriceError(null); setPricing(false); return;
+    }
+    if (priceMode === 'percent' && !/^\d{1,2}(\.\d{1,4})?$/.test(mrpDiscount)) {
+      setPriceError('Enter a discount from 0 to 99.9999% off ERP MRP.');
+      setPreview(null); setPricing(false); return;
+    }
     setPricing(true);
     const t = setTimeout(async () => {
       try {
         const p = await salesAPI.previewManualOrder(buildPayload());
         if (seq !== previewSeq.current) return;      // a newer basket is already in flight
+        setHasErp(p.items.some(item => item.erp_managed));
+        setTiers(p.erp_tiers ?? []);
+        setReviewedKey(priceKey);
         setPreview(p); setPriceError(null);
       } catch (e: any) {
         if (seq !== previewSeq.current) return;
@@ -296,7 +321,7 @@ const ManualOrderCreate: React.FC = () => {
     // buildPayload changes with every keystroke in Notes; priceKey is what
     // actually moves the money, so only it may trigger a re-price.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [priceKey]);
+  }, [priceKey, refresh]);
 
   // Create sits at both ends of the page, so bring the refusal to whichever was pressed.
   useEffect(() => {
@@ -311,7 +336,7 @@ const ManualOrderCreate: React.FC = () => {
   const backorderLines = stock?.backorder ? stock.short : [];
 
   const canSubmit = canCreate && !!lines.length && !!address.fullName.trim() && !!address.mobileNumber.trim()
-    && !!preview && !pricing && !priceError && !stockBlocks;
+    && reviewedKey === priceKey && !!preview && !pricing && !priceError && !stockBlocks;
 
   const handleCreate = async () => {
     if (!lines.length) { toast({ variant: 'destructive', title: 'Nothing to invoice', description: 'Add at least one pack.' }); return; }
@@ -321,9 +346,10 @@ const ManualOrderCreate: React.FC = () => {
     if (address.email.trim() && !isEmailShape(address.email)) {
       toast({ variant: 'destructive', title: 'Customer details', description: EMAIL_INVALID_MESSAGE }); return;
     }
+    if (!canSubmit || creating) return;
     setCreating(true);
     try {
-      const payload: Record<string, any> = buildPayload();
+      const payload: Record<string, any> = buildPayload(preview);
       // The explicit choice. "No account" means the order is deliberately not
       // attached to anybody, so the server neither finds nor creates a customer by
       // the phone (`no_account`, commerce api/orders/manual.rs).
@@ -338,6 +364,11 @@ const ManualOrderCreate: React.FC = () => {
       toast({ title: order?.replayed ? 'Order already created' : 'Order created', description: `#${order.orderId ?? order.order_id}` });
     } catch (error: any) {
       const message = error?.response?.data?.message || 'The order could not be created.';
+      if (message.includes('ERP price changed')) {
+        setReviewedKey('');
+        setPreview(null);
+        setPriceError('ERP price changed. Refresh pricing and review the totals again.');
+      }
       const short = shortStockLines(error);
       if (short) setStockRefusal({ message, lines: short });
       toast({ variant: 'destructive', title: 'Not created', description: message });
@@ -435,7 +466,7 @@ const ManualOrderCreate: React.FC = () => {
               <CustomerPicker
                 customer={customer}
                 onPick={pickCustomer}
-                onClear={() => { setCustomer(null); setGstin(''); }}
+                onClear={() => { setCustomer(null); setGstin(''); setPriceMode('auto'); setMrpDiscount(''); }}
                 accountChoice={accountChoice}
                 onAccountChoice={setAccountChoice}
                 newPhone={address.mobileNumber.trim() || undefined}
@@ -486,6 +517,39 @@ const ManualOrderCreate: React.FC = () => {
               <BulkAddFromSheet onAdd={addSheetLines} />
             </CardHeader>
             <CardContent className="space-y-3 pt-3">
+              {priceError && lines.some(l => l.unitPrice) && (
+                <div className="flex flex-wrap items-center gap-2 rounded-md border border-warn p-2 text-xs">
+                  <span>{priceError}</span>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setLines(rows => rows.map(l => ({...l,unitPrice:undefined})))}>
+                    Clear all fixed rates
+                  </Button>
+                </div>
+              )}
+              {(hasErp || priceMode !== 'auto') && (
+                <div className="rounded-md border border-line bg-surface-2 p-3">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label="Pricing for this order">
+                      <select aria-label="Pricing for this order" className="h-9 rounded-md border border-line bg-surface px-2 text-sm"
+                        value={priceMode} onChange={e => setPriceMode(e.target.value)}>
+                        <option value="auto">Automatic · {customer?.b2bTier || 'customer pricing'}</option>
+                        {tiers.map(t => <option key={t} value={'tier:' + t}>Buyer tier · {t}</option>)}
+                        <option value="percent">Discount % off ERP MRP</option>
+                      </select>
+                    </Field>
+                    {priceMode === 'percent' && <Field label="Discount % off ERP MRP">
+                      <Input aria-label="ERP discount percent" type="number" min="0" max="99.9999" step="0.0001"
+                        className="w-40" placeholder="e.g. 10" value={mrpDiscount} onChange={e => setMrpDiscount(e.target.value)} />
+                    </Field>}
+                    <Button type="button" size="sm" variant="outline" disabled={pricing} onClick={()=>setRefresh(n=>n+1)}>Refresh pricing</Button>
+                  </div>
+                  {lines.some(l => l.discountPercent) && (
+                    <button type="button" className="mt-2 text-xs underline" onClick={() => setLines(rows=>rows.map(l=>({...l,discountPercent:undefined})))}>
+                      Clear line discounts and use order pricing
+                    </button>
+                  )}
+                  <p className="mt-2 text-xs text-ink-soft">A line or Excel discount replaces this choice for that pack. Enter 0 for full ERP MRP. The customer’s saved tier stays the same.</p>
+                </div>
+              )}
               <div className="relative" ref={searchBoxRef}>
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-mute" />
                 <Input className="pl-9" value={productSearch}
@@ -539,11 +603,7 @@ const ManualOrderCreate: React.FC = () => {
               )}
               {lines.length > 0 && (
                 <p className="text-[11px] leading-snug text-ink-soft">
-                  <span className="font-medium">Sale rate</span> is what the price book resolved for this customer: a running
-                  offer, a batch price or their wholesale tier is already in it.
-                  <span className="ml-1 font-medium">Discount %</span> takes more off that rate;
-                  <span className="ml-1 font-medium">Set rate</span>, under the sale rate, names the figure outright. Either one is recorded on the
-                  order as a manual price.
+                  For ERP packs, leave Rate blank. A discount applies once to MRP. Other packs use the catalogue rate or an agreed sale rate.
                 </p>
               )}
             </CardContent>
@@ -702,7 +762,7 @@ const ManualOrderCreate: React.FC = () => {
                   <div className="flex flex-wrap gap-1.5 pt-2">
                     <Badge variant="outline" className={preview.scope === 'b2b'
                       ? 'border-info bg-info-bg text-info-ink' : 'border-line text-ink-soft'}>
-                      {preview.scope === 'b2b' ? 'Wholesale prices' : 'Retail prices'}
+                      {priceMode === 'percent' ? mrpDiscount + '% off ERP MRP' : priceMode.startsWith('tier:') ? 'Buyer tier · ' + priceMode.slice(5) : preview.scope === 'b2b' ? 'Wholesale prices' : 'Retail prices'}
                     </Badge>
                     {preview.place_of_supply && (
                       <Badge variant="outline" className="border-line text-ink-soft">

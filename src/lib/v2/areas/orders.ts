@@ -41,7 +41,7 @@ const LINE_IN: Spec = { product_id: 's', variation_id: 's', sku: 's', quantity: 
 /** `OrderAddressIn` (commerce api/orders/create.rs:67). */
 const ADDRESS_IN: Spec = { full_name: 's', mobile: 's', dial_code: 's', email: 's', line1: 's', line2: 's', landmark: 's', city: 's', district: 's', state: 's', pincode: 's', country: 's', company: 's', gstin: 's', latitude: 'j', longitude: 'j' };
 /** `ManualBody` (commerce api/orders/manual.rs:64) — preview and create take the same body. */
-const MANUAL_ORDER: Spec = { items: [LINE_IN], shipping_address: ADDRESS_IN, billing_address: ADDRESS_IN, customer_id: 's', no_account: 'b', payment_method: 's', shipping_cost: 'm', discount: 'm', discount_reason: 's', notes: 's', hold: 'b', gstin: 's', sales_agent_id: 's', sales_channel: 's', channel_id: 's', commission_tier: 's', credit_override: 'b', credit_override_reason: 's' };
+const MANUAL_ORDER: Spec = { items: [{ ...LINE_IN, erp_tier: 's', erp_discount_percent: 'd', expected_erp_price: 'm' }], shipping_address: ADDRESS_IN, billing_address: ADDRESS_IN, customer_id: 's', no_account: 'b', payment_method: 's', shipping_cost: 'm', discount: 'm', discount_reason: 's', notes: 's', hold: 'b', gstin: 's', sales_agent_id: 's', sales_channel: 's', channel_id: 's', commission_tier: 's', credit_override: 'b', credit_override_reason: 's' };
 /** `EditItemsBody` (commerce api/orders/items.rs:83) — the edit preview and the save. */
 const EDIT_ITEMS: Spec = { items: [LINE_IN], discount: 'm', discount_reason: 's', shipping_cost: 'm' };
 /** `CancelItemsBody` (commerce api/orders/cancel_items.rs:193) + `RefundChoice` (status.rs:554). */
@@ -310,7 +310,18 @@ export const ORDER_ROUTES: V2Route[] = [
     },
   },
   { m: 'GET', from: '/orders/manual/lines/sheet-columns', row: 'commerce orders.ts:2587', to: `${O}/manual-orders/sheet-columns` },
-  { m: 'POST', from: '/orders/manual/lines/from-sheet', row: 'commerce orders.ts:2592', to: `${O}/manual-orders/lines-from-sheet` },
+  { m: 'POST', from: '/orders/manual/lines/from-sheet', row: 'commerce orders.ts:2592', run: async ({body}) => {
+    // OrderSheet expects raw bytes. Browser MIME guesses for CSV vary by platform.
+    const file = body as File;
+    const contentType = /\.csv$/i.test(file.name) ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const response = await v2http.post(`${O}/manual-orders/lines-from-sheet`, file, {
+      headers: { 'Content-Type': contentType }, timeout: 120000,
+    });
+    const sheet = normaliseEnvelope(response.data) as any;
+    return { ...sheet, lines: sheet.lines.map((line: any) => ({
+      ...line, discount_percent: line.discount_pct_milli == null ? undefined : Number(line.discount_pct_milli) / 1000,
+    })) };
+  } },
 
   { m: 'GET', from: '/orders/:id', row: 'commerce orders.ts:418 (+ /orders/order/:id merged)', to: `${O}/orders/{id}`, reply: orderDetail },
   { m: 'GET', from: '/orders/order/:id', row: 'commerce orders.ts:339 (merged into GET /orders/{id})', to: `${O}/orders/{id}`, reply: orderDetail },
