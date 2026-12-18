@@ -423,6 +423,10 @@ export interface GsCodStatement {
   topup?: Money | null;
   /** What goes, or went, to the store's bank. */
   bank?: Money | null;
+  done_cover?: Money | null;
+  done_topup?: Money | null;
+  done_bank?: Money | null;
+  done_invoices?: Money | null;
   approved_at?: string | null;
   /** The bank transfer's reference (UTR), once paid. */
   paid_reference?: string | null;

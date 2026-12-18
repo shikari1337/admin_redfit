@@ -122,7 +122,7 @@ const OrderPaymentLedger: React.FC<{ orderId: string; isCod?: boolean; orderStat
               {rem.status && <span className="block text-xs text-gray-500">{rem.status === 'reconciled' ? 'Reconciled' : rem.status === 'open' ? 'Open, not reconciled yet' : rem.status === 'cancelled' ? 'Cancelled' : rem.status}</span>}
             </Line>
           )}
-          <Link to={rem ? `${LINK.cod}?remittance=${encodeURIComponent(rem.id)}` : LINK.cod} className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline">
+          <Link to={rem?.growship ? `${LINK.cod}?courier=growcord_ship&id=${encodeURIComponent(rem.id)}` : rem ? `${LINK.cod}?remittance=${encodeURIComponent(rem.id)}` : LINK.cod} className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline">
             {rem ? 'Open this payout' : 'Open COD payouts'} <ExternalLink className="h-3 w-3" aria-hidden />
           </Link>
         </div>

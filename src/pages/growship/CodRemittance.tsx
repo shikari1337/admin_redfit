@@ -344,7 +344,17 @@ const DueTable: React.FC<{ page: GsCodRemittance | null; onOpenRow: (r: GsCodDue
  * The store's COD statements, a page at a time: period, parcels, collected, deducted, net due, paid to bank and
  * status. A row opens the statement. Read only once this part scrolls into view; nothing here writes.
  */
-const StatementsSection: React.FC<{ onOpen: (id: string) => void }> = ({ onOpen }) => {
+/** Shared by the payouts page and GrowShip. Keep the original statement as the only record. */
+export function GrowshipPayouts({ filtered }: { filtered: boolean }) {
+  const [id, open] = useDrawerParam();
+  const { hasPerm } = useAuth();
+  if (!hasPerm('shipments.read')) return filtered || id
+    ? <p className="text-sm text-gray-600">Shipment read access is required to open GrowShip payout statements.</p> : null;
+  return <><StatementsSection onOpen={open} hideDisabled={!filtered} /><StatementDrawer id={id} onClose={() => open(null)} /></>;
+}
+
+const StatementsSection: React.FC<{ onOpen: (id: string) => void; hideDisabled?: boolean }> = ({ onOpen, hideDisabled }) => {
+  const [disabled, setDisabled] = useState(false);
   const [ref, inView] = useInView<HTMLDivElement>();
   const [page, setPage] = useState(1);
   const [rows, setRows] = useState<GsCodStatement[] | null>(null);
@@ -362,14 +372,19 @@ const StatementsSection: React.FC<{ onOpen: (id: string) => void }> = ({ onOpen 
         if (p.items.length === 0 && page > 1) { setPage(1); return; }
         setRows(p.items); setTotal(p.total);
       })
-      .catch((e) => { if (live) { setRows([]); setTotal(0); setError(readError(e, 'The COD statements could not be read.')); } });
+      .catch((e) => {
+        if (!live) return;
+        if (hideDisabled && isNotEnabled(e)) { setDisabled(true); return; }
+        setRows([]); setTotal(0); setError(readError(e, 'The COD statements could not be read.'));
+      });
     return () => { live = false; };
-  }, [page, inView]);
+  }, [page, inView, hideDisabled]);
   useEffect(load, [load]);
+  if (disabled && hideDisabled) return null;
 
   return (
     <div ref={ref}>
-      <SectionCard flush title="Statements" description="Open a statement for its money steps and its parcels.">
+      <SectionCard flush title="GrowShip COD payouts" description="Wallet credits and bank transfers appear automatically. Open a statement for its payment steps and parcels.">
         {error ? (
           <div className="p-4"><ErrorNotice message={error} onRetry={load} /></div>
         ) : rows && rows.length === 0 ? (
@@ -382,9 +397,9 @@ const StatementsSection: React.FC<{ onOpen: (id: string) => void }> = ({ onOpen 
           <TableShell className="rounded-none border-0 shadow-none">
             <table className="w-full text-sm">
               <THead>
-                <Th>Period</Th><Th num>Parcels</Th><Th num>Collected</Th><Th num>Deducted</Th><Th num>Net due</Th><Th num>Paid to bank</Th><Th>Status</Th>
+                <Th>Period</Th><Th num>Parcels</Th><Th num>Collected</Th><Th num>Deducted</Th><Th num>Net due</Th><Th num>Wallet credit</Th><Th num>Wallet balance covered</Th><Th num>Paid to bank</Th><Th>Paid on</Th><Th>Status</Th>
               </THead>
-              {rows === null ? <TableSkeleton cols={7} rows={5} /> : (
+              {rows === null ? <TableSkeleton cols={10} rows={5} /> : (
                 <TBody>
                   {rows.map((s) => (
                     <Tr
@@ -400,7 +415,10 @@ const StatementsSection: React.FC<{ onOpen: (id: string) => void }> = ({ onOpen 
                       <Td num>{amount(s.collected)}</Td>
                       <Td num>{amount(s.deducted)}</Td>
                       <Td num className="font-medium">{amount(s.net_due)}</Td>
-                      <Td num>{amount(s.bank)}</Td>
+                      <Td num>{amount(s.done_topup) || '—'}</Td>
+                      <Td num>{amount(s.done_cover) || '—'}</Td>
+                      <Td num>{amount(s.done_bank) || '—'}</Td>
+                      <Td>{s.status === 'paid' ? paidDay(s) : '—'}</Td>
                       <Td><StateChip of={STATUS} status={s.status} /></Td>
                     </Tr>
                   ))}

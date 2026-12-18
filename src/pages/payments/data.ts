@@ -194,7 +194,7 @@ export interface CodAwaitingParcel {
 export interface CodAwaiting { couriers: CodPayer[]; items: CodAwaitingParcel[]; total: number; limit: number; currency: string }
 
 /** A COD line as the order page shows it: which payout it sits in, and that payout's state. */
-export interface CodOrderRemittance { id: string; courier: string | null; remitted_at: string | null; utr: string | null; status: string | null }
+export interface CodOrderRemittance { id: string; growship?: boolean; courier: string | null; remitted_at: string | null; utr: string | null; status: string | null }
 export interface CodOrderLink { line: CodLine | null; remittance: CodOrderRemittance | null }
 
 /* ── errors ───────────────────────────────────────────────────────────────── */
@@ -513,7 +513,7 @@ export const codPayoutsAPI = {
     const r = d?.remittance;
     return {
       line: d?.line ? toCodLine(d.line) : null,
-      remittance: r && r.id ? { id: String(r.id), courier: str(r.courier), remitted_at: str(r.remitted_at), utr: str(r.utr), status: str(r.status) } : null,
+      remittance: r && r.id ? { id: String(r.id), growship: r.growship === true, courier: str(r.courier), remitted_at: str(r.remitted_at), utr: str(r.utr), status: str(r.status) } : null,
     };
   },
 };

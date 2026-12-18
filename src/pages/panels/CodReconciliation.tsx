@@ -15,6 +15,7 @@ import {
   toCodLine, type CodLine, type CodPayer, type CodSummary, type LoadFailure,
 } from '../payments/data';
 import { DEFAULT_FROM, DEFAULT_TO, FailureNotice, RangeFields, useUrlFilters } from '../payments/common';
+import { GrowshipPayouts } from '../growship/CodRemittance';
 import CodPayoutRecorder, { payerName } from './CodPayoutRecorder';
 import { providerLabel } from '../../components/shipments/shipmentFacts';
 import { plainKey } from '@/lib/csv';
@@ -329,11 +330,13 @@ const CodReconciliation: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
           <span className="min-w-0 flex-1">
             {onlyName} only: each payout it made to you (date, amount, parcels, UTR) and the cash on delivered parcels it has
-            not paid yet. Record a payout when it reaches your bank. The summary below covers every courier.
+            not paid yet. Record only payments missing from the statements. The summary below covers every courier.
           </span>
           <button type="button" className="font-medium underline" onClick={() => setRange({ courier: '' })}>Show every courier</button>
         </div>
       )}
+
+      {isOnly('growcord_ship') && <GrowshipPayouts key={only} filtered={!!only} />}
 
       {/* WHO STILL OWES: delivered COD parcels no payout names yet, by courier (the answer to "where do I enter it"). */}
       {payersFail ? (
@@ -568,7 +571,7 @@ const CodReconciliation: React.FC = () => {
       {/* LIST */}
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-gray-800">
-          Payouts
+          Manually recorded and imported payouts
           {listCapped && <span className="ml-2 text-xs font-normal text-amber-700">Only the newest {LIST_CAP} payouts are listed.</span>}
         </h2>
         <ExportMenu filename={only ? `cod-payouts-${only}` : 'cod-payouts'} columns={LIST_CSV} rows={shownList ?? []} disabled={!shownList?.length} />
@@ -582,7 +585,7 @@ const CodReconciliation: React.FC = () => {
             {shownList == null ? (
               <EmptyRow colSpan={7}>Loading payouts…</EmptyRow>
             ) : shownList.length === 0 ? (
-              <EmptyRow colSpan={7}><EmptyState title={only ? `No COD payout from ${onlyName} recorded yet` : 'No COD payouts yet'} description="When a courier pays out the cash it collected, press Record COD payout (or import its report) to check it against your delivered COD orders." /></EmptyRow>
+              <EmptyRow colSpan={7}><EmptyState title={only ? `No manual or imported payout from ${onlyName}` : 'No manual or imported payouts'} description="Only enter payouts that are missing from automatic statements." /></EmptyRow>
             ) : shownList.map((r) => {
               const paid = minorOf(r, 'remitted_amount') ?? minorOf(r, 'net_remitted');
               const matched = minorOf(r, 'matched_amount');
