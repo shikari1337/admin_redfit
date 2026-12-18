@@ -66,6 +66,7 @@ interface ProductAttributeVariationsProps {
   availableBrands?: Array<{ _id: string; name: string }>;
   /** A variation's flat wholesale price (from the B2B slabs), for the side-by-side
    *  B2B column. Omitted = the column is not drawn (b2b module off). Display only. */
+  managedIds?: Set<string>;
   b2bPriceFor?: (variationId: string) => number | null;
   /** PRODUCT-ID: the server's refusals of a variation's barcodes on the last save, by variation id. */
   identifierErrors?: Record<string, RowErrors>;
@@ -102,6 +103,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
   uploading: _uploading,
   productSlug,
   availableBrands = [],
+  managedIds,
   b2bPriceFor,
   identifierErrors,
 }) => {
@@ -705,10 +707,10 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
     const updatedVariations = variations.map(v => {
       if (selectedVariationIds.has(v.id)) {
         const updated = { ...v };
-        if (bulkEditValues.price !== '') {
+        if (!managedIds?.has(String(v.id)) && bulkEditValues.price !== '') {
           updated.price = parseFloat(bulkEditValues.price) || undefined;
         }
-        if (bulkEditValues.originalPrice !== '') {
+        if (!managedIds?.has(String(v.id)) && bulkEditValues.originalPrice !== '') {
           updated.originalPrice = parseFloat(bulkEditValues.originalPrice) || undefined;
         }
         if (bulkEditValues.stock !== '') {
@@ -1666,7 +1668,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                                       type="number"
                                       step="0.01"
                                       min="0"
-                                      value={variation.price ?? ''}
+                                      disabled={managedIds?.has(String(variation.id))} value={variation.price ?? ''}
                                       onChange={e => handleVariationChange(variation.id, 'price', e.target.value !== '' ? parseFloat(e.target.value) : undefined)}
                                       className="w-full px-3 py-2 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                                       placeholder="0.00"
@@ -1678,7 +1680,7 @@ const ProductAttributeVariations: React.FC<ProductAttributeVariationsProps> = ({
                                       type="number"
                                       step="0.01"
                                       min="0"
-                                      value={variation.originalPrice ?? ''}
+                                      disabled={managedIds?.has(String(variation.id))} value={variation.originalPrice ?? ''}
                                       onChange={e => handleVariationChange(variation.id, 'originalPrice', e.target.value !== '' ? parseFloat(e.target.value) : undefined)}
                                       className="w-full px-3 py-2 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                                       placeholder="0.00"

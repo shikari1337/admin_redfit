@@ -75,7 +75,7 @@ export default function B2BTiers() {
       <div className="flex justify-between items-center">
         <div>
           <h3 className="text-lg font-medium">B2B Plans &amp; Tiers</h3>
-          <p className="text-sm text-muted-foreground">Wholesale pricing tiers assigned to approved business accounts.</p>
+          <p className="text-sm text-muted-foreground">For ERP-managed variations, each tier discount applies directly to batch MRP. Set exceptions under Pricing → Bulk discounts.</p>
         </div>
         <Button onClick={save} disabled={saving}>
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Save
@@ -101,7 +101,7 @@ export default function B2BTiers() {
           <div className="space-y-2">
             <Label>Store-wide default discount (%), P5</Label>
             <Input type="number" min="0" max="100" value={defaultPct} onChange={(e) => setDefaultPct(e.target.value)} />
-            <p className="text-xs text-muted-foreground">Fallback for a B2B customer with no tier and no product slab. 0 = retail price.</p>
+            <p className="text-xs text-muted-foreground">Fallback for a B2B customer with no tier and no product slab. 0 means full MRP on ERP-managed variations and retail price otherwise.</p>
           </div>
           <div className="space-y-2">
             <Label>Price mode</Label>

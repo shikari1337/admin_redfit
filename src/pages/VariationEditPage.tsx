@@ -7,6 +7,8 @@ import { resolveTaxRate, describeTaxRate } from '../components/product/taxRate';
 import type { ProductVariation } from '../types/productForm';
 import { useAuth } from '../contexts/AuthContext';
 import ProductInventoryPanel from '../components/product/ProductInventoryPanel';
+import ErpDiscounts from '@/components/pricing/ErpDiscounts';
+import type { PriceRow } from '@/components/pricing/discountSheet';
 import ItemPricing from '../components/pricing/ItemPricing';
 import ErpAtTheErp from '../components/inventory/ErpAtTheErp';
 import { FieldGroup, Field, SwitchRow, fieldInputCls, fieldTextareaCls } from '../components/product/FormField';
@@ -124,6 +126,8 @@ const VariationEditPage: React.FC = () => {
   const navigate = useNavigate();
   const { canAccess } = useAuth();
 
+  const [erpRows,setErpRows] = useState<PriceRow[]>([]);
+  const managed = erpRows.length > 0;
   const [product, setProduct] = useState<any>(null);
   const [variation, setVariation] = useState<ProductVariation | null>(null);
   const [loading, setLoading]   = useState(true);
@@ -298,7 +302,7 @@ const VariationEditPage: React.FC = () => {
       // b2bPricing REPLACES the full slab set (needs b2b.manage), so keep every
       // other row and swap just this variant's flat row.
       const rawSlabs = product?.b2bPricing ?? product?.b2b_pricing;
-      if (canAccess('b2b') && Array.isArray(rawSlabs) && UUID_RE.test(varUuid)) {
+      if (!managed && canAccess('b2b') && Array.isArray(rawSlabs) && UUID_RE.test(varUuid)) {
         const kept: any[] = rawSlabs.map(normalizeSlab).filter((s: Slab) => !isFlatWholesaleRow(s, varUuid));
         const flatVal = parseFloat(b2bFlatPrice);
         if (b2bFlatPrice.trim() !== '' && Number.isFinite(flatVal) && flatVal > 0) {
@@ -522,10 +526,11 @@ const VariationEditPage: React.FC = () => {
         </div>
       </FieldGroup>
 
+      {product?._id && v.id && <ErpDiscounts product={product._id} variation={String(v.id)} onManaged={setErpRows} />}
       {/* ══ Pricing — empty fields INHERIT the product's values per field ═══ */}
       <FieldGroup
         title="Pricing"
-        description="Each empty field falls back to the product's value on its own: this variant only overrides what you type here."
+        description={managed ? "ERP controls prices. Use the buyer discounts above." : "Empty fields inherit product prices."}
       >
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
@@ -539,7 +544,7 @@ const VariationEditPage: React.FC = () => {
                   : "This variant's own selling price."}
             >
               <input
-                id="vPrice" type="number" step="0.01" min="0"
+                id="vPrice" disabled={managed} type="number" step="0.01" min="0"
                 value={v.price ?? ''}
                 onChange={e => handleChange('price', e.target.value !== '' ? parseFloat(e.target.value) : null)}
                 className={fieldInputCls}
@@ -554,7 +559,7 @@ const VariationEditPage: React.FC = () => {
                 : 'Shown struck through when higher than the selling price.'}
             >
               <input
-                id="vMrp" type="number" step="0.01" min="0"
+                id="vMrp" disabled={managed} type="number" step="0.01" min="0"
                 value={v.originalPrice ?? ''}
                 onChange={e => handleChange('originalPrice', e.target.value !== '' ? parseFloat(e.target.value) : null)}
                 className={fieldInputCls}
@@ -590,7 +595,7 @@ const VariationEditPage: React.FC = () => {
                   : 'Counts only while below the price and inside the window.'}
               >
                 <input
-                  id="vSalePrice" type="number" step="0.01" min="0"
+                  id="vSalePrice" disabled={managed} type="number" step="0.01" min="0"
                   value={v.salePrice ?? ''}
                   onChange={e => handleChange('salePrice', e.target.value !== '' ? parseFloat(e.target.value) : null)}
                   className={fieldInputCls}
@@ -605,7 +610,7 @@ const VariationEditPage: React.FC = () => {
                   : 'Empty = the sale starts immediately.'}
               >
                 <input
-                  id="vSaleStarts" type="datetime-local"
+                  id="vSaleStarts" disabled={managed} type="datetime-local"
                   value={v.saleStartsAt || ''}
                   onChange={e => handleChange('saleStartsAt', e.target.value || null)}
                   className={fieldInputCls}
@@ -619,7 +624,7 @@ const VariationEditPage: React.FC = () => {
                   : 'Empty = open-ended. The storefront shows a countdown.'}
               >
                 <input
-                  id="vSaleEnds" type="datetime-local"
+                  id="vSaleEnds" disabled={managed} type="datetime-local"
                   value={v.saleEndsAt || ''}
                   onChange={e => handleChange('saleEndsAt', e.target.value || null)}
                   className={fieldInputCls}
@@ -744,7 +749,7 @@ const VariationEditPage: React.FC = () => {
           in product_b2b_pricing). Gated on the b2b module; hidden when the admin
           GET didn't include slabs (saving would then replace rows we never saw)
           or when the variation has no real UUID yet (nothing to bind a slab to). */}
-      {canAccess('b2b') && Array.isArray(product?.b2bPricing ?? product?.b2b_pricing) && UUID_RE.test(String(v.id || '')) && (() => {
+      {!managed && canAccess('b2b') && Array.isArray(product?.b2bPricing ?? product?.b2b_pricing) && UUID_RE.test(String(v.id || '')) && (() => {
         const varUuid = String(v.id);
         // Everything else targeting this variant (tiers / qty slabs) is read-only here.
         const otherSlabs = allSlabs.filter(s => s.variationId === varUuid && !isFlatWholesaleRow(s, varUuid));
@@ -793,7 +798,7 @@ const VariationEditPage: React.FC = () => {
       })()}
 
       {/* PRICING-AUTO (DEC-089): this option's automatic pricing, saved by its own button. */}
-      <ItemPricing variationId={UUID_RE.test(String(v.id || '')) ? String(v.id) : null} />
+      {!managed && <ItemPricing variationId={UUID_RE.test(String(v.id || '')) ? String(v.id) : null} />}
 
       {/* Inventory & ERP — live balances, batches, incoming POs, ledger history */}
       {UUID_RE.test(String(v.id || '')) && (

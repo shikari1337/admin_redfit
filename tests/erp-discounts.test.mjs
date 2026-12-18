@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import ExcelJS from 'exceljs';
+import { workbook,readSheet,price } from '../src/components/pricing/discountSheet.ts';
+const {Workbook} = ExcelJS;
+test("ERP workbook guards and pricing", async()=>{
+const m={rows:[{id:'1',sku:'00071',name:'A',base:5,mrp:975,revision:1,discounts:{'tier:doctor':'25'}},{id:'2',sku:'101',name:'B',base:0,mrp:200,revision:2,discounts:{}}],tiers:{doctor:{discount_pct:20}}};
+const file=await workbook(m);
+assert.deepEqual(await readSheet(file,m),{});
+const b=new Workbook();await b.xlsx.load(file);const s=b.getWorksheet('Discounts');
+assert.equal(s.getCell('A2').value,'00071');
+s.getCell('F2').value=0;s.getCell('G2').value=null;
+s.getCell('G3').value=.3;s.getCell('G3').numFmt='0%';
+const read=async()=>readSheet(await b.xlsx.writeBuffer(),m);
+assert.deepEqual(await read(),{1:{retail:'0'},2:{'tier:doctor':'30'}});
+assert.equal(price(975,30),682.5);assert.equal(price(975,5),926.25);
+s.getCell('G2').value=100;await assert.rejects(read,/Invalid/);
+s.getCell('G2').value={formula:'20+5'};await assert.rejects(read,/plain numbers/);
+s.getCell('G2').value=10;s.getCell('C2').value=500;await assert.rejects(read,/changed/);
+s.getCell('C2').value=975;s.getCell('D2').value=2;await assert.rejects(read,/changed/);
+console.log('Workbook round trip, zero, inheritance, tier override, pricing, formula and stale row checks passed');
+});

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import InfoTip from '../common/InfoTip';
 import { inventoryAPI } from '../../services/api';
@@ -173,7 +174,9 @@ export default function StockDetailDrawer({ variationId, onClose, onUpdate, lock
 
             {/* ── Pricing ───────────────────────────────────────────────── */}
             <section style={{ border: '1px solid var(--n-200)', borderRadius: 10 }}>
-              <div style={{ padding: '9px 14px', borderBottom: '1px solid var(--n-100)', fontSize: 13, fontWeight: 600 }}>Catalogue pricing</div>
+              <div style={{ padding: '9px 14px', borderBottom: '1px solid var(--n-100)', fontSize: 13, fontWeight: 600 }}>Catalogue pricing
+                {sku.sku && <Link className="float-right text-blue-700" to={'/pricing/discounts?sku=' + encodeURIComponent(sku.sku)}>Buyer discounts</Link>}
+              </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 1, background: 'var(--n-100)' }}>
                 {[['MRP', sku.mrp], ['Selling', sku.selling_price], ['Sale', sku.sale_price], ['B2B', sku.b2b_price]].map(([k, v]) => (
                   <div key={String(k)} style={{ background: 'var(--surface)', padding: '10px 14px' }}>

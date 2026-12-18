@@ -1,3 +1,4 @@
+import ErpDiscounts from '@/components/pricing/ErpDiscounts';
 /**
  * Pricing (PRICING-AUTO lane D, DEC-089): competitive repricing and Google automated discounts.
  *
@@ -27,10 +28,11 @@ import PriceRecommendations from '@/components/pricing/PriceRecommendations';
 import DiscoveryRuns from '@/components/pricing/DiscoveryRuns';
 import { GOOGLE_READ_WORDS, PRICING_PERMS, RUN_STATUS_WORDS, discoveryStatus, wordsOf } from '@/lib/v2/pricing';
 
-type TabKey = 'discovery' | 'changes' | 'recommendations' | 'runs';
+type TabKey = 'discounts' | 'discovery' | 'changes' | 'recommendations' | 'runs';
 
 const TABS: ReadonlyArray<{ key: TabKey; label: string }> = [
   { key: 'discovery', label: 'Website settings' },
+  { key: 'discounts', label: 'Bulk discounts' },
   { key: 'changes', label: 'Changes' },
   { key: 'recommendations', label: 'Recommendations' },
   { key: 'runs', label: 'Runs' },
@@ -62,12 +64,12 @@ const Pricing: React.FC = () => {
       <PageHeader
         icon={IndianRupee}
         title="Pricing"
-        description="Prices set against Google and other sellers, inside your limits. Every change is logged and can be undone."
+        description="Manage ERP buyer discounts, compare market prices and review past changes."
       />
 
       {/* What to act on first. */}
       {status.error ? <ErrorNote error={status.error} what="Price discovery" onRetry={() => void status.reload()} /> : null}
-      {s && (
+      {s && tab !== 'discounts' && (
         <div className="space-y-3">
           {!s.tables_present && (
             <Notice tone="warn" title="Not set up on this store yet">
@@ -151,6 +153,7 @@ const Pricing: React.FC = () => {
         </div>
       )}
 
+      {tab === 'discounts' && <ErpDiscounts />}
       {tab === 'changes' && (
         <PriceChanges
           canManage={canManage}

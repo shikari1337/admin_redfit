@@ -1,3 +1,5 @@
+import {price as discountedPrice, type PriceRow} from '@/components/pricing/discountSheet';
+import ErpDiscounts from '@/components/pricing/ErpDiscounts';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
 import MetaStatusChip from './panels/marketing/meta/MetaStatusChip';
@@ -366,6 +368,25 @@ const ProductForm: React.FC = () => {
   }, [formData]);
 
   // PRICING-AUTO: the simple product's automatic pricing loads once the Pricing tab is first opened.
+  const [erpRows, setErpRows] = useState<PriceRow[]>([]);
+  const erpManaged = erpRows.length > 0;
+  const managedIds = useMemo(() => new Set(erpRows.map(r => r.id)), [erpRows]);
+  const applyErpPrices = React.useCallback((rows:PriceRow[]) => {
+    setErpRows(rows);
+    if (!rows.length) return;
+    const byId = new Map(rows.map(r => [r.id,r]));
+    const sell = (r:PriceRow) => discountedPrice(r.mrp,Number(r.discounts.retail ?? r.base));
+    setFormData(old => ({
+      ...old,
+      ...(old.productType === 'single' && rows.length === 1 ? {
+        price:String(sell(rows[0])),originalPrice:String(rows[0].mrp),salePrice:''
+      } : {}),
+      variations:old.variations.map(v=>{
+        const r=byId.get(String(v.id));
+        return r ? {...v, originalPrice:r.mrp,price:sell(r)} : v;
+      })
+    }));
+  },[]);
   const [pricingSeen, setPricingSeen] = useState(false);
   useEffect(() => { if (activeTab === 'pricing') setPricingSeen(true); }, [activeTab]);
 
@@ -1276,6 +1297,7 @@ const ProductForm: React.FC = () => {
   // products that already carry variation rows. Props unchanged.
   const legacyVariationsEditor = (
     <ProductAttributeVariations
+      managedIds={managedIds}
       selectedAttributeIds={formData.attributeIds}
       selectedAttributeValues={formData.selectedAttributeValues || {}}
       onAttributeIdsChange={ids => setFormData(p => ({ ...p, attributeIds: ids }))}
@@ -1288,7 +1310,7 @@ const ProductForm: React.FC = () => {
       baseOriginalPrice={parseFloat(formData.originalPrice) || 0}
       availableBrands={availableBrands}
       // Each variation's flat wholesale slab, shown beside its MRP and selling price.
-      b2bPriceFor={canAccess('b2b') ? (vid: string) => flatWholesalePrice(formData.b2bPricing || [], vid) : undefined}
+      b2bPriceFor={canAccess('b2b') ? (vid: string) => managedIds.has(vid) ? null : flatWholesalePrice(formData.b2bPricing || [], vid) : undefined}
       identifierErrors={identifierErrors}
       onRegenerateAllSkus={() => {
         const base = formData.sku || slug.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'PROD';
@@ -1691,11 +1713,12 @@ const ProductForm: React.FC = () => {
           {/* ══ PRICING ══════════════════════════════════════════════════════ */}
           <TabsContent value="pricing" forceMount className={tabContentCls}>
             <div className="space-y-4">
-              {renderPricing(['price', 'codes'])}
+              {resolvedProductId && <ErpDiscounts product={resolvedProductId} onManaged={applyErpPrices} />}
+              {renderPricing(erpManaged ? ['codes'] : ['price', 'codes'])}
               {/* PRICING-AUTO (DEC-089): a simple product is sold through its ONE variation row, so its
                   automatic pricing is that row's. A product with options sets it per option on the
                   Variations tab. Loaded once this tab is first opened, then kept (edits survive a tab switch). */}
-              {pricingSeen && formData.productType === 'single' && formData.variations.length === 1
+              {pricingSeen && !erpManaged && formData.productType === 'single' && formData.variations.length === 1
                 && UUID_RE.test(String(formData.variations[0]?.id || '')) && (
                 <ItemPricing variationId={String(formData.variations[0].id)} />
               )}
