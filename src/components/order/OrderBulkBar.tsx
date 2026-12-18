@@ -4,6 +4,7 @@ import {
   FaTruck, FaUserCheck, FaCheck, FaTimes, FaMinus, FaBalanceScale,
 } from 'react-icons/fa';
 import Modal from './Modal';
+import { runPooled } from '../../lib/runPooled';
 import { api, ordersAPI, packagesAPI, shipmentsAPI, shippingAPI, warehousesAPI, BOXES_COD_NOTE, takesSeveralBoxes } from '../../services/api';
 import { BOOKABLE, ON_FLOOR_WORDS, bookOrder, boxLabel, boxOf, defaultBoxOf, evenBoxes, isOnFloor, listOf, orderWeightKg, unwrap } from '../../lib/bulkShip';
 
@@ -156,24 +157,6 @@ const reasonFrom = (err: any): string => {
   if (msg && allowed?.length) return `${msg} (can go to: ${allowed.join(', ')})`;
   return msg || 'Request failed';
 };
-
-/** Run `task` over `items`, `width` at a time, reporting progress as it goes. */
-async function runPooled<T>(
-  items: T[],
-  width: number,
-  task: (item: T) => Promise<RunResult>,
-  onResult: (r: RunResult) => void,
-): Promise<void> {
-  let next = 0;
-  const workers = Array.from({ length: Math.min(width, items.length) }, async () => {
-    for (;;) {
-      const i = next++;
-      if (i >= items.length) return;
-      onResult(await task(items[i]));
-    }
-  });
-  await Promise.all(workers);
-}
 
 const OrderBulkBar: React.FC<Props> = ({
   rows, selectedIds, onClear, onDone, canManageOrders, canManageShipments,

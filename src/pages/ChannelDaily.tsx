@@ -13,7 +13,7 @@
  * the file mentions that the catalogue does not have. Nothing is written until
  * the person has seen that.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { channelsAPI, exportsAPI } from '../services/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -24,7 +24,14 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Page, PageHeader } from '@/components/erp';
 import { useAuth } from '../contexts/AuthContext';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { useChannelAccount } from '../hooks/useChannelAccount';
+import { channelKind, channelLink } from '../lib/channelDesk';
+import { ChannelHistory, RecentUploads } from './ChannelImport';
+import { margLayout } from '../lib/tataFiles';
+import { isMarg, margMapping, margSummary } from '../lib/tataMarg';
+import { parseCsv } from '../lib/csv';
+import { TATA, orderMappingProblem } from '../lib/tata1mg';
 import { fmtMinor, fmtRupees } from '../lib/money';
 import { saveBlob } from '../lib/saveBlob';
 import { localeDateTime } from '../utils/date';
@@ -33,8 +40,6 @@ import {
   UploadCloud, Download, FileSpreadsheet, CheckCircle2, AlertTriangle, Loader2,
   RotateCcw, Info, PackageSearch, ClipboardList, Copy,
 } from 'lucide-react';
-
-interface Connection { id: string; platform_code: string; display_name?: string; is_active?: boolean }
 
 interface FieldHelp {
   key: string; label: string; group: string; hint: string; required: boolean;
@@ -106,6 +111,7 @@ interface CreateResult {
   commissionTierStamped: boolean;
 }
 
+const TataInventory = lazy(() => import('./TataInventory'));
 const NONE = '__none__';
 const TIER_WORDS: Record<string, string> = {
   retail: 'Retail rate', b2b: 'Wholesale rate', manual: 'Manual / Books rate', none: 'No commission',
@@ -118,53 +124,42 @@ const jobNote = (j: any): string => {
 };
 
 export default function ChannelDaily() {
+  return <DailyFiles key={useLocation().search} />;
+}
+
+function DailyFiles() {
   const { toast } = useToast();
   const { hasPerm } = useAuth();
-  const canWrite = hasPerm ? hasPerm('channels.manage') : true;
+  const canWrite = hasPerm('channels.manage');
+  const readOrders = hasPerm('orders.read');
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const [connections, setConnections] = useState<Connection[]>([]);
-  const [channelId, setChannelId] = useState('');
+  const { channelId, setChannelId, connections, selected, pending, issue, retry } = useChannelAccount();
   const [info, setInfo] = useState<ChannelInfo | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<'' | 'preview' | 'create' | 'export'>('');
+  const [marg, setMarg] = useState<ReturnType<typeof margSummary> | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [showMatch, setShowMatch] = useState(false);
   const [result, setResult] = useState<CreateResult | null>(null);
   const [resultMessage, setResultMessage] = useState('');
 
-  const [exports, setExports] = useState<any[]>([]);
-  const [documents, setDocuments] = useState<any[]>([]);
-  const [imports, setImports] = useState<any[]>([]);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const rows: Connection[] = await channelsAPI.getConnections();
-        setConnections(rows);
-        if (rows.length && !channelId) setChannelId(rows[0].id);
-      } finally { setLoading(false); }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const [historyVersion, refreshHistory] = useState(0);
+  const [stockVersion, refreshStock] = useState(0);
+  const storeSource = selected && channelKind(selected.platform_code, selected.config) === 'Store';
 
   const loadChannel = useCallback(async (id: string) => {
-    if (!id) { setInfo(null); return; }
+    if (!id) { setInfo(null); setLoading(false); return; }
     setLoading(true);
     try {
-      const [cfg, ex, docs, imp] = await Promise.all([
-        channelsAPI.fileConfig(id),
-        channelsAPI.exportHistory(id),
-        channelsAPI.orderDocuments(id),
-        channelsAPI.importHistory(id),
-      ]);
+      const cfg: ChannelInfo = await channelsAPI.fileConfig(id);
+      if (cfg?.channel?.id !== id) throw new Error('Could not verify the selected account.');
       setInfo(cfg);
-      setExports(ex?.rows ?? []);
-      setDocuments(docs?.rows ?? []);
-      setImports(Array.isArray(imp) ? imp : []);
     } catch (e: any) {
       toast({ title: 'Could not open that channel', description: e?.message ?? 'Please try again.', variant: 'destructive' });
       setInfo(null);
@@ -175,20 +170,39 @@ export default function ChannelDaily() {
   useEffect(() => { resetUpload(); loadChannel(channelId); }, [channelId, loadChannel]);
 
   function resetUpload() {
+    setMarg(null); setChecked(false); setSaved(false);
     setFile(null); setPreview(null); setMapping({}); setResult(null);
     setResultMessage(''); setShowMatch(false);
     if (fileInput.current) fileInput.current.value = '';
   }
 
+  const tata = info?.channel.platform_code === TATA;
+  const fileChannel = !storeSource && info?.channel.id === channelId &&
+    info.channel.platform_code === selected?.platform_code && info.fileConfig?.file_based;
+  const activeFile = fileChannel && selected?.is_active && info?.channel.is_active;
+  const orderProblem = tata && preview ? orderMappingProblem(mapping, preview.headers) : '';
   const orderFields = useMemo(() => preview?.fields ?? info?.fields?.orders ?? [], [preview, info]);
 
   async function runPreview(chosen: File) {
+    if (!activeFile || !canWrite || busy) return;
     setBusy('preview'); setResult(null); setResultMessage('');
     try {
+      const rows = tata && chosen.name.toLowerCase().endsWith('.csv')
+        ? parseCsv(await chosen.text(), { strict: true }) : [];
+      const summary = isMarg(rows[0] ?? []) ? margSummary(rows) : null;
       const p: PreviewResponse = await channelsAPI.importPreview(channelId, chosen, 'orders');
-      setPreview(p);
-      setMapping(p.mapping ?? {});
-      setShowMatch((p.missing?.length ?? 0) > 0);
+      if (p.channel.id !== channelId) throw new Error('The preview belongs to another channel.');
+      if (tata && (summary || isMarg(p.headers))) {
+        if (!summary || p.mappingSource !== 'tata_marg' || p.createOrders || p.rowCount !== summary.lines)
+          throw new Error('Use the original Marg CSV and check that the server supports billed 1mg sales.');
+        setMarg(summary);
+        return;
+      }
+      setPreview(tata ? { ...p, plan: null } : p);
+      // The legacy response adds camelCase twins. Send only the server's declared field keys.
+      const keys = new Set((p.fields ?? info?.fields.orders ?? []).map(f => f.key));
+      setMapping(Object.fromEntries(Object.entries(p.mapping ?? {}).filter(([k]) => keys.has(k))));
+      setShowMatch(tata || (p.missing?.length ?? 0) > 0);
       if (p.missing?.length) {
         toast({
           title: 'A few columns still need matching',
@@ -200,11 +214,33 @@ export default function ChannelDaily() {
     } finally { setBusy(''); }
   }
 
+  async function registerMarg() {
+    if (!activeFile || !marg || !file || busy || saved || !canWrite || !tata || info?.channel.id !== channelId) return;
+    setBusy(checked ? 'create' : 'preview');
+    try {
+      const res = await channelsAPI.importApply(channelId, file, {
+        purpose: 'orders', mode: 'set', mapping: margMapping, dryRun: !checked, writeMode: 'atomic',
+      });
+      if (res?.purpose !== 'orders' || (res.dry_run ?? res.dryRun) !== !checked ||
+        res.total !== marg.lines || res.applied !== marg.lines || res.skipped !== 0 ||
+        res.problems?.length !== 0 || res.rolled_back || res.rolledBack ||
+        (res.write_mode ?? res.writeMode) !== 'atomic' || (checked && !(res.import_id ?? res.importId)))
+        throw new Error(res?.problems?.[0]?.message ?? 'Could not verify every bill line. Review the file and register.');
+      if (checked) {
+        setSaved(true);
+      } else setChecked(true);
+    } catch (e: any) {
+      setChecked(false);
+      toast({ title: 'Check the Marg register', description: e?.message ?? 'Review the import history.', variant: 'destructive' });
+    } finally { setBusy(''); if (checked) refreshHistory(n => n + 1); }
+  }
+
   async function reRunPlan() {
-    if (!file) return;
+    if (!activeFile || !file || orderProblem || !canWrite || !preview?.createOrders) return;
     setBusy('preview');
     try {
       const res = await channelsAPI.importOrders(channelId, file, { mapping, dryRun: true });
+      if (!res?.totals || !Array.isArray(res.orders)) throw new Error('This channel needs the order import register.');
       setPreview((p) => (p ? { ...p, plan: res as unknown as Plan } : p));
       setShowMatch(false);
     } catch (e: any) {
@@ -213,17 +249,20 @@ export default function ChannelDaily() {
   }
 
   async function createOrders() {
-    if (!file) return;
+    if (!activeFile || !file || !preview?.plan || !canWrite || orderProblem || busy || preview.channel.id !== channelId) return;
     setBusy('create');
     try {
       const res: CreateResult = await channelsAPI.importOrders(channelId, file, { mapping, dryRun: false });
+      if (!Array.isArray(res?.created) || !Array.isArray(res.duplicates) || !Array.isArray(res.problems) ||
+          res.created.some(order => !order?.order_id || !order.order_ref)) {
+        throw new Error('Could not confirm the order result. Check order history before submitting again.');
+      }
       setResult(res);
       setResultMessage(
         res.created.length
           ? `${res.created.length} order${res.created.length === 1 ? '' : 's'} created.`
           : 'Nothing new to create.');
       toast({ title: 'Done', description: `${res.created.length} order(s) created, ${res.duplicates.length} already here.` });
-      loadChannel(channelId);
     } catch (e: any) {
       // A refusal is a real answer, not a crash: the server sends back the rows
       // to fix along with a 422 (v2: in `details.result`), and this screen must show them.
@@ -232,14 +271,13 @@ export default function ChannelDaily() {
       if (refused && Array.isArray(refused.created)) {
         setResult({ ...refused, problems: refused.problems ?? [], duplicates: refused.duplicates ?? [] });
         setResultMessage(payload?.message ?? '');
-        if (refused.created.length) loadChannel(channelId);
       }
       toast({
         title: refused?.rejected ? 'Nothing was created' : 'Import stopped',
         description: payload?.message ?? e?.message ?? 'Please try again.',
         variant: 'destructive',
       });
-    } finally { setBusy(''); }
+    } finally { setBusy(''); refreshHistory(n => n + 1); }
   }
 
   async function downloadStockFile() {
@@ -248,7 +286,7 @@ export default function ChannelDaily() {
       const out: any = await channelsAPI.requestInventoryFile(channelId, {});
       if (out.queued) {
         toast({ title: 'Building your file', description: 'It will appear in the list below in a moment.' });
-        setTimeout(() => loadChannel(channelId), 2500);
+        setTimeout(() => refreshStock(n => n + 1), 2500);
       } else {
         saveBlob(out.blob, out.fileName);
         toast({ title: 'Downloaded', description: out.fileName });
@@ -288,21 +326,24 @@ export default function ChannelDaily() {
   return (
     <Page>
       <PageHeader
-        title="Daily file"
-        description="Upload the orders a marketplace sent you, and download the stock file it expects back."
+        title="Daily files"
+        description="Review incoming orders and prepare inventory files for your marketplace."
         actions={
           <div className="flex items-center gap-2">
+            {canWrite && channelId && !storeSource && <Button variant="outline" asChild><Link to={channelLink('/channels/mapping',channelId)}>Map SKUs</Link></Button>}
             <Button variant="outline" asChild><Link to="/channels">All channels</Link></Button>
           </div>
         }
       />
 
+      {issue && <p role="alert" className="mb-3 text-sm text-destructive">{issue} <Button size="sm" variant="outline" onClick={retry}>Retry</Button></p>}
+      {!canWrite && <p className="mb-3 text-sm text-muted-foreground">You can view history and prepare stock files. Importing orders requires channel management access.</p>}
       {/* ── Which channel ─────────────────────────────────────────────── */}
       <Card className="mb-4">
         <CardContent className="p-4 flex flex-wrap items-end gap-4">
           <div className="w-full sm:w-auto sm:min-w-[280px]">
             <Label className="text-xs text-gray-500">Channel</Label>
-            <Select value={channelId} onValueChange={setChannelId}>
+            <Select disabled={!!busy || loading || pending} value={channelId} onValueChange={setChannelId}>
               <SelectTrigger><SelectValue placeholder="Choose a channel" /></SelectTrigger>
               <SelectContent>
                 {connections.map((c) => (
@@ -311,20 +352,20 @@ export default function ChannelDaily() {
               </SelectContent>
             </Select>
           </div>
-          {info && (
+          {info && fileChannel && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="px-2 py-1 rounded bg-gray-100 text-gray-700">
                 Commission: {TIER_WORDS[cfg?.commission_tier ?? 'retail']}
               </span>
               <span className="px-2 py-1 rounded bg-gray-100 text-gray-700">
-                Stock file: {cfg?.export.format.toUpperCase()}
+                Stock file: {tata ? 'Seller template' : cfg?.export.format.toUpperCase()}
               </span>
               <span className="px-2 py-1 rounded bg-gray-100 text-gray-700">
                 Safety buffer: {info.channel.inventory_buffer_pct}%
               </span>
               {cfg?.placeholder && (
                 <span className="px-2 py-1 rounded bg-amber-100 text-amber-800">
-                  Column names are a starting point: the first real file you match replaces them
+                  {tata ? 'Check the order columns and use the inventory file from the seller panel.' : 'Check the suggested columns against your first file.'}
                 </span>
               )}
             </div>
@@ -332,9 +373,9 @@ export default function ChannelDaily() {
         </CardContent>
       </Card>
 
-      {loading && <Card><CardContent className="p-8 text-center text-gray-500"><Loader2 className="h-5 w-5 animate-spin mx-auto" /></CardContent></Card>}
+      {(pending || loading && !!channelId) && <Card><CardContent className="p-8 text-center text-gray-500"><Loader2 className="h-5 w-5 animate-spin mx-auto" /></CardContent></Card>}
 
-      {!loading && !connections.length && (
+      {!loading && !pending && !issue && !connections.length && (
         <Card><CardContent className="p-8 text-center">
           <PackageSearch className="h-8 w-8 mx-auto text-gray-400 mb-2" />
           <p className="text-sm text-gray-600">No channels are connected yet.</p>
@@ -342,14 +383,14 @@ export default function ChannelDaily() {
         </CardContent></Card>
       )}
 
-      {!loading && info && !cfg?.file_based && (
+      {!pending && !issue && connections.length > 0 && !channelId && <p className="text-sm text-muted-foreground">Choose an account to see its orders, inventory and import history.</p>}
+      {!loading && channelId && !info && <Button variant="outline" onClick={() => loadChannel(channelId)}>Retry loading account</Button>}
+      {!loading && info && !fileChannel && (
         <Card className="mb-4 border-amber-200 bg-amber-50">
           <CardContent className="p-4 text-sm text-amber-900 flex gap-2">
             <Info className="h-4 w-4 mt-0.5 shrink-0" />
             <div>
-              <strong>{info.channel.display_name} syncs over its own API.</strong> This page is for channels
-              that work by file. You can still upload a file for it, but its stock is normally pushed
-              automatically from <Link className="underline" to="/channels">Channels</Link>.
+              <strong>{info.channel.display_name}</strong> uses a different order workflow. Check its settings in <Link className="underline" to="/channels">Sales channels</Link>.
             </div>
           </CardContent>
         </Card>
@@ -366,34 +407,53 @@ export default function ChannelDaily() {
         </Card>
       ) : null}
 
-      {!loading && info && (
+      {!loading && info && fileChannel && !activeFile && <p>Activate this connection before importing orders or downloading stock.</p>}
+      {!loading && info && activeFile && (
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
           {/* ── Orders in ───────────────────────────────────────────────── */}
-          <div className="xl:col-span-2 space-y-4">
+          <div className="min-w-0 xl:col-span-2 space-y-4">
             <Card>
               <CardContent className="p-5">
-                <div className="flex items-start justify-between gap-3 mb-3">
-                  <div>
+                <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+                  <div className="min-w-[180px] flex-1">
                     <h2 className="text-base font-semibold flex items-center gap-2">
                       <UploadCloud className="h-4 w-4 text-gray-500" /> Today's orders
                     </h2>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      Upload the order file from {info.channel.display_name}. Each order becomes a real order:
-                      stock comes off, the invoice and pick list follow. An order already here is never created twice.
+                      {tata ? 'For billed sales and returns, choose All Orders → Export Sales → Marg in 1mg. Use a separate unbilled order file to create new Growcord Books orders.'
+                        : 'Upload the marketplace order file and check the preview before creating orders.'}
                     </p>
                   </div>
+                  {tata && !file && <Button size="sm" variant="outline" onClick={() => saveBlob(margLayout(), '1mg-Marg-layout.csv')}>
+                    Download Marg headings
+                  </Button>}
                   {(file || preview) && (
-                    <Button variant="ghost" size="sm" onClick={resetUpload}>
+                    <Button variant="ghost" size="sm" disabled={!!busy} onClick={resetUpload}>
                       <RotateCcw className="h-3.5 w-3.5 mr-1" /> Start again
                     </Button>
                   )}
                 </div>
 
-                {!preview && (
+                {marg && <div className="space-y-3 text-sm">
+                  <strong className="break-all">Marg sales register · {file?.name}</strong>
+                  <p>Already billed by 1mg. Saving records the bill references only. It creates no orders, invoices, stock movements or ledger entries.</p>
+                  <div className="overflow-x-auto"><table className="w-full min-w-[330px] text-right">
+                    <thead><tr><th className="text-left">Voucher</th><th>Orders</th><th>Lines</th><th>Units</th><th>Amount</th></tr></thead>
+                    <tbody>{([['Sales', marg.sales], ['Returns', marg.returns]] as const).map(([label, t]) =>
+                      <tr key={label}><th className="text-left">{label}</th><td>{t.orders}</td><td>{t.lines}</td>
+                        <td>{t.units}</td><td>{fmtMinor(t.minor)}</td></tr>)}</tbody>
+                  </table></div>
+                  <p className="text-right font-semibold">Net sales {fmtMinor(marg.net)}</p>
+                  {saved ? <p role="status">Bill references saved to this channel.</p> :
+                    <Button disabled={!canWrite || !!busy} onClick={registerMarg}>
+                      {busy ? 'Working…' : checked ? 'Save to channel register' : 'Check item codes and bills'}
+                    </Button>}
+                </div>}
+                {!preview && !marg && (
                   <label className="block border-2 border-dashed rounded-lg p-8 text-center cursor-pointer hover:bg-gray-50">
                     <input
                       ref={fileInput} type="file" className="hidden"
-                      accept=".xlsx,.xls,.csv"
+                      accept={tata ? ".xlsx,.csv" : ".xlsx,.xls,.csv"}
                       disabled={!canWrite || busy !== ''}
                       onChange={(e) => {
                         const f = e.target.files?.[0];
@@ -416,11 +476,13 @@ export default function ChannelDaily() {
                         : preview.mappingSource === 'mixed' ? 'your saved match and the column names'
                         : 'the column names'}
                       {', '}
-                      <button className="underline" onClick={() => setShowMatch((v) => !v)}>
+                      <button disabled={!!busy} className="underline" onClick={() => setShowMatch((v) => !v)}>
                         {showMatch ? 'hide' : 'change'} the column match
                       </button>
                     </div>
 
+                    {!preview.createOrders && <p role="alert">Order creation is disabled on this connection.</p>}
+                    {orderProblem && <p className="text-amber-800 text-sm mb-2">{orderProblem}</p>}
                     {showMatch && (
                       <div className="border rounded-lg divide-y mb-4 max-h-[420px] overflow-y-auto">
                         {orderFields.map((f) => (
@@ -432,12 +494,16 @@ export default function ChannelDaily() {
                               <div className="text-[11px] text-gray-500">{f.does}</div>
                             </div>
                             <Select
+                              disabled={!!busy}
                               value={mapping[f.key] ?? NONE}
-                              onValueChange={(v) => setMapping((m) => {
+                              onValueChange={(v) => {
+                                setPreview(p => p && ({ ...p, plan: null }));
+                                setMapping((m) => {
                                 const next = { ...m };
                                 if (v === NONE) delete next[f.key]; else next[f.key] = v;
                                 return next;
-                              })}
+                                });
+                              }}
                             >
                               <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Not in this file" /></SelectTrigger>
                               <SelectContent>
@@ -448,7 +514,7 @@ export default function ChannelDaily() {
                           </div>
                         ))}
                         <div className="p-3 bg-gray-50 flex justify-end">
-                          <Button size="sm" onClick={reRunPlan} disabled={busy !== ''}>
+                          <Button size="sm" onClick={reRunPlan} disabled={!!busy || !!orderProblem || !canWrite || !preview.createOrders}>
                             {busy === 'preview' ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
                             Check the file again
                           </Button>
@@ -533,7 +599,7 @@ export default function ChannelDaily() {
                                 <li key={o.order_ref}>{o.order_ref}: {o.notes.join(' ')}</li>
                               ))}
                             </ul>
-                            <p className="mt-1">We record the marketplace's own figure, because that is what the buyer paid.</p>
+                            <p className="mt-1">{tata ? 'Check the totals and column matches before importing.' : 'We record the amount the buyer paid on the marketplace.'}</p>
                           </Notice>
                         )}
 
@@ -568,7 +634,9 @@ export default function ChannelDaily() {
                         <div className="mt-1 space-y-0.5">
                           {result.created.slice(0, 30).map((c) => (
                             <div key={c.order_id}>
-                              {c.order_ref}: <Link className="underline font-medium" to={`/orders/${c.order_id}`}>{c.order_number}</Link>
+                              {c.order_ref}: {readOrders && c.order_id
+                                ? <Link className="underline font-medium" to={`/orders/${c.order_id}`}>{c.order_number}</Link>
+                                : c.order_number}
                               {', '}{fmtRupees(c.total)}{c.stock_deducted ? ', stock taken off' : ', stock NOT changed'}
                               {c.commission_tier ? `, ${TIER_WORDS[c.commission_tier]}` : ''}
                             </div>
@@ -586,59 +654,69 @@ export default function ChannelDaily() {
               </CardContent>
             </Card>
 
+            {tata && <ChannelHistory key={historyVersion + 'bills'} channelId={channelId} source="channelOrders">
+              {rows => {
+                const bills = rows.filter(line => line.bill_number);
+                return bills.length > 0 && <Card><CardContent className="p-5">
+                    <h2 className="text-base font-semibold mb-3">Recent 1mg bill lines</h2>
+                    <div className="overflow-auto max-h-72">
+                      <table className="w-full text-xs text-left">
+                        <thead><tr>{['Date', 'Order', 'Bill', 'Voucher', 'SKU', 'Units', 'Amount'].map(h =>
+                          <th key={h} className="p-2">{h}</th>)}</tr></thead>
+                        <tbody>{bills.map(b => <tr key={b.id} className="border-t">
+                          <td className="p-2">{b.order_date}</td><td className="p-2">{b.order_ref}</td>
+                          <td className="p-2">{b.bill_number}</td><td className="p-2">{b.voucher_type === 'SalesReturn' ? 'Return' : 'Sale'}</td>
+                          <td className="p-2">{b.sku}</td><td className="p-2">{b.quantity}</td>
+                          <td className="p-2">{fmtRupees(b.amount)}</td>
+                        </tr>)}</tbody>
+                      </table>
+                    </div>
+                  </CardContent></Card>;
+              }}
+            </ChannelHistory>}
             {/* ── History ──────────────────────────────────────────────── */}
             <Card>
               <CardContent className="p-5">
                 <h2 className="text-base font-semibold flex items-center gap-2 mb-3">
                   <ClipboardList className="h-4 w-4 text-gray-500" /> Orders from this channel
                 </h2>
-                {!documents.length ? (
-                  <p className="text-sm text-gray-500">No orders have been imported from this channel yet.</p>
-                ) : (
-                  <div className="border rounded-lg overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead className="bg-gray-50 text-gray-600">
-                        <tr>
-                          <th className="text-left p-2">Marketplace order</th>
-                          <th className="text-left p-2">Our order</th>
-                          <th className="text-left p-2">Date</th>
-                          <th className="text-left p-2">Buyer</th>
-                          <th className="text-right p-2">Total</th>
-                          <th className="text-left p-2">State</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y">
-                        {documents.slice(0, 50).map((d) => (
-                          <tr key={d.id}>
-                            <td className="p-2 font-mono">{d.order_ref}</td>
-                            <td className="p-2">
-                              {d.order_id
-                                ? <Link className="underline font-medium" to={`/orders/${d.order_id}`}>{d.order_number}</Link>
-                                : <span className="text-gray-400">—</span>}
-                            </td>
-                            <td className="p-2">{d.order_date ?? '—'}</td>
-                            <td className="p-2">{d.buyer_name ?? '—'}</td>
-                            <td className="p-2 text-right tabular-nums">{d.total_minor != null ? fmtMinor(d.total_minor) : '-'}</td>
-                            <td className="p-2">{d.status}{d.error ? ` (${d.error})` : ''}</td>
+                <ChannelHistory key={historyVersion + 'orders'} channelId={channelId} source="orderDocuments">
+                  {documents => !documents.length ? (
+                    <p className="text-sm text-gray-500">No orders have been imported from this channel yet.</p>
+                  ) : (
+                    <div className="border rounded-lg overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead className="bg-gray-50 text-gray-600">
+                          <tr>
+                            <th className="text-left p-2">Marketplace order</th>
+                            <th className="text-left p-2">Our order</th>
+                            <th className="text-left p-2">Date</th>
+                            <th className="text-left p-2">Buyer</th>
+                            <th className="text-right p-2">Total</th>
+                            <th className="text-left p-2">State</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-                {imports.length > 0 && (
-                  <div className="mt-4">
-                    <div className="text-xs font-medium text-gray-600 mb-1">Uploads</div>
-                    <ul className="text-xs text-gray-600 space-y-0.5">
-                      {imports.slice(0, 8).map((i) => (
-                        <li key={i.id}>
-                          {localeDateTime(i.created_at, undefined, 'en-IN')}, {i.file_name ?? 'file'},
-                          {' '}{i.row_count} rows, {i.applied_count} applied, {i.skipped_count} skipped, {i.status}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                        </thead>
+                        <tbody className="divide-y">
+                          {documents.slice(0, 50).map((d) => (
+                            <tr key={d.id}>
+                              <td className="p-2 font-mono">{d.order_ref}</td>
+                              <td className="p-2">
+                                {readOrders && d.order_id
+                                  ? <Link className="underline font-medium" to={`/orders/${d.order_id}`}>{d.order_number}</Link>
+                                  : <span className="text-gray-500">{d.order_number || '—'}</span>}
+                              </td>
+                              <td className="p-2">{d.order_date ?? '—'}</td>
+                              <td className="p-2">{d.buyer_name ?? '—'}</td>
+                              <td className="p-2 text-right tabular-nums">{d.total_minor != null ? fmtMinor(d.total_minor) : '-'}</td>
+                              <td className="p-2">{d.status}{d.error ? ` (${d.error})` : ''}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </ChannelHistory>
+                <RecentUploads key={historyVersion + 'uploads'} channelId={channelId} />
               </CardContent>
             </Card>
           </div>
@@ -647,6 +725,9 @@ export default function ChannelDaily() {
           <div className="space-y-4">
             <Card>
               <CardContent className="p-5">
+                {tata ? <Suspense fallback={<p>Loading inventory…</p>}>
+                  <TataInventory key={channelId} id={channelId} columns={info.exportColumns} buffer={info.channel.inventory_buffer_pct} />
+                </Suspense> : <>
                 <h2 className="text-base font-semibold flex items-center gap-2 mb-1">
                   <Download className="h-4 w-4 text-gray-500" /> Today's stock file
                 </h2>
@@ -665,26 +746,29 @@ export default function ChannelDaily() {
                   <div className="font-medium text-gray-600 mb-0.5">Columns it will have</div>
                   {info.exportColumns.map((c) => c.header).join(', ') || 'None configured yet.'}
                 </div>
-                {exports.length > 0 && (
-                  <div className="mt-4 border-t pt-3">
-                    <div className="text-xs font-medium text-gray-600 mb-1">Files produced</div>
-                    <ul className="space-y-1">
-                      {exports.slice(0, 8).map((j) => (
-                        <li key={j.id} className="text-xs flex items-center justify-between gap-2">
-                          <span className="truncate">
-                            {localeDateTime(j.created_at, undefined, 'en-IN')}, {j.status}
-                            {jobNote(j) ? `, ${jobNote(j)}` : ''}
-                          </span>
-                          {j.status === 'ready' && (
-                            <Button size="sm" variant="ghost" onClick={() => downloadJob(j.id)}>
-                              <Download className="h-3 w-3" />
-                            </Button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                </>}
+                {!tata && <ChannelHistory key={stockVersion} channelId={channelId} source="exportHistory">
+                  {exports => exports.length > 0 && (
+                    <div className="mt-4 border-t pt-3">
+                      <div className="text-xs font-medium text-gray-600 mb-1">Files produced</div>
+                      <ul className="space-y-1">
+                        {exports.slice(0, 8).map((j) => (
+                          <li key={j.id} className="text-xs flex items-center justify-between gap-2">
+                            <span className="truncate">
+                              {localeDateTime(j.created_at, undefined, 'en-IN')}, {j.status}
+                              {jobNote(j) ? `, ${jobNote(j)}` : ''}
+                            </span>
+                            {j.status === 'ready' && (
+                              <Button size="sm" variant="ghost" onClick={() => downloadJob(j.id)}>
+                                <Download className="h-3 w-3" />
+                              </Button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </ChannelHistory>}
               </CardContent>
             </Card>
 
@@ -694,12 +778,12 @@ export default function ChannelDaily() {
                 {cfg?.notes && <p>{cfg.notes}</p>}
                 <ul className="space-y-1">
                   <li><strong>Commission:</strong> {TIER_WORDS[cfg?.commission_tier ?? 'retail']}, stamped on every order this file creates.</li>
-                  <li><strong>New orders arrive as:</strong> {cfg?.orders.order_status}, payment {cfg?.orders.payment_status === 'completed' ? 'already collected by the marketplace' : 'pending'}.</li>
-                  <li><strong>Stock:</strong> {cfg?.orders.deduct_stock ? 'taken off when the order is created' : 'not changed'}.</li>
+                  <li><strong>New orders arrive as:</strong> {cfg?.orders.order_status}, payment {cfg?.orders.payment_status === 'completed' ? 'already collected by the marketplace' : 'pending'}{tata && ' for prepaid orders. COD stays pending'}.</li>
+                  <li><strong>Stock:</strong> {tata ? 'Review the stock result on each created order.' : cfg?.orders.deduct_stock ? 'taken off when the order is created' : 'not changed'}.</li>
                   <li><strong>Prices and GST:</strong> exactly as the file states them. We never re-price a marketplace order.</li>
                 </ul>
                 <p className="pt-1 text-gray-500">
-                  A super admin sets the columns and the commission tier for this channel.
+                  {tata ? 'Match order columns before importing. Use the current seller template for stock.' : 'A super admin sets the columns and the commission tier for this channel.'}
                 </p>
               </CardContent>
             </Card>

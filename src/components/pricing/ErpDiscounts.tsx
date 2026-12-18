@@ -96,7 +96,8 @@ export default function ErpDiscounts({product, variation, onManaged}: {product?:
       <h3 className="font-semibold">{preview ? 'Review changes' : 'Discounts from ERP MRP'}</h3>
       <Link className="font-medium text-blue-700" to="/b2b?tab=tiers">Manage buyer tiers</Link>
     </div>
-    <p className="text-gray-600">Each percentage applies once to the first eligible batch MRP. Leave a cell blank to inherit the original retail discount or buyer tier default. Enter 0 for full MRP.</p>
+    <p className="text-gray-600">These are base prices before dynamic rules. Each percentage applies once to the first eligible batch MRP. Leave a cell blank to inherit the original retail discount or buyer tier default. Enter 0 for full MRP.</p>
+    {canEdit && <Link className="inline-flex min-h-11 items-center font-medium underline" to={'/pricing/engine' + (query ? '?sku=' + encodeURIComponent(query) : '')}>Preview final prices and margins</Link>}
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {notice && <p role="status" className="text-green-700">{notice}</p>}
     {busy && <p role="status">Working…</p>}

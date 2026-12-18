@@ -379,6 +379,12 @@ const PolicyForm: React.FC<PolicyFormProps> = ({ scope, id, canManage, heading, 
         </Notice>
       )}
 
+      {canManage && <p className="text-sm text-gray-700">
+        Discovery changes catalogue prices. A dynamic rule can change the final price or narrow the Google discount.{' '}
+        <Link className="font-semibold underline" to={'/pricing/engine' + (facts?.sku ? '?sku=' + encodeURIComponent(facts.sku) : '')}>
+          Check the pricing engine
+        </Link>
+      </p>}
       {facts && <VariationFacts facts={facts} />}
       {scope === 'variation' && id && (
         <p className="text-xs">
@@ -512,10 +518,10 @@ const PolicyRow: React.FC<{
 
 const VariationFacts: React.FC<{ facts: NonNullable<PolicyView['variation']> }> = ({ facts }) => {
   const cells: Array<{ label: string; value: Money | null; help: string }> = [
-    { label: "Today's price", value: facts.price, help: 'What the website charges now.' },
+    { label: 'Catalogue price', value: facts.price, help: 'Base price before dynamic rules.' },
     { label: 'MRP', value: facts.mrp, help: 'The legal ceiling: the daily run never goes above it.' },
-    { label: 'Cost', value: facts.cost, help: "One unit's cost under the website's cost setting." },
-    { label: 'Lowest allowed', value: facts.lowest_allowed, help: 'Cost plus the least margin, and the floor price: the daily run never goes below it.' },
+    { label: 'Discovery cost', value: facts.cost, help: "One unit's cost under the website's cost setting." },
+    { label: 'Discovery minimum', value: facts.lowest_allowed, help: 'Cost plus the least margin, and the floor price: the daily run never goes below it.' },
   ];
   return (
     <div className="space-y-2">
@@ -530,7 +536,7 @@ const VariationFacts: React.FC<{ facts: NonNullable<PolicyView['variation']> }> 
       {facts.sku && <p className="text-xs text-gray-500">SKU {facts.sku}</p>}
       {!facts.cost && (
         <Notice tone="warn" title="Cost not known">
-          Without a cost the daily run does not change this item's price. Give the item an MRP, or set where cost comes from on Pricing, Website settings.
+          Without a cost the daily run does not change this item's price. Give the item an MRP, or set where cost comes from on Pricing, Google and discovery.
         </Notice>
       )}
     </div>

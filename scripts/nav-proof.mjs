@@ -294,6 +294,12 @@ console.log('\n== 4. The sidebar and the tab strip rendered for several people a
   const stubPrefetch = {
     name: 'stub-prefetch',
     setup(b) {
+      // The Intl sidebar item now reads AuthContext. On the server use the current
+      // fixture's permissions without booting the browser session or HTTP client.
+      b.onResolve({ filter: /contexts\/AuthContext$/ }, () => ({ path: 'auth', namespace: 'nav-auth' }));
+      b.onLoad({ filter: /.*/, namespace: 'nav-auth' }, () => ({
+        contents: 'export function useAuth() { return globalThis.__navProofAccess; }', loader: 'js',
+      }));
       b.onResolve({ filter: /menu\/prefetch$/ }, () => ({ path: 'prefetch', namespace: 'nav-stub' }));
       b.onLoad({ filter: /.*/, namespace: 'nav-stub' }, () => ({ contents: 'export function prefetchGroup() {}', loader: 'js' }));
     },
@@ -345,11 +351,17 @@ console.log('\n== 4. The sidebar and the tab strip rendered for several people a
 
   // Pages and what the shell shows on them, for the owner.
   const expect = [
+    ['/channels', 'orders/Sales channels', '/channels', null],
+    ['/channels/daily', 'orders/Sales channels', '/channels/daily', null],
+    ['/channels/mapping', 'orders/Sales channels', '/channels/mapping', null],
+    ['/channels/allocation', 'orders/Sales channels', '/channels/allocation', null],
+    ['/channels/import', 'orders/Sales channels', '/channels/import', null],
     ['/orders/SM-9188', 'orders/Orders', '/orders', 'Orders / All Orders / SM 9188'],
     ['/orders/new', 'orders/Orders', '/orders/new', 'Orders / Create Order'],
     ['/panel/orders/payments/settlements/stl_1', 'orders/Payments', '/panel/orders/payments/settlements', null],
     ['/panel/orders/rto', 'orders/Shipments', '/panel/orders/rto', 'Shipments / Returns in'],
-    ['/pricing/changes', 'catalog/Products', '/pricing/discovery', 'Products / Pricing / changes'],
+    ['/pricing/engine', 'catalog/Products', '/pricing', 'Products / Pricing / engine'],
+    ['/pricing/changes', 'catalog/Products', '/pricing', 'Products / Pricing / changes'],
     ['/settings/staff', 'system/Settings', '/settings/staff', 'Settings / Staff & Access'],
     ['/settings/billing/product-services', 'system/Settings', '/settings/billing', null],
     ['/panel/marketing/templates', 'marketing/Campaigns and inbox', '/panel/marketing/templates', null],

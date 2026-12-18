@@ -117,6 +117,16 @@ export const CHANNEL_ROUTES: V2Route[] = [
       }
     },
   },
+  {
+    // Fetch a fresh channel snapshot for the seller template. Do not queue a second export.
+    m: 'GET', from: '/channels/:id/mapped-stock', row: 'commerce channels/files.rs export_inventory_file',
+    run: async c => {
+      const id = encodeURIComponent(c.params.id);
+      const r = await v2http.request({ method: 'GET', url: `/api/v2/commerce/channels/${id}/export-inventory/file`,
+        params: { format: 'csv', only_mapped: true, include_zero: true }, responseType: 'blob' });
+      return { __v2raw: true, data: r.data, status: r.status, headers: r.headers };
+    },
+  },
   { m: 'GET', from: '/channels/:id/file-config', row: 'commerce channels.ts:515', to: '/api/v2/commerce/channels/{id}/file-config' },
   // A one-row sample in the channel's layout (commerce api/channels/files.rs:1000, a file download); the caller asks for a blob.
   { m: 'GET', from: '/channels/:id/export/template', row: 'commerce channels.ts:591', to: '/api/v2/commerce/channels/{id}/export-template' },

@@ -17,6 +17,7 @@ import {
 export interface Saved { pins: string[]; recent: string[]; last: Record<string, string> }
 
 export function renderNav(a: Access, pathname: string, saved: Saved) {
+  (globalThis as typeof globalThis & { __navProofAccess: Access }).__navProofAccess = a;
   const groups = visibleMenu(a);
   const entries = navEntries(groups, a);
   const { pinned, recent } = savedPages(saved, entries, a, entryAt(entries, pathname)?.to ?? null);

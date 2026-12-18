@@ -85,25 +85,42 @@ export function downloadCsv<T>(filename: string, columns: CsvColumn<T>[], rows: 
  * fields, a quoted field may hold commas, doubled quotes and line breaks; CRLF or LF; a leading UTF-8 BOM dropped;
  * empty rows dropped. Cells are returned as written (not trimmed).
  */
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, options: {
+  keepBlank?: boolean; strict?: boolean;
+  /** Original token offsets in the BOM-free source for lossless edits of seller files. */
+  onCell?: (line: number, column: number, start: number, end: number) => void;
+} = {}): string[][] {
   const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   const out: string[][] = [];
   let row: string[] = [];
   let field = '';
   let inQuotes = false;
+  let closed = false;
+  let start = 0;
+  const finish = (end: number) => {
+    options.onCell?.(out.length + 1, row.length, start, end);
+    row.push(field); field = ''; closed = false; start = end + 1;
+  };
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
     if (inQuotes) {
       if (c === '"') {
         if (src[i + 1] === '"') { field += '"'; i++; }
-        else inQuotes = false;
+        else { inQuotes = false; closed = true; }
       } else field += c;
+    } else if (options.strict && ((closed && !',\r\n'.includes(c)) || (c === '"' && field))) {
+      throw new Error('Invalid CSV quoting. Export a fresh seller file.');
     } else if (c === '"') inQuotes = true;
-    else if (c === ',') { row.push(field); field = ''; }
-    else if (c === '\n') { row.push(field); out.push(row); row = []; field = ''; }
-    else if (c !== '\r') field += c;
+    else if (c === ',') finish(i);
+    else if (c === '\n' || c === '\r') {
+      finish(i);
+      if (c === '\r' && src[i + 1] === '\n') { i++; start++; }
+      out.push(row); row = [];
+    } else field += c;
   }
-  if (field || row.length) { row.push(field); out.push(row); }
+  if (options.strict && inQuotes) throw new Error('Unclosed CSV quotation.');
+  if (field || row.length || closed) { finish(src.length); out.push(row); }
+  if (options.keepBlank) return out;
   return out.filter((r) => r.some((cell) => cell.trim() !== ''));
 }
 

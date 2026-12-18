@@ -675,7 +675,7 @@ function App() {
           <Route path="settings/manufacturers" element={<Manufacturers />} />
           <Route path="products/variant-link-groups" element={<VariantLinkGroups />} />
           {/* Pricing: /pricing/discovery is the settings registry's page for pricingDiscovery. */}
-          <Route path="pricing" element={<Navigate to="/pricing/discovery" replace />} />
+          <Route path="pricing" element={<Pricing />} />
           <Route path="pricing/:tab" element={<Pricing />} />
           <Route path="vendors" element={<Vendors />} />
           <Route path="vendors/new" element={<VendorForm />} />

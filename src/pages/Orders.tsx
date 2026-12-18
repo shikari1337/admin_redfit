@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { ordersAPI, shippingAPI } from '../services/api';
+import { saveBlob } from '../lib/saveBlob';
+import { getTenantApiKey, ordersAPI, shippingAPI } from '../services/api';
 import { formatDate } from '../utils/date';
 import { fmtRupees, fmtCurrencyMinor } from '../lib/money';
 import { FaTruck, FaEye, FaDownload, FaPlus, FaSearchDollar, FaFileExcel, FaWhatsapp } from 'react-icons/fa';
@@ -11,7 +12,7 @@ import { getStatusColorClass } from '../components/order/StatusBadge';
 import { saveOrderNav } from '../lib/orderNav';
 import { FilterChip, MenuChip, SegmentTabs, SearchBox, ListHeader, SavedViewBar, useSavedViews } from '../components/sales/ListChrome';
 import type { SegmentTab } from '../components/sales/ListChrome';
-import { Columns3 as FaTableColumns, MoreHorizontal, FileUp } from 'lucide-react';
+import { Columns3 as FaTableColumns, ChevronDown, FileUp } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -198,6 +199,7 @@ const Orders: React.FC = () => {
   // enabled flag, not an actual permission (same class of gap already fixed on
   // OrderDetail.tsx 2026-08-28). This page had ZERO hasPerm gating before.
   const canManageOrders = hasPerm('orders.manage');
+  const canSeeChannels = hasPerm('channels.read') && canAccess('channel_sync');
   const canManageShipments = hasPerm('shipments.manage');
   const [orders, setOrders] = useState<any[]>([]);
   /**
@@ -238,7 +240,13 @@ const Orders: React.FC = () => {
   // WHERE the sale came from (migration 162) — a POS bill, the website, a manual
   // entry, the bulk portal. Distinct from the retail/B2B tab above, which is the
   // PRICE SCOPE: a counter sale to a wholesale customer is both `pos` and `b2b`.
-  const [channelFilter, setChannelFilter] = useState('all');
+  const [orderParams, setOrderParams] = useSearchParams();
+  const channelFilter = orderParams.get('channel') || 'all';
+  const setChannelFilter = (code: string) => {
+    const next = new URLSearchParams(orderParams);
+    if (!code || code === 'all') next.delete('channel'); else next.set('channel', code);
+    setOrderParams(next, { replace: true });
+  };
   const [channels, setChannels] = useState<Array<{ code: string; label: string; description?: string }>>([]);
   // Channels this user is scoped to. EMPTY = every channel; when it is not empty
   // the page says so, because "there are no orders" and "you cannot see them"
@@ -284,7 +292,8 @@ const Orders: React.FC = () => {
   const [sendingToShiprocket, setSendingToShiprocket] = useState<string | null>(null);
   const [confirmingOrder, setConfirmingOrder] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState('');
+  const exportJob = useRef<AbortController | null>(null);
   // People the bulk bar may hand orders to. Loaded once — the list is small and
   // the bar needs it the moment a row is ticked.
   const [assignableStaff, setAssignableStaff] = useState<Array<{ id: string; name: string | null; role: string }>>([]);
@@ -365,6 +374,14 @@ const Orders: React.FC = () => {
   // past the last real page) and asks ONCE, for page 1. It used to ask twice from page 2 on: first
   // the new filters with the old page, then page 1, and a late first answer could replace the second.
   const filterKey = JSON.stringify([statusFilter, typeFilter, channelFilter, paymentFilter, codOver, flaggedOnly, debouncedSearch, dates.from, dates.to, pageSize]);
+  useEffect(() => {
+    const stop = () => {
+      exportJob.current?.abort();
+      exportJob.current = null;
+    };
+    setExportProgress('');
+    return stop;
+  }, [filterKey, search, fulfilFilter, flagFilter]);
   const lastFilterKey = useRef(filterKey);
   useEffect(() => {
     if (lastFilterKey.current !== filterKey) {
@@ -514,18 +531,35 @@ const Orders: React.FC = () => {
     setSelectedIds(prev => checked ? [...new Set([...prev, id])] : prev.filter(x => x !== id));
   };
 
-  /** Export the selected orders' sales data — or everything in the filter. */
-  const handleExport = async (onlySelected: boolean, lines = false) => {
-    setExporting(true);
+  const exporting = !!exportProgress;
+  const handleExport = async (scope: 'selected' | 'matching' | 'all' | 'invoiced', lines = false) => {
+    if (exportJob.current) return;
+    const job = new AbortController();
+    exportJob.current = job;
+    setExportProgress('Checking orders…');
+    const store = getTenantApiKey();
     try {
-      // A selection is exactly the ticked rows; otherwise every server filter the
-      // list is under, so "These orders" is the list, not the whole store.
-      // ERP-LINES-1 (owner 8 Dec 2026): `lines` writes one row per item with its prices.
-      await ordersAPI.exportCsv(onlySelected ? { ids: selectedIds, lines } : { ...serverFilters(), lines });
+      const selected = scope === 'selected' ? orders.filter(o => selectedIds.includes(o._id ?? o.id)) : undefined;
+      if (selected && (!selected.length || selected.length !== selectedIds.length))
+        throw new Error('The selection changed. Select the orders again.');
+      const result = await ordersAPI.exportCsv({
+        filters: scope === 'all' || selected ? {} : serverFilters(),
+        selected, lines, invoicedOnly: scope === 'invoiced', signal: job.signal,
+        progress: (phase, done, count) => {
+          if (!job.signal.aborted) setExportProgress(phase + ' · ' + done.toLocaleString() + ' of ' + count.toLocaleString());
+        },
+      });
+      if (job.signal.aborted || store !== getTenantApiKey()) return;
+      const name = scope === 'invoiced' ? 'invoiced-orders' : 'orders';
+      saveBlob(result.blob, name + '-' + new Date().toISOString().slice(0, 10) + (lines ? '-with-items' : '') + '.csv');
+      toast({ title: 'Order CSV ready', description: result.orders.toLocaleString() + ' orders · ' +
+        result.invoiced.toLocaleString() + ' with invoice numbers · ' + (result.orders - result.invoiced).toLocaleString() + ' without' });
     } catch (error: any) {
-      toast({ variant: "destructive", title: "Export failed", description: error?.response?.data?.message || 'Could not export orders' });
+      if (!job.signal.aborted) toast({ variant: 'destructive', title: 'Export stopped',
+        description: error?.response?.data?.message || error?.message || 'Could not export orders.' });
     } finally {
-      setExporting(false);
+      job.abort();
+      if (exportJob.current === job) { exportJob.current = null; setExportProgress(''); }
     }
   };
 
@@ -621,8 +655,9 @@ const Orders: React.FC = () => {
       <ListHeader
         title="Orders"
         purpose="Every sale, wherever it came from: the website, the counter, the bulk portal or a phone call."
-        action={(canManageOrders || hasPerm('shipments.manage')) && (
+        action={(canSeeChannels || canManageOrders || hasPerm('shipments.manage')) && (
           <div className="flex flex-wrap items-center gap-2">
+            {canSeeChannels && <Button size="sm" variant="outline" className="h-9" asChild><Link to="/channels">Sales channels</Link></Button>}
             {hasPerm('shipments.manage') && canAccess('shipping') && (
               <Button size="sm" variant="outline" className="h-9" asChild>
                 <Link to="/shipments/from-file"><FileUp className="mr-1.5 h-3.5 w-3.5" /> Ship from a file</Link>
@@ -672,18 +707,29 @@ const Orders: React.FC = () => {
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9 w-9 p-0" aria-label="More actions">
-                  <MoreHorizontal className="h-4 w-4" />
+                <Button variant="outline" size="sm" className="h-9 gap-1.5" disabled={exporting}>
+                  <FaDownload className="h-3 w-3" /> Export <ChevronDown className="h-3 w-3" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60">
-                <DropdownMenuLabel className="text-xs text-ink-mute">Export</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => handleExport(false)} disabled={exporting}>
-                  <FaDownload className="mr-2 h-3 w-3" /> {exporting ? 'Exporting…' : codOver ? 'COD sent above due (CSV)' : serverFiltered ? 'These orders (CSV)' : 'All orders (CSV)'}
+              <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuLabel className="text-xs text-ink-mute">
+                  {serverFiltered ? 'Matching orders' : 'All orders'} · CSV with Invoice No
+                </DropdownMenuLabel>
+                {(fulfilFilter !== 'all' || flagFilter === 'po') &&
+                  <p className="px-2 pb-2 text-xs text-ink-mute">Page-only filters are excluded. Select rows to export just those orders.</p>}
+                <DropdownMenuItem onClick={() => handleExport('matching')} disabled={loading || search !== debouncedSearch}>
+                  {serverFiltered ? 'Matching orders' : 'All orders'} ({total.toLocaleString()})
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleExport(false, true)} disabled={exporting}>
-                  <FaDownload className="mr-2 h-3 w-3" /> {serverFiltered ? 'These orders with item lines and prices (CSV)' : 'All orders with item lines and prices (CSV)'}
+                <DropdownMenuItem onClick={() => handleExport('invoiced')} disabled={loading || search !== debouncedSearch}>
+                  Only orders with an invoice number
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport('matching', true)} disabled={loading || search !== debouncedSearch}>
+                  With item lines and prices
+                </DropdownMenuItem>
+                {serverFiltered && <DropdownMenuItem onClick={() => handleExport('all')}>
+                  All orders across filters
+                </DropdownMenuItem>}
+                <DropdownMenuSeparator />
                 {/* Exporting the SELECTION lives on the bulk bar, where the
                     selection is — one place per action, not two. */}
                 <DropdownMenuItem onClick={() => setShowErpExport(true)}>
@@ -741,6 +787,13 @@ const Orders: React.FC = () => {
         )}
       </div>
 
+      {exporting && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
+        <span className="tabular-nums">{exportProgress}</span>
+        <Button variant="outline" size="sm" onClick={() => {
+          exportJob.current?.abort(); exportJob.current = null; setExportProgress('');
+        }}>Cancel export</Button>
+      </div>}
+
       {/* What you can DO with a selection. Sits between the filters and the
           table, so it appears exactly where the ticked rows are. */}
       <OrderBulkBar
@@ -750,8 +803,8 @@ const Orders: React.FC = () => {
         onDone={fetchOrders}
         canManageOrders={canManageOrders}
         canManageShipments={canAccess('shipping') && canManageShipments}
-        onExportSelected={() => handleExport(true)}
-        onExportSelectedLines={() => handleExport(true, true)}
+        onExportSelected={() => handleExport('selected')}
+        onExportSelectedLines={() => handleExport('selected', true)}
         exporting={exporting}
         staff={assignableStaff}
       />

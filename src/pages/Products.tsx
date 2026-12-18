@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { matchProductSkus } from '@/lib/productSelection';
+import { runPooled } from '@/lib/runPooled';
+import { storeKeyNow } from '@/lib/v2/tenant';
 import { parseCsvRecords } from '@/lib/csv';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -630,6 +633,29 @@ const Products: React.FC = () => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBrand, setBulkBrand] = useState('');
   const [bulkAssigning, setBulkAssigning] = useState(false);
+  const [skuText, setSkuText] = useState('');
+  const [bulkStatus, setBulkStatus] = useState('');
+  const [checkingCodes, setCheckingCodes] = useState(false);
+  const [skuSelection, setSkuSelection] = useState<{ ids: Set<string>; store: string } | null>(null);
+
+  const checkCodes = async () => {
+    const store = storeKeyNow();
+    setSkuSelection(null);
+    if (!store) { setBulkStatus('Select a store first.'); return; }
+    setCheckingCodes(true);
+    try {
+      const { ids, unresolved, repeats } = matchProductSkus(skuText, await productsAPI.getAllSkus());
+      if (store !== storeKeyNow()) { setBulkStatus('The store changed. Check the list again.'); return; }
+      if (unresolved.length || !ids.size) {
+        setBulkStatus(`${unresolved.length} missing or ambiguous product codes. Check ${unresolved.slice(0, 10).join(', ')}. No changes made.`);
+        return;
+      }
+      setBulkStatus(`${ids.size} products matched. ${repeats} repeated codes ignored. No changes made.`);
+      setSkuSelection({ ids, store });
+    } catch {
+      setBulkStatus('Could not read the catalogue. Check the list again.');
+    } finally { setCheckingCodes(false); }
+  };
   const [allBrands, setAllBrands] = useState<Array<{ _id: string; name: string }>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
@@ -947,17 +973,42 @@ const Products: React.FC = () => {
    * `products.manage` write the Status switch on the product form makes — this
    * is only the bulk door to it, which the list never had.
    */
-  const handleBulkActive = async (isActive: boolean) => {
-    if (selectedIds.size === 0) return;
+  const handleBulkActive = async (isActive: boolean, bySku = false) => {
+    const target = bySku ? skuSelection?.ids : selectedIds;
+    const store = storeKeyNow();
+    if (!target?.size || bulkAssigning || !canManageProducts) return;
+    if (!store || (bySku && skuSelection?.store !== store)) {
+      setSkuSelection(null);
+      setBulkStatus('Select the correct store and check the list again.');
+      return;
+    }
     const verb = isActive ? 'Show' : 'Hide';
-    if (!confirm(`${verb} ${selectedIds.size} product${selectedIds.size !== 1 ? 's' : ''} on the website?`)) return;
+    if (!confirm(`${verb} ${target.size} product${target.size !== 1 ? 's' : ''} and their variants on the website?`)) return;
     setBulkAssigning(true);
+    const failed = new Set<string>();
+    let completed = 0;
     try {
-      await Promise.all(Array.from(selectedIds).map((id) => productsAPI.update(id, { isActive })));
-      fetchProducts();
-      setSelectedIds(new Set());
-    } catch {
-      alert('Some products could not be changed. Reload and check which.');
+      await runPooled([...target], 4, async id => {
+        if (store !== storeKeyNow()) return id;
+        try { await productsAPI.update(id, { isActive }); return null; }
+        catch { return id; }
+      }, failedId => {
+        if (failedId) failed.add(failedId);
+        completed++;
+        if (completed % 20 === 0) setBulkStatus(`Processed ${completed} of ${target.size} products.`);
+      });
+      if (store !== storeKeyNow()) {
+        setSelectedIds(new Set()); setSkuSelection(null);
+        setBulkStatus('The store changed. Check the original catalogue before retrying.');
+        return;
+      }
+      setBulkStatus(`${completed - failed.size} of ${target.size} updates confirmed.` +
+        (failed.size ? ` ${failed.size} unconfirmed. Only those remain selected for retry.` : ''));
+      if (bySku) {
+        setSkuSelection(failed.size ? { ids: failed, store } : null);
+        if (!failed.size) setSkuText('');
+      } else setSelectedIds(failed);
+      void fetchProducts();
     } finally {
       setBulkAssigning(false);
     }
@@ -1347,6 +1398,24 @@ const Products: React.FC = () => {
         <FilterChips groups={chipGroups} onClearAll={clearFilters} />
       </div>
 
+      {canManageProducts && (
+        <details className="rounded-md border border-line bg-surface px-4 py-3 text-sm">
+          <summary className="cursor-pointer font-medium">Deactivate by product SKU</summary>
+          <p className="my-2 text-ink-soft">Paste one product SKU per line, without a header. This hides the whole product and its variants on the website. The list is separate from the selected rows.</p>
+          <textarea className="w-full rounded border border-line bg-surface p-2 font-mono" rows={5}
+            aria-label="Product SKUs to deactivate" value={skuText} disabled={bulkAssigning || checkingCodes}
+            onChange={e => { setSkuText(e.target.value); setSkuSelection(null); setBulkStatus(''); }} />
+          <div className="mt-2 flex gap-2">
+            <Button size="sm" variant="outline" disabled={!skuText.trim() || checkingCodes || bulkAssigning} onClick={checkCodes}>
+              {checkingCodes ? 'Checking…' : 'Check SKUs'}
+            </Button>
+            {skuSelection && <Button size="sm" disabled={bulkAssigning || checkingCodes} onClick={() => void handleBulkActive(false, true)}>
+              Deactivate {skuSelection.ids.size} products
+            </Button>}
+          </div>
+        </details>
+      )}
+      {bulkStatus && <p role="status" className="text-sm">{bulkStatus}</p>}
       {/* Bulk actions — only when something is selected. */}
       {selectedIds.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-md border border-brand/20 bg-brand/10 px-4 py-2 text-sm">

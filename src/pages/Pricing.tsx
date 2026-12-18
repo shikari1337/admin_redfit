@@ -1,7 +1,9 @@
+import PricingEngine from '@/components/pricing/PricingEngine';
 import ErpDiscounts from '@/components/pricing/ErpDiscounts';
 /**
  * Pricing (PRICING-AUTO lane D, DEC-089): competitive repricing and Google automated discounts.
  *
+ *   /pricing/engine            Dynamic price rules, unit costs, margins and preview
  *   /pricing/discovery         Website settings: the discovery switches, Run now, and the whole
  *                              website's pricing policy (the settings registry's page for the key
  *                              `pricingDiscovery`, settings_registry.rs `page.path`)
@@ -15,7 +17,7 @@ import ErpDiscounts from '@/components/pricing/ErpDiscounts';
  * The page leads with what to act on: discovery off, suggestions waiting, the last run's outcome.
  */
 import React from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { IndianRupee } from 'lucide-react';
 import { Btn, Page, PageHeader, SectionCard, StatCard, StatGrid, TabBar, num } from '@/components/erp';
 import { ErrorNote, Loading, Notice, useLoad } from '@/pages/panels/erp/shared';
@@ -28,11 +30,12 @@ import PriceRecommendations from '@/components/pricing/PriceRecommendations';
 import DiscoveryRuns from '@/components/pricing/DiscoveryRuns';
 import { GOOGLE_READ_WORDS, PRICING_PERMS, RUN_STATUS_WORDS, discoveryStatus, wordsOf } from '@/lib/v2/pricing';
 
-type TabKey = 'discounts' | 'discovery' | 'changes' | 'recommendations' | 'runs';
+type TabKey = 'engine' | 'discounts' | 'discovery' | 'changes' | 'recommendations' | 'runs';
 
 const TABS: ReadonlyArray<{ key: TabKey; label: string }> = [
-  { key: 'discovery', label: 'Website settings' },
-  { key: 'discounts', label: 'Bulk discounts' },
+  { key: 'engine', label: 'Pricing engine' },
+  { key: 'discovery', label: 'Google & discovery' },
+  { key: 'discounts', label: 'ERP & B2B discounts' },
   { key: 'changes', label: 'Changes' },
   { key: 'recommendations', label: 'Recommendations' },
   { key: 'runs', label: 'Runs' },
@@ -42,34 +45,42 @@ const Pricing: React.FC = () => {
   const { tab: tabParam } = useParams<{ tab?: string }>();
   const [search, setSearch] = useSearchParams();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const { hasPerm } = useAuth();
   const canManage = hasPerm(PRICING_PERMS.manage);
   const canSwitch = hasPerm(PRICING_PERMS.switches);
 
-  const tab: TabKey = TABS.some((t) => t.key === tabParam) ? (tabParam as TabKey) : 'discovery';
+  const tabs = TABS.filter(t => canManage || t.key !== 'engine');
+  const tab = tabs.find(t => t.key === tabParam)?.key ?? tabs[0].key;
+  const showDiscovery = tab !== 'engine' && tab !== 'discounts';
   const go = (key: TabKey, query?: Record<string, string>) => {
     const qs = query ? `?${new URLSearchParams(query).toString()}` : '';
     navigate(`/pricing/${key}${qs}`);
   };
 
-  const status = useLoad(() => discoveryStatus(), []);
+  const status = useLoad(() => discoveryStatus(), [], showDiscovery);
   const s = status.data;
   const last = s?.last_run ?? null;
   const copy = s?.google_copy?.watching ? s.google_copy : null;
   const runId = search.get('run');
   const variationId = search.get('variation');
+  const brandId = search.get('brand');
+  const selectedId = variationId || brandId;
+  const scope = variationId ? 'variation' : brandId ? 'brand' : 'store';
 
   return (
     <Page>
       <PageHeader
         icon={IndianRupee}
         title="Pricing"
-        description="Manage ERP buyer discounts, compare market prices and review past changes."
+        description="Check what each sale earns and manage the discounts your buyers see."
       />
 
-      {/* What to act on first. */}
-      {status.error ? <ErrorNote error={status.error} what="Price discovery" onRetry={() => void status.reload()} /> : null}
-      {s && tab !== 'discounts' && (
+      <TabBar tabs={tabs} active={tab} onChange={(k) => go(k as TabKey)} className="[&>button]:min-h-11" />
+      {tab === 'engine' && <PricingEngine />}
+      {tabParam === 'engine' && !canManage && <Notice tone="warn">You need Manage products to view purchase costs and dynamic pricing.</Notice>}
+      {showDiscovery && status.error ? <ErrorNote error={status.error} what="Price discovery" onRetry={() => void status.reload()} /> : null}
+      {s && showDiscovery && !(tab === 'discovery' && selectedId) && (
         <div className="space-y-3">
           {!s.tables_present && (
             <Notice tone="warn" title="Not set up on this store yet">
@@ -129,9 +140,14 @@ const Pricing: React.FC = () => {
         </div>
       )}
 
-      <TabBar tabs={TABS} active={tab} onChange={(k) => go(k as TabKey)} />
-
-      {tab === 'discovery' && (
+      {tab === 'discovery' && selectedId && (
+        <SectionCard title={scope === 'brand' ? 'Brand policy' : 'SKU policy'}
+          description={typeof state?.label === 'string' ? state.label : selectedId}
+          action={<Btn variant="outline" onClick={() => go('discovery')}>Store settings</Btn>}>
+          <PolicyForm key={selectedId} scope={scope} id={selectedId} canManage={canManage} />
+        </SectionCard>
+      )}
+      {tab === 'discovery' && !selectedId && (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <SectionCard title="Price discovery" description="Whether prices are read every day, and from where.">
             {status.loading && !s ? <Loading label="Loading the switches" /> : s ? (

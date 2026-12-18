@@ -1,3 +1,5 @@
+import './returns-desk.css';
+import { Restock, useRestock } from './Restock';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -58,11 +60,12 @@ const ReturnDetailPanel: React.FC<Props> = ({
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const homes = useRestock('customer', doc?.id);
   const [showReceive, setShowReceive] = useState(false);
   const [showSettle, setShowSettle] = useState(false);
   const [pickupOpen, setPickupOpen] = useState(false);
   /** `courierId`: the Shiprocket courier the desk chose from the offers; null = the cheapest (or Shiprocket's pick).
-   *  `courierCode`: the Growcord Ship offer chosen (its text id); null = the cheapest (GS-RETURNS). */
+   *  `courierCode`: the Growcord Ship offer chosen (its text id); null = no service selected (GS-RETURNS). */
   const [pickup, setPickup] = useState<{
     courierName: string; awb: string; mode: string; provider: string; qc: boolean; courierId: number | null;
     courierCode: string | null;
@@ -264,7 +267,7 @@ const ReturnDetailPanel: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/40 flex justify-end"
+    <div className="returns-desk fixed inset-0 z-[100] bg-black/40 flex justify-end"
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="bg-background w-full max-w-4xl h-full overflow-y-auto shadow-2xl border-l border-border">
 
@@ -299,7 +302,7 @@ const ReturnDetailPanel: React.FC<Props> = ({
                 <span>raised {doc?.created_at ? formatDate(doc.created_at, 'dd MMM yyyy') : '—'}</span>
               </p>
             </div>
-            <button onClick={onClose} className="text-muted-foreground hover:text-foreground p-1 shrink-0">
+            <button onClick={onClose} aria-label="Close return" className="text-muted-foreground hover:text-foreground p-1 shrink-0">
               <X className="h-5 w-5" />
             </button>
           </div>
@@ -428,18 +431,23 @@ const ReturnDetailPanel: React.FC<Props> = ({
               )}
               {canBook && hasShipPerm && pickupOpen && (
                 <div className="mt-3 pt-3 border-t border-border grid sm:grid-cols-3 gap-2">
-                  {/* WHO carries it. Shiprocket actually books the reverse pickup
-                      and returns an AWB; the others only record an arrangement. */}
-                  <select value={pickup.provider}
-                          onChange={(e) => setPickup((p) => ({ ...p, provider: e.target.value }))}
-                          className="sm:col-span-3 rounded-md border border-border bg-background px-2 py-1.5 text-sm">
-                    <option value="shiprocket">Book with Shiprocket (they collect from the customer)</option>
-                    {/* GS-RETURNS: offered only where the store has Growcord Ship switched on. */}
-                    {(gsEnabled || pickup.provider === 'growcord_ship') && (
-                      <option value="growcord_ship">Book with Growcord Ship: its courier collects from the customer</option>
-                    )}
-                    <option value="manual">Record it myself (no courier is called)</option>
-                  </select>
+                  <fieldset disabled={busy === 'pickup'} className="sm:col-span-3">
+                    <legend className="mb-2 text-sm font-semibold">How will the parcel come back?</legend>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {[
+                        ['shiprocket', 'Shiprocket', 'Courier pickup'],
+                        ['growcord_ship', 'Growcord Ship', 'Reverse pickup'],
+                        ['manual', 'Record manually', 'No courier booking'],
+                      ].filter(([key]) => key !== 'growcord_ship' || gsEnabled || pickup.provider === key)
+                        .map(([key, label, hint]) => (
+                          <label key={key} className="return-choice" data-selected={pickup.provider === key}>
+                            <input type="radio" name="pickup-provider" checked={pickup.provider === key}
+                              onChange={() => setPickup(p => ({ ...p, provider: key, courierCode: null, courierId: null }))} />
+                            <span><strong>{label}</strong><small>{hint}</small></span>
+                          </label>
+                        ))}
+                    </div>
+                  </fieldset>
 
                   {pickup.provider === 'growcord_ship' ? (
                     <>
@@ -451,11 +459,8 @@ const ReturnDetailPanel: React.FC<Props> = ({
                                              onOffer={(courierCode) => setPickup((p) => ({ ...p, courierCode }))} />
                       </div>
                       <p className="sm:col-span-3 text-xs text-muted-foreground">
-                        Growcord Ship books its courier to collect from the address on the order and deliver to your
-                        warehouse. The AWB comes back here at once and the collection appears on the shipments board,
-                        where you can cancel it while the courier has not picked it up. The charge is taken from your
-                        wallet like any Growcord Ship parcel. Nothing is added to stock until the goods arrive and you
-                        book them in.
+                        {pickup.courierCode ? 'Ready to book. Growcord Ship will charge your wallet and issue an AWB.'
+                          : 'Choose a reverse service to enable booking.'} Stock changes only when you receive the goods.
                       </p>
                     </>
                   ) : pickup.provider === 'shiprocket' ? (
@@ -502,13 +507,13 @@ const ReturnDetailPanel: React.FC<Props> = ({
                     </>
                   )}
                   <div className="sm:col-span-3 flex gap-2">
-                    <button onClick={bookPickup} disabled={busy === 'pickup'}
+                    <button onClick={bookPickup} disabled={busy === 'pickup' || (pickup.provider === 'growcord_ship' && !pickup.courierCode)}
                             className="px-3 py-1.5 text-sm rounded-md bg-primary text-primary-foreground font-medium
                                        hover:bg-primary/90 disabled:opacity-50 inline-flex items-center gap-2">
                       {busy === 'pickup' && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                       {pickup.provider === 'shiprocket'
                         ? 'Book with Shiprocket'
-                        : pickup.provider === 'growcord_ship' ? 'Book with Growcord Ship' : 'Record collection'}
+                        : pickup.provider === 'growcord_ship' ? 'Book reverse pickup with Growcord Ship' : 'Record collection'}
                     </button>
                     <button onClick={() => setPickupOpen(false)}
                             className="px-3 py-1.5 text-sm rounded-md border border-border hover:bg-muted">
@@ -567,6 +572,8 @@ const ReturnDetailPanel: React.FC<Props> = ({
                           {Number(l.qty_damaged) > 0 && <Chip tone="amber">{l.qty_damaged} damaged</Chip>}
                           {Number(l.qty_scrapped) > 0 && <Chip tone="red">{l.qty_scrapped} destroyed</Chip>}
                         </div>
+                        {l.variation_id && (outstanding > 0 || Number(l.qty_resellable) > 0) &&
+                          <Restock home={homes.find(h => h.id === l.id)} held={outstanding > 0} />}
                         {l.order_item_id && termsByItem.get(l.order_item_id) && (
                           <div className="mt-2">
                             <ReturnTermsLine line={termsByItem.get(l.order_item_id)!} />
@@ -878,6 +885,7 @@ const ReturnDetailPanel: React.FC<Props> = ({
       {showReceive && (
         <ReceiveGoodsModal
           returnDoc={doc}
+          homes={homes}
           exceptions={meta?.exceptions ?? []}
           onClose={() => setShowReceive(false)}
           onReceived={(r) => {

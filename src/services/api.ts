@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { setStoreTimeZone } from '../utils/date';
+import { collectOrderCsv, type ExportOrder } from '../lib/orderExport';
 import { UUID_RE } from '../lib/uuid';
 // v2: a build with VITE_API_URL runs on the Rust API through src/lib/v2 (one
 // switch, every shape change there); without it this file is the Node admin as before.
@@ -2137,6 +2138,38 @@ export interface FulfilmentGuidance {
   withheld: string[];
 }
 
+async function buildOrderCsv({
+  filters = {}, selected, lines, invoicedOnly, signal, progress = () => {},
+}: {
+  filters?: Record<string, string | boolean | undefined>;
+  selected?: ExportOrder[];
+  lines?: boolean;
+  invoicedOnly?: boolean;
+  signal?: AbortSignal;
+  progress?: (phase: string, done: number, total: number) => void;
+}) {
+  const store = getTenantApiKey();
+  const check = () => {
+    if (signal?.aborted) throw new Error('Export cancelled.');
+    if (getTenantApiKey() !== store) throw new Error('The store changed. Start the export again.');
+  };
+  return collectOrderCsv({
+    selected, lines, invoicedOnly, progress, check,
+    page: async (offset, limit) => {
+      const { data } = await api.get('/orders', { params: { ...filters, limit, offset }, signal });
+      const rows = Array.isArray(data) ? data : data?.data?.data ?? data?.data;
+      return { rows, total: Number(data?.total ?? data?.data?.total ?? rows?.total) };
+    },
+    csv: async ids => {
+      const response = await api.get('/orders/export/csv', {
+        params: { ...filters, ids: ids.join(','), lines: lines || undefined },
+        responseType: 'blob', signal,
+      });
+      return response.data instanceof Blob ? response.data : new Blob([response.data]);
+    },
+  });
+}
+
 export const ordersAPI = {
   /**
    * WHERE THIS ORDER'S GOODS PHYSICALLY ARE — bin, FEFO batch, walking order.
@@ -2194,27 +2227,8 @@ export const ordersAPI = {
     // other reader in this file uses the both-ways form below.
     return (response.data?.data ?? response.data) as { orderId: string; links: OrderLinkGroup[] };
   },
-  /** CSV export: the orders the list's filters show (the server applies the same filter and channel scope), or just `ids` when a selection was made. */
-  exportCsv: async (params?: {
-    ids?: string[]; status?: string; from?: string; to?: string; cod_over?: boolean;
-    payment_status?: string; order_type?: string; channel?: string; search?: string; flagged?: boolean;
-    /** ERP-LINES-1: one row per item line, with its SKU, quantity and prices. */
-    lines?: boolean;
-  }) => {
-    const response = await api.get('/orders/export/csv', {
-      params: { ...params, ids: params?.ids?.length ? params.ids.join(',') : undefined, lines: params?.lines ? true : undefined },
-      responseType: 'blob',
-    });
-    const blob = response.data instanceof Blob ? response.data : new Blob([response.data], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `orders-${new Date().toISOString().slice(0, 10)}${params?.lines ? '-with-items' : ''}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.URL.revokeObjectURL(url);
-  },
+  /** All matching orders, including orders outside the current page. */
+  exportCsv: buildOrderCsv,
   /** Manually create a sales order (prices resolve server-side; B2B applies when customerId given). */
   createManual: async (data: {
     items: Array<{ productId: string; variationId?: string; sku?: string; quantity: number; unitPrice?: number; discountPercent?: number }>;
@@ -2468,8 +2482,8 @@ export const ordersAPI = {
     return response.data;
   },
   exportOrders: async (params?: { status?: string; startDate?: string; endDate?: string }) => {
-    const response = await api.get('/orders/export', { params, responseType: 'blob' });
-    return response.data;
+    const { status, startDate: from, endDate: to } = params ?? {};
+    return (await buildOrderCsv({ filters: { status, from, to } })).blob;
   },
 
   // ── ERP export (Excel "Order Items Export" layout the store's ERP imports) ──
@@ -6115,14 +6129,14 @@ export const bannersAPI = {
 // ── Multi-Channel Sync (marketplaces + catalog feeds) ─────────────────────────
 export const channelsAPI = {
   // Platforms the super admin has enabled for this store
-  getPlatforms: async () => {
+  getPlatforms: async (strict = false) => {
     try { const r = await api.get('/channels/platforms'); return r.data?.data ?? r.data ?? []; }
-    catch (e: any) { safeError(e); return []; }
+    catch (e: any) { if (strict) throw e; safeError(e); return []; }
   },
   // Connections
-  getConnections: async () => {
+  getConnections: async (strict = false) => {
     try { const r = await api.get('/channels/connections'); return r.data?.data ?? r.data ?? []; }
-    catch (e: any) { safeError(e); return []; }
+    catch (e: any) { if (strict) throw e; safeError(e); return []; }
   },
   getConnection: async (id: string) => {
     const r = await api.get(`/channels/connections/${id}`); return r.data?.data;
@@ -6149,11 +6163,13 @@ export const channelsAPI = {
     const r = await api.post(`/channels/connections/${connectionId}/auto-map`); return r.data;
   },
   // Mappings
-  getMappings: async (params?: { channelId?: string; productId?: string; variationId?: string; search?: string; limit?: number; offset?: number }) => {
+  getMappings: async (params?: { channelId?: string; productId?: string; variationId?: string; search?: string; limit?: number; offset?: number }, strict = false) => {
     try {
       const r = await api.get('/channels/mappings', { params });
-      return { data: r.data?.data ?? [], total: r.data?.total ?? 0 };
-    } catch (e: any) { safeError(e); return { data: [], total: 0 }; }
+      const rows = r.data?.data ?? r.data;
+      if (!Array.isArray(rows)) throw new Error('Invalid mapping response.');
+      return { data: rows, total: Number(r.data?.total ?? r.data?.data?.total ?? rows.length) };
+    } catch (e: any) { if (strict) throw e; safeError(e); return { data: [], total: 0 }; }
   },
   createMapping: async (payload: any) => {
     const r = await api.post('/channels/mappings', payload); return r.data?.data;
@@ -6168,9 +6184,9 @@ export const channelsAPI = {
     const r = await api.post('/channels/mappings/bulk', { mappings }); return r.data;
   },
   // Logs
-  getLogs: async (params?: { channelId?: string; limit?: number }) => {
+  getLogs: async (params?: { channelId?: string; limit?: number }, strict = false) => {
     try { const r = await api.get('/channels/logs', { params }); return r.data?.data ?? r.data ?? []; }
-    catch (e: any) { safeError(e); return []; }
+    catch (e: any) { if (strict) throw e; safeError(e); return []; }
   },
   // ── Custom channels + Excel import ─────────────────────────────────────────
   createCustomChannel: async (name: string, notes?: string) => {
@@ -6209,16 +6225,28 @@ export const channelsAPI = {
     return r.data?.data ?? r.data;
   },
   importHistory: async (channelId: string) => {
-    try { const r = await api.get(`/channels/${channelId}/import/history`); return r.data?.data ?? r.data ?? []; }
-    catch (e: any) { safeError(e); return []; }
+    const r = await api.get(`/channels/${channelId}/import/history`);
+    const history = r.data?.data ?? r.data;
+    if (!Array.isArray(history) || history.some((row: any) => row?.channel_id !== channelId))
+      throw new Error('Invalid import history for this channel.');
+    return history;
   },
   channelOrders: async (channelId: string) => {
-    try { const r = await api.get(`/channels/${channelId}/orders`); return r.data?.data ?? r.data ?? []; }
-    catch (e: any) { safeError(e); return []; }
+    const r = await api.get(`/channels/${channelId}/orders`);
+    const history = r.data?.data ?? r.data;
+    if (!Array.isArray(history) || history.some((row: any) => row?.channel_id !== channelId))
+      throw new Error('Invalid register history for this channel.');
+    return history;
   },
 
   // ── File-based channels: the daily file (WS-F) ─────────────────────────────
   /** Everything the daily screen needs to describe one channel, in one call. */
+  mappedStock: async (channelId: string): Promise<string> => {
+    const r = await api.get(`/channels/${channelId}/mapped-stock`, { responseType: 'blob', timeout: 300000 });
+    if (!(r.data instanceof Blob) || !r.data.size || !r.data.type.includes('csv'))
+      throw new Error('No channel stock CSV received. Check the channel and try again.');
+    return r.data.text();
+  },
   fileConfig: async (channelId: string) => {
     const r = await api.get(`/channels/${channelId}/file-config`);
     return r.data?.data ?? r.data;
@@ -6273,28 +6301,38 @@ export const channelsAPI = {
   },
   /** The files already produced for this channel. */
   exportHistory: async (channelId: string) => {
-    try { const r = await api.get(`/channels/${channelId}/export/history`); return r.data?.data ?? { rows: [] }; }
-    catch (e: any) { safeError(e); return { rows: [] }; }
+    const r = await api.get(`/channels/${channelId}/export/history`);
+    const history = r.data?.data ?? r.data;
+    if (!Array.isArray(history?.rows))
+      throw new Error('Invalid stock file history for this channel.');
+    return history;
   },
   /** The orders this channel's files have produced. */
   orderDocuments: async (channelId: string) => {
-    try { const r = await api.get(`/channels/${channelId}/order-documents`); return r.data?.data ?? { rows: [] }; }
-    catch (e: any) { safeError(e); return { rows: [] }; }
+    const r = await api.get(`/channels/${channelId}/order-documents`);
+    const history = r.data?.data ?? r.data;
+    if (!Array.isArray(history?.rows) || history.rows.some((row: any) => row?.channel_id !== channelId))
+      throw new Error('Invalid order history for this channel.');
+    return history;
   },
 };
 
 // ── Per-channel availability allocation ("virtual bins", migration 090) ───────
 export const channelAllocationAPI = {
   getConfig: async () => {
-    try { const r = await api.get('/channel-allocations/config'); return r.data?.data ?? { enabled: false }; }
-    catch (e: any) { safeError(e); return { enabled: false }; }
+    const r = await api.get('/channel-allocations/config');
+    const value = r.data?.data ?? r.data;
+    if (typeof value?.enabled !== 'boolean') throw new Error('Stock allocation settings unavailable.');
+    return value;
   },
   setEnabled: async (enabled: boolean) => {
     const r = await api.put('/channel-allocations/config', { enabled }); return r.data?.data;
   },
   list: async (params?: { channelId?: string; variationId?: string; activeOnly?: boolean }) => {
-    try { const r = await api.get('/channel-allocations', { params }); return r.data?.data ?? []; }
-    catch (e: any) { safeError(e); return []; }
+    const r = await api.get('/channel-allocations', { params });
+    const rows = r.data?.data ?? r.data;
+    if (!Array.isArray(rows)) throw new Error('Could not check existing stock limits.');
+    return rows;
   },
   // Live "who gets what" for one SKU (accepts a SKU string or a variation id).
   preview: async (skuOrId: string) => {

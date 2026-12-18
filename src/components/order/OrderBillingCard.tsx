@@ -27,7 +27,7 @@ interface Props {
   orderId: string;
   invoiceNumber?: string | null;
   invoiceDate?: string | null;
-  invoiceNumberSource?: 'system' | 'manual' | null;
+  invoiceNumberSource?: 'system' | 'manual' | 'erp' | null;
   manualInvoiceUrl?: string | null;
   manualInvoiceFilename?: string | null;
   manualInvoiceUploadedBy?: string | null;
@@ -178,14 +178,15 @@ const OrderBillingCard: React.FC<Props> = ({
             <Input value={num} onChange={(e) => setNum(e.target.value)} disabled={!canManage}
               placeholder="From your billing software" className="mt-1" />
             <p className="mt-1 text-[11px] font-medium text-slate-500">
-              {invoiceNumberSource === 'manual'
-                ? 'Entered by your team.'
-                : invoiceNumber
-                  ? 'Issued by this system. Type over it to use your own.'
-                  /* Corrected copy: a number is no longer produced by looking at
-                     the invoice. Until somebody presses Issue (or sends it) the
-                     PDF is a proforma and no number is consumed. */
-                  : 'Not issued yet. Use Invoice > Issue tax invoice, or type your own here.'}
+              {manualInvoiceUrl && !invoiceNumber
+                ? 'Enter the number printed on the uploaded invoice for warehouse printing and buyer links.'
+                : invoiceNumberSource === 'manual'
+                  ? 'Entered by your team.'
+                  : invoiceNumberSource === 'erp'
+                    ? 'Supplied by your ERP.'
+                    : invoiceNumber
+                      ? 'Use this number when referring to the issued invoice.'
+                      : 'Use Invoice > Issue tax invoice or record an existing invoice number here.'}
             </p>
           </div>
           <div>
@@ -236,8 +237,8 @@ const OrderBillingCard: React.FC<Props> = ({
         <div className="border-t pt-3">
           <p className="text-[13px] font-medium text-slate-900">Invoice document</p>
           <p className="mt-0.5 text-xs font-medium text-slate-500">
-            Upload your own PDF and it replaces the generated invoice everywhere: this page,
-            the customer&apos;s email, and their order page.
+            Books, customer downloads, email and warehouse printing use the original PDF.
+            Include your store logo in the file before uploading.
           </p>
 
           {manualInvoiceUrl ? (
@@ -261,7 +262,9 @@ const OrderBillingCard: React.FC<Props> = ({
             </div>
           ) : (
             <p className="mt-2 text-xs font-medium text-slate-500">
-              No upload. The system-generated invoice is being used.
+              {invoiceNumberSource === 'manual' || invoiceNumberSource === 'erp'
+                ? 'Upload the original PDF for this invoice number.'
+                : 'No invoice PDF uploaded.'}
             </p>
           )}
 

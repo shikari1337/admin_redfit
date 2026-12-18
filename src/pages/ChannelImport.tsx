@@ -2,14 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { channelsAPI } from '../services/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { useChannelAccount } from '../hooks/useChannelAccount';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { localeDateTime } from '../utils/date';
+import { channelLink } from '../lib/channelDesk';
+import { isMarg } from '../lib/tataMarg';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Page, PageHeader } from '@/components/erp';
 import { channelFileRefusal } from '@/lib/v2/areas/channels';
 import {
@@ -21,7 +23,6 @@ type Purpose = 'inventory' | 'orders';
 type Mode = 'set' | 'adjust';
 type Step = 'upload' | 'match' | 'review' | 'done';
 
-interface Connection { id: string; platform_code: string; display_name?: string; }
 interface FieldDef { key: string; label: string; hint: string; required: boolean; }
 interface Preview {
   channel: { id: string; display_name?: string; platform_code: string };
@@ -53,18 +54,72 @@ const STEPS: { key: Step; label: string }[] = [
   { key: 'done', label: 'Done' },
 ];
 
+const historyLabels = {
+  importHistory: 'Upload history',
+  channelOrders: 'Bill history',
+  orderDocuments: 'Order history',
+  exportHistory: 'Stock file history',
+};
+
+// A failed history read must never look like an empty register. Retry only the read,
+// preserving the chosen file, column mapping and any other history that did load.
+export function ChannelHistory({ channelId, source, children }: {
+  channelId: string;
+  source: keyof typeof historyLabels;
+  children: (rows: any[]) => React.ReactNode;
+}) {
+  const [attempt, retry] = useState(0);
+  const [rows, setRows] = useState<any[] | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let ignore = false;
+    setRows(null);
+    setError(false);
+    channelsAPI[source](channelId).then(result => {
+      if (ignore) return;
+      const items = Array.isArray(result) ? result : result?.rows;
+      if (result?.unavailable || result?.queue_available === false || !Array.isArray(items)) setError(true);
+      else setRows(items);
+    }).catch(() => { if (!ignore) setError(true); });
+    return () => { ignore = true; };
+  }, [channelId, source, attempt]);
+
+  if (error) return <div role="alert" className="my-2 flex flex-wrap items-center gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+    {historyLabels[source]} unavailable. Check the history before submitting the same file again.
+    <Button size="sm" variant="outline" onClick={() => retry(n => n + 1)}>Retry</Button>
+  </div>;
+  if (!rows) return <p role="status" className="my-2 text-xs text-muted-foreground">Loading {historyLabels[source].toLowerCase()}…</p>;
+  return <>{children(rows)}</>;
+}
+
+export function RecentUploads({ channelId }: { channelId: string }) {
+  return <ChannelHistory channelId={channelId} source="importHistory">
+    {rows => <div className="mt-4">
+      <h3 className="mb-1 text-sm font-medium">Recent uploads</h3>
+      {!rows.length ? <p className="text-xs text-muted-foreground">No uploads recorded yet.</p> :
+        <ul className="space-y-1 text-xs text-muted-foreground">
+          {rows.slice(0, 8).map(i => (
+            <li key={i.id} className="break-words">
+              {localeDateTime(i.created_at, undefined, 'en-IN')} · {i.purpose} · {i.file_name ?? 'file'} ·{' '}
+              {i.row_count} rows, {i.applied_count} applied, {i.skipped_count} skipped · {i.status}
+            </li>
+          ))}
+        </ul>}
+    </div>}
+  </ChannelHistory>;
+}
+
 export default function ChannelImport() {
+  return <RegisterImport key={useLocation().search} />;
+}
+
+function RegisterImport() {
   const { toast } = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const [connections, setConnections] = useState<Connection[]>([]);
-  const [channelId, setChannelId] = useState('');
-  const [purpose, setPurpose] = useState<Purpose>('inventory');
+  const {connections, channelId, setChannelId, selected, issue, retry, pending} = useChannelAccount();
+  const [purpose, setPurpose] = useState<Purpose>('orders');
   const [mode, setMode] = useState<Mode>('set');
-
-  const [addingChannel, setAddingChannel] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newNotes, setNewNotes] = useState('');
 
   const [step, setStep] = useState<Step>('upload');
   const [file, setFile] = useState<File | null>(null);
@@ -76,42 +131,23 @@ export default function ChannelImport() {
   // Imports are all-or-nothing by default; this is the explicit opt-in to write
   // only the good rows when the file still has problems.
   const [skipBadRows, setSkipBadRows] = useState(false);
-
-  const loadConnections = async (selectId?: string) => {
-    const c: Connection[] = await channelsAPI.getConnections();
-    setConnections(c);
-    if (selectId) setChannelId(selectId);
-    else if (!channelId && c.length) setChannelId(c[0].id);
-  };
-  useEffect(() => { loadConnections(); /* eslint-disable-next-line */ }, []);
+  const [historyVersion, refreshHistory] = useState(0);
 
   const resetWizard = () => {
-    setStep('upload'); setFile(null); setPreview(null); setMapping({}); setReview(null); setDone(null);
+    setStep('upload'); setMode('set'); setSkipBadRows(false); setFile(null); setPreview(null); setMapping({}); setReview(null); setDone(null);
     if (fileInput.current) fileInput.current.value = '';
-  };
-
-  // ── Create a custom channel ──────────────────────────────────────────────
-  const createChannel = async () => {
-    const name = newName.trim();
-    if (!name) { toast({ title: 'Please give the channel a name', variant: 'destructive' }); return; }
-    setBusy(true);
-    try {
-      const conn = await channelsAPI.createCustomChannel(name, newNotes.trim() || undefined);
-      toast({ title: 'Channel added', description: name });
-      setAddingChannel(false); setNewName(''); setNewNotes('');
-      await loadConnections(conn?.id);
-    } catch (e: any) {
-      toast({ title: 'Could not add channel', description: e?.response?.data?.message || e.message, variant: 'destructive' });
-    } finally { setBusy(false); }
   };
 
   // ── Step 1 → upload + preview ─────────────────────────────────────────────
   const onFile = async (f: File | null) => {
-    if (!f) return;
+    if (!f || busy || !selected?.is_active) return;
     if (!channelId) { toast({ title: 'Pick a channel first', description: 'Choose or add the marketplace this file is from.', variant: 'destructive' }); return; }
     setFile(f); setBusy(true);
     try {
       const p: Preview = await channelsAPI.importPreview(channelId, f, purpose);
+      if (p.channel.id !== channelId) throw new Error('This preview belongs to another channel.');
+      if (selected.platform_code === 'tata_1mg' && isMarg(p.headers))
+        throw new Error('Use Daily files for the billed 1mg Marg CSV. It contains sales and returns.');
       setPreview(p);
       // Prefer a previously-saved match; otherwise use our auto-guess.
       const start = { ...(p.guessed || {}), ...(p.savedMapping || {}) };
@@ -134,11 +170,13 @@ export default function ChannelImport() {
   );
 
   const goReview = async () => {
-    if (!file || !preview) return;
+    if (busy || !file || !preview || preview.channel.id !== channelId || !selected?.is_active) return;
     if (missingRequired.length) { toast({ title: 'Almost there', description: `Please match: ${missingRequired.join(', ')}`, variant: 'destructive' }); return; }
     setBusy(true);
     try {
       const r: ApplyResult = await channelsAPI.importApply(channelId, file, { purpose, mapping, mode, dryRun: true });
+      if (!r?.dryRun || r.purpose !== purpose || (purpose === 'inventory' && r.mode !== mode) || !Array.isArray(r.problems))
+        throw new Error('Could not verify this file against the selected settings. Check the file again.');
       setReview(r); setSkipBadRows(false); setStep('review');
     } catch (e: any) {
       toast({ title: 'Could not check the file', description: e?.response?.data?.message || e.message, variant: 'destructive' });
@@ -147,12 +185,16 @@ export default function ChannelImport() {
 
   // ── Step 3 → apply for real ───────────────────────────────────────────────
   const apply = async () => {
-    if (!file || !preview) return;
+    if (busy || !file || !preview || preview.channel.id !== channelId || !selected?.is_active ||
+      !review?.dryRun || review.purpose !== purpose || (purpose === 'inventory' && review.mode !== mode)) return;
     setBusy(true);
     try {
       const r: ApplyResult = await channelsAPI.importApply(channelId, file, {
         purpose, mapping, mode, dryRun: false, writeMode: skipBadRows ? 'partial' : 'atomic',
       });
+      if (r?.dryRun !== false || r.rolledBack || r.purpose !== purpose || (purpose === 'inventory' && r.mode !== mode) ||
+        !Array.isArray(r.problems) || !r.importId)
+        throw new Error('Could not confirm this import. Check recent uploads before submitting the file again.');
       setDone(r); setStep('done');
       toast({ title: 'Import complete', description: `${r.applied} ${purpose === 'inventory' ? 'products updated' : 'orders recorded'}` });
     } catch (e: any) {
@@ -168,7 +210,7 @@ export default function ChannelImport() {
         setSkipBadRows(false);
       }
       toast({ title: 'Import failed', description: e?.response?.data?.message || e.message, variant: 'destructive' });
-    } finally { setBusy(false); }
+    } finally { setBusy(false); refreshHistory(n => n + 1); }
   };
 
   const setField = (key: string, header: string) => {
@@ -189,59 +231,45 @@ export default function ChannelImport() {
     <Page width="narrow">
       <PageHeader
         icon={FileSpreadsheet}
-        title="Import from Excel"
-        description={<>Sell somewhere without an app connection (like Tata 1mg)? Download their Excel and upload it here. We will match your columns and update your stock, or record the orders.{' '}
-          <Link to="/channels" className="font-medium text-gray-900 hover:underline">Channels</Link></>}
+        title="Register imports"
+        description="Record historical orders or change store stock from a spreadsheet. For new orders and seller inventory downloads, use Daily files."
+        actions={<Button asChild variant="outline"><Link to={channelLink('/channels/daily',channelId)}>Daily files</Link></Button>}
       />
-
+      {issue && <p role="alert">{issue} <Button size="sm" variant="outline" onClick={retry}>Retry</Button></p>}
       {/* Channel + what are we doing */}
       <Card><CardContent className="p-4 space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
           <div>
             <Label>Which channel is this file from?</Label>
             <div className="flex gap-2 mt-1">
-              <Select value={channelId} onValueChange={(v) => { setChannelId(v); resetWizard(); }}>
+              <Select disabled={busy || pending} value={channelId} onValueChange={(v) => { setChannelId(v); resetWizard(); }}>
                 <SelectTrigger data-testid="channel-select"><SelectValue placeholder="Choose a channel…" /></SelectTrigger>
                 <SelectContent>
                   {connections.map((c) => <SelectItem key={c.id} value={c.id}>{c.display_name || c.platform_code}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Button variant="outline" onClick={() => setAddingChannel((s) => !s)}><Plus className="h-4 w-4 mr-1" /> Add</Button>
+              <Button variant="outline" asChild><Link to="/channels?add=1"><Plus className="h-4 w-4 mr-1" /> Add</Link></Button>
             </div>
-            {connections.length === 0 && !addingChannel && (
-              <p className="text-xs text-muted-foreground mt-1">No channels yet. Click <b>Add</b> to create one (e.g. "Tata 1mg").</p>
-            )}
+            {selected && !selected.is_active && <p role="alert" className="text-sm text-amber-800">This account is paused.</p>}
           </div>
 
           <div>
             <Label>What do you want to do?</Label>
-            <div className="grid grid-cols-2 gap-2 mt-1">
-              <button type="button" onClick={() => { setPurpose('inventory'); resetWizard(); }}
-                className={`flex items-start gap-2 rounded-lg border p-2 text-left text-sm ${purpose === 'inventory' ? 'border-primary ring-1 ring-primary bg-primary/5' : 'border-border'}`}>
-                <Boxes className="h-4 w-4 mt-0.5 shrink-0" />
-                <span><span className="font-medium">Update my stock</span><br /><span className="text-xs text-muted-foreground">Set stock levels from this file</span></span>
-              </button>
-              <button type="button" onClick={() => { setPurpose('orders'); resetWizard(); }}
+            <div className="grid grid-cols-1 gap-2 mt-1 sm:grid-cols-2">
+              <button type="button" aria-pressed={purpose === 'orders'} disabled={busy} onClick={() => { setPurpose('orders'); resetWizard(); }}
                 className={`flex items-start gap-2 rounded-lg border p-2 text-left text-sm ${purpose === 'orders' ? 'border-primary ring-1 ring-primary bg-primary/5' : 'border-border'}`}>
                 <ClipboardList className="h-4 w-4 mt-0.5 shrink-0" />
-                <span><span className="font-medium">Record orders</span><br /><span className="text-xs text-muted-foreground">Save marketplace orders to your register</span></span>
+                <span><span className="font-medium">Record orders</span><br /><span className="text-xs text-muted-foreground">History only, without new invoices</span></span>
+              </button>
+              <button type="button" aria-pressed={purpose === 'inventory'} disabled={busy} onClick={() => { setPurpose('inventory'); resetWizard(); }}
+                className={`flex items-start gap-2 rounded-lg border p-2 text-left text-sm ${purpose === 'inventory' ? 'border-primary ring-1 ring-primary bg-primary/5' : 'border-border'}`}>
+                <Boxes className="h-4 w-4 mt-0.5 shrink-0" />
+                <span><span className="font-medium">Update my stock</span><br /><span className="text-xs text-muted-foreground">Changes your store inventory</span></span>
               </button>
             </div>
           </div>
         </div>
 
-        {addingChannel && (
-          <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
-            <Label>New channel name</Label>
-            <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Tata 1mg" />
-            <Label>Notes (optional)</Label>
-            <Textarea rows={2} value={newNotes} onChange={(e) => setNewNotes(e.target.value)} placeholder="Anything to remember about this channel" />
-            <div className="flex gap-2">
-              <Button size="sm" onClick={createChannel} disabled={busy}>Save channel</Button>
-              <Button size="sm" variant="ghost" onClick={() => setAddingChannel(false)}>Cancel</Button>
-            </div>
-          </div>
-        )}
       </CardContent></Card>
 
       {/* Stepper */}
@@ -264,10 +292,10 @@ export default function ChannelImport() {
             onDrop={(e) => { e.preventDefault(); onFile(e.dataTransfer.files?.[0] ?? null); }}
           >
             {busy ? <Loader2 className="h-10 w-10 text-primary animate-spin" /> : <UploadCloud className="h-10 w-10 text-primary" />}
-            <div className="font-medium">Upload the Excel you downloaded from the marketplace</div>
+            <div className="font-medium">Choose your order register or stock file</div>
             <div className="text-xs text-muted-foreground">Click to choose, or drag the file here (.xlsx, .xls or .csv)</div>
             <input
-              ref={fileInput} type="file" accept=".xlsx,.xls,.csv" className="hidden" data-testid="file-input"
+              ref={fileInput} type="file" disabled={busy || !selected?.is_active} accept=".xlsx,.xls,.csv" className="hidden" data-testid="file-input"
               onChange={(e) => onFile(e.target.files?.[0] ?? null)}
             />
           </label>
@@ -285,8 +313,7 @@ export default function ChannelImport() {
 
           {purpose === 'orders' && preview.createOrders && (
             <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-              Here the orders only go into the marketplace register. To turn this file into real orders (stock taken off,
-              invoice and pick list made), use <Link to="/channels/daily" className="font-medium underline">Daily file</Link>.
+              These lines go to the historical register. To create new sales orders in Growcord Books, use <Link to={channelLink('/channels/daily',channelId)} className="font-medium underline">Daily files</Link>.
             </div>
           )}
 
@@ -294,12 +321,12 @@ export default function ChannelImport() {
             <div className="rounded-lg border p-3">
               <Label className="text-xs">How should we use the quantity?</Label>
               <div className="grid sm:grid-cols-2 gap-2 mt-1">
-                <button type="button" onClick={() => setMode('set')}
+                <button type="button" disabled={busy} onClick={() => setMode('set')}
                   className={`rounded-lg border p-2 text-left text-sm ${mode === 'set' ? 'border-primary ring-1 ring-primary bg-primary/5' : ''}`}>
                   <span className="font-medium">Set stock to this number</span><br />
                   <span className="text-xs text-muted-foreground">The file has the exact stock on hand (most common)</span>
                 </button>
-                <button type="button" onClick={() => setMode('adjust')}
+                <button type="button" disabled={busy} onClick={() => setMode('adjust')}
                   className={`rounded-lg border p-2 text-left text-sm ${mode === 'adjust' ? 'border-primary ring-1 ring-primary bg-primary/5' : ''}`}>
                   <span className="font-medium">Add / subtract this number</span><br />
                   <span className="text-xs text-muted-foreground">The file has a change (e.g. +5 received, -2 sold)</span>
@@ -316,7 +343,7 @@ export default function ChannelImport() {
                   <div className="text-xs text-muted-foreground">{f.hint}</div>
                 </div>
                 <div>
-                  <Select value={mapping[f.key] ?? NONE} onValueChange={(v) => setField(f.key, v)}>
+                  <Select disabled={busy} value={mapping[f.key] ?? NONE} onValueChange={(v) => setField(f.key, v)}>
                     <SelectTrigger data-testid={`map-${f.key}`}><SelectValue placeholder="Choose your column…" /></SelectTrigger>
                     <SelectContent>
                       {!f.required && <SelectItem value={NONE}>Not in my file</SelectItem>}
@@ -334,7 +361,7 @@ export default function ChannelImport() {
           </div>
 
           <div className="flex justify-between">
-            <Button variant="ghost" onClick={resetWizard}><ArrowLeft className="h-4 w-4 mr-1" /> Start over</Button>
+            <Button variant="ghost" disabled={busy} onClick={resetWizard}><ArrowLeft className="h-4 w-4 mr-1" /> Start over</Button>
             <Button onClick={goReview} disabled={busy || missingRequired.length > 0}>
               {busy ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : null} Next: Review
             </Button>
@@ -368,7 +395,7 @@ export default function ChannelImport() {
                 {review.problems.map((p, i) => <li key={i}>{p.message}</li>)}
               </ul>
               <label className="mt-3 flex items-start gap-2 text-sm text-amber-900">
-                <input type="checkbox" className="mt-0.5" checked={skipBadRows} onChange={(e) => setSkipBadRows(e.target.checked)} />
+                <input type="checkbox" disabled={busy} className="mt-0.5" checked={skipBadRows} onChange={(e) => setSkipBadRows(e.target.checked)} />
                 <span>
                   Import the {review.applied} good row{review.applied === 1 ? '' : 's'} anyway and skip{' '}
                   {review.problems.length === 1 ? 'this row' : `these ${review.problems.length} rows`}.
@@ -386,7 +413,7 @@ export default function ChannelImport() {
           </p>
 
           <div className="flex justify-between">
-            <Button variant="ghost" onClick={() => setStep('match')}><ArrowLeft className="h-4 w-4 mr-1" /> Back to columns</Button>
+            <Button variant="ghost" disabled={busy} onClick={() => setStep('match')}><ArrowLeft className="h-4 w-4 mr-1" /> Back to columns</Button>
             <Button onClick={apply} disabled={busy || review.applied === 0 || (review.problems.length > 0 && !skipBadRows)}>
               {busy ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
               {purpose === 'inventory' ? 'Apply: update my stock' : 'Apply: record these orders'}
@@ -425,6 +452,7 @@ export default function ChannelImport() {
           </div>
         </CardContent></Card>
       )}
+      {channelId && <RecentUploads key={channelId + historyVersion} channelId={channelId} />}
     </Page>
   );
 }

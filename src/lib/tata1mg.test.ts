@@ -1,0 +1,76 @@
+// Run with node --experimental-strip-types --test src/lib/tata1mg.test.ts
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { headerOf, orderMappingProblem, readStock, stockPlan } from './tata1mg.ts';
+
+const columns = [{ key: 'sku', header: 'Seller SKU' }, { key: 'available', header: 'Available' }];
+const headers = ['Seller SKU', 'Available'];
+const stock = readStock([headers, ['002', '5'], ['003', '0']], columns, 'sku');
+const sheet = [
+  { line: 1, cells: ['Seller export'] },
+  { line: 2, cells: ['Quantity', 'Notes', 'Code'] },
+  { line: 3, cells: ['6', 'pending', '003'] },
+  { line: 4, cells: ['6', 'review', '002'] },
+];
+
+test('Tata order mapping requires price, identity, quantity and payment', () => {
+  const mapping = { order_ref: 'ID', quantity: 'Qty', payment_method: 'Mode', external_sku: 'Code', line_total: 'Amount' };
+  const names = Object.values(mapping);
+  assert.equal(orderMappingProblem(mapping, names), '');
+  for (const field of Object.keys(mapping)) assert.ok(orderMappingProblem({ ...mapping, [field]: '' }, names));
+  assert.ok(orderMappingProblem({ ...mapping, sku: 'Code' }, names));
+  assert.ok(orderMappingProblem(mapping, names.slice(1)));
+});
+test('seller row order survives matching, including zero stock and leading zeroes', () => {
+  assert.deepEqual(stockPlan(sheet, 2, 2, 0, stock).map(c => [c.line, c.id, c.available]), [[3,'003',0],[4,'002',5]]);
+});
+test('cached Excel values are rejected in selected stock fields but allowed in notes', () => {
+  const tagged = (col: number) => [sheet[1], { ...sheet[2], nonLiteral: [col] }];
+  for (const col of [0, 2]) assert.throws(() => stockPlan(tagged(col), 2, 2, 0, stock), /plain values/);
+  assert.equal(stockPlan(tagged(1), 2, 2, 0, stock)[0].available, 0);
+});
+test('do not partially update ambiguous or missing mappings', () => {
+  for (const id of ['3', '', '003']) assert.throws(() => stockPlan([...sheet, { line: 5, cells: ['0','',id] }], 2, 2, 0, stock));
+  assert.throws(() => stockPlan(sheet, 2, 2, 2, stock));
+  assert.throws(() => headerOf([{ line: 1, cells: ['A',' a '] }], 1));
+});
+test('invalid and empty stock snapshots must never zero out a template', () => {
+  for (const qty of ['', '-1', 'N/A', '0.5','5e3']) assert.throws(() => readStock([headers, ['a',qty]], columns, 'sku'));
+  assert.throws(() => readStock([headers], columns, 'sku'));
+  assert.throws(() => readStock([headers, ['a','2'], ['a','3']], columns, 'sku'));
+  assert.throws(() => readStock([headers, ['a','2']], columns, 'external_sku'));
+});
+test('only populate blank templates with two mapped fields', () => {
+  assert.throws(() => stockPlan([sheet[1]], 2, 2, 0, stock));
+  assert.equal(stockPlan([{ line: 1, cells: ['Code','Qty'] }], 1, 0, 1, stock).length, 2);
+});
+
+import { isMarg, margSummary, margHeaders } from './tataMarg.ts';
+
+const invoice = (changes: Record<string, string> = {}) => {
+  const cells: Record<string, string> = {
+    'Voucher type': 'SalesOrder', 'Order ID': 'TEST-1', 'BILL NO.': 'B-1', 'BILL DATE': '2026-12-16',
+    'ITEM ID': '0001', 'QTY': '2', 'SALE RATE': '120.05', ...changes,
+  };
+  return margHeaders.map(h => cells[h] ?? '');
+};
+test('Marg reads line totals once and subtracts returns without merging with sales', () => {
+  assert.equal(isMarg(['BILL NO.']), true);
+  assert.equal(isMarg(['Order ID', 'QTY']), false);
+  const result = margSummary([margHeaders, invoice(), invoice({ 'ITEM ID': '0002', 'SALE RATE': '1.5' }),
+    invoice({ 'Voucher type': 'SalesReturn', 'SALE RATE': '60', 'QTY': '1' })]);
+  assert.deepEqual(result.sales, { orders: 1, lines: 2, units: 4, minor: 12155 });
+  assert.deepEqual(result.returns, { orders: 1, lines: 1, units: 1, minor: 6000 });
+  assert.equal(result.net, 6155);
+});
+test('Marg rejects incomplete layouts, invalid lines, duplicate items and inconsistent bills', () => {
+  assert.throws(() => margSummary([margHeaders]));
+  assert.throws(() => margSummary([margHeaders.slice(1), invoice()]));
+  assert.throws(() => margSummary([margHeaders, invoice().slice(1)]));
+  for (const [k, v] of [['Voucher type','Cancelled'], ['BILL NO.',''], ['BILL DATE','2026-02-29'],
+    ['QTY','-1'], ['QTY','3.5'], ['ITEM ID',''], ['SALE RATE','-10'], ['SALE RATE','2.123']])
+    assert.throws(() => margSummary([margHeaders, invoice({ [k]: v })]));
+  assert.throws(() => margSummary([margHeaders, invoice(), invoice()]));
+  assert.throws(() => margSummary([margHeaders, invoice(), invoice({ 'ITEM ID': '0002', 'BILL NO.': 'B-2' })]));
+  assert.throws(() => margSummary([margHeaders, invoice(), invoice({ 'Order ID': 'TEST-2' })]));
+});

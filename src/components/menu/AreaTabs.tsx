@@ -11,7 +11,8 @@
  * Only tabs the person may open reach here: the lists come from `visibleMenu`, the same gates the route guard reads.
  */
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { channelLink } from '../../lib/channelDesk';
 import { ChevronDown } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -34,17 +35,21 @@ export const AreaTabs: React.FC<{
   activeTo: string | null;
   className?: string;
 }> = ({ label, tabs, more, activeTo, className }) => {
+  const location = useLocation();
+  const account = new URLSearchParams(location.search).get('channel');
+  const channelTabs = location.pathname === '/channels' || location.pathname.startsWith('/channels/');
+  const destination = (path: string) => channelLink(path, channelTabs ? account ?? undefined : undefined);
   const openInMore = more.find((t) => t.to === activeTo);
   return (
     <nav aria-label={label} className={cn('-mx-1 overflow-x-auto', className)}>
-      <div className="flex w-max min-w-full items-end gap-1 border-b border-gray-200 px-1">
+      <div className={cn('flex w-max min-w-full items-end gap-1 border-b border-gray-200 px-1', channelTabs && 'max-sm:w-full max-sm:flex-wrap')}>
         {tabs.map((t) => (
           <Link
             key={t.to}
-            to={t.to}
+            to={destination(t.to)}
             title={t.tip}
             aria-current={t.to === activeTo ? 'page' : undefined}
-            className={cn(TAB, t.to === activeTo ? TAB_ON : TAB_OFF)}
+            className={cn(TAB, channelTabs && 'max-sm:px-2 max-sm:text-xs', t.to === activeTo ? TAB_ON : TAB_OFF)}
           >
             {t.label}
           </Link>
@@ -57,7 +62,7 @@ export const AreaTabs: React.FC<{
             <DropdownMenuContent align="end">
               {more.map((t) => (
                 <DropdownMenuItem key={t.to} asChild>
-                  <Link to={t.to} title={t.tip} aria-current={t.to === activeTo ? 'page' : undefined} className={t.to === activeTo ? 'font-medium' : undefined}>
+                  <Link to={destination(t.to)} title={t.tip} aria-current={t.to === activeTo ? 'page' : undefined} className={t.to === activeTo ? 'font-medium' : undefined}>
                     {t.label}
                   </Link>
                 </DropdownMenuItem>

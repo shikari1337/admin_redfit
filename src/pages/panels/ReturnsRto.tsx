@@ -1,3 +1,5 @@
+import '@/components/returns/returns-desk.css';
+import { Restock, useRestock } from '@/components/returns/Restock';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import StockDetailDrawer from '../../components/inventory/StockDetailDrawer';
@@ -44,6 +46,8 @@ const ReturnsRto: React.FC = () => {
   const [query, setQuery] = useState('');
   const [list, setList] = useState<Rto[] | null>(null);
   const [detail, setDetail] = useState<Rto | null>(null);
+  const homes = useRestock('rto', detail?.id);
+
   const [msg, setMsg] = useState(''); const [ok, setOk] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -81,6 +85,11 @@ const ReturnsRto: React.FC = () => {
     else setDetail(null);
     return () => { read.current++; };
   }, [linked]);
+
+  const receiptPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (detail?.id) receiptPanel.current?.focus();
+  }, [detail?.id]);
 
   const shown = (list ?? []).filter(r => [r.order_number, r.awb].some(v =>
     (v || '').toLowerCase().includes(query.trim().toLowerCase())));
@@ -130,6 +139,7 @@ const ReturnsRto: React.FC = () => {
 
   return (
     <Page>
+      <div className="returns-desk space-y-4">
       <PageHeader
         title="Returns (RTO) to stock"
         icon={PackageX}
@@ -156,7 +166,7 @@ const ReturnsRto: React.FC = () => {
 
       {/* DETAIL */}
       {detail && (
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-4">
+        <div ref={receiptPanel} tabIndex={-1} aria-label="Receipt details" className="scroll-mt-24 rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
@@ -174,9 +184,9 @@ const ReturnsRto: React.FC = () => {
 
           <div className="flex flex-wrap gap-3 rounded-lg bg-slate-50 p-3 text-sm">
             <strong>{nextStep(detail)}</strong>
-            {detail.order_id && hasPerm('orders.read') && <Link className="underline" to={'/orders/' + detail.order_id}>Open order</Link>}
+            {detail.order_id && hasPerm('orders.read') && <Link className="return-link" to={'/orders/' + detail.order_id}>Open order</Link>}
             {posted(detail) && detail.refund_due && hasPerm('orders.manage') &&
-              <Link className="underline" to={'/panel/orders/refunds?order=' + encodeURIComponent(detail.order_number || '')}>Review refunds</Link>}
+              <Link className="return-link" to={'/panel/orders/refunds?order=' + encodeURIComponent(detail.order_number || '')}>Review refunds</Link>}
             {posted(detail) && <span>Receipt posted. Check the SKU balances below before making adjustments.</span>}
           </div>
           {/* Refund-due reminder (prepaid, after receipt) */}
@@ -207,10 +217,13 @@ const ReturnsRto: React.FC = () => {
                   <EmptyRow colSpan={5}>No lines.</EmptyRow>
                 ) : (detail.items ?? []).map((it) => (
                   <Tr key={it.id}>
-                    <Td>{it.name}</Td>
+                    <Td>{it.name}
+                      {(detail.status === 'pending' || (posted(detail) && it.qty_good > 0)) &&
+                        <Restock home={homes.find(h => h.id === it.id)} />}
+                    </Td>
                     <Td muted className="font-mono text-xs"><span>{it.sku}</span>
                       {it.variation_id && canAccess('inventory') && hasPerm('inventory.read') &&
-                        <button className="ml-2 text-blue-700 underline" onClick={() => setSku(it.variation_id)}>View stock</button>}
+                        <button type="button" className="return-link ml-2" onClick={() => setSku(it.variation_id)}>View stock</button>}
                       {posted(detail) && it.qty_received !== it.qty_expected && <div className="text-amber-700">Received {it.qty_received} of {it.qty_expected}</div>}
                     </Td>
                     <Td num>{num(it.qty_expected)}</Td>
@@ -242,10 +255,11 @@ const ReturnsRto: React.FC = () => {
 
       <StockDetailDrawer variationId={sku} onClose={() => setSku(null)} />
       <div className="flex flex-wrap items-center gap-3">
-        <select aria-label="Receipt status" className="rounded-lg border p-2" value={status} onChange={e => { setStatus(e.target.value); setOffset(0); }}>
-          <option value="">All receipts</option>
-          {Object.entries(STATUS_LABEL).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
+        <div role="group" aria-label="Receipt status" className="flex flex-wrap gap-2">
+          {Object.entries({ '': 'All receipts', ...STATUS_LABEL }).map(([value, label]) =>
+            <button type="button" className="return-link" key={value} aria-pressed={status === value}
+              onClick={() => { setStatus(value); setOffset(0); }}>{label}</button>)}
+        </div>
         <TextInput placeholder="Find order or AWB on this page" value={query} onChange={e => setQuery(e.target.value)} />
         <Btn variant="outline" disabled={!offset || busy} onClick={() => setOffset(offset - 50)}>Previous</Btn>
         Page {offset / 50 + 1}
@@ -263,19 +277,26 @@ const ReturnsRto: React.FC = () => {
             ) : shown.length === 0 ? (
               <EmptyRow colSpan={7}><EmptyState title="No matching returns on this page" description="Check the status, search and page before opening a new return." /></EmptyRow>
             ) : shown.map((r) => (
-              <Tr key={r.id} className="cursor-pointer" onClick={() => { if (!busy) { setOk(''); setParams({ receipt: r.id }); } }}>
+              <Tr key={r.id} className={detail?.id === r.id ? 'cursor-pointer bg-blue-50' : 'cursor-pointer'} onClick={() => { if (!busy) { setOk(''); setParams({ receipt: r.id }); } }}>
                 <Td className="font-mono text-xs">{r.order_number || '—'}</Td>
                 <Td muted className="text-xs">{[r.courier, r.awb].filter(Boolean).join(', ') || '—'}</Td>
                 <Td num>{num(r.item_count)}</Td>
                 <Td num className="text-emerald-700">{posted(r) ? num(r.total_good) : '—'}</Td>
                 <Td num className={r.total_damaged > 0 ? 'text-red-600' : ''}>{posted(r) ? num(r.total_damaged) : '—'}</Td>
                 <Td><Chip tone={STATUS_TONE[r.status] ?? 'default'}>{STATUS_LABEL[r.status] ?? r.status}</Chip></Td>
-                <Td className="text-xs">{nextStep(r)}</Td>
+                <Td className="text-xs"><div>{nextStep(r)}</div>
+                  <button type="button" className="return-link mt-1" disabled={busy}
+                    aria-current={detail?.id === r.id ? 'true' : undefined}
+                    onClick={e => { e.stopPropagation(); if (detail?.id === r.id) receiptPanel.current?.focus(); else { setOk(''); setParams({ receipt: r.id }); } }}>
+                    {detail?.id === r.id ? 'Open above' : r.status === 'pending' ? 'Review parcel' : 'View receipt'}
+                  </button>
+                </Td>
               </Tr>
             ))}
           </TBody>
         </table>
       </TableShell>
+      </div>
     </Page>
   );
 };

@@ -644,12 +644,12 @@ const InvoiceSettings: React.FC = () => {
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="Logo" hint="Leave this blank to use the store logo. A PNG or JPEG uploaded for this store is drawn on the invoice, the quotation and the other documents. A pasted data:image URI works too.">
+            <Field label="Logo" hint="Generated invoices always use this logo or, if blank, the store logo. Use a store upload or a PNG or JPEG data URI.">
               <Input value={cfg.theme.logo_url} onChange={(e) => set('theme.logo_url', e.target.value)} placeholder="Store logo, or data:image/png;base64,…" />
             </Field>
             <div className="flex items-center gap-6 md:col-span-2">
               <label className="flex items-center gap-2 text-sm">
-                <Switch checked={cfg.theme.show_logo} onCheckedChange={(v) => set('theme.show_logo', v)} /> Show logo
+                <Switch checked={cfg.theme.show_logo} onCheckedChange={(v) => set('theme.show_logo', v)} /> Show logo on other documents
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <Switch checked={cfg.theme.show_hsn} onCheckedChange={(v) => set('theme.show_hsn', v)} /> HSN/SAC column

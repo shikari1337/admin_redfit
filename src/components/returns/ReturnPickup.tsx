@@ -239,7 +239,7 @@ export const ReturnCourierPicker: React.FC<{
   /** Whose offers: Shiprocket's (the default), or Growcord Ship's for a Growcord Ship booking. */
   provider?: 'shiprocket' | 'growcord_ship';
   onChange: (courierId: number | null) => void;
-  /** The Growcord Ship offer chosen (its text id); null = the cheapest. */
+  /** The Growcord Ship offer chosen (its text id); null = no selection. */
   onOffer?: (offerId: string | null) => void;
 }> = ({ returnId, qualityCheck = false, disabled = false, provider = 'shiprocket', onChange, onOffer }) => {
   const [data, setData] = useState<CourierOffers | null>(null);
@@ -263,7 +263,7 @@ export const ReturnCourierPicker: React.FC<{
   const offers: CourierOffer[] = Array.isArray(data?.offers) ? data!.offers! : [];
   const byDefault = data?.default_choice?.mode === 'cheapest' ? data.default_choice.courier_company_id ?? null : null;
   /** The option shown first: the cheapest offer, else Shiprocket's own pick (value ''). */
-  const shown = picked || (byDefault != null ? String(byDefault) : '');
+  const shown = gs ? picked : picked || (byDefault != null ? String(byDefault) : '');
 
   if (loading) {
     return (
@@ -284,25 +284,42 @@ export const ReturnCourierPicker: React.FC<{
     );
   }
   if (!data) return null;
+  if (gs) return (
+    <fieldset className="mt-2 space-y-2" disabled={disabled}>
+      <legend className="text-sm font-semibold">Reverse pickup · Customer → warehouse</legend>
+      {data.pickup_pincode && data.delivery_pincode &&
+        <div className="return-route">Collect at {data.pickup_pincode} → Return to {data.delivery_pincode}</div>}
+      <p className="text-xs text-muted-foreground">
+        No COD · Tax included{data.weight_kg ? ` · ${data.weight_kg} kg` : ''}
+      </p>
+      {offers.map(o => {
+        const id = String(o.courier_company_id);
+        return <label key={id} className="return-choice" data-selected={picked === id}>
+          <input type="radio" name={`reverse-${returnId}`} checked={picked === id}
+            onChange={() => { setPicked(id); onOffer?.(id); }} />
+          <span className="flex-1">
+            <strong>{o.courier_name || o.courier_code || 'Courier'}</strong>
+            <small>{[daysWords(o.delivery_days), o.cheapest && 'Lowest price', picked === id && 'Selected'].filter(Boolean).join(' · ')}</small>
+          </span>
+          <strong>{rateWords(o.rate)}</strong>
+        </label>;
+      })}
+      {offers.some(o => /xpressbees/i.test(o.courier_name || o.courier_code || '')) &&
+        <p className="text-xs text-muted-foreground">Xpressbees estimates use prepaid rates for this route. The courier confirms reverse pickup when you book.</p>}
+    </fieldset>
+  );
   return (
     <label className="block space-y-1">
-      <span className="text-xs text-muted-foreground">Courier</span>
+      <span className="text-sm font-semibold">Courier</span>
       <select value={shown} disabled={disabled}
               onChange={(e) => {
                 const v = e.target.value;
                 setPicked(v);
                 const none = v === '' || (byDefault != null && v === String(byDefault));
-                if (gs) onOffer?.(none ? null : v);
-                else onChange(none ? null : Number(v));
+                onChange(none ? null : Number(v));
               }}
               className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm">
-        {byDefault == null && (
-          <option value="">
-            {gs
-              ? 'The cheapest offer'
-              : `Shiprocket's pick${data.default_choice?.reason ? ` (${data.default_choice.reason})` : ''}`}
-          </option>
-        )}
+        {byDefault == null && <option value="">Shiprocket’s pick{data.default_choice?.reason ? ` (${data.default_choice.reason})` : ''}</option>}
         {offers.map((o) => (
           <option key={o.courier_company_id} value={String(o.courier_company_id)}>{offerWords(o)}</option>
         ))}
@@ -311,7 +328,7 @@ export const ReturnCourierPicker: React.FC<{
         <span className="block text-xs text-muted-foreground">
           Rates from PIN {data.pickup_pincode} to PIN {data.delivery_pincode}
           {data.weight_kg ? ` for ${data.weight_kg} kg` : ''}
-          {gs ? ': what Growcord Ship charges you, tax included.' : ', as Shiprocket quoted them.'}
+          , as Shiprocket quoted them.
         </span>
       )}
     </label>

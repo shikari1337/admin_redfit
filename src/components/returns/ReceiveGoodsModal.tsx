@@ -1,3 +1,4 @@
+import { Restock, type Home } from './Restock';
 import React, { useState } from 'react';
 import { X, Loader2, AlertTriangle, PackageCheck } from 'lucide-react';
 import { api } from '../../services/api';
@@ -25,12 +26,13 @@ interface Line {
 
 interface Props {
   returnDoc: any;
+  homes: Home[];
   exceptions: Array<{ code: string; label: string }>;
   onClose: () => void;
   onReceived: (doc: any) => void;
 }
 
-const ReceiveGoodsModal: React.FC<Props> = ({ returnDoc, exceptions, onClose, onReceived }) => {
+const ReceiveGoodsModal: React.FC<Props> = ({ returnDoc, homes, exceptions, onClose, onReceived }) => {
   const lines: Line[] = (returnDoc?.lines ?? []).filter((l: Line) => l.status !== 'dispositioned' && l.status !== 'cancelled');
   const [qty, setQty] = useState<Record<string, string>>(
     Object.fromEntries(lines.map((l) => [l.id,
@@ -73,7 +75,7 @@ const ReceiveGoodsModal: React.FC<Props> = ({ returnDoc, exceptions, onClose, on
   };
 
   return (
-    <div className="fixed inset-0 z-[120] bg-black/50 flex items-center justify-center p-4"
+    <div className="returns-desk fixed inset-0 z-[120] bg-black/50 flex items-center justify-center p-4"
          onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div className="bg-background rounded-xl shadow-2xl w-full max-w-3xl max-h-[92vh] overflow-y-auto border border-border">
         <div className="flex items-center justify-between p-5 border-b border-border sticky top-0 bg-background z-10">
@@ -85,7 +87,7 @@ const ReceiveGoodsModal: React.FC<Props> = ({ returnDoc, exceptions, onClose, on
               {returnDoc?.return_number ?? ''}, order {returnDoc?.order_number ?? '—'}
             </p>
           </div>
-          <button onClick={() => !busy && onClose()} className="text-muted-foreground hover:text-foreground p-1">
+          <button aria-label="Close receiving" onClick={() => !busy && onClose()} className="text-muted-foreground hover:text-foreground p-1">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -118,6 +120,7 @@ const ReceiveGoodsModal: React.FC<Props> = ({ returnDoc, exceptions, onClose, on
                       <td className="px-3 py-2">
                         <div className="font-medium truncate max-w-[220px]">{l.name ?? 'Item'}</div>
                         <div className="text-xs text-muted-foreground font-mono">{l.sku ?? '—'}</div>
+                        {l.variation_id && <Restock home={homes.find(h => h.id === l.id)} held />}
                         {!l.variation_id && (
                           <div className="text-xs text-amber-700 mt-0.5">
                             Not matched to a SKU, so this line cannot be added to stock.

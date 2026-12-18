@@ -630,7 +630,8 @@ const OrderDetail: React.FC = () => {
   };
 
   /** Has a tax invoice genuinely been issued? The number IS the issue. */
-  const invoiceIssued = !!(order?.invoiceNumber ?? order?.invoice_number);
+  const uploadedInvoice = !!(order?.manualInvoiceUrl ?? order?.manual_invoice_url);
+  const invoiceIssued = uploadedInvoice || !!(order?.invoiceNumber ?? order?.invoice_number);
 
   /**
    * ISSUE the tax invoice. Separate from downloading on purpose: this consumes a
@@ -1196,7 +1197,14 @@ const OrderDetail: React.FC = () => {
                     later cancelled. Now nothing on this page issues an invoice
                     except this. Sending an unissued order sends the proforma
                     and uses no number (owner, 23 Nov 2026, SM-13103). */}
-                {invoiceIssued ? (
+                {uploadedInvoice ? (
+                  <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                    Downloads and email use the uploaded invoice.
+                    {!(order.invoiceNumber ?? order.invoice_number) && (
+                      <div className="mt-0.5">Record its number in Billing to enable warehouse printing.</div>
+                    )}
+                  </div>
+                ) : invoiceIssued ? (
                   <div className="px-2 py-1.5 text-xs text-muted-foreground">
                     Issued as <span className="font-mono font-medium text-foreground">{order.invoiceNumber ?? order.invoice_number}</span>
                     <div className="mt-0.5">This document is fixed. Corrections go on a credit note.</div>
@@ -1215,7 +1223,7 @@ const OrderDetail: React.FC = () => {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleDownloadInvoice}>
                   <FaDownload className="mr-1.5 h-3.5 w-3.5" />
-                  {invoiceIssued ? 'Download PDF' : 'Download proforma PDF'}
+                  {uploadedInvoice ? 'Download uploaded invoice' : invoiceIssued ? 'Download PDF' : 'Download proforma PDF'}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleSendInvoice('email')} disabled={!order.shippingAddress?.email}>
                   <FaEnvelope className="mr-1.5 h-3.5 w-3.5" /> {invoiceIssued ? 'Send via Email' : 'Send proforma via Email'}

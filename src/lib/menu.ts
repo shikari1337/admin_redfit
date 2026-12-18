@@ -281,6 +281,13 @@ export const MENU: MenuGroup[] = [
       // Opens the full screen counter.
       { label: 'POS (New Sale)', to: '/pos', icon: Store, perm: 'orders.manage', modules: ['pos'], more: true, tip: 'Sell over the counter and take payment now.' },
     ], ['/orders/:id']),
+    area('Sales channels', Store, 'Connect sales sources, match SKUs and exchange marketplace files.', [
+      { label: 'Overview', to: '/channels', perm: 'channels.read', modules: ['channel_sync'], tip: 'Manage accounts, add a channel or check sync activity.' },
+      { label: 'Daily files', to: '/channels/daily', perm: 'channels.read', modules: ['channel_sync'], tip: 'Import marketplace orders or prepare seller inventory files.' },
+      { label: 'SKU mapping', to: '/channels/mapping', perm: 'channels.manage', modules: ['channel_sync'], tip: 'Link store SKUs to marketplace listing IDs.' },
+      { label: 'Stock allocation', to: '/channels/allocation', perm: 'channels.manage', modules: ['channel_sync'], tip: 'Limit how much of each SKU each channel may sell.' },
+      { label: 'Register imports', to: '/channels/import', perm: 'channels.manage', modules: ['channel_sync'], tip: 'Record historical orders or update store stock from a sheet.' },
+    ], undefined, ['Channels', 'Multi-Channel Sync', 'Excel Import', 'Daily file', 'Tata 1mg', 'Healthmug']),
     // PAY-0 section 5: the store's money in, what each payment cost, and when it reached the bank.
     area('Payments', Wallet, 'Online payments, gateway payouts and the cash couriers collected.', [
       { label: 'Payments', to: '/panel/orders/payments', perm: 'orders.read', tip: 'Every online payment: fee, net, and when it reached your bank.' },
@@ -322,7 +329,7 @@ export const MENU: MenuGroup[] = [
       { label: 'Bundles', to: '/products/bundles', perm: 'products.read', modules: ['bundles'], tip: 'Buy-more-save-more and fixed packs.', owns: ['/products/bundles/new', '/products/bundles/:id/edit'] },
       // PRICING-AUTO (DEC-089): prices against Google and other sellers. /pricing/discovery is the settings registry's
       // page for the key pricingDiscovery; the page's own tabs are owned routes under the same gate (products.read).
-      { label: 'Pricing', to: '/pricing/discovery', icon: Coins, perm: 'products.read', tip: 'Prices set against Google and other sellers, every change made, and undo.', owns: ['/pricing', '/pricing/:tab'] },
+      { label: 'Pricing', to: '/pricing', icon: Coins, perm: 'products.read', tip: 'Check costs and margins, set brand and SKU discounts, manage buyer tiers and Google pricing.', owns: ['/pricing/:tab'] },
       { label: 'Companies', to: '/products/companies', perm: 'products.read', more: true, tip: 'The legal companies behind the brands.' },
       { label: 'Attributes', to: '/products/attributes', perm: 'products.read', more: true, tip: 'Potency, size and the other axes of a variation.' },
       { label: 'Tags', to: '/products/tags', perm: 'products.read', more: true, tip: 'Free labels for grouping and filtering.', owns: ['/products/tags/new', '/products/tags/:id/edit'] },
@@ -395,17 +402,12 @@ export const MENU: MenuGroup[] = [
       { label: 'Contact lists', to: '/panel/marketing/audiences', perm: 'marketing.manage', modules: ['marketing'], tip: 'Saved lists of people to send to.' },
       { label: 'Messenger settings', to: '/panel/marketing/inbox/settings', perm: 'marketing.read', tip: 'Greeting, ice breakers and the menu people see in a chat.' },
     ], undefined, ['Messaging', 'Inbox', 'Message campaigns']),
-    area('Offers and channels', BadgePercent, 'Coupons, app offers, and the marketplaces and feeds the catalog is sold on.', [
+    area('Offers and catalog', BadgePercent, 'Coupons, app offers and the Meta catalog.', [
       { label: 'Coupons', to: '/coupons', perm: 'marketing.read', modules: ['coupons'], tip: 'Discount codes and who may use them.', owns: ['/coupons/new', '/coupons/:id/edit'] },
       // HMAPP-3 point 6: discounts only for orders placed in the app (read as coupons are, marketing.read).
       { label: 'App Offers', to: '/app/offers', perm: 'marketing.read', modules: ['coupons'], tip: 'Discounts only for orders placed in the app, shown there as the App price.' },
       { label: 'Meta catalog', to: '/panel/marketing/meta/catalog', perm: 'marketing.read', modules: ['connectors', 'channel_sync'], tip: 'Your products on Facebook, Instagram and WhatsApp, and what Meta refused.' },
-      { label: 'Channels', to: '/channels', perm: 'channels.read', modules: ['channel_sync'], tip: 'Marketplaces and feeds this catalog is sold on.' },
-      { label: 'Daily file', to: '/channels/daily', perm: 'channels.read', modules: ['channel_sync'], tip: 'The manual upload and download for marketplaces with no API.' },
-      { label: 'Excel Import', to: '/channels/import', perm: 'channels.manage', modules: ['channel_sync'], tip: 'Bring a marketplace\'s orders in from their sheet.' },
-      { label: 'Mapping', to: '/channels/mapping', perm: 'channels.manage', modules: ['channel_sync'], tip: 'Which of their columns is which of your fields.' },
-      { label: 'Allocation', to: '/channels/allocation', perm: 'channels.manage', modules: ['channel_sync'], more: true, tip: 'How much stock each channel may sell.' },
-    ], undefined, ['Catalog and shopping', 'Multi-Channel Sync']),
+    ], undefined, ['Catalog and shopping', 'Offers and channels']),
   ]),
 
   // MSG-0 (lane ADMIN-MSG-1): ONE place for every message the store sends and receives. Built beside the old places
@@ -511,6 +513,7 @@ const BOOKS = 'Books';
 const WMS = 'WMS';
 const MAKE = 'Make';
 export const OFF_MENU: MenuItem[] = [
+  { label: 'Google & price discovery', to: '/pricing/discovery', perm: 'products.read', tip: 'Review automatic pricing, market discovery and Google discounts.' },
   // Marketing hub extras: Comms, CRM and Insights own these now. Each route is listed in MENU first, whose gate wins.
   { label: 'Templates', to: '/panel/marketing/templates', icon: FileText, perm: 'marketing.manage', modules: ['marketing'], tip: 'The message bodies a campaign sends.' },
   { label: 'Follow-ups', to: '/panel/marketing/automation', icon: Bot, perm: 'marketing.manage', modules: ['marketing'], tip: 'Sequences that run themselves after an event.' },

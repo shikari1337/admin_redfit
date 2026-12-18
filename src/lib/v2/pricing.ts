@@ -408,3 +408,64 @@ export function wordsOf(code: string, table: Record<string, string> = {}): strin
   const s = String(code || '').replace(/[_.]+/g, ' ').trim();
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
 }
+
+/* Dynamic prices. The server owns all price, tier, floor and margin calculations.
+   These private merchant endpoints require products.manage, including preview. */
+export interface EngineRule {
+  scope: PolicyScope;
+  id: string | null;
+  enabled: boolean;
+  margin_pct: string;
+  target_discount_pct: string | null;
+  max_discount_pct: string | null;
+  fee_pct: string | null;
+  fee_minor: number | null;
+  shipping_minor: number | null;
+  overhead_minor: number | null;
+  tier_discounts: Record<string, string>;
+}
+
+export interface EngineConfig {
+  revision: number;
+  rules: EngineRule[];
+  tiers: Record<string, unknown>;
+}
+
+export interface PriceScenario {
+  q?: string;
+  brand_id?: string;
+  brand_ids?: string[];
+  ids?: string[];
+  after?: string;
+  postal_code?: string;
+  tier?: string;
+}
+
+export interface EngineRow {
+  id: string;
+  sku: string | null;
+  name: string | null;
+  brand_id: string | null;
+  brand: string | null;
+  mrp_minor: number | null;
+  current_minor: number | null;
+  shipping_source?: 'estimated' | 'fallback' | null;
+  purchase_minor: number | null;
+  included_tax_minor: number | null;
+  fee_minor: number | null;
+  shipping_minor: number | null;
+  overhead_minor: number | null;
+  floor_minor: number | null;
+  price_minor: number | null;
+  margin_pct: string | null;
+  issue: string | null;
+  scope: PolicyScope | null;
+  google_min_minor: number | null;
+}
+
+const engine = C + '/pricing/engine';
+export const loadEngine = () => v2call<EngineConfig>('GET', engine);
+export const previewEngine = (rules: EngineRule[], scenario: PriceScenario) =>
+  v2call<{ rows: EngineRow[]; next: string | null }>('POST', engine + '/preview', { data: { rules, ...scenario } });
+export const saveEngine = (revision: number, rules: EngineRule[]) =>
+  v2call<EngineConfig>('PUT', engine, { data: { revision, rules } });

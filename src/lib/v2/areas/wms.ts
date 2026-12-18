@@ -181,6 +181,8 @@ export const WMS_ROUTES: V2Route[] = [
   legacyNames(FACILITY, { m: 'GET', from: '/wms/reslotting', row: 'wms The table', to: '/api/v2/wms/reslotting', qs: ['facility_id'], reply: pageAs('rows') }), // a bare Vec<ReslotView> (views/picking.rs:194); WarehouseLayout reads r.data.rows
   { m: 'GET', from: '/wms/returns/incoming', row: 'wms The table', to: '/api/v2/wms/returns/incoming', qs: ['limit','unopened_only'] },
   { m: 'POST', from: '/wms/returns/incoming/:shipmentId/rto', row: 'wms The table', to: '/api/v2/wms/returns/incoming/{shipmentId}/rto', bs: {'initiated_by':'s','ndr_reason':'s','reason':'s'} },
+  { m: 'GET', from: '/wms/returns/rto/:id/restock', row: 'wms The table', to: '/api/v2/wms/returns/rto/{id}/restock' },
+  { m: 'GET', from: '/wms/returns/customer/:id/restock', row: 'wms The table', to: '/api/v2/wms/returns/customer/{id}/restock' },
   { m: 'POST', from: '/wms/returns/rto/:id/notify', row: 'wms The table', to: '/api/v2/wms/returns/rto/{id}/notify', bs: {'channel':'s'} },
   { m: 'GET', from: '/wms/scan/:code', row: 'wms The table', to: '/api/v2/wms/scan/{code}', reply: scanReply }, // scan_kind → type, serial_no, lots (views/stock.rs:35)
   { m: 'GET', from: '/wms/stock', row: 'wms The table', to: '/api/v2/wms/bin-stock', qs: ['batch_id','bin_id','limit','q','variation_id'], reply: pageAs('rows') },
