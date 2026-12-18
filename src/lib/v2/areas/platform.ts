@@ -80,7 +80,7 @@ export const PLATFORM_ROUTES: V2Route[] = [
   { m: 'POST', from: '/attachments/:entityType/:entityId', row: 'commerce attachments.ts:147', to: '/api/v2/commerce/attachments/{entityType}/{entityId}', bs: {'#mp':'j','file':'f'} },
   { m: 'DELETE', from: '/attachments/item/:id', row: 'commerce attachments.ts:223', method: 'POST', to: '/api/v2/commerce/attachment-files/{id}/remove', body: () => ({}) }, // the route reads no body
   { m: 'GET', from: '/attachments/item/:id/url', row: 'commerce attachments.ts:202', to: '/api/v2/commerce/attachment-files/{id}/url' }, // {url, expires_in, file_name}; AttachmentPanel opens .url
-  { m: 'GET', from: '/billing/invoices', row: 'platform billing.ts:124 ({report} → the rows)', to: '/api/v2/platform/billing/invoices', qs: ['kind', 'status', 'page', 'limit'], reply: (d) => d?.report ?? d }, // SHIP-INV-1: kind ship|platform
+  { m: 'GET', from: '/billing/invoices', row: 'platform billing.ts:124 ({report} → the rows)', to: '/api/v2/platform/billing/invoices', qs: ['review_month', 'kind', 'status', 'page', 'limit'], reply: (d) => d?.report ?? d }, // SHIP-INV-1: kind ship|platform
   { m: 'GET', from: '/billing/invoices/:id', row: 'platform billing.ts:137 ({report} → the statement)', to: '/api/v2/platform/billing/invoices/{id}', reply: (d) => d?.report ?? d },
   { m: 'GET', from: '/billing/invoices/:id/parcels.pdf', row: 'platform billing.rs (SHIP-INV-1)', to: '/api/v2/platform/billing/invoices/{id}/parcels.pdf' }, // download: a Growcord Ship invoice's parcel list
   { m: 'GET', from: '/billing/invoices/:id/orders.pdf', row: 'platform billing.ts:162', to: '/api/v2/platform/billing/invoices/{id}/orders.pdf' }, // download

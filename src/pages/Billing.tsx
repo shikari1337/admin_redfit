@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 // BUY-1 (owner 25 Nov 2026): a store admin buys Growcord products here.
 import { useAuth } from '@/contexts/AuthContext';
+import MessageReview from '@/components/billing/MessageReview';
 import BuyProducts from '@/components/billing/BuyProducts';
 // PSVC-1 (owner 25 Nov 2026): the product work Growcord does at the proposal's rates has its own page.
 import { Link } from 'react-router-dom';
@@ -574,7 +575,7 @@ export default function Billing() {
     if (statusFilter && statusFilter !== 'cancelled' && inv.status !== statusFilter) return false;
     const q = find.trim().toLowerCase();
     if (!q) return true;
-    return [inv.invoice_number, inv.tax_invoice?.number, inv.kind === 'ship' ? 'GrowShip Growcord Ship' : 'Platform', inv.reference, inv.period.label, inv.status, ...(inv.cancelled ?? []).map((c) => c.number)]
+    return [inv.invoice_number, inv.tax_invoice?.number, inv.kind === 'ship' ? 'GrowShip Growcord Ship' : 'Platform', inv.reference, inv.period.label, inv.period.from, inv.status, ...(inv.lines ?? []).map(l => l.description), ...(inv.cancelled ?? []).map((c) => c.number)]
       .some((v) => String(v ?? '').toLowerCase().includes(q));
   }), [invoices, find, statusFilter, kindFilter]);
   /** The register in serial order, newest number first; a bill not yet numbered sits on top. */
@@ -606,7 +607,11 @@ export default function Billing() {
       <div>
         <h1 className="text-2xl font-semibold text-gray-900">What Growcord charges you</h1>
         <p className="mt-1 text-sm text-gray-500">
-          GrowShip courier charges appear separately from platform fees. Download the GST invoice and parcel list here once issued.
+          Platform invoices include subscriptions, setup fees, commission and billable messages. GrowShip invoices include courier charges paid from your wallet.
+        </p>
+        <p className="mt-2 text-sm">
+          <a className="font-medium underline underline-offset-2" href="https://domains.gc.mw/app/invoices" target="_blank" rel="noopener noreferrer">Download domain GST invoices ↗</a>
+          <span className="text-gray-500"> Sign in with the account that purchased or renewed the domain.</span>
         </p>
         <Link to="/settings/billing/product-services" className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-gray-900 underline underline-offset-2 hover:text-gray-700" data-product-services-link>
           <PackageCheck className="size-4" /> Product services: A+ content, pictures and written content for your products
@@ -619,6 +624,8 @@ export default function Billing() {
           <button className="text-base leading-none" onClick={() => setError(null)} aria-label="Dismiss">×</button>
         </div>
       )}
+
+      <MessageReview />
 
       {loading ? (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-busy="true">
@@ -654,7 +661,7 @@ export default function Billing() {
 
           <div className="rounded-lg border bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-              <h2 className="text-base font-semibold text-gray-900">Invoices</h2>
+              <h2 className="text-base font-semibold text-gray-900">GST invoices</h2>
               <div className="flex flex-wrap items-center gap-2">
                 <select className="h-8 rounded-md border border-input bg-surface px-2 text-sm" aria-label="Invoice type"
                   value={kindFilter} onChange={(e) => { setKindFilter(e.target.value as typeof kindFilter); setOpen(null); setStatusFilter(''); setFind(''); }}>
@@ -733,7 +740,9 @@ export default function Billing() {
                           </TableCell>
                           <TableCell>
                             <span className="font-semibold text-gray-900">{inv.invoice_number}</span>
-                            {inv.kind === 'ship' && <span className="block text-xs text-gray-500">GrowShip · Paid from wallet</span>}
+                            <span className="block text-xs text-gray-500">{inv.kind === 'ship'
+                              ? 'GrowShip · Paid from wallet'
+                              : ['Platform', inv.fixed_fee > 0 && 'Subscription', inv.setup_fee > 0 && 'Setup', inv.commission > 0 && 'Commission', inv.messaging > 0 && 'Messages'].filter(Boolean).join(' · ')}</span>
                             {!inv.tax_invoice?.available && (
                               <span className="block text-xs text-gray-400">{inv.status === 'waived' ? 'No tax invoice (waived)' : 'Tax invoice not issued yet'}</span>
                             )}

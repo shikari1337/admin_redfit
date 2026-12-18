@@ -4684,7 +4684,7 @@ export const modulesAPI = {
 
 // ─── BILLING API ─────────────────────────────────────────────────────────────
 export const billingAPI = {
-  getInvoices: async (params?: { page?: number; limit?: number; status?: string; kind?: 'ship' | 'platform' }) => {
+  getInvoices: async (params?: { page?: number; limit?: number; status?: string; kind?: 'ship' | 'platform' } | { review_month: string }) => {
     const response = await api.get('/billing/invoices', { params });
     return response.data;
   },
