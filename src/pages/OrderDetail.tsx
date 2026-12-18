@@ -54,6 +54,7 @@ import { PickupModal } from '../components/shipments';
 import CodSentPanel from '../components/order/CodSentPanel';
 import type { ShipProviderId } from '../components/order/ShipmentCreationModal';
 import { OrderReturnTermsCard } from '../components/returns/ReturnTerms';
+import { OrderRtoReceipts } from '../components/returns/OrderRtoReceipts';
 import { OrderReturnsCard, returnParcelsOf, useOrderReturns } from '../components/returns/OrderReturns';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import InfoTip from '../components/common/InfoTip';
@@ -973,6 +974,9 @@ const OrderDetail: React.FC = () => {
   // reason still shows; only the next-step line below it goes.
   const stockHold = /out of stock/i.test(holdReason ?? '');
   const paidInFull = order.paymentStatus === 'completed';
+  const courierReturned = order.shipments?.some((s: any) => s.status === 'rto_delivered');
+  const cancelledCodReturn = courierReturned && order.orderStatus === 'cancelled'
+    && order.paymentMethod === 'cod' && order.paymentStatus === 'pending';
 
   return (
     /* Full-bleed: cancels Layout's own page padding (var(--content-pad-phone)/
@@ -1008,7 +1012,9 @@ const OrderDetail: React.FC = () => {
           </span>
           <span className="flex shrink-0 items-center gap-1">
             <span className="text-[11px] font-semibold text-slate-500">Payment</span>
-            <StatusBadge status={order.paymentStatus} type="payment" className="font-semibold uppercase" />
+            {cancelledCodReturn
+              ? <Badge title="Payment record remains pending. The order was cancelled and the parcel returned.">COD · returned</Badge>
+              : <StatusBadge status={order.paymentStatus} type="payment" className="font-semibold uppercase" />}
           </span>
           {(order.orderType ?? order.order_type) === 'b2b' ? (
             <Badge className="border-purple-200 bg-purple-100 font-semibold uppercase text-purple-800 hover:bg-purple-100">
@@ -1502,6 +1508,9 @@ const OrderDetail: React.FC = () => {
               table now carries Shipped / To ship per line; this carries the
               other half — the parcels themselves, what each one holds, its AWB
               and where it has got to. */}
+          {canAccess('shipping') && hasPerm('returns.read') && (order._id || order.id) &&
+            <OrderRtoReceipts key={order._id || order.id} orderId={order._id || order.id}
+              returned={!!courierReturned} />}
           {(order.shipments?.length || order.fulfillment?.partially_shipped || returnParcels.length) ? (
             <OrderFulfillmentCard
               fulfillment={order.fulfillment}
@@ -1558,6 +1567,7 @@ const OrderDetail: React.FC = () => {
             fulfillmentSlot={
               <OrderFulfillmentCard
                 variant="inline"
+                outboundOnly={!!courierReturned}
                 fulfillment={order.fulfillment}
                 sla={order.sla}
               />

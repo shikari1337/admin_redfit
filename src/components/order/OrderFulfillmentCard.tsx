@@ -36,6 +36,7 @@ interface OrderShipmentRow {
 }
 
 interface Props {
+  outboundOnly?: boolean;
   fulfillment?: {
     total_qty: number;
     shipped_qty: number;
@@ -72,11 +73,12 @@ interface Props {
  * Fulfillment picture for one order: how many units are on their way, which
  * parcel carries what, and whether the store is inside its dispatch SLA.
  */
-const OrderFulfillmentCard: React.FC<Props> = ({ fulfillment, shipments, sla, variant = 'card', returnParcels, parcelViews, onParcelsChanged, shippingPaid }) => {
+const OrderFulfillmentCard: React.FC<Props> = ({ outboundOnly, fulfillment, shipments, sla, variant = 'card', returnParcels, parcelViews, onParcelsChanged, shippingPaid }) => {
   /** The parcel whose tracking events are open (the shipment drawer, the one place a forward parcel's events show). */
   const [trackId, setTrackId] = useState<string | null>(null);
   if (!fulfillment && !(shipments?.length) && !sla && !(returnParcels?.length)) return null;
   const f = fulfillment;
+  const shippedLabel = outboundOnly || shipments?.some(s => isRto(s.status)) ? 'Shipped · see returns' : 'Fully shipped';
   const pct = f && f.total_qty > 0 ? Math.round((f.shipped_qty / f.total_qty) * 100) : 0;
   const expectedShipBy = sla?.expectedShipBy ?? sla?.expected_ship_by;
 
@@ -90,7 +92,7 @@ const OrderFulfillmentCard: React.FC<Props> = ({ fulfillment, shipments, sla, va
               f.fully_shipped ? 'bg-emerald-100 text-emerald-700'
                 : f.partially_shipped ? 'bg-blue-100 text-blue-700'
                 : 'bg-amber-100 text-amber-700'}`}>
-              {f.fully_shipped ? 'Fully shipped' : f.partially_shipped ? 'Part shipped' : 'Not shipped'}
+              {f.fully_shipped ? shippedLabel : f.partially_shipped ? 'Part shipped' : 'Not shipped'}
             </span>
           )}
         </h3>
@@ -151,7 +153,7 @@ const OrderFulfillmentCard: React.FC<Props> = ({ fulfillment, shipments, sla, va
               : f.partially_shipped
                 ? 'bg-blue-500/15 text-blue-700 border-blue-200 hover:bg-blue-500/25'
                 : 'bg-yellow-500/15 text-yellow-700 border-yellow-200 hover:bg-yellow-500/25'}>
-              {f.fully_shipped ? 'Fully shipped' : f.partially_shipped ? 'Partially shipped' : 'Not shipped'}
+              {f.fully_shipped ? shippedLabel : f.partially_shipped ? 'Partially shipped' : 'Not shipped'}
             </Badge>
           )}
         </CardTitle>

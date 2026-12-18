@@ -318,7 +318,7 @@ export const SHIPPING_ROUTES: V2Route[] = [
   { m: 'POST', from: '/logistics/cod-remittances/:id/cancel', row: 'ship routes/logistics.ts', to: '/api/v2/ship/cod-remittances/{id}/cancel', bs: 'j' },
   { m: 'POST', from: '/logistics/cod-remittances/:id/match', row: 'ship routes/logistics.ts', to: '/api/v2/ship/cod-remittances/{id}/match', bs: 'j' },
   { m: 'POST', from: '/logistics/cod-remittances/:id/reconcile', row: 'ship routes/logistics.ts', to: '/api/v2/ship/cod-remittances/{id}/reconcile', bs: 'j' },
-  { m: 'GET', from: '/logistics/rto', row: 'ship routes/logistics.ts', to: '/api/v2/ship/rto-receipts', qs: ['limit','offset','status'], reply: rtoPaise }, // RtoView (ship views/store.rs:158): refund_amount_minor
+  { m: 'GET', from: '/logistics/rto', row: 'ship routes/logistics.ts', to: '/api/v2/ship/rto-receipts', qs: ['limit','offset','status','order_id'], reply: rtoPaise }, // RtoView (ship views/store.rs:158): refund_amount_minor
   { m: 'POST', from: '/logistics/rto', row: 'ship routes/logistics.ts', to: '/api/v2/ship/rto-receipts', bs: {'awb':'s','courier':'s','expected_at':'s','lines':[{'name':'s','product_id':'s','qty_expected':'i','sku':'s','variation_id':'s'}],'order_id':'s','order_number':'s','reason':'s','shipment_id':'s'} },
   { m: 'GET', from: '/logistics/rto/:id', row: 'ship routes/logistics.ts', to: '/api/v2/ship/rto-receipts/{id}', reply: rtoPaise }, // RtoView (ship views/store.rs:158): refund_amount_minor
   { m: 'POST', from: '/logistics/rto/:id/cancel', row: 'ship routes/logistics.ts', to: '/api/v2/ship/rto-receipts/{id}/cancel', bs: 'j' },

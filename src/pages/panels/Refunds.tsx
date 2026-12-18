@@ -186,7 +186,7 @@ const Refunds: React.FC = () => {
   const [status, setStatus] = useState(STATUS_FILTERS.includes(linkedStatus) ? linkedStatus : '');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [find, setFind] = useState('');
+  const [find, setFind] = useState(params.get('order') ?? '');
   const [detail, setDetail] = useState<Refund | null>(null);
   const [msg, setMsg] = useState('');
   const [ok, setOk] = useState('');

@@ -297,7 +297,7 @@ export const MENU: MenuGroup[] = [
       // GS-FEAT-1 F6 (owner 28 Nov 2026): parcels sent with the store's own carrier, brought up to date in bulk.
       { label: 'Parcels entered by hand', to: '/shipments/entered-by-hand', icon: Truck, perm: 'shipments.read', modules: ['shipping'], tip: 'Parcels sent with your own carrier: mark them delivered or back, and upload their tracking numbers.' },
       // The three below were OFF_MENU (reached from the Orders pages and Growcord Ship): their gates are unchanged.
-      { label: 'Returns in', to: '/panel/orders/rto', icon: Truck, perm: 'shipments.read', tip: 'Parcels coming back, and putting them away.' },
+      { label: 'Returns in', to: '/panel/orders/rto', icon: Truck, perm: 'returns.read', modules: ['shipping'], tip: 'Parcels coming back, and putting them away.' },
       { label: 'E-way bills', to: '/panel/orders/ewb', icon: FileText, perm: 'shipments.read', tip: 'The document a consignment needs to travel.' },
       { label: 'Weight claims', to: '/panel/orders/weight-disputes', icon: Scale, perm: 'shipments.read', tip: 'Where the courier billed more than the parcel weighs.' },
     ]),
