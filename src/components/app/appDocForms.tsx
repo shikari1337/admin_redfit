@@ -7,6 +7,7 @@ import { Notice, OnOff } from '@/pages/panels/erp/shared';
 import { pagesAPI } from '@/services/api';
 import { fromStoreDateTimeInput, storeDateTimeInput } from '@/utils/date';
 import { codeLabel, localeName, type AppDoc } from '@/lib/v2/appSettings';
+import { AppColours } from './AppColours';
 
 /**
  * The sections of the store app's settings document (AD08, HMAPP design 60), each editing its own
@@ -301,12 +302,16 @@ export const BrandSection: React.FC<SectionProps> = ({ doc, set, disabled, confi
   const pd = config?.price_display ?? null;
   return (
     <div className="space-y-6">
-      <SectionCard title="Theme" description="The app takes the website's colours, fonts and logo. Change them where the website's are." action={<Link to="/appearance/style" className="text-sm text-blue-700 underline">Edit the style</Link>}>
+      <AppColours main={String(getIn(doc, ['brand', 'main_color']) ?? '')} button={String(getIn(doc, ['brand', 'button_color']) ?? '')} disabled={disabled}
+        set={(k, v) => set(['brand', k], v)} />
+
+      <SectionCard title="Fonts and logo" description="The app has its own two colours now. Its fonts and logo still follow the website. Change them where the website's are." action={<Link to="/appearance/style" className="text-sm text-blue-700 underline">Edit the style</Link>}>
         {Object.keys(colors).length === 0 && Object.keys(fonts).length === 0 ? (
           <p className="text-sm text-gray-500">The server has not answered the theme yet.</p>
         ) : (
           <div className="space-y-3">
-            <div className="flex flex-wrap gap-3">
+            <p className="text-xs text-gray-500">The website's colours, shown for reference</p>
+            <div className="flex flex-wrap gap-3 opacity-80">
               {Object.entries(colors).map(([k, c]) => (
                 <div key={k} className="flex items-center gap-2 text-xs">
                   <span className="h-6 w-6 rounded border border-gray-200" style={{ background: c }} aria-hidden />

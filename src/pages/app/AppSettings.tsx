@@ -10,6 +10,7 @@ import {
   BannersSection, BrandSection, LegalSection, SupportSection, SwitchesSection, VersionsSection, setIn, type Path,
 } from '@/components/app/appDocForms';
 import HiddenCategories from '@/components/app/HiddenCategories';
+import { colourProblem } from '@/components/app/AppColours';
 import SlipSettings from '@/components/app/SlipSettings';
 
 /**
@@ -60,7 +61,7 @@ const AppSettings: React.FC = () => {
     } catch (e) { setError(e); } finally { setBusy(false); }
   };
 
-  const off = whyDisabled(canSave, [!dirty && 'Nothing has changed.']);
+  const off = whyDisabled(canSave, [!dirty && 'Nothing has changed.', colourProblem(doc)]);
   const storeSections = Object.keys(doc.stores ?? {});
   const props = { doc, set, disabled: !canSave, config: config.data };
 
