@@ -9,7 +9,7 @@ import { LEGAL_KINDS } from './appDocForms';
 import { Counted, MatchField, RowTools, TopicSelect, moveIn } from './GuideFields';
 import {
   LIMITS, cleanGuide, emptyGuide, formSlug, guideFromFile, guideFromObject, guideProblem, guideSummary, linkKind, newFact, newPart,
-  newTerm, newTopic, refusalWords, shortName, type LinkKind,
+  newTerm, newTopic, problemWords, refusalWords, shortName, type LinkKind,
 } from './guideRules';
 
 /**
@@ -130,7 +130,7 @@ const GuideEditor: React.FC<{ canSave: boolean }> = ({ canSave }) => {
           The app is showing the guide it was built with. Save a guide here and every phone shows yours the next time the app opens.
         </Notice>
       )}
-      {data.data?.problem && <Notice tone="bad" title="The saved guide is not being used">{data.data.problem} Save the guide again to replace it.</Notice>}
+      {data.data?.problem && <Notice tone="bad" title="The saved guide is not being used">{problemWords(data.data.problem)} The page shows an empty guide: start from a file or add the pages again, then save.</Notice>}
 
       <div className="flex flex-wrap items-center gap-3">
         <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => void readFile(e.target.files?.[0])} />

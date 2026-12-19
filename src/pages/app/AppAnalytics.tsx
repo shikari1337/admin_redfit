@@ -241,7 +241,7 @@ const AppAnalytics: React.FC = () => {
               <TwinTable
                 columns={[
                   { key: 'channel', label: 'Where from', format: (v) => codeLabel(String(v)) },
-                  { key: 'source', label: 'Site or campaign', format: (v) => v ?? '' },
+                  { key: 'source', label: 'Site or app', format: (v) => v ?? '' },
                   { key: 'campaign', label: 'Campaign', format: (v) => v ?? '' },
                   { key: 'partner', label: 'Partner', format: (v) => v ?? '' },
                   { key: 'installs', label: 'Installs', format: (v) => Number(v).toLocaleString('en-IN') },

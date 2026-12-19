@@ -34,7 +34,7 @@ export function shortName(words: string, taken: string[]): string {
 }
 
 /** What "The kind" will be saved as: lower case, spaces and underscores turned into hyphens. */
-export const formSlug = (v: string) => v.trim().toLowerCase().replace(/[\s_]+/g, '-');
+export const formSlug = (v: string) => v.trim().toLowerCase().replace(/[\s_-]+/g, '-').replace(/^-|-$/g, '');
 
 export const parseMatch = (text: string): string[] => {
   const out: string[] = [];
@@ -197,6 +197,26 @@ const LEAF: Record<string, string> = {
   label: 'the button words', form: 'the kind', page: 'the policy page', path: 'the screen of the app', line: 'what it means',
   match: 'also show it for', topic: 'read more opens', text: 'the line', id: 'the short name', link: 'the button',
 };
+/** An explained word's own title is labelled "Word" on the page. */
+const TERM_LEAF: Record<string, string> = { title: 'the word' };
+
+/** A field path such as `topics[2].sections[0].body` in the page's own words ("Guide page 3, part 1, the text"), or '' when it is not one. */
+export function placeWords(field: string): string {
+  const bits: string[] = [];
+  const toks = field.replace(/^\$\.?/, '').split(/[.\[\]/]+/).filter(Boolean);
+  let row = '';
+  for (let i = 0; i < toks.length; i++) {
+    const tk = toks[i]; const n = /^\d+$/.test(toks[i + 1] ?? '') ? Number(toks[i + 1]) + 1 : null;
+    if (tk === 'topics' && n) { bits.push(`Guide page ${n}`); row = 'topics'; i++; }
+    else if (tk === 'sections' && n) { bits.push(`part ${n}`); i++; }
+    else if (tk === 'terms' && n) { bits.push(`Explained word ${n}`); row = 'terms'; i++; }
+    else if (tk === 'facts' && n) { bits.push(`Did you know line ${n}`); row = 'facts'; i++; }
+    else if (tk === 'disclaimer') bits.push('The note under every guide page');
+    else if (row === 'terms' && TERM_LEAF[tk]) bits.push(TERM_LEAF[tk]);
+    else if (LEAF[tk]) bits.push(LEAF[tk]);
+  }
+  return bits.join(', ');
+}
 
 /** A refusal from Growcord (`details.errors[0]`, a field and a reason) in the page's own words, or null. */
 export function refusalWords(error: unknown): string | null {
@@ -204,18 +224,14 @@ export function refusalWords(error: unknown): string | null {
   if (!first) return null;
   const reason = typeof first === 'string' ? first : str(first.message ?? first.reason ?? first.error ?? first.code);
   const field = typeof first === 'string' ? '' : str(first.field ?? first.path ?? first.pointer);
-  const bits: string[] = [];
-  const toks = field.replace(/^\$\.?/, '').split(/[.\[\]/]+/).filter(Boolean);
-  for (let i = 0; i < toks.length; i++) {
-    const tk = toks[i]; const n = /^\d+$/.test(toks[i + 1] ?? '') ? Number(toks[i + 1]) + 1 : null;
-    if (tk === 'topics' && n) { bits.push(`Guide page ${n}`); i++; }
-    else if (tk === 'sections' && n) { bits.push(`part ${n}`); i++; }
-    else if (tk === 'terms' && n) { bits.push(`Explained word ${n}`); i++; }
-    else if (tk === 'facts' && n) { bits.push(`Did you know line ${n}`); i++; }
-    else if (tk === 'disclaimer') bits.push('The note under every guide page');
-    else if (LEAF[tk]) bits.push(LEAF[tk]);
-  }
-  const where = bits.join(', ');
+  const where = placeWords(field);
   if (!where && !reason) return null;
   return `${where || 'The guide'}: ${reason || 'Growcord did not accept it.'}`;
+}
+
+/** The stored guide's `problem` ("topics[2].sections[0].body: 1 to 1200 characters") with its place in the page's words. */
+export function problemWords(problem: string): string {
+  const at = problem.indexOf(': ');
+  const where = at > 0 && /^[\w.\[\]$/]+$/.test(problem.slice(0, at)) ? placeWords(problem.slice(0, at)) : '';
+  return where ? `${where}: ${problem.slice(at + 2)}` : `The saved guide: ${problem}`;
 }
