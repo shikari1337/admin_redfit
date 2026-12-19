@@ -274,3 +274,16 @@ export function pruneBlank<T>(v: T): T {
   }
   return v;
 }
+
+/* ── the app's guide (Guide tab) ───────────────────────────────────────── */
+
+export type GuideLink = { label: string; form?: string; page?: string; path?: string };
+export interface GuidePart { heading: string; body: string; link: GuideLink | null }
+export interface GuideTopic { id: string; title: string; summary: string; minutes: number; sections: GuidePart[] }
+export interface GuideTerm { id: string; title: string; line: string; match: string[]; topic: string | null }
+export interface GuideFact { text: string; topic: string | null }
+export interface GuideDoc { disclaimer: string | null; topics: GuideTopic[]; terms: GuideTerm[]; facts: GuideFact[] }
+
+/** `GET/PUT /api/v2/commerce/app/guide/settings`; both answer 404 until the guide routes are released. */
+export const getGuide = () => v2call<StoredDoc<GuideDoc>>('GET', `${C}/app/guide/settings`);
+export const putGuide = (doc: GuideDoc) => v2call<StoredDoc<GuideDoc>>('PUT', `${C}/app/guide/settings`, { data: doc });

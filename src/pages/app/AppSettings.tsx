@@ -9,6 +9,7 @@ import { getAppConfig, getAppSettings, pruneBlank, putAppSettings, type AppDoc }
 import {
   BannersSection, BrandSection, LegalSection, SupportSection, SwitchesSection, VersionsSection, setIn, type Path,
 } from '@/components/app/appDocForms';
+import GuideEditor from '@/components/app/GuideEditor';
 import HiddenCategories from '@/components/app/HiddenCategories';
 import { colourProblem } from '@/components/app/AppColours';
 import SlipSettings from '@/components/app/SlipSettings';
@@ -27,6 +28,7 @@ const TABS = [
   { key: 'banners', label: 'Banners' },
   { key: 'support', label: 'Support and sign in' },
   { key: 'brand', label: 'Look and prices' },
+  { key: 'guide', label: 'Guide' },
   { key: 'legal', label: 'Legal and privacy' },
   { key: 'categories', label: 'Hidden categories' },
   { key: 'slips', label: 'Doctor\'s slips' },
@@ -99,6 +101,7 @@ const AppSettings: React.FC = () => {
           {tab === 'support' && <SupportSection {...props} />}
           {tab === 'brand' && <BrandSection {...props} />}
           {tab === 'legal' && <LegalSection {...props} />}
+          {tab === 'guide' && <GuideEditor canSave={canSave} />}
           {tab === 'categories' && <HiddenCategories canSave={canSave} />}
           {tab === 'slips' && <SlipSettings canSave={canSave} />}
 
