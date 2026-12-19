@@ -1135,6 +1135,36 @@ export const productsAPI = {
     });
     return response.data?.data ?? response.data;
   },
+  /** LAUNCH-0 L5: what a seller's own listing file (an Amazon report or any sheet) will become; nothing is written. */
+  previewListing: async (file: File, source?: string, activate = false) => {
+    const form = new FormData();
+    form.append('file', file);
+    const qs = new URLSearchParams();
+    if (source) qs.set('source', source);
+    if (activate) qs.set('activate', 'true');
+    const q = qs.toString();
+    const response = await api.post(`/products/listing-import/preview${q ? `?${q}` : ''}`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    const body = response.data?.data ?? response.data;
+    return body?.report ?? body;
+  },
+  /** LAUNCH-0 L5: the listing file written through the bulk sheet's writer (all or nothing, or partial). */
+  importListing: async (file: File, options: { source?: string; partial?: boolean; activate?: boolean } = {}) => {
+    const form = new FormData();
+    form.append('file', file);
+    const qs = new URLSearchParams();
+    if (options.source) qs.set('source', options.source);
+    if (options.partial) qs.set('mode', 'partial');
+    if (options.activate) qs.set('activate', 'true');
+    const q = qs.toString();
+    const response = await api.post(`/products/listing-import${q ? `?${q}` : ''}`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 300000,
+    });
+    const body = response.data?.data ?? response.data;
+    return body?.report ?? body;
+  },
   importWorkbook: async (
     file: File,
     options?: { mapping?: Record<string, any>; mode?: 'upsert' | 'create_only'; dryRun?: boolean }
@@ -1149,6 +1179,18 @@ export const productsAPI = {
     const body = response.data?.data ?? response.data;
     // The v2 API wraps the per-sheet report: `{ dry_run, message, report: { dryRun, sheets, totalErrors } }`.
     return body?.report && !body.sheets ? { ...body.report, message: body.message } : body;
+  },
+};
+
+/** LAUNCH-0 L8: ready to take orders (the launch checklist) and the seller's live mark. */
+export const launchChecklistAPI = {
+  get: async () => {
+    const response = await api.get('/launch-checklist');
+    return response.data?.data ?? response.data;
+  },
+  markLive: async () => {
+    const response = await api.post('/launch-checklist/live', {});
+    return response.data?.data ?? response.data;
   },
 };
 

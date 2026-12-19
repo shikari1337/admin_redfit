@@ -363,6 +363,9 @@ export const PRODUCT_ROUTES: V2Route[] = [
   { m: 'GET', from: '/products/workbook/schema', row: 'commerce products.ts:34', to: `${P}/products/workbook/schema` },
   { m: 'POST', from: '/products/workbook/preview', row: 'commerce products.ts:35', to: `${P}/products/workbook/preview`, reply: (d) => d?.preview ?? d }, // WorkbookPreviewView {preview} (commerce views/catalog_admin.rs:1116); ProductImportExport iterates pv.sheets
   { m: 'POST', from: '/products/workbook/import', row: 'commerce products.ts:36', to: `${P}/products/workbook/import` },
+  // LAUNCH-0 L5: a seller's own listing file (an Amazon report or any sheet) through the bulk sheet's writer
+  { m: 'POST', from: '/products/listing-import/preview', row: 'commerce product_tools.rs listing_preview (LAUNCH-0 L5)', to: `${P}/products/listing-import/preview`, qs: ['source', 'activate'] },
+  { m: 'POST', from: '/products/listing-import', row: 'commerce product_tools.rs listing_import (LAUNCH-0 L5)', to: `${P}/products/listing-import`, qs: ['source', 'mode', 'activate'] },
   { m: 'GET', from: '/products/filters', row: 'commerce products.ts:25', to: `${P}/public/products/filters` },
   {
     // The editor opens `/products/<slug>/edit`. The public slug read hides inactive products (FP-6), so the

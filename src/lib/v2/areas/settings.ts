@@ -42,6 +42,9 @@ const numberingReply =(d: any) => (d && typeof d === 'object' && !Array.isArray(
   : d);
 
 export const SETTINGS_ROUTES: V2Route[] = [
+  // LAUNCH-0 L8: ready to take orders (commerce api/launch_check.rs)
+  { m: 'GET', from: '/launch-checklist', row: 'commerce launch_check.rs GET /launch-checklist (LAUNCH-0 L8)', to: `${S}/launch-checklist` },
+  { m: 'POST', from: '/launch-checklist/live', row: 'commerce launch_check.rs POST /launch-checklist/live (LAUNCH-0 L8)', to: `${S}/launch-checklist/live` },
   { m: 'GET', from: '/settings/admin', row: 'commerce settings.ts:160 — GET /settings (staff)', to: `${S}/settings`, reply: liftSettings },
   { m: 'GET', from: '/settings', row: 'commerce settings.ts:92 — GET /public/settings', to: `${S}/public/settings` },
   { m: 'GET', from: '/settings/product-config', row: 'commerce settings.ts:73', to: `${S}/public/settings/product-config`, reply: (d) => d?.config ?? d },

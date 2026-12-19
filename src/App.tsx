@@ -20,6 +20,8 @@ const SpecificationForm = lazyRetry(() => import('./pages/SpecificationForm'));
 const Orders = lazyRetry(() => import('./pages/Orders'));
 const ProductForm = lazyRetry(() => import('./pages/ProductForm'));
 const ProductImportExport = lazyRetry(() => import('./pages/ProductImportExport'));
+const ProductListingImport = lazyRetry(() => import('./pages/ProductListingImport'));
+const LaunchChecklist = lazyRetry(() => import('./pages/LaunchChecklist'));
 const BundleForm = lazyRetry(() => import('./pages/BundleForm'));
 const OrderDetail = lazyRetry(() => import('./pages/OrderDetail'));
 const ManualOrderCreate = lazyRetry(() => import('./pages/ManualOrderCreate'));
@@ -524,6 +526,8 @@ function App() {
           <Route path="analytics/app" element={<AppAnalytics />} />
           <Route path="products" element={<Products />} />
           <Route path="products/import-export" element={<ProductImportExport />} />
+          <Route path="products/listing-import" element={<ProductListingImport />} />
+          <Route path="launch" element={<LaunchChecklist />} />
           <Route path="products/new" element={<ProductForm />} />
           <Route path="products/:id/edit" element={<ProductForm />} />
           <Route path="products/:id/sections" element={<ProductSectionsManager />} />
