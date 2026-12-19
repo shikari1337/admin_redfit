@@ -1,3 +1,4 @@
+import { singleStock, stockChange } from '../lib/singleInventory';
 import {price as discountedPrice, type PriceRow} from '@/components/pricing/discountSheet';
 import ErpDiscounts from '@/components/pricing/ErpDiscounts';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -591,7 +592,7 @@ const ProductForm: React.FC = () => {
         descriptionImage: p.descriptionImage || p.description_image || '',
         images: p.images || [],
         videos: p.videos || [],
-        stock: typeof p.stock === 'number' ? p.stock : undefined,
+        stock: singleStock(p),
         brandId: p.brandId || p.brand_id || p.brand?._id || p.brand?.id || '',
         manufacturerId: p.manufacturerId || p.manufacturer_id || p.manufacturer?._id || p.manufacturer?.id || '',
         returnPolicyId: p.returnPolicyId || p.return_policy_id || p.returnPolicy?._id || '',
@@ -677,7 +678,7 @@ const ProductForm: React.FC = () => {
       if (vid) map[vid] = Number(v.stock) || 0;
     }
     initialStockRef.current = {
-      product: typeof p?.stock === 'number' ? p.stock : undefined,
+      product: singleStock(p),
       variations: map,
     };
   };
@@ -959,10 +960,10 @@ const ProductForm: React.FC = () => {
       const fd = formDataRef.current;
 
       const cleanedAttributeIds = (fd.attributeIds || []).map(normalizeCategoryId).filter((x): x is string => x !== null);
-      let productType: 'single' | 'variation' = fd.productType || 'single';
+      const productType: 'single' | 'variation' = fd.productType || 'single';
 
       let cleanedVariations: any[] | undefined;
-      if (Array.isArray(fd.variations) && fd.variations.length > 0) {
+      if (productType === 'variation' && Array.isArray(fd.variations) && fd.variations.length > 0) {
         cleanedVariations = fd.variations
           .filter(v => ((v.attributes && Object.keys(v.attributes).length > 0) || v.brandId) && v.sku?.trim())
           .map(v => {
@@ -1025,12 +1026,12 @@ const ProductForm: React.FC = () => {
         cleanedVariations = [];
       }
 
-      // Only REAL variation rows force 'variation'. Filter attributes do NOT —
-      // a simple product with attributeIds stays simple (the old
-      // `attributeIds → variation` line silently converted every attributed
-      // single product on save). With no variation rows, the user's explicit
-      // radio choice stands (a mid-setup Variable product isn't flipped back).
-      if (cleanedVariations?.length) productType = 'variation';
+      // The default inventory SKU of a simple item is never a pack choice.
+      if (productType === 'variation' && cleanedVariations?.length !== fd.variations.length) {
+        setErrors({ variations: 'Every pack needs a SKU and an attribute or brand. No changes were saved.' });
+        setActiveTab('variants');
+        return;
+      }
 
       const ns = slugifyValue(slug); setSlug(ns);
 
@@ -1040,13 +1041,7 @@ const ProductForm: React.FC = () => {
       // Only variation products skip product-level stock (variations own it).
       // Changed-only: an untouched value is omitted so an unrelated edit can
       // never overwrite stock that moved while the form was open.
-      let stockData: number | undefined;
-      if ((!cleanedVariations?.length) && fd.stock != null && Number.isFinite(fd.stock)) {
-        const target = Math.max(0, Math.floor(fd.stock));
-        if (initialStockRef.current.product === undefined || target !== initialStockRef.current.product) {
-          stockData = target;
-        }
-      }
+      const stockData = stockChange(productType, fd.stock, initialStockRef.current.product);
 
       const sizeChartPayload = sizeChartMode === 'reference'
         ? (normalizeCategoryId(selectedSizeChartId) || null)

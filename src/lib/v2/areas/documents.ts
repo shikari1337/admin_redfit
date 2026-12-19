@@ -85,7 +85,7 @@ export const DOCUMENT_ROUTES: V2Route[] = [
   { m: 'GET', from: '/documents/:id/dispatches', row: 'books documents.ts', to: '/api/v2/books/documents/{id}/dispatches',
     // DocumentDispatchesView {rows, total, sends} (books views/documents.rs:452); documentsAPI.dispatches wants the row array
     reply: (d) => (d && typeof d === 'object' && !Array.isArray(d) && Array.isArray(d.rows) ? asList(d.rows, { total: d.total, sends: d.sends }) : d) },
-  { m: 'POST', from: '/documents/:id/issue', row: 'books documents.ts', to: '/api/v2/books/documents/{id}/issue', bs: {'acknowledge_duplicate':'b','date':'s','number':'s','settle':{'auto_apply':'b','mode':'s','refund':{'amount':'m','bank_account_id':'s','mode':'s','note':'s','reference':'s','refunded_on':'s'}}}, rs: {'lines':[{'tax_rate':'r'}]}, reply: docReply },
+  { m: 'POST', from: '/documents/:id/issue', row: 'books documents.ts', to: '/api/v2/books/documents/{id}/issue', bs: {'accept_proposal':'b','acknowledge_duplicate':'b','date':'s','number':'s','settle':{'auto_apply':'b','mode':'s','refund':{'amount':'m','bank_account_id':'s','mode':'s','note':'s','reference':'s','refunded_on':'s'}}}, rs: {'lines':[{'tax_rate':'r'}]}, reply: docReply },
   { m: 'POST', from: '/documents/:id/paid', row: 'books documents.ts', to: '/api/v2/books/documents/{id}/paid', bs: {'deductor_tan':'s','paid_at':'s','reference':'s','tds':'m','tds_section':'s'}, rs: {'lines':[{'tax_rate':'r'}]}, reply: docReply },
   { m: 'GET', from: '/documents/:id/pdf', row: 'books documents.ts', to: '/api/v2/books/documents/{id}/pdf', qs: ['download'] }, // download
   { m: 'POST', from: '/documents/:id/send', row: 'books documents.ts', to: '/api/v2/books/documents/{id}/send', bs: {'channel':'s','to':'s'} },
@@ -110,7 +110,7 @@ export const DOCUMENT_ROUTES: V2Route[] = [
   { m: 'POST', from: '/invoices/order/:orderId/manual', row: 'books documents.ts', to: '/api/v2/books/order-invoices/{orderId}/manual', bs: {'#mp':'j','file':'f'} },
   { m: 'DELETE', from: '/invoices/order/:orderId/manual', row: 'books documents.ts', to: '/api/v2/books/order-invoices/{orderId}/manual' },
   { m: 'GET', from: '/invoices/order/:orderId/pdf', row: 'books documents.ts', to: '/api/v2/books/order-invoices/{orderId}/pdf', qs: ['inline'] }, // download
-  { m: 'POST', from: '/invoices/order/:orderId/send', row: 'books documents.ts', to: '/api/v2/books/order-invoices/{orderId}/send', bs: {'channels':['s'],'email':'s','force':'b','invoice_url':'s','phone':'s','subject':'s'} },
+  { m: 'POST', from: '/invoices/order/:orderId/send', row: 'books documents.ts', to: '/api/v2/books/order-invoices/{orderId}/send', bs: {'channels':['s'],'email':'s','expected_issued':'b','force':'b','invoice_url':'s','phone':'s','subject':'s'} },
   { m: 'POST', from: '/invoices/preview', row: 'books documents.ts', to: '/api/v2/books/invoice-config/preview', bs: {'config':'j'} }, // download
   { m: 'GET', from: '/quotations', row: 'books documents.ts', to: '/api/v2/books/quotations', qs: ['customer_id','limit','offset','status'] },
   { m: 'POST', from: '/quotations/sheet', row: 'books quotations.ts', to: '/api/v2/books/quotations/sheet', bs: {'#mp':'j','file':'f'} },

@@ -164,10 +164,10 @@ const ProformaInvoices: React.FC = () => {
 
   const convert = async (d: any) => {
     await act(d.id, async () => {
-      const inv = await documentsAPI.convert(d.id, { issue: true });
-      setMsg(`Invoiced as ${inv?.number ?? 'a new draft invoice'}.`);
+      const inv = await documentsAPI.convert(d.id, { issue: false });
       setTab('invoice');
-    }, 'Converted.');
+      if (inv?.id) { setDetailId(inv.id); setView('detail'); }
+    }, 'Invoice drafted. Review it before issue.');
   };
 
   // ── Create ────────────────────────────────────────────────────────────────
@@ -197,7 +197,7 @@ const ProformaInvoices: React.FC = () => {
         id={detailId}
         canPost={canPost}
         onBack={() => { setDetailId(null); setView('list'); }}
-        onChanged={(d) => { if (d?.kind) setTab(d.kind as TabKey); }}
+        onChanged={(d) => { if (d?.kind) setTab(d.kind as TabKey); if (d?.id) setDetailId(d.id); }}
       />
     );
   }
@@ -343,10 +343,10 @@ const ProformaInvoices: React.FC = () => {
                           {busyId === d.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                         </Btn>
                       )}
-                      {canPost && d.kind === 'proforma' && d.status !== 'cancelled' && (
-                        <Btn variant="outline" size="sm" title="Raise the real tax invoice from this proforma" disabled={busyId === d.id}
+                      {canPost && d.kind === 'proforma' && d.status === 'issued' && (
+                        <Btn variant="outline" size="sm" title="Create an invoice draft for review" disabled={busyId === d.id}
                           onClick={() => convert(d)}>
-                          {busyId === d.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Receipt className="h-4 w-4" />} Invoice it
+                          {busyId === d.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Receipt className="h-4 w-4" />} Draft invoice
                         </Btn>
                       )}
                       {canPost && d.kind === 'invoice' && d.status === 'issued' && (

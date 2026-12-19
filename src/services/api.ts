@@ -3993,7 +3993,7 @@ export const invoicesAPI = {
   send: async (orderId: string, opts: {
     channels: Array<'email' | 'whatsapp' | 'sms'>;
     email?: string; phone?: string; subject?: string; message?: string;
-    invoiceUrl?: string; force?: boolean;
+    invoiceUrl?: string; force?: boolean; expected_issued?: boolean;
   }) => {
     const response = await api.post(`/invoices/order/${orderId}/send`, opts);
     return response.data;

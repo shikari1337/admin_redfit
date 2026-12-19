@@ -132,15 +132,15 @@ const DocumentDetail: React.FC<DocumentDetailProps> = ({ id, canPost, onBack, on
         {canPost && ['issued', 'paid'].includes(doc.status) && (
           <Btn variant="outline" onClick={() => setSendOpen(true)}><Mail className="h-4 w-4" /> Send</Btn>
         )}
-        {canPost && doc.status === 'draft' && (
-          <Btn variant="success" disabled={!!busy} onClick={() => act('issue', () => documentsAPI.issue(doc.id), 'Issued. It now has its number and cannot be edited.')}>
-            {busy === 'issue' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Issue it
+        {canPost && ['draft', 'proposed'].includes(doc.status) && (
+          <Btn variant="success" disabled={!!busy} onClick={() => act('issue', () => documentsAPI.issue(doc.id, { accept_proposal: doc.status === 'proposed' }), 'Issued. It now has its number and cannot be edited.')}>
+            {busy === 'issue' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {doc.status === 'proposed' ? 'Accept and issue' : 'Issue it'}
           </Btn>
         )}
-        {canPost && doc.kind === 'proforma' && doc.status !== 'cancelled' && (
+        {canPost && doc.kind === 'proforma' && doc.status === 'issued' && (
           <Btn variant="primary" disabled={!!busy}
-            onClick={() => act('convert', () => documentsAPI.convert(doc.id, { issue: true }), 'The tax invoice has been raised from this proforma.')}>
-            {busy === 'convert' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Receipt className="h-4 w-4" />} Invoice it
+            onClick={() => act('convert', () => documentsAPI.convert(doc.id, { issue: false }), 'Invoice drafted. Review it before issue.')}>
+            {busy === 'convert' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Receipt className="h-4 w-4" />} Draft invoice
           </Btn>
         )}
         {canPost && doc.kind === 'invoice' && doc.status === 'issued' && (
@@ -259,7 +259,7 @@ const DocumentDetail: React.FC<DocumentDetailProps> = ({ id, canPost, onBack, on
       </SectionCard>
 
       <SectionCard
-        title={<span className="inline-flex items-center gap-1.5">Sent <InfoTip text="Every message the store's messaging hub recorded for this document, with its own status and, when it did not go, its own reason." /></span>}
+        title={<span className="inline-flex items-center gap-1.5">Delivery log <InfoTip text="Every message the store's messaging hub recorded for this document, with its own status and, when it did not go, its own reason." /></span>}
         flush
       >
         {dispatches.length === 0 ? (

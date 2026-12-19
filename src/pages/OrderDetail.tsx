@@ -687,10 +687,12 @@ const OrderDetail: React.FC = () => {
     // Sending never issues: an unissued order goes out as its proforma.
     const doc = invoiceIssued ? 'Invoice' : 'Proforma';
     try {
-      const r = await invoicesAPI.send(order.orderId || id!, { channels: [channel] });
+      const r = await invoicesAPI.send(order.orderId || id!, { channels: [channel], expected_issued: invoiceIssued });
       const result = r?.results?.[channel] ?? r?.data?.results?.[channel];
-      if (result && result.ok === false) {
-        toast({ variant: "destructive", title: `${doc} ${channel} failed`, description: result.reason || 'Send failed' });
+      if (result?.status === 'deferred') {
+        toast({ title: `${doc} deferred`, description: 'Check the delivery log before trying again.' });
+      } else if (!result?.ok || (result.status && result.status !== 'sent')) {
+        toast({ variant: "destructive", title: `${doc} ${channel} failed`, description: result?.reason || 'Sending was not confirmed' });
       } else {
         toast({ title: `${doc} sent`, description: `${doc} sent via ${channel}` });
       }
@@ -701,7 +703,7 @@ const OrderDetail: React.FC = () => {
         title: `${doc} ${channel} failed`,
         description: Array.isArray(missing) && missing.length
           ? `Complete invoice settings first. Missing: ${missing.join(', ')}`
-          : (error.response?.data?.message || 'Send failed'),
+          : (error.response?.data?.details?.results?.[channel]?.reason || error.response?.data?.message || 'Send failed'),
       });
     } finally {
       setInvoiceBusy(null);
@@ -1225,15 +1227,19 @@ const OrderDetail: React.FC = () => {
                   <FaDownload className="mr-1.5 h-3.5 w-3.5" />
                   {uploadedInvoice ? 'Download uploaded invoice' : invoiceIssued ? 'Download PDF' : 'Download proforma PDF'}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleSendInvoice('email')} disabled={!order.shippingAddress?.email}>
+                <DropdownMenuItem onClick={() => handleSendInvoice('email')} disabled={!order.shippingAddress?.email && !order.billingAddress?.email}>
                   <FaEnvelope className="mr-1.5 h-3.5 w-3.5" /> {invoiceIssued ? 'Send via Email' : 'Send proforma via Email'}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleSendInvoice('whatsapp')}>
-                  <FaWhatsapp className="mr-1.5 h-3.5 w-3.5" /> {invoiceIssued ? 'Send via WhatsApp' : 'Send proforma via WhatsApp'}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleSendInvoice('sms')}>
-                  <FaSms className="mr-1.5 h-3.5 w-3.5" /> {invoiceIssued ? 'Send via SMS' : 'Send proforma via SMS'}
-                </DropdownMenuItem>
+                {invoiceIssued && !!(order.invoiceNumber ?? order.invoice_number) && (
+                  <>
+                    <DropdownMenuItem onClick={() => handleSendInvoice('whatsapp')}>
+                      <FaWhatsapp className="mr-1.5 h-3.5 w-3.5" /> Send via WhatsApp
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleSendInvoice('sms')}>
+                      <FaSms className="mr-1.5 h-3.5 w-3.5" /> Send via SMS
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
 

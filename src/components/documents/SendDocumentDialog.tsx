@@ -71,6 +71,9 @@ const SendDocumentDialog: React.FC<{
     const t = opts.templates?.[c];
     if (!t) return { tone: 'neutral', text: 'Template state could not be read.' };
     if (!t.registered) return { tone: 'red', text: 'No template is registered for this message, so the gateway will refuse it.' };
+    if (/^(rejected|unapproved|not_approved|disabled|paused|pending|pending_review|expired|failed)$/i.test(t.approval_status ?? '')) {
+      return { tone: 'red', text: `Template unavailable (${t.approval_status}).` };
+    }
     if (c === 'whatsapp' && t.approval_status && t.approval_status !== 'approved') {
       return { tone: 'amber', text: `Template ${t.provider_ref ?? ''} is ${t.approval_status}. WhatsApp sends only an approved one.` };
     }
@@ -80,8 +83,12 @@ const SendDocumentDialog: React.FC<{
   const standingFor = (c: Ch) =>
     (opts?.consent?.standings ?? []).filter((s: any) => s.channel === c || s.channel === 'all');
 
+  const blocked = (key: Ch) => channelNote(key)?.tone === 'red' || standingFor(key).some((s: any) =>
+    s.purpose_category === opts?.purpose_category && /opt.?out|withdrawn|revoked/i.test(s.status));
+  const selected = CH.filter((c) => picked[c.key] && !blocked(c.key) && to[c.addr].trim());
+
   const send = async () => {
-    const chosen = CH.filter((c) => picked[c.key]);
+    const chosen = selected;
     if (!chosen.length) return;
     setBusy(true); setResults([]);
     const out: Outcome[] = [];
@@ -89,17 +96,20 @@ const SendDocumentDialog: React.FC<{
       const addr = c.addr === 'email' ? to.email.trim() : to.phone.trim();
       try {
         const r: any = await documentsAPI.send(documentId, { channel: c.key, to: addr || undefined });
-        out.push({ channel: c.key, ok: !!r?.ok, status: r?.status, detail: r?.detail, dispatch_id: r?.dispatch_id ?? null });
+        out.push({ channel: c.key, ok: !!r?.ok && r.status === 'sent', status: r?.status, detail: r?.detail, dispatch_id: r?.dispatch_id ?? null });
       } catch (e) {
         out.push({ channel: c.key, ok: false, detail: errText(e) });
       }
       setResults([...out]);
+      if (out.some((r) => r.channel === c.key && (r.ok || r.status === 'deferred'))) {
+        setPicked((prev) => ({ ...prev, [c.key]: false }));
+      }
     }
     setBusy(false);
     onSent?.();
   };
 
-  const anyPicked = CH.some((c) => picked[c.key]);
+  const anyPicked = selected.length > 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -141,8 +151,8 @@ const SendDocumentDialog: React.FC<{
                   <label key={c.key} className={`flex items-start gap-3 rounded-lg border p-3 ${picked[c.key] ? 'border-gray-400 bg-gray-50' : 'border-gray-200'}`}>
                     <input
                       type="checkbox" className="mt-1"
-                      checked={picked[c.key]}
-                      disabled={!addr.trim() || !opts.sendable}
+                      checked={picked[c.key] && !blocked(c.key) && !!addr.trim()}
+                      disabled={busy || !addr.trim() || !opts.sendable || blocked(c.key)}
                       onChange={(e) => setPicked({ ...picked, [c.key]: e.target.checked })}
                     />
                     <span className="min-w-0 flex-1">
