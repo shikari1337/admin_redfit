@@ -23,10 +23,10 @@ import SlipSettings from '@/components/app/SlipSettings';
  * agent). Not on the live server until the app routes are switched on: the page says so.
  */
 const TABS = [
-  { key: 'general', label: 'Versions and links' },
-  { key: 'switches', label: 'Switches' },
+  { key: 'general', label: 'Updates and links' },
+  { key: 'switches', label: 'What the app offers' },
   { key: 'banners', label: 'Banners' },
-  { key: 'support', label: 'Support and sign in' },
+  { key: 'support', label: 'Help and sign in' },
   { key: 'brand', label: 'Look and prices' },
   { key: 'guide', label: 'Guide' },
   { key: 'legal', label: 'Legal and privacy' },
@@ -72,7 +72,7 @@ const AppSettings: React.FC = () => {
       <PageHeader
         icon={Smartphone}
         title="Mobile app"
-        description="Versions, switches, banners, support, sign in, look, legal pages and privacy for the store's app."
+        description="Updates, what the app offers, banners, help, sign in, colours, the guide, legal pages and privacy for the store's app."
         actions={<Link to="/settings/app/audience" className="text-sm text-blue-700 underline">Who are you and interests</Link>}
       />
       {stored.loading && !stored.data ? <Loading label="Reading the app settings" /> : stored.error ? (
@@ -80,13 +80,13 @@ const AppSettings: React.FC = () => {
       ) : (
         <>
           {stored.data?.problem && (
-            <Notice tone="bad" title="The saved settings are not in force">
+            <Notice tone="bad" title="The saved settings are not being used">
               <p>{stored.data.problem}</p>
-              <p>Fix the field named and save again; until then the app reads as not set up.</p>
+              <p>Fix the field named and save again. Until then the app behaves as if nothing was set up.</p>
             </Notice>
           )}
           {!stored.data?.settings && <Notice tone="info" title="No app set up yet">Fill in what you know and save. Every field is optional.</Notice>}
-          {config.error ? <Notice tone="warn">The app config could not be read, so the switch names and the theme preview are missing.</Notice> : null}
+          {config.error ? <Notice tone="warn">Growcord could not read how the app looks now, so the switch names and the font and logo preview are missing.</Notice> : null}
           {storeSections.length > 0 && (
             <Notice tone="info">
               Sections of these stores are kept as they are: {storeSections.join(', ')}. Edit them where the country store is set up.
@@ -112,7 +112,7 @@ const AppSettings: React.FC = () => {
                 <Undo2 className="h-4 w-4" />Undo changes
               </Btn>
               {dirty && <span className="text-xs text-amber-700">Unsaved changes on these tabs.</span>}
-              {saved && <span className="text-sm text-emerald-700" role="status">Saved. The app reads it on its next start.</span>}
+              {saved && <span className="text-sm text-emerald-700" role="status">Saved. The app picks it up the next time it opens.</span>}
               {!canSave && <span className="text-xs text-gray-500">{off}</span>}
             </div>
           )}

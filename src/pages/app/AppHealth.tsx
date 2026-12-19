@@ -21,8 +21,8 @@ import { getAppErrors, type AppErrorGroup } from '@/lib/v2/appGrowth';
 const KIND_WORDS: Record<string, string> = {
   crash: 'The app stopped',
   anr: 'The app did not respond',
-  render: 'Part of a screen failed',
-  network: 'Network or a file',
+  render: 'Part of a screen did not show',
+  network: 'Internet or a file',
   error: 'An error',
   other: 'Other',
 };
@@ -47,9 +47,9 @@ const AppHealth: React.FC = () => {
     ? groups.length === 0
       ? `No report from the app in the last ${shown} days.`
       : felt.length === 0
-        ? `No crash or freeze reported in the last ${shown} days; ${groups.length.toLocaleString('en-IN')} other ${groups.length === 1 ? 'kind of fault' : 'kinds of fault'}.`
-        : `${felt.length.toLocaleString('en-IN')} ${felt.length === 1 ? 'kind of crash or freeze' : 'kinds of crash or freeze'}, reported ${feltReports.toLocaleString('en-IN')} ${feltReports === 1 ? 'time' : 'times'} in the last ${shown} days. A phone reports one kind of fault once each time the app is opened, so this counts openings that met the fault, not every time it happened.`
-    : 'Crashes, freezes and errors the app reported. No customer data is in a report.';
+        ? `No crash or freeze reported in the last ${shown} days; ${groups.length.toLocaleString('en-IN')} other ${groups.length === 1 ? 'kind of problem' : 'kinds of problem'}.`
+        : `${felt.length.toLocaleString('en-IN')} ${felt.length === 1 ? 'kind of crash or freeze' : 'kinds of crash or freeze'}, reported ${feltReports.toLocaleString('en-IN')} ${feltReports === 1 ? 'time' : 'times'} in the last ${shown} days. A phone reports one kind of problem once each time the app is opened, so this counts openings that met the problem, not every time it happened.`
+    : 'Crashes, freezes and errors the app reported. Nothing about a customer is in a report.';
 
   return (
     <ChartCard
@@ -74,11 +74,11 @@ const AppHealth: React.FC = () => {
       {health.loading && !health.data ? <Loading label="Reading the app's reports" /> : health.error ? (
         <ErrorNote error={health.error} what="App health" onRetry={() => void health.reload()} />
       ) : groups.length === 0 ? (
-        <Unavailable>The app sent no crash or error report in this range.</Unavailable>
+        <Unavailable>The app sent no crash or error report in these days.</Unavailable>
       ) : (
         <TwinTable
           columns={[
-            { key: 'error_kind', label: 'Kind', format: kindWords },
+            { key: 'error_kind', label: 'What kind', format: kindWords },
             {
               key: 'message',
               label: 'What happened',
@@ -86,7 +86,7 @@ const AppHealth: React.FC = () => {
               // The kit's cells never wrap; a long line here would push the other columns off the card.
               format: (v) => <span className="block w-80 whitespace-normal break-words">{v || 'not given'}</span>,
             },
-            { key: 'screens', label: 'Screens', align: 'left', format: list },
+            { key: 'screens', label: 'Where in the app', align: 'left', format: list },
             { key: 'app_versions', label: 'App versions', align: 'left', format: list },
             { key: 'platforms', label: 'Phones', align: 'left', format: (v) => (Array.isArray(v) ? v.map((x) => codeLabel(String(x))).join(', ') : '') },
             { key: 'reports', label: 'Reports', format: (v) => Number(v).toLocaleString('en-IN') },
@@ -94,7 +94,7 @@ const AppHealth: React.FC = () => {
             { key: 'last_seen', label: 'Last seen', format: (v) => formatDateTime(v, '') },
           ]}
           rows={groups}
-          empty="No report in this range."
+          empty="No report in these days."
           maxHeight={420}
           testId="app-health-table"
         />

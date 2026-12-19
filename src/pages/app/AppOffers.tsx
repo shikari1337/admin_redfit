@@ -62,24 +62,24 @@ const AppOffers: React.FC = () => {
       <PageHeader
         icon={BadgePercent}
         title="App offers"
-        description="Discounts only for orders placed in the app. The server applies them at checkout with no code typed, and the app shows the App price; website orders never get them."
+        description="Discounts only for orders placed in the app. Growcord applies them at checkout with no code typed, and the app shows the App price; website orders never get them."
         actions={canSave ? (
           <Link to={`/coupons/new?channel=${APP_SALES_CHANNEL}`} className={btn({ size: 'sm' })}><Plus className="h-4 w-4" />New app offer</Link>
         ) : undefined}
       />
       <Notice tone="info">
-        An app offer is a coupon limited to the app, made and changed on the coupon form like every other discount. All codes are on <Link to="/coupons" className="underline">Coupons</Link>. Prices in the app follow the store's display settings, and an item out of stock stays unorderable whatever the offer.
+        An app offer is a coupon limited to the app, made and changed on the coupon form like every other discount. All codes are on <Link to="/coupons" className="underline">Coupons</Link>. Prices in the app follow the store's price display settings, and an item that is out of stock cannot be ordered whatever the offer.
       </Notice>
       {data.loading && !data.data ? <Loading label="Reading the coupons" /> : data.error ? (
         <ErrorNote error={data.error} what="App offers" onRetry={() => void data.reload()} />
       ) : (
         <>
           {all.length > 0 && !serverKeepsChannels && (
-            <Notice tone="warn" title="Not available on this server yet">
-              This server does not yet keep where a coupon may be used, so an app offer cannot be saved here until the server is updated.
+            <Notice tone="warn" title="Not available yet">
+              Growcord does not yet keep where a coupon may be used, so an app offer cannot be saved here until the next update.
             </Notice>
           )}
-          <SectionCard title="Offers" description={`${offers.length} ${offers.length === 1 ? 'coupon is' : 'coupons are'} limited to the app. When several fit an order, the server picks the best.`}>
+          <SectionCard title="Offers" description={`${offers.length} ${offers.length === 1 ? 'coupon is' : 'coupons are'} limited to the app. When several fit an order, Growcord picks the best.`}>
             {/* One <table> inside the shell, the Th straight in THead (it draws its own row), as every other page. */}
             <TableShell>
               <table className="w-full text-sm">

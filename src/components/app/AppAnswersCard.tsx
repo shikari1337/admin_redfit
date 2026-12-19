@@ -18,9 +18,9 @@ import { getCustomerAppAnswers, type AnsweredInterest } from '@/lib/v2/appGrowth
 
 /** The server's `state` words (`api/app_audience.rs` `CustomerAppAnswersView`), each in a sentence. */
 const STATE_WORDS: Record<string, string> = {
-  plane_off: 'Answers are not kept on this server: the person records are switched off.',
-  not_kept: 'The place answers are kept is not set up on this server yet.',
-  no_person: 'This customer has not signed in to the app with a Growcord ID, so no answers are kept.',
+  plane_off: 'Answers are not kept yet: customer records are switched off for this store.',
+  not_kept: 'The place where answers are kept is not set up yet.',
+  no_person: 'This customer has not signed in to the app with a Growcord login, so no answers are kept.',
   not_answered: 'The customer has not answered in the app.',
   consent_withdrawn: 'The customer withdrew their consent, so nothing is kept.',
 };
@@ -41,7 +41,7 @@ const AppAnswersCard: React.FC<{ customerId: string }> = ({ customerId }) => {
   return (
     <SectionCard
       title={<span className="flex items-center gap-2"><Smartphone className="h-4 w-4 text-gray-500" aria-hidden />App answers</span>}
-      description="What the customer told the app about themselves. Their own answers, kept only with their consent, never used for ads."
+      description="What the customer told the app about themselves. Their own answers, kept only after they agree, never used for ads."
     >
       {answers.loading && !a ? <Loading label="Reading the app answers" /> : answers.error ? (
         <ErrorNote error={answers.error} what="A customer's app answers" onRetry={() => void answers.reload()} />

@@ -58,7 +58,7 @@ const CustomerOrdersSettings: React.FC = () => {
   const badReason = reasons.find((r) => !CODE.test(r.code) || !r.words.trim());
   const off = whyDisabled(canSave, [
     !dirty && 'Nothing has changed.',
-    badReason && 'Each reason needs a code (lower case letters, digits and _) and words.',
+    badReason && 'Each reason needs a short name (lower case letters, digits and _) and words.',
     reasons.length > 12 && 'At most 12 reasons.',
   ]);
 
@@ -83,9 +83,9 @@ const CustomerOrdersSettings: React.FC = () => {
         <ErrorNote error={data.error} what="The customer order settings" onRetry={() => void data.reload()} />
       ) : (
         <>
-          {!data.data?.saved && <Notice tone="info">Nothing saved: customers see the defaults shown in grey.</Notice>}
+          {!data.data?.saved && <Notice tone="info">Nothing saved: customers see the standard words, shown faintly in each box.</Notice>}
 
-          <SectionCard title="Asking to cancel" description="Outside the window the app refuses with the reason. Orders already shipped or finished can never be cancelled by the customer.">
+          <SectionCard title="Asking to cancel" description="Outside the window the app says no and tells the shopper why. Orders already shipped or finished can never be cancelled by the customer.">
             <div className="space-y-4">
               <Field label="Customers may ask to cancel">
                 <SelectInput value={doc.cancelUntil ?? ''} disabled={!canSave} onChange={(e) => change({ cancelUntil: e.target.value || undefined })}>
@@ -94,11 +94,11 @@ const CustomerOrdersSettings: React.FC = () => {
                 </SelectInput>
               </Field>
               <div className="flex items-center gap-3">
-                <OnOff on={(doc.cancelOnWebsite ?? effective.cancelOnWebsite) === true} label="The window binds the website too" disabled={!canSave}
+                <OnOff on={(doc.cancelOnWebsite ?? effective.cancelOnWebsite) === true} label="The same window holds on the website too" disabled={!canSave}
                   onToggle={() => change({ cancelOnWebsite: !((doc.cancelOnWebsite ?? effective.cancelOnWebsite) === true) })} />
-                <span className="text-sm text-gray-700">The same window binds cancels asked on the website</span>
+                <span className="text-sm text-gray-700">The same window also applies to cancel requests made on the website</span>
               </div>
-              <p className="text-xs text-gray-500">Off: only the apps are held to the window; the website keeps its own rule.</p>
+              <p className="text-xs text-gray-500">Off: only the app follows the window; the website keeps its own rule.</p>
             </div>
           </SectionCard>
 
@@ -113,7 +113,7 @@ const CustomerOrdersSettings: React.FC = () => {
               <div className="space-y-2">
                 {reasons.map((r, i) => (
                   <div key={i} className="flex flex-wrap items-end gap-3">
-                    <Field label="Code">
+                    <Field label="Short name">
                       <TextInput value={r.code} maxLength={40} disabled={!canSave} className="w-44 font-mono text-xs"
                         onChange={(e) => change({ cancelReasons: reasons.map((x, j) => (j === i ? { ...x, code: e.target.value } : x)) })} />
                     </Field>

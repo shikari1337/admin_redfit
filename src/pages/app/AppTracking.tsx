@@ -23,10 +23,10 @@ import { getAppEventDestinations, setAppEventDestination, type AppEventDestinati
 
 /** What the server says is missing (`missing` codes, `api/app_destinations.rs`), in words, and where it is fixed. */
 const MISSING: Record<string, { words: string; to: string }> = {
-  meta_pixel: { words: 'The store\'s Meta pixel is not set up.', to: META_ROUTES.setup },
-  google_ads_connection: { words: 'Google is not connected with its Ads service.', to: connectionsHref('google') },
-  google_ads_developer_token: { words: 'The Google Ads developer token is not set.', to: connectionsHref('google') },
-  server_conversion_action: { words: 'No Google Ads conversion action is chosen for server uploads.', to: connectionsHref('google') },
+  meta_pixel: { words: 'The store\'s Meta pixel is not set up. It is the tag Meta gives you to count visits.', to: META_ROUTES.setup },
+  google_ads_connection: { words: 'Google is not connected for Google Ads.', to: connectionsHref('google') },
+  google_ads_developer_token: { words: 'The Google Ads developer token is not set. Google gives it to your Ads account.', to: connectionsHref('google') },
+  server_conversion_action: { words: 'No Google Ads conversion is chosen for the events Growcord sends.', to: connectionsHref('google') },
 };
 
 const missingOf = (code: string) => MISSING[code] ?? { words: `${codeLabel(code)} is missing.`, to: connectionsHref() };
@@ -67,20 +67,20 @@ const AppTracking: React.FC = () => {
       <PageHeader
         icon={Radar}
         title="App tracking and integrations"
-        description="What customers do in the app is recorded on your own server. Forwarding it to an ad platform is your choice, one switch each, off until you turn it on."
+        description="What customers do in the app is recorded by Growcord for your store. Sharing it with an ad platform is your choice, one switch each, off until you turn it on."
       />
       <Notice tone="info" title="Health data never leaves">
         No remedy searched, no doctor's slip and no answer about health is sent to any company below, whatever is switched on. Only shop events go, such as a product viewed, added to the bag or bought, and only for customers whose consent allows it.
       </Notice>
       {error && !asking ? <ErrorNote error={error} /> : null}
 
-      {data.loading && !list ? <Loading label="Reading the destinations" /> : data.error ? (
+      {data.loading && !list ? <Loading label="Reading the ad platforms" /> : data.error ? (
         <ErrorNote error={data.error} what="App tracking and integrations" onRetry={() => void data.reload()} />
       ) : list ? (
         <>
-          <SectionCard title="Where app events may go" description="Each ad platform the server can forward the app's events to. A switch turned on before the account is connected is kept, and nothing is sent until it is.">
+          <SectionCard title="Where app events may go" description="Each ad platform the app's events can be shared with. A switch turned on before the account is connected is kept, and nothing is sent until it is.">
             {list.destinations.length === 0 ? (
-              <p className="text-sm text-gray-600">The server lists no destination. Every app event stays on your own server.</p>
+              <p className="text-sm text-gray-600">No ad platform is listed. Every app event stays with Growcord.</p>
             ) : (
               <ul className="divide-y divide-gray-100">
                 {list.destinations.map((d) => {
@@ -127,7 +127,7 @@ const AppTracking: React.FC = () => {
             )}
             {off && <p className="mt-3 text-xs text-gray-500">{off}</p>}
             <p className="mt-3 text-xs text-gray-500">
-              Google Analytics is not offered for the app: its app reports need the Firebase kit, which the app does not carry.
+              Google Analytics is not offered for the app: its app reports need Google's Firebase kit, which the app does not carry.
             </p>
           </SectionCard>
 
@@ -150,8 +150,8 @@ const AppTracking: React.FC = () => {
         onConfirm={() => { if (asking) void save(asking, true); }}
       >
         {asking && asking.sends.length > 0
-          ? <p>The server sends: {asking.sends.join('; ')}.</p>
-          : <p>The server forwards shop events from the app to this company from now on.</p>}
+          ? <p>Growcord sends: {asking.sends.join('; ')}.</p>
+          : <p>Growcord shares shop events from the app with this company from now on.</p>}
         {asking && !asking.ready && <p>The account is not connected yet, so nothing is sent until it is.</p>}
         {asking && asking.steps.length > 0 && <p>Also needed outside Growcord: {asking.steps.join('; ')}.</p>}
         <p>Health data is never sent. You can turn it off here at any time.</p>
