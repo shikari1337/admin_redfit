@@ -38,7 +38,7 @@ const AudienceReport: React.FC = () => {
         <ErrorNote error={report.error} what="The audience report" onRetry={() => void report.reload()} />
       ) : r ? (
         <>
-          {!r.plane_on && <Notice tone="warn">Answers are not kept yet: customer records are switched off for this store.</Notice>}
+          {!r.plane_on && <Notice tone="warn">Answers are not kept yet: Growcord has not turned on customer records.</Notice>}
           {r.plane_on && !r.kept && <Notice tone="warn">The place where answers are kept is not set up yet.</Notice>}
           <div className="grid grid-cols-2 gap-3">
             <KpiTile label="Customers with answers" value={r.answered === null ? null : r.answered.toLocaleString('en-IN')} unavailable={r.answered === null ? 'No figure yet' : undefined} />

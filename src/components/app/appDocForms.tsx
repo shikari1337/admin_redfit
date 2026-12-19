@@ -7,7 +7,7 @@ import { Notice, OnOff } from '@/pages/panels/erp/shared';
 import { pagesAPI } from '@/services/api';
 import { fromStoreDateTimeInput, storeDateTimeInput } from '@/utils/date';
 import { codeLabel, localeName, type AppDoc } from '@/lib/v2/appSettings';
-import { AppColours } from './AppColours';
+import { AppColours, coloursServed } from './AppColours';
 
 /**
  * The sections of the store app's settings document (AD08, HMAPP design 60), each editing its own
@@ -113,7 +113,7 @@ export const VersionsSection: React.FC<SectionProps> = ({ doc, set, disabled }) 
           {p === 'android' && (
             <>
               <Txt label="Android package name" value={getIn(doc, ['android', 'package'])} disabled={disabled} placeholder="in.homeomed.app"
-                onChange={(v) => set(['android', 'package'], v || undefined)} hint="The app's own name on Google Play. Find it in your Google Play Console." />
+                onChange={(v) => set(['android', 'package'], v || undefined)} hint="The app's ID on Google Play, such as in.homeomed.app. Find it in Google Play Console." />
               <div className="md:col-span-2">
                 <Lines label="SHA-256 certificate fingerprints (one on each line)" value={getIn(doc, ['android', 'sha256_cert_fingerprints'])} disabled={disabled}
                   onChange={(v) => set(['android', 'sha256_cert_fingerprints'], v)} hint="Find them in Google Play Console under App signing. Pairs of letters or digits joined by colons, 32 pairs. They let links open the app on Android." />
@@ -196,7 +196,7 @@ export const BannersSection: React.FC<SectionProps> = ({ doc, set, disabled }) =
                 </div>
                 <Txt label="Languages (short codes such as hi, ta, separated by commas; empty is every language)" value={(b.locales ?? []).join(', ')} disabled={disabled}
                   onChange={(v) => { const l = v.split(',').map((s) => s.trim()).filter(Boolean); set(['banners', i, 'locales'], l.length ? l : undefined); }} />
-                <Field label="Phones (none ticked is every phone)">
+                <Field label="Devices (none ticked is every device)">
                   <span className="flex flex-wrap gap-3">
                     {PLATFORM_FIELDS.map((p) => {
                       const list: string[] = b.platforms ?? [];
@@ -274,7 +274,7 @@ export const SupportSection: React.FC<SectionProps> = ({ doc, set, disabled, con
         </div>
       </SectionCard>
 
-      <SectionCard title="Notification details" description="Firebase details built into the app, used to send notifications to phones. Find them in your Firebase console under Project settings. Growcord's own private keys stay with Growcord.">
+      <SectionCard title="Notification details" description="Firebase details built into the app, used to send notifications to phones. Find them in your Firebase console under Project settings. Growcord's own sending passwords stay with Growcord.">
         <div className="grid gap-4 md:grid-cols-2">
           <Txt label="Firebase project ID" value={getIn(doc, ['push', 'project_id'])} disabled={disabled} onChange={(v) => set(['push', 'project_id'], v || undefined)} />
           <Txt label="Firebase sender ID (digits)" value={getIn(doc, ['push', 'sender_id'])} disabled={disabled} onChange={(v) => set(['push', 'sender_id'], v || undefined)} />
@@ -302,10 +302,10 @@ export const BrandSection: React.FC<SectionProps> = ({ doc, set, disabled, confi
   const pd = config?.price_display ?? null;
   return (
     <div className="space-y-6">
-      <AppColours main={String(getIn(doc, ['brand', 'main_color']) ?? '')} button={String(getIn(doc, ['brand', 'button_color']) ?? '')} disabled={disabled}
+      <AppColours served={coloursServed(config)} main={String(getIn(doc, ['brand', 'main_color']) ?? '')} button={String(getIn(doc, ['brand', 'button_color']) ?? '')} disabled={disabled}
         set={(k, v) => set(['brand', k], v)} />
 
-      <SectionCard title="Fonts and logo" description="The app has its own two colours now. Its fonts and logo still follow the website. Change them where the website's are." action={<Link to="/appearance/style" className="text-sm text-blue-700 underline">Edit the style</Link>}>
+      <SectionCard title="Fonts and logo" description="The app has its own two colours now. Its fonts and logo still follow the website. Change them on the website's Style page." action={<Link to="/appearance/style" className="text-sm text-blue-700 underline">Edit the style</Link>}>
         {Object.keys(colors).length === 0 && Object.keys(fonts).length === 0 ? (
           <p className="text-sm text-gray-500">The website's fonts and colours could not be read yet.</p>
         ) : (
@@ -353,7 +353,7 @@ export const BrandSection: React.FC<SectionProps> = ({ doc, set, disabled, confi
 /* ── legal and privacy ─────────────────────────────────────────────────── */
 
 /** The kinds of legal page the document names (`legal.pages` fields). */
-const LEGAL_KINDS = ['privacy', 'terms', 'returns', 'shipping', 'grievance'] as const;
+export const LEGAL_KINDS = ['privacy', 'terms', 'returns', 'shipping', 'grievance'] as const;
 
 export const LegalSection: React.FC<SectionProps> = ({ doc, set, disabled, config }) => {
   const [pages, setPages] = useState<Array<{ slug: string; title: string; active: boolean }> | null>(null);

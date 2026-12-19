@@ -18,7 +18,7 @@ import { getCustomerAppAnswers, type AnsweredInterest } from '@/lib/v2/appGrowth
 
 /** The server's `state` words (`api/app_audience.rs` `CustomerAppAnswersView`), each in a sentence. */
 const STATE_WORDS: Record<string, string> = {
-  plane_off: 'Answers are not kept yet: customer records are switched off for this store.',
+  plane_off: 'Answers are not kept yet: Growcord has not turned on customer records.',
   not_kept: 'The place where answers are kept is not set up yet.',
   no_person: 'This customer has not signed in to the app with a Growcord login, so no answers are kept.',
   not_answered: 'The customer has not answered in the app.',

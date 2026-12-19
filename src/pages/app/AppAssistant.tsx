@@ -37,7 +37,7 @@ const REASON_WORDS: Record<string, string> = {
   switched_off: 'Its switch is off.',
   not_set_up: 'The usage record is not set up yet, so the assistant cannot answer.',
   budget_spent: "Today's AI allowance is used up; it opens again tomorrow.",
-  no_ai_key: 'No AI key is set for this store.',
+  no_ai_key: 'The AI service is not connected for this store.',
   country_store: 'Not offered in a country store.',
 };
 
@@ -148,7 +148,7 @@ const AppAssistant: React.FC = () => {
       {saved && <Notice tone="good">{saved}</Notice>}
       {error ? <ErrorNote error={error} /> : null}
 
-      <SectionCard title="What the app can offer now" description="What the app is told when it asks Growcord.">
+      <SectionCard title="What the app can offer now" description="What the app can offer right now, and why not when it cannot.">
         {status.loading && !status.data ? <Loading label="Asking Growcord" /> : status.error ? (
           <ErrorNote error={status.error} what="The app assistant" onRetry={() => void status.reload()} />
         ) : (

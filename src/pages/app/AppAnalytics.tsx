@@ -170,7 +170,7 @@ const AppAnalytics: React.FC = () => {
           </section>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <ChartCard title="App against the website" sub={`Order totals, ${rangeWords(range)}.`}>
+            <ChartCard title="App against the website" sub={`Order totals as Growcord counts them, ${rangeWords(range)}.`}>
               {f.app.orders !== null || f.website.orders !== null ? <CompareBars rows={channelRows} /> : <Unavailable>No order figures for these days.</Unavailable>}
             </ChartCard>
             <ChartCard
@@ -241,7 +241,7 @@ const AppAnalytics: React.FC = () => {
               <TwinTable
                 columns={[
                   { key: 'channel', label: 'Where from', format: (v) => codeLabel(String(v)) },
-                  { key: 'source', label: 'Place', format: (v) => v ?? '' },
+                  { key: 'source', label: 'Site or campaign', format: (v) => v ?? '' },
                   { key: 'campaign', label: 'Campaign', format: (v) => v ?? '' },
                   { key: 'partner', label: 'Partner', format: (v) => v ?? '' },
                   { key: 'installs', label: 'Installs', format: (v) => Number(v).toLocaleString('en-IN') },

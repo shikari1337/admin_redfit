@@ -44,13 +44,22 @@ export const MatchField: React.FC<{ label: string; value: string[]; onChange: (v
   );
 };
 
+/** After a move, the focus follows the item: its own arrow at the new place, or the other one at an end of the list. */
+function focusArrow(itemKey: string | undefined, dir: 1 | -1) {
+  if (!itemKey) return;
+  window.setTimeout(() => {
+    const find = (d: number) => document.querySelector<HTMLButtonElement>(`[data-arrow="${itemKey}:${d}"]:not(:disabled)`);
+    (find(dir) ?? find(-dir))?.focus();
+  }, 0);
+}
+
 /** Up, down and remove for one row of a list. */
-export const RowTools: React.FC<{ i: number; n: number; disabled: boolean; what: string; onMove: (by: number) => void; onRemove: () => void }> = ({
-  i, n, disabled, what, onMove, onRemove,
+export const RowTools: React.FC<{ i: number; n: number; disabled: boolean; what: string; itemKey?: string; onMove: (by: number) => void; onRemove: () => void }> = ({
+  i, n, disabled, what, itemKey, onMove, onRemove,
 }) => (
   <span className="flex gap-1">
-    <button type="button" disabled={disabled || i === 0} onClick={() => onMove(-1)} aria-label={`Move ${what} up`} className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
-    <button type="button" disabled={disabled || i === n - 1} onClick={() => onMove(1)} aria-label={`Move ${what} down`} className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
+    <button type="button" data-arrow={`${itemKey}:-1`} disabled={disabled || i === 0} onClick={() => { onMove(-1); focusArrow(itemKey, -1); }} aria-label={`Move ${what} up`} className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
+    <button type="button" data-arrow={`${itemKey}:1`} disabled={disabled || i === n - 1} onClick={() => { onMove(1); focusArrow(itemKey, 1); }} aria-label={`Move ${what} down`} className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
     <button type="button" disabled={disabled} onClick={onRemove} aria-label={`Remove ${what}`} className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-red-700 disabled:opacity-30"><Trash2 className="h-4 w-4" /></button>
   </span>
 );
@@ -62,7 +71,7 @@ export const TopicSelect: React.FC<{ value: string | null; topics: Array<{ id: s
   <Field label="Read more opens">
     <SelectInput value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value || null)}>
       <option value="">Nothing</option>
-      {topics.map((t) => <option key={t.id} value={t.id}>{t.title || t.id}</option>)}
+      {topics.map((t, i) => <option key={i} value={t.id}>{t.title || t.id}</option>)}
       {value && !topics.some((t) => t.id === value) && <option value={value}>{value} (not in the list)</option>}
     </SelectInput>
   </Field>

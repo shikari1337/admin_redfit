@@ -11,7 +11,7 @@ import {
 } from '@/components/app/appDocForms';
 import GuideEditor from '@/components/app/GuideEditor';
 import HiddenCategories from '@/components/app/HiddenCategories';
-import { colourProblem } from '@/components/app/AppColours';
+import { colourProblem, coloursServed } from '@/components/app/AppColours';
 import SlipSettings from '@/components/app/SlipSettings';
 
 /**
@@ -57,13 +57,19 @@ const AppSettings: React.FC = () => {
   const save = async () => {
     setBusy(true); setError(null); setSaved(false);
     try {
-      const res = await putAppSettings(pruneBlank(doc));
+      const body: AppDoc = pruneBlank(doc);
+      // Before the update that adds the colours, Growcord refuses them: leave both out so every tab still saves.
+      if (!coloursServed(config.data) && body.brand) {
+        const { main_color: _m, button_color: _b, ...rest } = body.brand;
+        if (Object.keys(rest).length) body.brand = rest; else delete body.brand;
+      }
+      const res = await putAppSettings(body);
       setDoc(res?.settings ?? doc); setDirty(false); setSaved(true);
       void config.reload();
     } catch (e) { setError(e); } finally { setBusy(false); }
   };
 
-  const off = whyDisabled(canSave, [!dirty && 'Nothing has changed.', colourProblem(doc)]);
+  const off = whyDisabled(canSave, [!dirty && 'Nothing has changed.', coloursServed(config.data) && colourProblem(doc)]);
   const storeSections = Object.keys(doc.stores ?? {});
   const props = { doc, set, disabled: !canSave, config: config.data };
 
@@ -86,7 +92,7 @@ const AppSettings: React.FC = () => {
             </Notice>
           )}
           {!stored.data?.settings && <Notice tone="info" title="No app set up yet">Fill in what you know and save. Every field is optional.</Notice>}
-          {config.error ? <Notice tone="warn">Growcord could not read how the app looks now, so the switch names and the font and logo preview are missing.</Notice> : null}
+          {config.error ? <Notice tone="warn">Growcord could not read how the app looks now, so the switch names and the previews of how the app looks are missing.</Notice> : null}
           {storeSections.length > 0 && (
             <Notice tone="info">
               Sections of these stores are kept as they are: {storeSections.join(', ')}. Edit them where the country store is set up.
@@ -113,7 +119,7 @@ const AppSettings: React.FC = () => {
               </Btn>
               {dirty && <span className="text-xs text-amber-700">Unsaved changes on these tabs.</span>}
               {saved && <span className="text-sm text-emerald-700" role="status">Saved. The app picks it up the next time it opens.</span>}
-              {!canSave && <span className="text-xs text-gray-500">{off}</span>}
+              {off && off !== 'Nothing has changed.' && <span className="text-xs text-red-700">{off}</span>}
             </div>
           )}
           {error ? <ErrorNote error={error} /> : null}
