@@ -74,3 +74,25 @@ test('Marg rejects incomplete layouts, invalid lines, duplicate items and incons
   assert.throws(() => margSummary([margHeaders, invoice(), invoice({ 'ITEM ID': '0002', 'BILL NO.': 'B-2' })]));
   assert.throws(() => margSummary([margHeaders, invoice(), invoice({ 'Order ID': 'TEST-2' })]));
 });
+
+import { activeListCodes, activeListCounts, stockFileCounts } from './tata1mg.ts';
+const report = 'Vendor SKU ID,Batch Name,Expiry,Manufacturing Date,MRP,GST Rate,HSN Code,Available Qty\nTEST001,TB2601,01/09/2029,,675,5,30049014,12\nTEST002,TB2512,01/01/2028,,3500,5,30049014,0\nTEST001,TB2601,01/09/2029,,675,5,30049014,3\n';
+test('active list reads Vendor SKU ID, trimmed and without repeats', () => {
+  const rows = report.split('\n').filter(Boolean).map(l => l.split(','));
+  assert.deepEqual(activeListCodes(rows), { codes: ['TEST001', 'TEST002'], error: '' });
+  assert.deepEqual(activeListCodes([['\uFEFFvendor sku id'], [' A ']]).codes, ['A']);
+});
+test('active list refuses a file without the column or without codes', () => {
+  assert.match(activeListCodes([['SKU'], ['A']]).error, /Vendor SKU ID/);
+  assert.match(activeListCodes([['Vendor SKU ID'], [''], [' ']]).error, /no codes/);
+  assert.ok(activeListCodes([]).error);
+});
+test('active list and stock file counts tolerate missing fields', () => {
+  assert.deepEqual(activeListCounts({ stay_active: 3, not_mapped_codes: ['X'] }),
+    { listed: 0, stayActive: 3, switchedOn: 0, switchedOff: 0, notMapped: 0, notMappedCodes: ['X'] });
+  assert.equal(activeListCounts(undefined).switchedOff, 0);
+  assert.equal(stockFileCounts(undefined), null);
+  assert.equal(stockFileCounts({ batch_wise: false, rows: 5 }), null);
+  assert.deepEqual(stockFileCounts({ batch_wise: true, rows: 10, zero_rows: 2, left_out_no_batch: 1, left_out_codes: ['Z'] }),
+    { rows: 10, zeroRows: 2, leftOut: 1, leftOutCodes: ['Z'], noGstRate: 0 });
+});

@@ -140,6 +140,8 @@ export const CHANNEL_ROUTES: V2Route[] = [
     },
     reply: applyReply,
   },
+  // TATA-FLOW-1 contract B: the marketplace's own SKU list sets which mappings are active (preview with dry_run, then apply).
+  { m: 'POST', from: '/channels/:id/mappings/active-list', row: 'TATA-FLOW-1 CONTRACT.md B', to: '/api/v2/commerce/channels/{id}/mappings/active-list', bs: {'codes':['s'],'dry_run':'b'}, reply: wrapData },
   { m: 'GET', from: '/channels/:id/import/history', row: 'commerce channels.ts:497', to: '/api/v2/commerce/channels/{id}/import-history', qs: ['limit'] },
   { m: 'POST', from: '/channels/:id/import/preview', row: 'commerce channels.ts:291', to: '/api/v2/commerce/channels/{id}/import/preview', bs: {'#mp':'j','create_orders':'s','file':'f','purpose':'s'} },
   // ChannelOrderDocumentsView {items, total, limit, unavailable, reason} (commerce views/channels.rs:388; a row's `total` is Money, :354); channelsAPI.orderDocuments reads r.data.data.rows and ChannelDaily d.total_minor (paise).

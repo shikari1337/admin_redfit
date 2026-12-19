@@ -6205,7 +6205,7 @@ export const channelsAPI = {
     const r = await api.post(`/channels/connections/${connectionId}/auto-map`); return r.data;
   },
   // Mappings
-  getMappings: async (params?: { channelId?: string; productId?: string; variationId?: string; search?: string; limit?: number; offset?: number }, strict = false) => {
+  getMappings: async (params?: { channelId?: string; productId?: string; variationId?: string; search?: string; is_active?: boolean; limit?: number; offset?: number }, strict = false) => {
     try {
       const r = await api.get('/channels/mappings', { params });
       const rows = r.data?.data ?? r.data;
@@ -6221,6 +6221,11 @@ export const channelsAPI = {
   },
   deleteMapping: async (id: string) => {
     const r = await api.delete(`/channels/mappings/${id}`); return r.data;
+  },
+  /** TATA-FLOW-1: set which SKUs are active on the channel from the marketplace's own list. dry_run true changes nothing. */
+  setActiveList: async (channelId: string, codes: string[], dryRun: boolean) => {
+    const r = await api.post(`/channels/${channelId}/mappings/active-list`, { codes, dry_run: dryRun }, { timeout: 300000 });
+    return r.data?.data ?? r.data;
   },
   bulkMappings: async (mappings: any[]) => {
     const r = await api.post('/channels/mappings/bulk', { mappings }); return r.data;
