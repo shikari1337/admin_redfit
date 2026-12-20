@@ -814,7 +814,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
             title="Fetch latest status from shipping providers"
           >
             {fetchingStatus ? <FaSpinner className="animate-spin" size={14} /> : <FaSync size={14} />}
-            {fetchingStatus ? 'Fetching...' : 'Sync all providers'}
+            {fetchingStatus ? 'Fetching...' : 'Sync Status'}
           </button>}
           {hasShiprocket && (!fixedProvider || (fixedProvider as string) === 'shiprocket') && (
           <button
