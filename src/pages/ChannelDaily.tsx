@@ -31,7 +31,7 @@ import { ChannelHistory, RecentUploads } from './ChannelImport';
 import { margLayout } from '../lib/tataFiles';
 import { isMarg, margMapping, margSummary } from '../lib/tataMarg';
 import { parseCsv } from '../lib/csv';
-import { TATA, orderMappingProblem } from '../lib/tata1mg';
+import { TATA, orderMappingProblem, stockFileCounts } from '../lib/tata1mg';
 import { fmtMinor, fmtRupees } from '../lib/money';
 import { saveBlob } from '../lib/saveBlob';
 import { localeDateTime } from '../utils/date';
@@ -358,14 +358,14 @@ function DailyFiles() {
                 Commission: {TIER_WORDS[cfg?.commission_tier ?? 'retail']}
               </span>
               <span className="px-2 py-1 rounded bg-gray-100 text-gray-700">
-                Stock file: {tata ? 'Seller template' : cfg?.export.format.toUpperCase()}
+                Stock file: {tata ? 'Made by us in 1mg\'s layout' : cfg?.export.format.toUpperCase()}
               </span>
               <span className="px-2 py-1 rounded bg-gray-100 text-gray-700">
                 Safety buffer: {info.channel.inventory_buffer_pct}%
               </span>
               {cfg?.placeholder && (
                 <span className="px-2 py-1 rounded bg-amber-100 text-amber-800">
-                  {tata ? 'Check the order columns and use the inventory file from the seller panel.' : 'Check the suggested columns against your first file.'}
+                  {tata ? 'Check the order columns before the first file.' : 'Check the suggested columns against your first file.'}
                 </span>
               )}
             </div>
@@ -725,19 +725,21 @@ function DailyFiles() {
           <div className="space-y-4">
             <Card>
               <CardContent className="p-5">
-                {tata ? <Suspense fallback={<p>Loading inventory…</p>}>
-                  <TataInventory key={channelId} id={channelId} columns={info.exportColumns} buffer={info.channel.inventory_buffer_pct} />
-                </Suspense> : <>
                 <h2 className="text-base font-semibold flex items-center gap-2 mb-1">
                   <Download className="h-4 w-4 text-gray-500" /> Today's stock file
                 </h2>
                 <p className="text-xs text-gray-500 mb-3">
-                  Your stock in {info.channel.display_name}'s own layout, ready to upload to them. The quantity is
-                  what they may sell: stock, less anything held by open orders, less your {info.channel.inventory_buffer_pct}% safety buffer.
+                  {tata
+                    ? <>We make this file from our own stock, in 1mg's own layout, for every SKU that is active on 1mg. Each SKU
+                      carries its first expiring batch, that batch's expiry and MRP. No seller file is needed. The quantity is
+                      what 1mg may sell: stock at that MRP, less anything held by open orders, less your {info.channel.inventory_buffer_pct}% safety buffer.
+                      SKUs with no stock are listed with 0 so 1mg stops selling them.</>
+                    : <>Your stock in {info.channel.display_name}'s own layout, ready to upload to them. The quantity is
+                      what they may sell: stock, less anything held by open orders, less your {info.channel.inventory_buffer_pct}% safety buffer.</>}
                 </p>
                 <Button className="w-full" onClick={downloadStockFile} disabled={busy !== ''}>
                   {busy === 'export' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Download className="h-4 w-4 mr-1" />}
-                  Download the {cfg?.export.format.toUpperCase()} file
+                  {tata ? 'Download inventory file' : <>Download the {cfg?.export.format.toUpperCase()} file</>}
                 </Button>
                 <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={downloadSample} disabled={busy !== ''}>
                   Download a one-row sample
@@ -746,8 +748,11 @@ function DailyFiles() {
                   <div className="font-medium text-gray-600 mb-0.5">Columns it will have</div>
                   {info.exportColumns.map((c) => c.header).join(', ') || 'None configured yet.'}
                 </div>
-                </>}
-                {!tata && <ChannelHistory key={stockVersion} channelId={channelId} source="exportHistory">
+                {tata && canWrite && <p className="mt-3 text-[11px] text-gray-600">
+                  Which SKUs are active on 1mg is kept in <Link className="text-primary underline" to={channelLink('/channels/mapping', channelId)}>SKU mapping</Link>,
+                  where you can update that list from 1mg's inventory report.
+                </p>}
+                <ChannelHistory key={stockVersion} channelId={channelId} source="exportHistory">
                   {exports => exports.length > 0 && (
                     <div className="mt-4 border-t pt-3">
                       <div className="text-xs font-medium text-gray-600 mb-1">Files produced</div>
@@ -757,6 +762,7 @@ function DailyFiles() {
                             <span className="truncate">
                               {localeDateTime(j.created_at, undefined, 'en-IN')}, {j.status}
                               {jobNote(j) ? `, ${jobNote(j)}` : ''}
+                              <StockCounts summary={j.summary} />
                             </span>
                             {j.status === 'ready' && (
                               <Button size="sm" variant="ghost" onClick={() => downloadJob(j.id)}>
@@ -768,7 +774,14 @@ function DailyFiles() {
                       </ul>
                     </div>
                   )}
-                </ChannelHistory>}
+                </ChannelHistory>
+                {tata && <details className="mt-4 border-t pt-3">
+                  <summary className="cursor-pointer text-xs font-medium text-gray-700">Fill a 1mg file instead</summary>
+                  <p className="text-[11px] text-gray-500 mt-2 mb-3">The older way: upload the file from the seller panel and we change only its quantities.</p>
+                  <Suspense fallback={<p>Loading inventory…</p>}>
+                    <TataInventory key={channelId} id={channelId} columns={info.exportColumns} buffer={info.channel.inventory_buffer_pct} />
+                  </Suspense>
+                </details>}
               </CardContent>
             </Card>
 
@@ -783,7 +796,7 @@ function DailyFiles() {
                   <li><strong>Prices and GST:</strong> exactly as the file states them. We never re-price a marketplace order.</li>
                 </ul>
                 <p className="pt-1 text-gray-500">
-                  {tata ? 'Match order columns before importing. Use the current seller template for stock.' : 'A super admin sets the columns and the commission tier for this channel.'}
+                  {tata ? 'Match order columns before importing. The stock file is made by us from our stock.' : 'A super admin sets the columns and the commission tier for this channel.'}
                 </p>
               </CardContent>
             </Card>
@@ -791,6 +804,19 @@ function DailyFiles() {
         </div>
       )}
     </Page>
+  );
+}
+
+/** The counts of a finished batch wise stock file, when the job's summary has them. */
+function StockCounts({ summary }: { summary: any }) {
+  const c = stockFileCounts(summary);
+  if (!c) return null;
+  return (
+    <span className="block text-gray-600">
+      {c.rows} rows, {c.zeroRows} with zero stock, {c.leftOut} left out (never had a batch)
+      {c.leftOutCodes.length > 0 && <span title={c.leftOutCodes.join(', ')} className="ml-1 inline-flex align-middle"><Info className="h-3 w-3" aria-label={'Left out: ' + c.leftOutCodes.join(', ')} /></span>}
+      , {c.noGstRate} without a GST rate
+    </span>
   );
 }
 

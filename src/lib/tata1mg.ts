@@ -89,3 +89,43 @@ export function stockPlan(rows: SheetRow[], line: number, id: number, qty: numbe
   if (errors.length) throw new Error(errors.length + ' unmatched, duplicate or invalid rows. Check ' + errors.slice(0, 5).join(', ') + '. No file produced.');
   return changes;
 }
+
+/** 1mg's own inventory report names its code column "Vendor SKU ID". Read the codes from a CSV text. */
+export const ACTIVE_CODE_COLUMN = 'Vendor SKU ID';
+export const ACTIVE_CODE_LIMIT = 100000;
+export function activeListCodes(rows: string[][]): { codes: string[]; error: string } {
+  const head = (rows[0] ?? []).map(h => h.replace(/^\uFEFF/, '').trim().toLowerCase());
+  const at = head.indexOf(ACTIVE_CODE_COLUMN.toLowerCase());
+  if (at < 0) return { codes: [], error: 'This file has no "' + ACTIVE_CODE_COLUMN + '" column. Choose the inventory report from 1mg.' };
+  const seen = new Set<string>();
+  for (const row of rows.slice(1)) {
+    const code = (row[at] ?? '').trim();
+    if (code) seen.add(code);
+  }
+  const codes = Array.from(seen);
+  if (!codes.length) return { codes, error: 'The "' + ACTIVE_CODE_COLUMN + '" column has no codes. Switching every SKU off is not allowed.' };
+  if (codes.length > ACTIVE_CODE_LIMIT)
+    return { codes: [], error: 'The file lists more than ' + ACTIVE_CODE_LIMIT.toLocaleString('en-IN') + ' SKUs. Split it and try again.' };
+  return { codes, error: '' };
+}
+
+/** The counts the active list route answers with; a missing field reads as zero. */
+export function activeListCounts(r: any) {
+  const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  return {
+    listed: n(r?.listed), stayActive: n(r?.stay_active), switchedOn: n(r?.switched_on),
+    switchedOff: n(r?.switched_off), notMapped: n(r?.not_mapped),
+    notMappedCodes: Array.isArray(r?.not_mapped_codes) ? r.not_mapped_codes.map(String) : [] as string[],
+  };
+}
+
+/** What a finished stock file job reports. Null when the job carries no batch wise summary (older files, other channels). */
+export function stockFileCounts(summary: any) {
+  if (!summary || typeof summary !== 'object' || summary.batch_wise !== true) return null;
+  const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  return {
+    rows: n(summary.rows), zeroRows: n(summary.zero_rows), leftOut: n(summary.left_out_no_batch),
+    leftOutCodes: Array.isArray(summary.left_out_codes) ? summary.left_out_codes.map(String) : [] as string[],
+    noGstRate: n(summary.no_gst_rate),
+  };
+}

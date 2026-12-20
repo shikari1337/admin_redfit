@@ -14,7 +14,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { useChannelAccount } from '../hooks/useChannelAccount';
 import { channelLink } from '../lib/channelDesk';
 import { parseCsv, downloadCsv } from '../lib/csv';
-import { Link2, Save, Trash2, Upload, Download } from 'lucide-react';
+import { TATA, activeListCodes, activeListCounts } from '../lib/tata1mg';
+import { Link2, Save, Trash2, Upload, Download, Info } from 'lucide-react';
 import { Page, PageHeader, Pagination } from '@/components/erp';
 
 interface Mapping {
@@ -202,6 +203,8 @@ function AccountMappings() {
         </Button>
       </CardContent></Card>
 
+      {platformCode === TATA && channelId && <ActiveList key={channelId} channelId={channelId} version={attempt} onChanged={() => reload(a => a + 1)} />}
+
       {showCsv && (
         <Card><CardContent className="p-4 space-y-2">
           <Label>Paste lines of <code>internal_sku,marketplace_id</code></Label>
@@ -256,5 +259,87 @@ function AccountMappings() {
           )}
       </CardContent></Card>
     </Page>
+  );
+}
+
+/** Which mapped SKUs are active on 1mg, and the action that sets them from 1mg's own inventory report. */
+function ActiveList({ channelId, version, onChanged }: { channelId: string; version: number; onChanged: () => void }) {
+  const { toast } = useToast();
+  const [counts, setCounts] = useState<{ active: number; mapped: number } | null>(null);
+  const [codes, setCodes] = useState<string[]>([]);
+  const [fileName, setFileName] = useState('');
+  const [problem, setProblem] = useState('');
+  const [preview, setPreview] = useState<ReturnType<typeof activeListCounts> | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      channelsAPI.getMappings({ channelId, limit: 1 }, true),
+      channelsAPI.getMappings({ channelId, is_active: true, limit: 1 }, true),
+    ]).then(([all, on]) => { if (!cancelled) setCounts({ mapped: all.total, active: on.total }); })
+      .catch(() => { if (!cancelled) setCounts(null); });
+    return () => { cancelled = true; };
+  }, [channelId, version]);
+
+  async function choose(file: File) {
+    setPreview(null); setCodes([]); setProblem(''); setFileName(file.name);
+    if (!/\.csv$/i.test(file.name)) { setProblem('Choose the inventory report from 1mg as a CSV file.'); return; }
+    try {
+      const read = activeListCodes(parseCsv(await file.text()));
+      if (read.error) { setProblem(read.error); return; }
+      setBusy(true);
+      setCodes(read.codes);
+      setPreview(activeListCounts(await channelsAPI.setActiveList(channelId, read.codes, true)));
+    } catch (e: any) {
+      setProblem(e?.response?.data?.message || e?.message || 'Could not read this file.');
+    } finally { setBusy(false); }
+  }
+  async function confirmIt() {
+    setBusy(true);
+    try {
+      const done = activeListCounts(await channelsAPI.setActiveList(channelId, codes, false));
+      toast({ title: 'Active list updated', description: done.switchedOn + ' switched on, ' + done.switchedOff + ' switched off.' });
+      setPreview(null); setCodes([]); setFileName('');
+      onChanged();
+    } catch (e: any) {
+      toast({ title: 'Could not update the list', description: e?.response?.data?.message || e?.message || 'Please try again.', variant: 'destructive' });
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <Card><CardContent className="p-4 space-y-2 text-sm">
+      <div className="font-semibold">SKUs on 1mg</div>
+      <p className="text-xs text-muted-foreground">
+        {counts ? counts.active.toLocaleString('en-IN') + ' active out of ' + counts.mapped.toLocaleString('en-IN') + ' mapped. ' : ''}
+        The inventory file we make carries only the active SKUs. Update the list when 1mg's listing changes.
+      </p>
+      <label className="block text-xs">Update the list from 1mg's inventory report (CSV with a "Vendor SKU ID" column)
+        <input type="file" accept=".csv" disabled={busy} className="block w-full text-xs mt-1" aria-label="1mg inventory report"
+          onChange={e => { const f = e.target.files?.[0]; if (f) void choose(f); e.target.value = ''; }} />
+      </label>
+      {fileName && <p className="text-xs break-all">{fileName}</p>}
+      {problem && <p role="alert" className="text-xs text-red-700">{problem}</p>}
+      {preview && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            {([['Stay active', preview.stayActive], ['Switched on', preview.switchedOn],
+              ['Switched off', preview.switchedOff], ['Not mapped', preview.notMapped]] as const).map(([l, v]) => (
+              <div key={l} className="rounded-lg border bg-white p-2"><div className="text-gray-500">{l}</div>
+                <div className="text-lg font-semibold tabular-nums">{v.toLocaleString('en-IN')}</div></div>
+            ))}
+          </div>
+          {preview.notMappedCodes.length > 0 && (
+            <p className="text-xs text-amber-800 break-words"><Info className="h-3 w-3 inline mr-1" />
+              Not mapped{preview.notMapped > preview.notMappedCodes.length ? ' (first ' + preview.notMappedCodes.length + ')' : ''}: {preview.notMappedCodes.join(', ')}</p>
+          )}
+          <p className="text-xs text-muted-foreground">Nothing is deleted. SKUs switched off are kept and can be switched on later.</p>
+          <div className="flex gap-2">
+            <Button onClick={confirmIt} disabled={busy}>{busy ? 'Updating' : 'Confirm'}</Button>
+            <Button variant="ghost" onClick={() => { setPreview(null); setCodes([]); setFileName(''); }} disabled={busy}>Cancel</Button>
+          </div>
+        </div>
+      )}
+    </CardContent></Card>
   );
 }
