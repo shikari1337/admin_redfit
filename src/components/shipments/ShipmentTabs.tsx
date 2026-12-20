@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 
 export type TabType =
   | 'pending_orders'
+  | 'all_booked'
   | 'ready_to_pick'
   | 'pickup_scheduled'
   | 'in_transit'
@@ -14,6 +15,7 @@ export type TabType =
   | 'rto_failed';
 
 export interface StatusCounts {
+  all_booked?: number;
   pending_orders: number;
   ready_to_pick: number;
   pickup_scheduled: number;
@@ -28,6 +30,7 @@ export interface StatusCounts {
 /** The board statuses each tab shows (Pending Orders reads its own list; Ready to Pick also sends `tab`). */
 export const TAB_STATUS: Record<TabType, string> = {
   pending_orders: '',
+  all_booked: '',
   ready_to_pick: 'pending',
   pickup_scheduled: 'pickup_scheduled',
   in_transit: 'picked_up,in_transit,out_for_delivery',
@@ -56,6 +59,7 @@ interface ShipmentTabsProps {
 
 /** What a person does on each tab, in one line under the tabs. */
 const TAB_HINTS: Record<TabType, string> = {
+  all_booked: 'All booked shipments, including delivered, returned and cancelled parcels. Choose a status or courier to narrow the list.',
   pending_orders: 'Orders with nothing booked yet. Create a shipment for each.',
   ready_to_pick: 'Booked and waiting for the courier. Tick several to schedule one pickup and print labels and the manifest.',
   pickup_scheduled: 'The courier is booked to collect these. Keep the labels on and the manifest ready.',
@@ -68,8 +72,9 @@ const TAB_HINTS: Record<TabType, string> = {
 };
 
 const ShipmentTabs: React.FC<ShipmentTabsProps> = ({ activeTab, onTabChange, statusCounts, hints, countsLoaded = false }) => {
-  const tabs: { id: TabType; label: string; count: number; group?: string }[] = [
+  const tabs: { id: TabType; label: string; count?: number; group?: string }[] = [
     { id: 'pending_orders', label: 'Pending Orders', count: statusCounts.pending_orders },
+    { id: 'all_booked', label: 'All booked' },
     { id: 'ready_to_pick', label: 'Ready to Pick', count: statusCounts.ready_to_pick },
     { id: 'pickup_scheduled', label: 'Pickup Scheduled', count: statusCounts.pickup_scheduled },
     { id: 'in_transit', label: 'In Transit', count: statusCounts.in_transit },
@@ -91,7 +96,7 @@ const ShipmentTabs: React.FC<ShipmentTabsProps> = ({ activeTab, onTabChange, sta
               className="px-3 text-xs gap-1.5"
             >
               {tab.label}
-              {(countsLoaded || tab.count > 0) && (
+              {tab.count !== undefined && (countsLoaded || tab.count > 0) && (
                 <Badge variant={activeTab === tab.id ? 'default' : 'secondary'} className="px-1.5 py-0 min-w-5 justify-center text-[10px]">
                   {(Number(tab.count) || 0).toLocaleString('en-IN')}
                 </Badge>

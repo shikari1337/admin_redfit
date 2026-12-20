@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Receipt, Loader2, FileDown } from 'lucide-react';
+import { Receipt, Loader2, FileDown, RefreshCw } from 'lucide-react';
 import { errorText, billingAPI, blobErrorMessage } from '../../services/api';
 import { saveBlob } from '@/lib/saveBlob';
 import InfoTip from '@/components/common/InfoTip';
@@ -11,7 +11,9 @@ import { readMovesSince } from '@/lib/growshipWalletRead';
 import { fmtRupees } from '@/lib/money';
 import { downloadCsv, type CsvColumn } from '@/lib/csv';
 import { formatDate, todayIso } from '../../utils/date';
-import { addDays } from '../../components/dashboard/periods';
+import { addDays, monthName } from '../../components/dashboard/periods';
+import { ShipmentMonth, rangeForMonth, wholeMonthOf, validMonth } from '../../components/shipments/ShipmentMonth';
+import { useUrlFilters } from '../payments/common';
 import {
   Page, PageHeader, SectionCard, StatCard, StatGrid, TableShell, THead, Th, TBody, Tr, Td, EmptyRow, Btn, FilterBar, Chip,
 } from '../../components/erp';
@@ -34,7 +36,8 @@ const MOVES_CAP = 5000;
 /** One Growcord Ship tax invoice as the store sees it (the summary of a billing invoice of kind ship). */
 interface ShipInvoiceRow {
   id: string; invoice_number: string; total: number; gst: number;
-  period: { label: string }; tax_invoice: { available: boolean } | null;
+  period: { label: string; from?: string }; status: string;
+  tax_invoice: { available: boolean; date?: string } | null;
 }
 
 /**
@@ -42,23 +45,30 @@ interface ShipInvoiceRow {
  * screen opens, only with billing.read; without it the card says so in words. Never a Pay button: a Ship invoice is
  * raised already paid from the wallet.
  */
-const ShipTaxInvoices: React.FC<{ canBilling: boolean }> = ({ canBilling }) => {
+const ShipTaxInvoices: React.FC<{ canBilling: boolean; revision: number; onMonth: (month: string) => void }> = ({ canBilling, revision, onMonth }) => {
+  const [values, apply] = useUrlFilters(['billing_month'] as const);
+  const month = validMonth(values.billing_month) ? values.billing_month : '';
+  const [search, setSearch] = useState('');
   const [rows, setRows] = useState<ShipInvoiceRow[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
+    setErr(null); setRows(null);
     if (!canBilling) return;
     let live = true;
-    billingAPI.getInvoices({ kind: 'ship' })
+    billingAPI.getInvoices({ kind: 'ship', ...(month ? { billing_month: month } : {}) })
       .then((r: any) => {
         if (!live) return;
-        const list: any[] = Array.isArray(r) ? r : r?.invoices ?? [];
-        setRows(list.map((i) => i.summary).filter((x) => x && x.kind !== 'platform'));
+        const list: any[] = Array.isArray(r) ? r : r?.invoices;
+        if (!Array.isArray(list)) throw new Error('Invoice data is unavailable.');
+        setRows(list.map(i => i.summary).filter(x => x?.kind === 'ship' && (!month || x.period?.from?.slice(0, 7) === month)));
       })
       .catch((e: any) => { if (live) { setRows([]); setErr(errorText(e)); } });
     return () => { live = false; };
-  }, [canBilling]);
+  }, [canBilling, month, revision]);
+
+  const filtered = rows?.filter(r => String(r.invoice_number).toLowerCase().includes(search.trim().toLowerCase()));
 
   const get = async (kind: 'tax' | 'parcels', r: ShipInvoiceRow) => {
     setBusy(`${kind}:${r.id}`); setErr(null);
@@ -72,32 +82,52 @@ const ShipTaxInvoices: React.FC<{ canBilling: boolean }> = ({ canBilling }) => {
 
   return (
     <SectionCard
-      title={<span>Tax invoices <InfoTip text="One GST tax invoice for each month of Growcord Ship courier charges, made after the month ends. It is already paid from your wallet. The parcel list shows each parcel, its charge and its GST." /></span>}
-      description="Monthly GST invoices for Growcord Ship courier services."
+      title={<span>Shipping bills <InfoTip text="These are the store’s monthly GrowShip courier charges. Download the parcel list to see which charges were included in a bill." /></span>}
+      description="An invoice can include earlier shipments completed or billed later. Use its parcel list to reconcile the wallet."
     >
       {!canBilling ? (
         <p className="text-sm text-gray-700">Your login cannot see tax invoices. Ask the store owner to give you the billing view permission.</p>
       ) : (
         <>
-          {err && <p className="mb-2 text-sm text-red-700">{err}</p>}
+          <div className="mb-3 flex flex-wrap items-end gap-3">
+            <ShipmentMonth label="Invoice month" month={month}
+              onChange={m => { apply({ billing_month: m }); setSearch(''); }} />
+            <label className="flex flex-col gap-1.5 text-xs font-medium text-slate-700">
+              Invoice number
+              <input value={search} onChange={e => setSearch(e.target.value)} type="search" placeholder="Find a bill"
+                className="h-9 rounded-md border bg-white px-3 text-sm font-normal" />
+            </label>
+            {month && <Btn variant="outline" onClick={() => { apply({ billing_month: '' }); setSearch(''); }}>Recent invoices</Btn>}
+            {month && <Btn variant="outline" onClick={() => onMonth(month)}>Match booking month</Btn>}
+          </div>
+          {!month && <p className="mb-3 text-xs text-slate-600">Showing up to 60 recent bills. Choose an invoice month to see older bills.</p>}
+          {err && <p className="mb-2 text-sm text-red-700" role="alert">{err}</p>}
+          {rows === null && <p className="py-3 text-sm text-slate-600" role="status">Loading invoices…</p>}
+          {!err && rows?.length === 0 && <p className="py-3 text-sm text-slate-600" role="status">
+            {month ? 'No shipping invoice found for ' + monthName(month, true) + '.' : 'No GrowShip bill has been issued yet.'} Completed deliveries and returns can appear in a later billing period.
+          </p>}
+          {!!rows?.length && !filtered?.length && <p className="py-3 text-sm text-slate-600" role="status">No invoice matches that number.</p>}
+          {!!filtered?.length && (
           <TableShell className="rounded-none border-0 shadow-none">
             <table className="w-full text-sm">
-              <THead><Th>Month</Th><Th>Invoice</Th><Th>GST</Th><Th>Total</Th><Th>Files</Th></THead>
+              <THead><Th>Month</Th><Th>Invoice</Th><Th>Status</Th><Th>GST</Th><Th>Total</Th><Th>Files</Th></THead>
               <TBody>
-                {rows === null && <EmptyRow colSpan={5}>Reading</EmptyRow>}
-                {rows && rows.length === 0 && <EmptyRow colSpan={5}>No GrowShip invoice issued yet. Billing uses completed parcels, including earlier unbilled deliveries and returns.</EmptyRow>}
-                {rows?.map((r) => (
+                {filtered?.map((r) => (
                   <Tr key={r.id}>
                     <Td>{r.period.label}</Td>
-                    <Td>{r.invoice_number}</Td>
+                    <Td>
+                      <div className="font-medium">{r.invoice_number}</div>
+                      {r.tax_invoice?.date && <div className="text-xs text-slate-500">Issued {formatDate(r.tax_invoice.date, 'dd MMM yyyy', '')}</div>}
+                    </Td>
+                    <Td><Chip tone={r.status === 'paid' ? 'green' : 'neutral'}>{r.status === 'paid' ? 'Paid' : r.status || 'Unavailable'}</Chip></Td>
                     <Td>{fmtRupees(r.gst)}</Td>
                     <Td>{fmtRupees(r.total)}</Td>
                     <Td>
                       <div className="flex flex-wrap gap-2">
-                        <Btn variant="outline" disabled={!r.tax_invoice?.available || busy === `tax:${r.id}`} onClick={() => get('tax', r)}>
+                        <Btn variant="outline" disabled={!r.tax_invoice?.available || !!busy} title={r.tax_invoice?.available ? 'Download tax invoice' : 'Tax invoice is not yet available'} onClick={() => get('tax', r)}>
                           {busy === `tax:${r.id}` ? <Loader2 className="animate-spin" /> : <FileDown />} Download GST invoice
                         </Btn>
-                        <Btn variant="outline" disabled={busy === `parcels:${r.id}`} onClick={() => get('parcels', r)}>
+                        <Btn variant="outline" disabled={!!busy} onClick={() => get('parcels', r)}>
                           {busy === `parcels:${r.id}` ? <Loader2 className="animate-spin" /> : <FileDown />} Parcel list (PDF)
                         </Btn>
                       </div>
@@ -107,6 +137,7 @@ const ShipTaxInvoices: React.FC<{ canBilling: boolean }> = ({ canBilling }) => {
               </TBody>
             </table>
           </TableShell>
+          )}
         </>
       )}
     </SectionCard>
@@ -132,6 +163,8 @@ const GrowshipBilling: React.FC = () => {
   // The parcels are Growcord Ship's own record (shipments.read); the refunds are the wallet's (billing.read, the page gate).
   const canShip = hasPerm('shipments.read');
   const canBilling = hasPerm('billing.read');
+  const [revision, setRevision] = useState(0);
+  const [showSplit, setShowSplit] = useState(false);
   // GS-DATES-1 (owner 6 Dec 2026): the period and the order of the parcels, kept in the address; This month, newest
   // first. All time has no first day (the parcels are read to the cap, the wallet back to its own) and ends today.
   const period = usePeriodFilter();
@@ -153,28 +186,36 @@ const GrowshipBilling: React.FC = () => {
   const [details, setDetails] = useState<Record<string, GsConsignment>>({});
   const [fileBusy, setFileBusy] = useState<string | null>(null);
   const [fileNote, setFileNote] = useState<string | null>(null);
-  const asked = useRef(new Set<string>());
+  const asked = useRef(new Map<string, Promise<void>>());
+  const generation = useRef(0);
+  const [lineError, setLineError] = useState(false);
   /** Every parcel read whole so far (the state above draws the table; this is what a file is built from). */
   const known = useRef<Record<string, GsConsignment>>({});
 
   useEffect(() => {
     let live = true;
+    const token = ++generation.current;
+    known.current = {}; asked.current.clear(); setDetails({}); setLineError(false); setFileNote(null); setFileBusy(null);
     setRows(null); setError(null); setPage(1); setCapped(false); setLegsCapped(false); setWallet(null); setWalletError(false);
-    if (!canShip) { setRows([]); setError('The parcels need the shipments.read permission, the same as the shipments board.'); return () => { live = false; }; }
+    if (!canShip) { setRows([]); setError('You need shipment access to view parcel charges.'); return () => { live = false; }; }
     (async () => {
       const { items: out, capped: cut } = await readConsignments({ from: range.from, to: range.to }, READ_CAP);
-      if (live && cut) setCapped(true);
+      if (!live || token !== generation.current) return;
+      if (cut) setCapped(true);
+      if (!out.length) { setRows([]); setRefundOf(new Map()); return; }
       // The wallet, every category (a correction is an adjustment or a manual credit), from a week before the period
       // (to link a refund to a charge across its start) to today (a refund or a correction can come later). Ship's own
       // record of the movements is read for the period with the same week each side (a refund pairs with its charge
       // within it), at the wallet's own cap, not only its newest 200 (GS-AUDIT-P).
       const [shipLegs, back] = await Promise.all([
-        readWalletLegs({ from: pairFrom, to: addDays(range.to, PAIR_DAYS) }, MOVES_CAP)
-          .catch(() => ({ legs: [] as GsWalletLeg[], capped: false })),
+        canBilling ? readWalletLegs({ from: pairFrom, to: addDays(range.to, PAIR_DAYS) }, MOVES_CAP)
+          .catch(() => ({ legs: [] as GsWalletLeg[], capped: true }))
+          : Promise.resolve({ legs: [] as GsWalletLeg[], capped: false }),
         canBilling
           ? readMovesSince('', pairFrom, { cap: MOVES_CAP }).catch(() => null)
           : Promise.resolve(null),
       ]);
+      if (!live || token !== generation.current) return;
       const legs = shipLegs.legs;
       // What came back to the wallet for each parcel itself (its Final is the booking less it): Ship's own refund
       // records by parcel, else the wallet's Growcord Ship refunds by the parcel's number (a cancel names it).
@@ -184,10 +225,11 @@ const GrowshipBilling: React.FC = () => {
           refunds.set(String(l.consignment_id), (refunds.get(String(l.consignment_id)) ?? 0) + Number(l.amount));
         }
       }
+      const hasRefund = new Set(refunds.keys());
       const byNumber = new Map(out.map((c) => [String(c.consignment_number ?? ''), c.id]));
       for (const r of back?.rows ?? []) {
         const id = r.reference ? byNumber.get(String(r.reference)) : undefined;
-        if (id && isShipRefund(r) && !legs.some((l) => l.leg === 'refund' && String(l.consignment_id) === id)) {
+        if (id && isShipRefund(r) && !hasRefund.has(id)) {
           refunds.set(id, (refunds.get(id) ?? 0) + Number(r.amount));
         }
       }
@@ -200,8 +242,8 @@ const GrowshipBilling: React.FC = () => {
         setRows(out);
       }
     })().catch((e) => { if (live) { setRows([]); setError(errorText(e, 'Growcord Ship could not be read.')); } });
-    return () => { live = false; };
-  }, [range.from, range.to, canShip]);
+    return () => { live = false; generation.current++; };
+  }, [range.from, range.to, canShip, canBilling, revision]);
 
   const refunded = (c: GsConsignment) => Math.round((refundOf.get(c.id) ?? 0) * 100) / 100;
   /** A parcel that was not paid for in the end: cancelled (its fee only), no courier took it, or refunded. */
@@ -222,27 +264,37 @@ const GrowshipBilling: React.FC = () => {
   const shown = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
 
-  /** The charge lines of the given parcels, three at a time, each read once. */
+  // Share in-flight reads across the visible page and a simultaneous CSV export.
+  // Discard obsolete work on any period change. One state update per batch avoids
+  // running the wallet reconciliation for each completed detail request.
   const readDetails = async (ids: string[]) => {
-    const todo = ids.filter((id) => !asked.current.has(id));
-    todo.forEach((id) => asked.current.add(id));
+    const token = generation.current;
+    const todo = ids.filter(id => !known.current[id]);
+    if (!todo.length) return;
+    const pool = asked.current;
     let next = 0;
     await Promise.all(Array.from({ length: Math.min(3, todo.length) }, async () => {
-      for (;;) {
-        const i = next++;
-        if (i >= todo.length) return;
-        try {
-          const d = await growshipAPI.consignment(todo[i]);
-          known.current = { ...known.current, [todo[i]]: d };
-          setDetails(known.current);
-        } catch {
-          asked.current.delete(todo[i]);
-        }
+      while (token === generation.current && next < todo.length) {
+        const id = todo[next++];
+        if (known.current[id]) continue;
+        const read = pool.get(id) ?? growshipAPI.consignment(id).then(d => {
+          if (token === generation.current) known.current[id] = d;
+        }).catch(() => {
+          if (token === generation.current) setLineError(true);
+        }).finally(() => { if (token === generation.current) pool.delete(id); });
+        pool.set(id, read);
+        await read;
       }
     }));
+    if (token === generation.current) setDetails({ ...known.current });
   };
-  // Only the parcels on screen are read whole.
-  useEffect(() => { void readDetails(shown.map((c) => c.id)); }, [rows, page, period.sort]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Most list rows already contain the final amount and GST. Full breakdowns
+  // are optional. Cancellation fees and missing totals still need a detail read.
+  useEffect(() => {
+    if (!rows) return;
+    const needed = shown.filter(c => !neverCharged(c) && (showSplit || finalAmount(c) == null || (!isCancelled(c) && finalGst(c) == null)));
+    void readDetails(needed.map(c => c.id));
+  }, [rows, page, period.sort, showSplit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const splitIn = (m: Record<string, GsConsignment>, c: GsConsignment): GsChargeSplit | null => (m[c.id] ? chargeSplit(m[c.id].charges) : null);
   /**
@@ -367,10 +419,17 @@ const GrowshipBilling: React.FC = () => {
   /** The period as a file; with the charge lines, the newest LINES_CAP parcels are read whole first. */
   const download = async (withLines: boolean) => {
     if (!all.length) return;
+    const token = generation.current;
     setFileNote(null);
     if (withLines) {
       setFileBusy('lines');
-      try { await readDetails(all.slice(0, LINES_CAP).map((c) => c.id)); } finally { setFileBusy(null); }
+      const requested = all.slice(0, LINES_CAP).filter(c => !neverCharged(c)).map(c => c.id);
+      try { await readDetails(requested); } finally { if (token === generation.current) setFileBusy(null); }
+      if (token !== generation.current) return;
+      if (requested.some(id => !known.current[id])) {
+        setFileNote('Some charge lines could not be read. Please retry the export.');
+        return;
+      }
       if (all.length > LINES_CAP) {
         setFileNote(`Charge lines are in the file for the newest ${LINES_CAP} parcels only; the other ${all.length - LINES_CAP} have their booking figures without the split. Choose fewer days for the rest.`);
       }
@@ -386,11 +445,14 @@ const GrowshipBilling: React.FC = () => {
         description="What Growcord Ship charged for each parcel: freight, COD fee, return charges, GST and the final amount."
       />
 
-      <ShipTaxInvoices canBilling={canBilling} />
+      <ShipTaxInvoices canBilling={canBilling} revision={revision}
+        onMonth={m => { setPage(1); period.setPeriod('custom', rangeForMonth(m)); }} />
 
       {/* overflow-visible: the period menu opens below the card, not clipped by it (as panelAnalytics/Kit.tsx). */}
-      <SectionCard title="Period" description="Parcels booked between these dates." className="overflow-visible">
+      <SectionCard title="Parcel charges" description="These totals use the booking date. Invoice month is filtered separately." className="overflow-visible">
         <FilterBar>
+          <ShipmentMonth label="Booking month" month={wholeMonthOf(period.from, period.to)}
+            onChange={m => { setPage(1); if (m) period.setPeriod('custom', rangeForMonth(m)); else period.setPeriod('all'); }} />
           <PeriodSortBar
             filter={period}
             label="Booked"
@@ -398,18 +460,20 @@ const GrowshipBilling: React.FC = () => {
             tip="The parcels booked in this period, newest or oldest first; the CSV files follow the same order. CSV with charge lines reads the lines of the newest parcels whatever the order."
           />
           <div className="flex flex-wrap items-end gap-2">
+            <Btn variant="outline" disabled={!rows || !!fileBusy} onClick={() => setRevision(n => n + 1)}><RefreshCw /> Refresh bills</Btn>
             <Btn variant="outline" disabled={!all.length || !!fileBusy} onClick={() => download(false)}><FileDown /> CSV</Btn>
             <Btn variant="outline" disabled={!all.length || !!fileBusy} onClick={() => download(true)} title={`Reads the charge lines of the newest ${LINES_CAP} parcels first, so it takes longer`}>
               {fileBusy === 'lines' ? <Loader2 className="animate-spin" /> : <FileDown />} CSV with charge lines
             </Btn>
           </div>
         </FilterBar>
+        {!canBilling && <p className="mt-2 text-sm text-slate-600">Billing access is required to check wallet charges and refunds.</p>}
         {capped && <p className="mt-2 text-sm text-amber-800">Only the newest {READ_CAP} parcels of this period are counted. Choose fewer days for the rest.</p>}
-        {legsCapped && <p className="mt-2 text-sm text-amber-800">Growcord Ship's own record of the wallet holds more movements for these dates than are read, so a refund may not be matched to its parcel. Choose fewer days for the rest.</p>}
+        {legsCapped && <p className="mt-2 text-sm text-amber-800">Wallet history is incomplete for this period. Some refunds may be missing. Retry or choose fewer days.</p>}
         {fileNote && <p className="mt-2 text-sm text-amber-800">{fileNote}</p>}
       </SectionCard>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : <>
 
       <StatGrid cols={4}>
         <StatCard
@@ -445,22 +509,29 @@ const GrowshipBilling: React.FC = () => {
 
       {check && check.differ > 0 && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          {check.differ} parcel{check.differ === 1 ? '' : 's'} of this period {check.differ === 1 ? 'does' : 'do'} not match the wallet:
-          for the parcels checked, the wallet took {fmtRupees(check.net)} after what it gave back, and their Finals add to {fmtRupees(check.finals)}.
-          Each one says what differs in its row.{check.unknown ? ` ${check.unknown} parcel${check.unknown === 1 ? ' whose Final is' : 's whose Finals are'} not known yet (a cancellation fee not read) ${check.unknown === 1 ? 'is' : 'are'} checked once it shows.` : ''}
+          Wallet charges differ from the final shipping charges for {check.differ} parcel{check.differ === 1 ? '' : 's'}.
+          {' '}Across all checked parcels, the wallet deduction after refunds was {fmtRupees(check.net)} and final charges totalled {fmtRupees(check.finals)}.
+          {' '}See the flagged rows for details.{check.unknown ? ` Waiting for cancellation fees on ${check.unknown} more parcel${check.unknown === 1 ? '' : 's'}.` : ''}
         </div>
       )}
 
-      <SectionCard flush title="Parcels" description="Freight, COD fee, return and other come from each parcel's charge lines, read for the parcels on this page.">
+      <SectionCard flush title="Parcels" description="Expand the charge breakdown to see freight, COD, returns and other charges on this page.">
+        <div className="flex flex-wrap items-center gap-3 px-5 py-3">
+          <label className="inline-flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={showSplit} onChange={e => setShowSplit(e.target.checked)} />
+            Show charge breakdown
+          </label>
+          {lineError && <p className="text-sm text-amber-800" role="alert">Some charge details are unavailable. Refresh bills to try again.</p>}
+        </div>
         <TableShell className="rounded-none border-0 shadow-none">
           <table className="w-full text-sm">
             <THead>
               <Th>Booked</Th><Th>Parcel</Th><Th>Order</Th><Th>To</Th><Th>Status</Th>
-              <Th num>Freight</Th><Th num>COD fee</Th><Th num>Return</Th><Th num>Other</Th><Th num>GST</Th><Th num>At booking, with GST</Th><Th num>Final, with GST</Th>
+              {showSplit && <><Th num>Freight</Th><Th num>COD fee</Th><Th num>Return</Th><Th num>Other</Th></>}<Th num>GST</Th><Th num>At booking, with GST</Th><Th num>Final, with GST</Th>
             </THead>
             <TBody>
-              {rows === null && <EmptyRow colSpan={12}>Reading...</EmptyRow>}
-              {rows && rows.length === 0 && <EmptyRow colSpan={12}>No Growcord Ship parcel was booked in these dates.</EmptyRow>}
+              {rows === null && <EmptyRow colSpan={showSplit ? 12 : 8}>Reading...</EmptyRow>}
+              {rows && rows.length === 0 && <EmptyRow colSpan={showSplit ? 12 : 8}>No Growcord Ship parcel was booked in these dates.</EmptyRow>}
               {shown.map((c) => {
                 const s = splitIn(details, c);
                 const fin = finalIn(details, c);
@@ -487,10 +558,12 @@ const GrowshipBilling: React.FC = () => {
                           : refunded(c) > 0 ? <Chip tone="green">Refunded</Chip>
                             : <span className="text-xs">{gsStatusText(c.board_status || c.status)}</span>}
                     </Td>
+                    {showSplit && <>
                     <Td num>{off ? '' : s ? money(s.freight) : '...'}</Td>
                     <Td num>{off ? '' : s ? money(s.cod) : '...'}</Td>
                     <Td num>{off ? '' : s ? money(s.rto) : '...'}</Td>
                     <Td num>{off ? '' : s ? money(s.other) : '...'}</Td>
+                    </>}
                     <Td num className={off ? 'text-gray-400' : undefined}>{money(c.gst)}</Td>
                     <Td num className={off ? 'text-gray-400 line-through' : undefined} title={off ? noteOf(c) : undefined}>{money(c.sell_with_gst)}</Td>
                     <Td num className={changed ? 'font-semibold text-amber-800' : 'font-semibold'}>
@@ -502,7 +575,7 @@ const GrowshipBilling: React.FC = () => {
                   </Tr>
                   {gap?.differs && (
                     <tr className="bg-amber-50">
-                      <td colSpan={12} className="px-4 pb-2 pt-0 text-xs text-amber-900">{gap.text}</td>
+                      <td colSpan={showSplit ? 12 : 8} className="px-4 pb-2 pt-0 text-xs text-amber-900">{gap.text}</td>
                     </tr>
                   )}
                   </React.Fragment>
@@ -521,6 +594,7 @@ const GrowshipBilling: React.FC = () => {
           </div>
         )}
       </SectionCard>
+      </>}
     </Page>
   );
 };

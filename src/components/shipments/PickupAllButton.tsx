@@ -39,6 +39,7 @@ export interface PickupAllFilters {
   startDate?: string;
   endDate?: string;
   q?: string;
+  courierName?: string;
 }
 
 interface Props {

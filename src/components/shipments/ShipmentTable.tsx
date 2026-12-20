@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import StatusBadge, { getStatusLabel } from '@/components/order/StatusBadge';
+import { deliveryRequestOf } from '@/lib/deliverySupport';
 import { fmtRupees } from '@/lib/money';
 import { formatDate, formatDateTime, formatPickupWhen } from '../../utils/date';
 import {
@@ -200,6 +201,7 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
               const said = courierUpdate(shipment);
               const ndr = ndrDetailsOf(shipment);
               const answer = ndrCustomerAnswerOf(shipment);
+              const request = deliveryRequestOf(shipment);
               const failed = shipment.status === 'ndr_failed_delivery';
               // RTO-REASON-1: why it came back (or keeps failing), read by Ship from the parcel's own record and scans.
               const facts = returnFactsOf(shipment);
@@ -282,6 +284,12 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                       <div className="text-xs text-red-800 mt-1 max-w-[200px]" title={returned.reason ? `Courier's words: ${returned.reason}` : undefined}>
                         {returnLine(returned, shipment.status)}
                       </div>
+                    )}
+                    {request && (
+                      <button type="button" className="mt-1 block max-w-[200px] text-left text-xs font-medium text-blue-800 hover:underline"
+                        onClick={() => onViewDetails?.(shipment._id)}>
+                        {request.title} · {safeFormatDate(request.at, 'dd MMM, HH:mm')}
+                      </button>
                     )}
                     {failed && answer && (
                       <div className="text-xs text-blue-800 mt-1 max-w-[200px]" title={answer.at ? `Answered ${safeFormatDate(answer.at, 'dd MMM yyyy, HH:mm')}` : undefined}>

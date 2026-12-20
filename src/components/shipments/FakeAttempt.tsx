@@ -394,7 +394,7 @@ export const FakeAttemptDialog: React.FC<FakeAttemptDialogProps> = ({ target, on
                     </div>
                   )}
                   {preview && preview.via === 'growcord_ship' && (
-                    <p className="text-xs text-muted-foreground">Growcord Ship raises it with the courier on its own account.</p>
+                    <p className="text-xs text-muted-foreground">By confirming, you authorise GrowShip to raise this ticket with the courier. If configured, the report may be sent by email. Track updates in the shipment details.</p>
                   )}
                 </div>
 
