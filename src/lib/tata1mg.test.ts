@@ -45,7 +45,7 @@ test('only populate blank templates with two mapped fields', () => {
   assert.equal(stockPlan([{ line: 1, cells: ['Code','Qty'] }], 1, 0, 1, stock).length, 2);
 });
 
-import { isMarg, margSummary, margHeaders } from './tataMarg.ts';
+import { billDay, isMarg, margSummary, margHeaders } from './tataMarg.ts';
 
 const invoice = (changes: Record<string, string> = {}) => {
   const cells: Record<string, string> = {
@@ -73,6 +73,39 @@ test('Marg rejects incomplete layouts, invalid lines, duplicate items and incons
   assert.throws(() => margSummary([margHeaders, invoice(), invoice()]));
   assert.throws(() => margSummary([margHeaders, invoice(), invoice({ 'ITEM ID': '0002', 'BILL NO.': 'B-2' })]));
   assert.throws(() => margSummary([margHeaders, invoice(), invoice({ 'Order ID': 'TEST-2' })]));
+});
+// The sheet 1mg gives from 19 Dec 2026: 27 columns (no CUSTOMER CITY), bill dates "19 12 2026". Made-up values.
+const sheet27 = margHeaders.filter(h => h !== 'CUSTOMER CITY');
+const line27 = (changes: Record<string, string> = {}) => {
+  const cells: Record<string, string> = {
+    'Voucher type': 'SalesOrder', 'Order ID': 'TEST-1', 'BILL NO.': 'B-1', 'BILL DATE': '19 12 2026',
+    'ITEM ID': '0001', 'QTY': '2', 'SALE RATE': '126', ...changes,
+  };
+  return sheet27.map(h => cells[h] ?? '');
+};
+test('Marg takes the 27 column sheet without CUSTOMER CITY and day first dates', () => {
+  assert.equal(sheet27.length, 27);
+  const result = margSummary([sheet27, line27(), line27({ 'ITEM ID': '0002', 'BILL DATE': '19/12/2026' }),
+    line27({ 'Voucher type': 'SalesReturn', 'BILL DATE': '19-12-2026', 'QTY': '1' })]);
+  assert.deepEqual(result.sales, { orders: 1, lines: 2, units: 4, minor: 25200 });
+  assert.deepEqual(result.returns, { orders: 1, lines: 1, units: 1, minor: 12600 });
+  assert.throws(() => margSummary([[...sheet27, 'EXTRA'], [...line27(), '']]), /CUSTOMER CITY may be missing/);
+  assert.throws(() => margSummary([[...sheet27, 'QTY'], [...line27(), '2']]));
+  assert.throws(() => margSummary([sheet27.filter(h => h !== 'CUSTOMER STATE'), line27().slice(1)]));
+  assert.throws(() => margSummary([sheet27, line27({ 'BILL DATE': '12 19 2026' })]), /BILL DATE on line 2 is not a real day/);
+  assert.throws(() => margSummary([sheet27, line27(), line27({ 'ITEM ID': '0002', 'BILL DATE': '20 12 2026' })]),
+    /conflicting bill/);
+});
+test('bill dates read exactly as the server reads them, never guessed', () => {
+  assert.equal(billDay('2026-07-25'), '2026-07-25');
+  assert.equal(billDay('19 12 2026'), '2026-12-19');
+  assert.equal(billDay('19/12/2026'), '2026-12-19');
+  assert.equal(billDay('19-12-2026'), '2026-12-19');
+  assert.equal(billDay('1/2/2026'), '2026-02-01');
+  assert.equal(billDay('29/02/2028'), '2028-02-29');
+  for (const bad of ['12 19 2026', '31/02/2026', '2026/12/19', '19 12 26', '19 12-2026', '', '19122026', 'Dec 19 2026',
+    '2026-7-25', '29/02/2026', '19  12 2026', '0/12/2026'])
+    assert.equal(billDay(bad), null, bad);
 });
 
 import { activeListCodes, activeListCounts, stockFileCounts } from './tata1mg.ts';
