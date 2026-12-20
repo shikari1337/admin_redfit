@@ -13,6 +13,7 @@ import { ShipmentTabs, ShipmentFilters, ShipmentTable, PendingOrdersTable, Picku
 import type { TabType, StatusCounts, ReconcileResultData, NdrTarget } from '../components/shipments';
 import { usePickupAllRunning, type PickupAllFilters } from '../components/shipments/PickupAllButton';
 import { TAB_STATUS, TAB_TYPES } from '../components/shipments/ShipmentTabs';
+import { STATUS_OPTIONS } from '../components/shipments/ShipmentFilters';
 import ShipmentCreationModal, { type ShipProviderId } from '../components/order/ShipmentCreationModal';
 import OrderBulkBar from '../components/order/OrderBulkBar';
 import PrintLabelsDialog from '../components/shipments/PrintLabelsDialog';
@@ -59,8 +60,10 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   const tabParam = searchParams.get('tab');
   // A single tab source avoids requesting the old status first when navigation changes.
   const activeTab: TabType = tabParam && (TAB_TYPES as string[]).includes(tabParam) ? (tabParam as TabType) : 'pending_orders';
+  // A Status picker value with no tab of its own (Returned, Cancelled, Picked Up and the rest) filters All booked by
+  // exactly that status; the picker's own list decides, so no value it offers is dropped.
   const exact = searchParams.get('shipment_status') || '';
-  const statusFilter = activeTab === 'all_booked' && ['in_transit', 'picked_up', 'out_for_delivery', 'cancelled'].includes(exact)
+  const statusFilter = activeTab === 'all_booked' && STATUS_OPTIONS.some(o => o.value === exact)
     ? exact : TAB_STATUS[activeTab];
   const [courierText, setCourierText] = useState('');
   const [courierName, setCourierName] = useState('');
@@ -156,6 +159,17 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   // carrier's board, for staff who may book (shipments.manage, as Ship from a file); the plain board is unchanged.
   const canBulkShip = !!fixedProvider && hasPerm('shipments.manage');
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
+  // The tab and its status live in the address, so a menu link or Back can change them without setActiveTab. Any
+  // change goes back to the first page with nothing ticked, before the board is read (set during render, so the
+  // read never asks for the old page of the new tab).
+  const tabKey = activeTab + '|' + statusFilter;
+  const [pagedTab, setPagedTab] = useState(tabKey);
+  if (pagedTab !== tabKey) {
+    setPagedTab(tabKey);
+    setSelectedShipments([]);
+    setSelectedOrders([]);
+    setPagination(p => (p.page === 1 ? p : { ...p, page: 1 }));
+  }
 
   useEffect(() => {
     fetchWarehouses();
@@ -778,7 +792,8 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
               Shipping bills
             </Link>
           )}
-          {!fixedProvider && hasPerm('shipments.manage') && <button
+          {/* The store wide status sync, on both boards as live (the courier status card below checks one page only). */}
+          {hasPerm('shipments.manage') && <button
             onClick={async () => {
               setFetchingStatus(true);
               try {
@@ -848,7 +863,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           periodChanging();
           const next = new URLSearchParams(searchParams);
           for (const key of ['shipment_status', 'period', 'sort', 'from', 'to']) next.delete(key);
-          if (activeTab !== 'pending_orders') next.set('tab', 'all_booked');
+          // The tab stays (Ready to Pick stays Ready to Pick); only the filters are cleared.
           setSearchParams(next, { replace: true });
         }}
         warehouseFilter={warehouseFilter}
@@ -890,6 +905,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
             else period.setPeriod('all');
           }} />
           <PeriodSortBar
+            className={activeTab === 'pending_orders' ? 'opacity-60' : undefined}
             filter={period}
             label="Booked"
             onChange={periodChanging}

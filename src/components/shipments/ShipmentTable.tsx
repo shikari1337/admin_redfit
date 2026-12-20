@@ -288,7 +288,7 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                     {request && (
                       <button type="button" className="mt-1 block max-w-[200px] text-left text-xs font-medium text-blue-800 hover:underline"
                         onClick={() => onViewDetails?.(shipment._id)}>
-                        {request.title} · {safeFormatDate(request.at, 'dd MMM, HH:mm')}
+                        {request.title}, {safeFormatDate(request.at, 'dd MMM, HH:mm')}
                       </button>
                     )}
                     {failed && answer && (

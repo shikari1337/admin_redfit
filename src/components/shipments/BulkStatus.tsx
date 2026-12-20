@@ -50,14 +50,14 @@ export function BulkStatus({ rows, selected, disabled, onDone }: Props) {
         <Button size="sm" variant="outline" onClick={submit} className="gap-2 bg-white"
           disabled={busy || disabled || !picked.length || picked.length > SYNC_PAGE_SIZE}>
           <RefreshCw size={14} className={busy ? 'animate-spin' : ''} />
-          {busy ? 'Checking couriers…' : (selected.length ? 'Refresh selected' : 'Refresh page') + ' (' + picked.length + ')'}
+          {busy ? 'Checking couriers...' : (selected.length ? 'Refresh selected' : 'Refresh page') + ' (' + picked.length + ')'}
         </Button>
       </div>
       {error && <p role="alert" className="mt-2 text-amber-900">The courier checks could not be confirmed. Reload the list before trying again.</p>}
       {!!results.length && (
         <details className="mt-2 text-sm" role="status">
           <summary className="cursor-pointer font-medium text-slate-800">
-            Last check · {Object.entries(outcomeText).map(([outcome, text]) => text + ' ' + results.filter(r => r.outcome === outcome).length).join(' · ')}
+            Last check: {Object.entries(outcomeText).map(([outcome, text]) => text + ' ' + results.filter(r => r.outcome === outcome).length).join(', ')}
           </summary>
           <ul className="mt-2 grid gap-1 sm:grid-cols-2">
             {results.map(r => <li key={r.id} className="flex flex-wrap justify-between gap-2 rounded-md border bg-white px-2 py-1.5 text-xs">

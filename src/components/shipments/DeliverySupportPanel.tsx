@@ -31,7 +31,7 @@ export function DeliverySupportPanel({ shipmentId, growship, knownAction }: { sh
         </button>
       </div>
       {error ? <p role="alert" className="text-amber-800">Ticket history is unavailable. Refresh before reporting another attempt.</p>
-        : !result ? <p role="status" className="text-muted-foreground">Checking courier tickets…</p>
+        : !result ? <p role="status" className="text-muted-foreground">Checking courier tickets...</p>
         : <>
           {result.action && result.actionCode !== knownAction && <div className="rounded-md bg-blue-50 p-3 text-blue-950">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><strong>Customer request</strong><span>{when(result.actionAt)}</span></div>
@@ -43,14 +43,14 @@ export function DeliverySupportPanel({ shipmentId, growship, knownAction }: { sh
               {result.cases.map(ticket => {
                 const state = complaintChip({ ...ticket, via: growship ? 'growcord_ship' : 'own' });
                 const label = ticket.status === 'queued' ? 'Waiting to be sent'
-                  : ticket.status === 'raised' && ticket.email ? (ticket.courierRef ? 'Courier reference received' : 'Report emailed · awaiting reference')
+                  : ticket.status === 'raised' && ticket.email ? (ticket.courierRef ? 'Courier reference received' : 'Report emailed, waiting for the courier reference')
                   : ticket.status === 'raised' ? 'Raised with the courier'
                   : ticket.status === 'unknown' ? 'Check with support' : state.label;
                 return (
                   <li key={ticket.id} className="relative space-y-1">
                     <span aria-hidden className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-slate-500" />
                     <div className="flex flex-wrap justify-between gap-1 text-xs text-slate-600">
-                      <span>Attempt {ticket.attempt}{ticket.email ? ' · Email' : ''}</span>
+                      <span>Attempt {ticket.attempt}{ticket.email ? ', sent by email' : ''}</span>
                       {ticket.raisedAt && <span>Raised {when(ticket.raisedAt)}</span>}
                     </div>
                     <p className={'font-medium ' + (state.tone === 'bad' || state.tone === 'warn' ? 'text-amber-800' : 'text-slate-900')}>{label}</p>
@@ -63,7 +63,7 @@ export function DeliverySupportPanel({ shipmentId, growship, knownAction }: { sh
             </ol>}
           {result.enabled && growship && (result.contact || result.whatsapp || result.pickup || result.emailEscalation) && <div className="border-t pt-2 text-xs text-slate-600">
             {result.whatsapp && <p>WhatsApp updates are enabled for eligible customers.</p>}
-            {result.emailEscalation && <p>Approved tickets can be sent by email when the courier has no direct integration.</p>}
+            {result.emailEscalation && <p>Approved tickets are emailed to the courier when they cannot be filed with the courier directly.</p>}
             {result.contact && <p>Only a courier-approved delivery number can be shared.</p>}
             {result.pickup && <p>Self pickup needs confirmation from the courier before the customer travels.</p>}
           </div>}

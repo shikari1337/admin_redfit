@@ -3,6 +3,7 @@ import { Receipt, Loader2, FileDown, RefreshCw } from 'lucide-react';
 import { errorText, billingAPI, blobErrorMessage } from '../../services/api';
 import { saveBlob } from '@/lib/saveBlob';
 import InfoTip from '@/components/common/InfoTip';
+import { getStatusLabel } from '../../components/order/StatusBadge';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   isShipRefund, linkMoves, walletForParcels, walletGap, type ParcelWallet, type WalletMove,
@@ -82,7 +83,7 @@ const ShipTaxInvoices: React.FC<{ canBilling: boolean; revision: number; onMonth
 
   return (
     <SectionCard
-      title={<span>Shipping bills <InfoTip text="These are the store’s monthly GrowShip courier charges. Download the parcel list to see which charges were included in a bill." /></span>}
+      title={<span>Shipping bills <InfoTip text="These are the store's monthly GrowShip courier charges. Download the parcel list to see which charges were included in a bill." /></span>}
       description="An invoice can include earlier shipments completed or billed later. Use its parcel list to reconcile the wallet."
     >
       {!canBilling ? (
@@ -102,7 +103,7 @@ const ShipTaxInvoices: React.FC<{ canBilling: boolean; revision: number; onMonth
           </div>
           {!month && <p className="mb-3 text-xs text-slate-600">Showing up to 60 recent bills. Choose an invoice month to see older bills.</p>}
           {err && <p className="mb-2 text-sm text-red-700" role="alert">{err}</p>}
-          {rows === null && <p className="py-3 text-sm text-slate-600" role="status">Loading invoices…</p>}
+          {rows === null && <p className="py-3 text-sm text-slate-600" role="status">Loading invoices...</p>}
           {!err && rows?.length === 0 && <p className="py-3 text-sm text-slate-600" role="status">
             {month ? 'No shipping invoice found for ' + monthName(month, true) + '.' : 'No GrowShip bill has been issued yet.'} Completed deliveries and returns can appear in a later billing period.
           </p>}
@@ -119,7 +120,7 @@ const ShipTaxInvoices: React.FC<{ canBilling: boolean; revision: number; onMonth
                       <div className="font-medium">{r.invoice_number}</div>
                       {r.tax_invoice?.date && <div className="text-xs text-slate-500">Issued {formatDate(r.tax_invoice.date, 'dd MMM yyyy', '')}</div>}
                     </Td>
-                    <Td><Chip tone={r.status === 'paid' ? 'green' : 'neutral'}>{r.status === 'paid' ? 'Paid' : r.status || 'Unavailable'}</Chip></Td>
+                    <Td><Chip tone={r.status === 'paid' ? 'green' : 'neutral'}>{r.status ? getStatusLabel('billing', r.status) : 'Not known'}</Chip></Td>
                     <Td>{fmtRupees(r.gst)}</Td>
                     <Td>{fmtRupees(r.total)}</Td>
                     <Td>
@@ -164,7 +165,8 @@ const GrowshipBilling: React.FC = () => {
   const canShip = hasPerm('shipments.read');
   const canBilling = hasPerm('billing.read');
   const [revision, setRevision] = useState(0);
-  const [showSplit, setShowSplit] = useState(false);
+  // Freight, COD fee, Return and Other show by default, as live; the box only hides them.
+  const [showSplit, setShowSplit] = useState(true);
   // GS-DATES-1 (owner 6 Dec 2026): the period and the order of the parcels, kept in the address; This month, newest
   // first. All time has no first day (the parcels are read to the cap, the wallet back to its own) and ends today.
   const period = usePeriodFilter();
@@ -515,7 +517,7 @@ const GrowshipBilling: React.FC = () => {
         </div>
       )}
 
-      <SectionCard flush title="Parcels" description="Expand the charge breakdown to see freight, COD, returns and other charges on this page.">
+      <SectionCard flush title="Parcels" description="Freight, COD fee, return and other charges of the parcels on this page. Untick Show charge breakdown to hide them.">
         <div className="flex flex-wrap items-center gap-3 px-5 py-3">
           <label className="inline-flex items-center gap-2 text-sm">
             <input type="checkbox" checked={showSplit} onChange={e => setShowSplit(e.target.checked)} />

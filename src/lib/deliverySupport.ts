@@ -69,7 +69,7 @@ export function deliverySupportOf(data: unknown) {
 }
 
 // Optional requests do not settle a failed attempt. Keep them separate from
-// ndrCustomerAnswerOf, which drives the store’s retry controls.
+// ndrCustomerAnswerOf, which drives the store's retry controls.
 export function deliveryRequestOf(shipment: any) {
   const p = shipment?.providerData ?? shipment?.provider_data;
   const request = p?.ndr_help_request ?? p?.ndrHelpRequest;
