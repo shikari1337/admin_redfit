@@ -35,9 +35,9 @@ const isAssistantSwitch = (name: string) => name === 'assistant' || name.startsW
 /** The server's reason codes for a helper the app cannot offer (`api/app_assistant.rs` `blocked`, `helper`), in words. */
 const REASON_WORDS: Record<string, string> = {
   switched_off: 'Its switch is off.',
-  not_set_up: 'The usage log is not set up on this server yet, so no AI call is made.',
-  budget_spent: "Today's token budget is spent; it opens again tomorrow.",
-  no_ai_key: 'No AI provider key is set for this store.',
+  not_set_up: 'The usage record is not set up yet, so the assistant cannot answer.',
+  budget_spent: "Today's AI allowance is used up; it opens again tomorrow.",
+  no_ai_key: 'The AI service is not connected for this store.',
   country_store: 'Not offered in a country store.',
 };
 
@@ -139,8 +139,8 @@ const AppAssistant: React.FC = () => {
       <PageHeader
         icon={Bot}
         title="App assistant and scan"
-        description="Ordering in words, typed or spoken in any language, and reading a photo of a bottle, a label or a doctor's slip. The AI proposes bag lines and the customer confirms them."
-        actions={<Link to="/settings/app?tab=switches" className="text-sm text-blue-700 underline">All app switches</Link>}
+        description="Ordering in words, typed or spoken in any language, and reading a photo of a bottle, a label or a doctor's slip. The assistant suggests what to add to the bag and the shopper confirms it."
+        actions={<Link to="/settings/app?tab=switches" className="text-sm text-blue-700 underline">What the app offers</Link>}
       />
       <Notice tone="info">
         The assistant never gives medical advice. Its replies are the fixed words below, and a question about health or a symptom goes to a person on your team.
@@ -148,8 +148,8 @@ const AppAssistant: React.FC = () => {
       {saved && <Notice tone="good">{saved}</Notice>}
       {error ? <ErrorNote error={error} /> : null}
 
-      <SectionCard title="What the app can offer now" description="As the server answers the app itself.">
-        {status.loading && !status.data ? <Loading label="Asking the server" /> : status.error ? (
+      <SectionCard title="What the app can offer now" description="What the app can offer right now, and why not when it cannot.">
+        {status.loading && !status.data ? <Loading label="Asking Growcord" /> : status.error ? (
           <ErrorNote error={status.error} what="The app assistant" onRetry={() => void status.reload()} />
         ) : (
           <ul className="divide-y divide-gray-100">
@@ -170,11 +170,11 @@ const AppAssistant: React.FC = () => {
         )}
       </SectionCard>
 
-      <SectionCard title="Switches" description="Each is off until a person turns it on. The slip scan works only in an India store, with the customer's consent.">
+      <SectionCard title="What to turn on" description="Each is off until a person turns it on. The slip scan works only in an India store, with the customer's consent.">
         {app.loading && !app.data ? <Loading label="Reading the app switches" /> : app.error ? (
           <ErrorNote error={app.error} what="The app's switches" onRetry={() => void app.reload()} />
         ) : names.length === 0 ? (
-          <Notice tone="warn">The server named no assistant or scan switch. It is not on this server yet.</Notice>
+          <Notice tone="warn">Growcord listed no assistant or scan switch. It is not available yet.</Notice>
         ) : (
           <ul className="divide-y divide-gray-100">
             {names.map((name) => (
@@ -182,7 +182,7 @@ const AppAssistant: React.FC = () => {
                 <div className="min-w-0">
                   <div className="text-sm font-medium text-gray-900">{codeLabel(name)}</div>
                   {name in live && live[name] !== (switches[name] === true) && (
-                    <div className="text-xs text-amber-700">Saved {switches[name] ? 'on' : 'off'}, but the server has it {live[name] ? 'on' : 'off'} for this store.</div>
+                    <div className="text-xs text-amber-700">Saved {switches[name] ? 'on' : 'off'}, but the app is told it is {live[name] ? 'on' : 'off'} for this store now.</div>
                   )}
                 </div>
                 <OnOff on={switches[name] === true} label={codeLabel(name)} disabled={!!off} title={off ?? undefined}
@@ -194,18 +194,18 @@ const AppAssistant: React.FC = () => {
         {off && <p className="mt-2 text-xs text-gray-500">{off}</p>}
       </SectionCard>
 
-      <SectionCard title="Budget and limits" description="Tokens are what the AI provider counts and bills, in and out together. When today's budget is spent the app stops asking until tomorrow.">
+      <SectionCard title="Daily allowance and limits" description="The AI provider counts its work in tokens, in and out together, and bills by them. When today's allowance is used up the app stops asking until tomorrow.">
         {settings.loading && !settings.data ? <Loading label="Reading the settings" /> : settings.error ? (
           <ErrorNote error={settings.error} what="The assistant's settings" onRetry={() => void settings.reload()} />
         ) : (
           <div className="space-y-4">
-            {!settings.data?.stored && <Notice tone="info">Showing the server's defaults. Save to make them the store's own.</Notice>}
+            {!settings.data?.stored && <Notice tone="info">Showing Growcord's standard values. Save to make them the store's own.</Notice>}
             {settings.data?.problem && <Notice tone="bad" title="The saved settings are not in force">{settings.data.problem}</Notice>}
             <div className="flex flex-wrap gap-4">
               <Field label="Tokens a day (0 to 50,000,000)">
                 <TextInput inputMode="numeric" value={doc.daily_tokens ?? ''} disabled={!canSave} onChange={(e) => setNum('daily_tokens', e.target.value)} className="w-44 tabular-nums" />
               </Field>
-              <Field label="Asks per install an hour (1 to 1000)">
+              <Field label="Asks from one phone in an hour (1 to 1000)">
                 <TextInput inputMode="numeric" value={doc.device_per_hour ?? ''} disabled={!canSave} onChange={(e) => setNum('device_per_hour', e.target.value)} className="w-44 tabular-nums" />
               </Field>
               <Field label="Asks per customer a day (1 to 1000)">
@@ -248,7 +248,7 @@ const AppAssistant: React.FC = () => {
               ))}
               {canSave && (
                 <div className="flex flex-wrap items-end gap-2">
-                  <Field label="Add a language (a tag such as hi, ta or bn)">
+                  <Field label="Add a language (its short code, such as hi, ta or bn)">
                     <TextInput value={newLang} maxLength={20} onChange={(e) => setNewLang(e.target.value)} className="w-40 font-mono text-xs" />
                   </Field>
                   <Btn variant="outline" size="sm" disabled={!newLang.trim() || langs.includes(newLang.trim().toLowerCase())}
@@ -273,19 +273,19 @@ const AppAssistant: React.FC = () => {
         )}
       </SectionCard>
 
-      <SectionCard title="Usage" description="Calls and tokens by day, by what was asked and how it ended. The server keeps no words the customer said, no photo and no name."
+      <SectionCard title="Usage" description="Calls and tokens by day, by what was asked and how it ended. Growcord keeps no words the customer said, no photo and no name."
         action={<Segmented label="Days to show" value={String(days)} onChange={(k) => setDays(Number(k))} options={DAY_CHOICES.map((d) => ({ key: String(d), label: `${d} days` }))} />}>
         {usage.loading && !u ? <Loading label="Reading the usage" /> : usage.error ? (
           <ErrorNote error={usage.error} what="The assistant's usage" onRetry={() => void usage.reload()} />
         ) : u ? (
           <div className="space-y-4">
-            {!u.set_up && <Notice tone="warn">The usage log is not set up on this server yet, so the app makes no AI call.</Notice>}
+            {!u.set_up && <Notice tone="warn">The usage record is not set up yet, so the app makes no AI call.</Notice>}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               <KpiTile label={`Calls, last ${days} days`} value={calls.toLocaleString('en-IN')} spark={perDay.map((d) => d.calls)} />
               <KpiTile label={`Tokens, last ${days} days`} value={tokens.toLocaleString('en-IN')} spark={perDay.map((d) => d.tokens)} />
               <KpiTile label="Tokens today" value={n(u.today_tokens)} sub={u.daily_tokens !== null ? `of ${n(u.daily_tokens)} a day` : undefined} />
             </div>
-            <p className="text-xs text-gray-500">The server counts tokens, not money; the AI provider's bill shows what they cost.</p>
+            <p className="text-xs text-gray-500">Growcord counts tokens, not money; the AI provider's bill shows what they cost.</p>
             <div className="grid gap-4 lg:grid-cols-2">
               <ChartCard title="Tokens by day" table={{
                 columns: [

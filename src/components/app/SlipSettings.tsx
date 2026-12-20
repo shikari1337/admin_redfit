@@ -41,7 +41,7 @@ const SlipSettings: React.FC<{ canSave: boolean }> = ({ canSave }) => {
   };
 
   return (
-    <SectionCard title="Doctor's slips" description="Slips customers send from the app, only in an India store with the prescription upload switch on.">
+    <SectionCard title="Doctor's slips" description="Slips customers send from the app, only in an India store with the prescription upload switch on (see What the app offers).">
       <div className="space-y-4">
         {!data.data?.saved && (
           <Notice tone="info">Nothing is set: slips are kept and an approved slip cannot be deleted by the customer.</Notice>

@@ -31,26 +31,26 @@ const AudienceReport: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-gray-600">Answers kept now, with consent, counted. No customer is named.</p>
+        <p className="text-sm text-gray-600">Answers kept now, with the shopper's agreement, counted. No customer is named.</p>
         <Btn variant="outline" size="sm" onClick={() => void report.reload()}><RefreshCw className="h-4 w-4" />Refresh</Btn>
       </div>
       {report.loading && !r ? <Loading label="Counting the answers" /> : report.error ? (
         <ErrorNote error={report.error} what="The audience report" onRetry={() => void report.reload()} />
       ) : r ? (
         <>
-          {!r.plane_on && <Notice tone="warn">Answers are not kept on this server: the person records are switched off.</Notice>}
-          {r.plane_on && !r.kept && <Notice tone="warn">The place answers are kept is not set up on this server yet.</Notice>}
+          {!r.plane_on && <Notice tone="warn">Answers are not kept yet: Growcord has not turned on customer records.</Notice>}
+          {r.plane_on && !r.kept && <Notice tone="warn">The place where answers are kept is not set up yet.</Notice>}
           <div className="grid grid-cols-2 gap-3">
-            <KpiTile label="Customers with answers" value={r.answered === null ? null : r.answered.toLocaleString('en-IN')} unavailable={r.answered === null ? 'Not given by the server' : undefined} />
-            <KpiTile label="Of them, no persona named" value={r.without_persona === null ? null : r.without_persona.toLocaleString('en-IN')}
-              unavailable={r.without_persona === null ? 'Not given by the server' : undefined} />
+            <KpiTile label="Customers with answers" value={r.answered === null ? null : r.answered.toLocaleString('en-IN')} unavailable={r.answered === null ? 'No figure yet' : undefined} />
+            <KpiTile label="Of them, did not say who they are" value={r.without_persona === null ? null : r.without_persona.toLocaleString('en-IN')}
+              unavailable={r.without_persona === null ? 'No figure yet' : undefined} />
           </div>
           <ChartCard title="Who they are">
             {r.personas.length ? (
               <CompareBars rows={r.personas.map((p) => ({
                 label: p.label ?? `${p.id} (no longer listed)`, value: p.count, text: `${p.count.toLocaleString('en-IN')}${pct(p.count, r.answered)}`,
               }))} />
-            ) : <Unavailable>No persona answer yet.</Unavailable>}
+            ) : <Unavailable>No answer to who they are yet.</Unavailable>}
           </ChartCard>
           <ChartCard title="What interests them">
             {byKind.size ? (

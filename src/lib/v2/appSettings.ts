@@ -274,3 +274,17 @@ export function pruneBlank<T>(v: T): T {
   }
   return v;
 }
+
+/* ── the app's guide (Guide tab) ───────────────────────────────────────── */
+
+/** A link names exactly one place. Growcord may answer the unused places as null; the guide screens tidy that on load. `_k` is a screen only key, never sent. */
+export type GuideLink = { label: string; form?: string | null; page?: string | null; path?: string | null };
+export interface GuidePart { _k?: string; heading: string; body: string; link: GuideLink | null }
+export interface GuideTopic { _k?: string; id: string; title: string; summary: string; minutes: number; sections: GuidePart[] }
+export interface GuideTerm { _k?: string; id: string; title: string; line: string; match: string[]; topic: string | null }
+export interface GuideFact { _k?: string; text: string; topic: string | null }
+export interface GuideDoc { disclaimer: string | null; topics: GuideTopic[]; terms: GuideTerm[]; facts: GuideFact[] }
+
+/** `GET/PUT /api/v2/commerce/app/guide/settings`; both answer 404 until the guide routes are released. */
+export const getGuide = () => v2call<StoredDoc<GuideDoc>>('GET', `${C}/app/guide/settings`);
+export const putGuide = (doc: GuideDoc) => v2call<StoredDoc<GuideDoc>>('PUT', `${C}/app/guide/settings`, { data: doc });

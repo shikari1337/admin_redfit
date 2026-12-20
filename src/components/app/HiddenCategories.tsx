@@ -40,7 +40,7 @@ const HiddenCategories: React.FC<{ canSave: boolean }> = ({ canSave }) => {
             Until this is saved, even empty, the app shows no category list of its own. Save it to open the categories you keep.
           </Notice>
         )}
-        {data.data?.problem && <Notice tone="bad" title="The saved list is not in force">{data.data.problem}</Notice>}
+        {data.data?.problem && <Notice tone="bad" title="The saved list is not being used">{data.data.problem}</Notice>}
         <CatalogItemPicker kind="category" value={roots} ordered={false} max={50} disabled={!canSave} onChange={setRoots} />
         <div className="flex flex-wrap items-center gap-3">
           <Btn onClick={() => void save()} disabled={!!off || busy} title={off ?? undefined}><Save className="h-4 w-4" />Save hidden categories</Btn>

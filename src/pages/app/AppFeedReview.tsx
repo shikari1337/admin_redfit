@@ -99,7 +99,7 @@ const TagList: React.FC<{ item: FeedItem; canEditTags: boolean }> = ({ item, can
             {t.image ? <img src={t.image} alt="" className="h-8 w-8 shrink-0 rounded object-cover" /> : <span className="h-8 w-8 shrink-0 rounded bg-gray-100" aria-hidden />}
             {t.product_id ? (
               <Link to={`/products/${t.product_id}/edit`} className="min-w-0 truncate text-blue-700 underline">{t.name || 'Open the product'}</Link>
-            ) : <span className="min-w-0 truncate">{t.name || 'A product the server did not name'}</span>}
+            ) : <span className="min-w-0 truncate">{t.name || 'A product with no name'}</span>}
           </li>
         ))}
       </ul>

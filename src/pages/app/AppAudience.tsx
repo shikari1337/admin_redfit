@@ -123,7 +123,7 @@ const AppAudience: React.FC = () => {
       <PageHeader
         icon={Users}
         title="Who are you and interests"
-        description="The two short lists the app asks a new customer. Answers stay the customer's own, kept only with their consent."
+        description="The two short lists the app asks a new customer. Answers stay the customer's own, kept only after the shopper agrees."
         actions={<Link to="/settings/app" className="text-sm text-blue-700 underline">Mobile app settings</Link>}
       />
       {tab === 'report' ? (
@@ -142,29 +142,29 @@ const AppAudience: React.FC = () => {
           {tab === 'personas' && (
             <SectionCard
               title="Who are you"
-              description="Each answer can lead to the shop, the business application or the partner application. Shopping is never blocked."
+              description="Each answer can take the shopper to the shop, the business app or the partner app. Shopping is never blocked."
               action={(
                 <Btn size="sm" variant="outline" disabled={!canSave || doc.personas.length >= MAX_PERSONAS}
                   onClick={() => change({ ...doc, personas: [...doc.personas, { id: '', kind: kinds[0] ?? '', words: { [firstLocale]: { label: '' } } }] })}>
-                  <Plus className="h-4 w-4" />Add persona
+                  <Plus className="h-4 w-4" />Add an answer
                 </Btn>
               )}
             >
               <datalist id="persona-kinds">{kinds.map((k) => <option key={k} value={k}>{codeLabel(k)}</option>)}</datalist>
               <div className="space-y-4">
-                {doc.personas.length === 0 && <p className="text-sm text-gray-500">No persona: the app skips the question.</p>}
+                {doc.personas.length === 0 && <p className="text-sm text-gray-500">No answer listed: the app skips the question.</p>}
                 {doc.personas.map((p, i) => (
                   <div key={i} className="space-y-3 rounded-lg border border-gray-200 p-3">
                     <div className="flex flex-wrap items-end gap-3">
                       <span className="w-6 pb-2 text-right text-xs tabular-nums text-gray-400">{i + 1}</span>
-                      <Field label="Id (a-z, 0-9, _ and -)">
-                        <TextInput value={p.id} maxLength={64} disabled={!canSave || savedIds.has(p.id)} title={savedIds.has(p.id) ? 'Fixed once saved: customers\' answers name it.' : undefined}
+                      <Field label="Short name (lower case letters, digits, _ and -)">
+                        <TextInput value={p.id} maxLength={64} disabled={!canSave || savedIds.has(p.id)} title={savedIds.has(p.id) ? 'Fixed once saved, because shoppers\' answers use it.' : undefined}
                           onChange={(e) => setPersona(i, { id: e.target.value })} className="w-40 font-mono text-xs" />
                       </Field>
-                      <Field label="Kind">
+                      <Field label="Type">
                         <TextInput list="persona-kinds" value={p.kind} disabled={!canSave} onChange={(e) => setPersona(i, { kind: e.target.value })} className="w-40" />
                       </Field>
-                      <Field label="Leads to">
+                      <Field label="Takes them to">
                         <SelectInput value={p.leads_to ?? ''} disabled={!canSave} onChange={(e) => setPersona(i, { leads_to: e.target.value || null })}>
                           <option value="">The shop (default)</option>
                           {leadsTo.filter((l) => l !== 'shop').map((l) => <option key={l} value={l}>{codeLabel(l)}</option>)}
@@ -173,7 +173,7 @@ const AppAudience: React.FC = () => {
                       <span className="ml-auto flex gap-1">
                         <button type="button" disabled={!canSave || i === 0} onClick={() => change({ ...doc, personas: swap(doc.personas, i, -1) })} aria-label="Move up" className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
                         <button type="button" disabled={!canSave || i === doc.personas.length - 1} onClick={() => change({ ...doc, personas: swap(doc.personas, i, 1) })} aria-label="Move down" className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
-                        <button type="button" disabled={!canSave} onClick={() => change({ ...doc, personas: doc.personas.filter((_, j) => j !== i) })} aria-label="Remove persona" className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-red-700 disabled:opacity-30"><Trash2 className="h-4 w-4" /></button>
+                        <button type="button" disabled={!canSave} onClick={() => change({ ...doc, personas: doc.personas.filter((_, j) => j !== i) })} aria-label="Remove answer" className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-red-700 disabled:opacity-30"><Trash2 className="h-4 w-4" /></button>
                       </span>
                     </div>
                     <LocaleWordsEditor idPrefix={`persona-${i}`} value={p.words} suggest={locales} disabled={!canSave}
@@ -187,7 +187,7 @@ const AppAudience: React.FC = () => {
           {tab === 'interests' && (
             <SectionCard
               title="What interests you"
-              description={`Groups of catalogue items. A group with none picked shows the catalogue's own, 24 at most. ${itemCount} of ${MAX_ITEMS} items picked.`}
+              description={`Groups of brands, categories or product kinds. A group with none picked shows the shop's own choice, 24 at most. ${itemCount} of ${MAX_ITEMS} items picked.`}
               action={(
                 <Btn size="sm" variant="outline" disabled={!canSave || doc.interest_groups.length >= MAX_GROUPS}
                   onClick={() => change({ ...doc, interest_groups: [...doc.interest_groups, { id: '', kind: groupKinds[0] ?? 'brand', words: { [firstLocale]: { label: '' } }, items: [] }] })}>
@@ -197,10 +197,10 @@ const AppAudience: React.FC = () => {
             >
               <div className="space-y-4">
                 {hidden.error ? (
-                  <Notice tone="warn">The hidden categories could not be read, so the category picker cannot leave them out. The server still refuses a hidden category.</Notice>
+                  <Notice tone="warn">The hidden categories could not be read, so the category picker cannot leave them out. Growcord still refuses a hidden category.</Notice>
                 ) : !hidden.data?.stored && !hidden.loading ? (
                   <Notice tone="warn">
-                    Hidden categories are not saved yet. <Link to="/settings/app?tab=categories" className="underline">Hide the health concerns tree first</Link>; the app offers no category list until then.
+                    Hidden categories are not saved yet. <Link to="/settings/app?tab=categories" className="underline">Hide the health concerns categories first</Link>; the app offers no category list until then.
                   </Notice>
                 ) : null}
                 {doc.interest_groups.map((g, i) => {
@@ -209,10 +209,10 @@ const AppAudience: React.FC = () => {
                     <div key={i} className="space-y-3 rounded-lg border border-gray-200 p-3">
                       <div className="flex flex-wrap items-end gap-3">
                         <span className="w-6 pb-2 text-right text-xs tabular-nums text-gray-400">{i + 1}</span>
-                        <Field label="Id (a-z, 0-9, _ and -)">
+                        <Field label="Short name (lower case letters, digits, _ and -)">
                           <TextInput value={g.id} maxLength={64} disabled={!canSave} onChange={(e) => setGroup(i, { id: e.target.value })} className="w-40 font-mono text-xs" />
                         </Field>
-                        <Field label="Items are">
+                        <Field label="The group holds">
                           <SelectInput value={g.kind} disabled={!canSave} onChange={(e) => setGroup(i, { kind: e.target.value, items: [] })}>
                             {groupKinds.map((k) => <option key={k} value={k}>{codeLabel(k)}</option>)}
                           </SelectInput>
@@ -228,14 +228,14 @@ const AppAudience: React.FC = () => {
                       {kind ? (
                         <CatalogItemPicker
                           kind={kind}
-                          label={(g.items ?? []).length === 0 ? 'None picked: the app shows the catalogue\'s own' : 'Picked, in the order shown'}
+                          label={(g.items ?? []).length === 0 ? 'None picked: the app shows the shop\'s own choice' : 'Picked, in the order shown'}
                           value={g.items ?? []}
                           exclude={kind === 'category' ? hiddenSet : undefined}
                           max={MAX_ITEMS}
                           disabled={!canSave}
                           onChange={(items) => setGroup(i, { items })}
                         />
-                      ) : <Notice tone="warn">The server knows no catalogue kind called {g.kind}.</Notice>}
+                      ) : <Notice tone="warn">Growcord has no kind of group called {g.kind}.</Notice>}
                     </div>
                   );
                 })}

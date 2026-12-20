@@ -156,22 +156,22 @@ const AppAnalytics: React.FC = () => {
           )}
 
           <section aria-label="Totals" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <KpiTile label="Installs" value={count(f.installs)} unavailable={f.installs === null ? 'Not given by the server' : undefined}
+            <KpiTile label="Installs" value={count(f.installs)} unavailable={f.installs === null ? 'No figure yet' : undefined}
               delta={delta(f.installs, p, (x) => x.installs, vs)} spark={days.map((d) => d.installs)} />
-            <KpiTile label="Devices that opened the app" value={count(f.active_users)} unavailable={f.active_users === null ? 'Not given by the server' : undefined}
-              sub={f.monthly_active !== null ? `${f.monthly_active.toLocaleString('en-IN')} in the last 30 days` : f.sessions !== null ? `${f.sessions.toLocaleString('en-IN')} sessions` : undefined}
+            <KpiTile label="Devices that opened the app" value={count(f.active_users)} unavailable={f.active_users === null ? 'No figure yet' : undefined}
+              sub={f.monthly_active !== null ? `${f.monthly_active.toLocaleString('en-IN')} in the last 30 days` : f.sessions !== null ? `opened ${f.sessions.toLocaleString('en-IN')} times` : undefined}
               delta={delta(f.active_users, p, (x) => x.active_users, vs)} spark={days.map((d) => d.active_users)} />
-            <KpiTile label="App orders" value={count(f.app.orders)} unavailable={f.app.orders === null ? 'Not given by the server' : undefined}
+            <KpiTile label="App orders" value={count(f.app.orders)} unavailable={f.app.orders === null ? 'No figure yet' : undefined}
               sub={f.app_share_of_orders !== null ? `${pctText(f.app_share_of_orders * 100)} of all orders` : f.website.orders !== null ? `Website: ${f.website.orders.toLocaleString('en-IN')}` : undefined}
               delta={delta(f.app.orders, p, (x) => x.app.orders, vs)} />
-            <KpiTile label="App sales" value={f.app.sales === null ? null : fmtRupees(f.app.sales)} unavailable={f.app.sales === null ? 'Not given by the server' : undefined}
+            <KpiTile label="App sales" value={f.app.sales === null ? null : fmtRupees(f.app.sales)} unavailable={f.app.sales === null ? 'No figure yet' : undefined}
               sub={f.website.sales !== null ? `Website: ${fmtRupees(f.website.sales)}` : undefined}
               delta={delta(f.app.sales, p, (x) => x.app.sales, vs, true)} />
           </section>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <ChartCard title="App against the website" sub={`Orders' totals as the server counts them, ${rangeWords(range)}.`}>
-              {f.app.orders !== null || f.website.orders !== null ? <CompareBars rows={channelRows} /> : <Unavailable>The server sent no order figures for this range.</Unavailable>}
+            <ChartCard title="App against the website" sub={`Order totals as Growcord counts them, ${rangeWords(range)}.`}>
+              {f.app.orders !== null || f.website.orders !== null ? <CompareBars rows={channelRows} /> : <Unavailable>No order figures for these days.</Unavailable>}
             </ChartCard>
             <ChartCard
               title="Installs and devices by day"
@@ -180,7 +180,7 @@ const AppAnalytics: React.FC = () => {
                   { key: 'day', label: 'Day' },
                   { key: 'installs', label: 'Installs', format: notGiven },
                   { key: 'active_users', label: 'Devices', format: notGiven },
-                  { key: 'sessions', label: 'Sessions', format: notGiven },
+                  { key: 'sessions', label: 'Times opened', format: notGiven },
                 ],
                 rows: days,
                 empty: 'No day in this range.',
@@ -192,7 +192,7 @@ const AppAnalytics: React.FC = () => {
                     { key: 'installs', name: 'Installs', color: SERIES[0], kind: 'bar' },
                     { key: 'active_users', name: 'Devices', color: SERIES[1], kind: 'line' },
                   ]} />
-              ) : <Unavailable>The server sent no daily figures for this range.</Unavailable>}
+              ) : <Unavailable>No daily figures for these days.</Unavailable>}
             </ChartCard>
           </div>
 
@@ -218,11 +218,11 @@ const AppAnalytics: React.FC = () => {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <div id="app-funnel">
-              <ChartCard title="From opening the app to an order" sub="Sessions that reached each step, then the app orders placed, and the share that went on from the step before.">
-                {funnelRows.length ? <CompareBars rows={funnelRows} /> : <Unavailable>The server sent no steps for this range.</Unavailable>}
+              <ChartCard title="From opening the app to an order" sub="How many times the app was opened and reached each step, then the orders placed, and the share that went on from the step before.">
+                {funnelRows.length ? <CompareBars rows={funnelRows} /> : <Unavailable>No steps for these days.</Unavailable>}
               </ChartCard>
             </div>
-            <ChartCard title="Searches in the app" sub={searchByWay ? 'By the way people searched. The server keeps no search words.' : 'As the server lists them.'}>
+            <ChartCard title="Searches in the app" sub={searchByWay ? 'By the way people searched. Growcord does not keep the words typed.' : 'As Growcord lists them.'}>
               <TwinTable
                 columns={[
                   { key: 'term', label: searchByWay ? 'How' : 'Search', format: (v, row) => (row?.by_way ? codeLabel(String(v)) : String(v)) },
@@ -237,11 +237,11 @@ const AppAnalytics: React.FC = () => {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <ChartCard title="Where installs came from" sub="The campaign, partner or source the server matched to each install.">
+            <ChartCard title="Where installs came from" sub="The campaign, partner or place Growcord matched to each install.">
               <TwinTable
                 columns={[
-                  { key: 'channel', label: 'Channel', format: (v) => codeLabel(String(v)) },
-                  { key: 'source', label: 'Source', format: (v) => v ?? '' },
+                  { key: 'channel', label: 'Where from', format: (v) => codeLabel(String(v)) },
+                  { key: 'source', label: 'Site or app', format: (v) => v ?? '' },
                   { key: 'campaign', label: 'Campaign', format: (v) => v ?? '' },
                   { key: 'partner', label: 'Partner', format: (v) => v ?? '' },
                   { key: 'installs', label: 'Installs', format: (v) => Number(v).toLocaleString('en-IN') },
@@ -254,10 +254,10 @@ const AppAnalytics: React.FC = () => {
             <ChartCard title="Phones">
               <TwinTable
                 columns={[
-                  { key: 'platform', label: 'Platform', format: (v) => codeLabel(String(v)) },
+                  { key: 'platform', label: 'Phone type', format: (v) => codeLabel(String(v)) },
                   { key: 'installs', label: 'Installs', format: notGiven },
                   { key: 'active_users', label: 'Devices', format: notGiven },
-                  { key: 'sessions', label: 'Sessions', format: notGiven },
+                  { key: 'sessions', label: 'Times opened', format: notGiven },
                 ]}
                 rows={f.platforms}
                 empty="No platform figure in this range."
@@ -279,11 +279,11 @@ const AppAnalytics: React.FC = () => {
                 value: r.repeat_buyers !== null && r.buyers > 0 ? (r.repeat_buyers / r.buyers) * 100 : 0,
                 text: r.repeat_buyers === null ? `${r.buyers.toLocaleString('en-IN')} buyers` : `${pctText(pct(r.repeat_buyers, r.buyers))} buy again (${r.repeat_buyers.toLocaleString('en-IN')} of ${r.buyers.toLocaleString('en-IN')})`,
               }))} />
-            ) : <Unavailable>The server sent no return figures for this range.</Unavailable>}
+            ) : <Unavailable>No figures on people coming back for these days.</Unavailable>}
           </ChartCard>
 
           {f.notes.length > 0 && (
-            <Notice tone="info" title="What the server says about these figures">
+            <Notice tone="info" title="Notes about these figures">
               <ul className="list-disc space-y-0.5 pl-5">{f.notes.map((n) => <li key={n}>{n}</li>)}</ul>
             </Notice>
           )}

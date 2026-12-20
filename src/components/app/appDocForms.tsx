@@ -7,6 +7,7 @@ import { Notice, OnOff } from '@/pages/panels/erp/shared';
 import { pagesAPI } from '@/services/api';
 import { fromStoreDateTimeInput, storeDateTimeInput } from '@/utils/date';
 import { codeLabel, localeName, type AppDoc } from '@/lib/v2/appSettings';
+import { AppColours, coloursServed } from './AppColours';
 
 /**
  * The sections of the store app's settings document (AD08, HMAPP design 60), each editing its own
@@ -95,35 +96,35 @@ const TriState: React.FC<{ label: string; value: unknown; onChange: (v: boolean 
 export const VersionsSection: React.FC<SectionProps> = ({ doc, set, disabled }) => (
   <div className="space-y-6">
     {PLATFORM_FIELDS.map((p) => (
-      <SectionCard key={p} title={PLATFORM_WORDS[p]} description="An app older than the least version must update; older than the newest is asked to.">
+      <SectionCard key={p} title={PLATFORM_WORDS[p]} description="An app older than the lowest allowed version must update. An app older than the newest version is asked to update.">
         <div className="grid gap-4 md:grid-cols-3">
-          <Txt label="Least version served" value={getIn(doc, [p, 'min_version'])} disabled={disabled} placeholder="1.0.0"
+          <Txt label="Lowest version allowed" value={getIn(doc, [p, 'min_version'])} disabled={disabled} placeholder="1.0.0"
             onChange={(v) => set([p, 'min_version'], v || undefined)} hint="Digits and dots, such as 1.4.2." />
           <Txt label="Newest version" value={getIn(doc, [p, 'latest_version'])} disabled={disabled} placeholder="1.2.0"
             onChange={(v) => set([p, 'latest_version'], v || undefined)} />
-          <Txt label="Store page of the app" value={getIn(doc, [p, 'store_url'])} disabled={disabled} placeholder="https://"
+          <Txt label="The app's page in the app store" value={getIn(doc, [p, 'store_url'])} disabled={disabled} placeholder="https://"
             onChange={(v) => set([p, 'store_url'], v || undefined)} />
           {p === 'ios' && (
             <div className="md:col-span-3">
-              <Lines label="App ids for links (Team ID and bundle, one a line)" value={getIn(doc, ['ios', 'app_ids'])} disabled={disabled}
-                onChange={(v) => set(['ios', 'app_ids'], v)} hint="Such as ABCDE12345.in.homeomed.app" />
+              <Lines label="Apple Team ID and bundle name (one on each line)" value={getIn(doc, ['ios', 'app_ids'])} disabled={disabled}
+                onChange={(v) => set(['ios', 'app_ids'], v)} hint="Such as ABCDE12345.in.homeomed.app. Find the Team ID in your Apple developer account. It lets links open the app on iPhone." />
             </div>
           )}
           {p === 'android' && (
             <>
-              <Txt label="Package name" value={getIn(doc, ['android', 'package'])} disabled={disabled} placeholder="in.homeomed.app"
-                onChange={(v) => set(['android', 'package'], v || undefined)} />
+              <Txt label="Android package name" value={getIn(doc, ['android', 'package'])} disabled={disabled} placeholder="in.homeomed.app"
+                onChange={(v) => set(['android', 'package'], v || undefined)} hint="The app's ID on Google Play, such as in.homeomed.app. Find it in Google Play Console." />
               <div className="md:col-span-2">
-                <Lines label="Signing certificate SHA-256 prints (one a line)" value={getIn(doc, ['android', 'sha256_cert_fingerprints'])} disabled={disabled}
-                  onChange={(v) => set(['android', 'sha256_cert_fingerprints'], v)} hint="Pairs of hex digits joined by colons, 32 pairs." />
+                <Lines label="SHA-256 certificate fingerprints (one on each line)" value={getIn(doc, ['android', 'sha256_cert_fingerprints'])} disabled={disabled}
+                  onChange={(v) => set(['android', 'sha256_cert_fingerprints'], v)} hint="Find them in Google Play Console under App signing. Pairs of letters or digits joined by colons, 32 pairs. They let links open the app on Android." />
               </div>
             </>
           )}
         </div>
       </SectionCard>
     ))}
-    <SectionCard title="Links that open the app" description="Paths on the store's own site the apps open, such as /products/*. Start a line with NOT to leave a path out.">
-      <Lines label="Paths (one a line)" value={doc.link_paths} disabled={disabled} onChange={(v) => set(['link_paths'], v)} />
+    <SectionCard title="Links that open the app" description="Pages of the store's own website that open in the app instead of the browser, such as /products/*. Start a line with NOT to leave a page out.">
+      <Lines label="Pages (one on each line)" value={doc.link_paths} disabled={disabled} onChange={(v) => set(['link_paths'], v)} />
     </SectionCard>
   </div>
 );
@@ -135,16 +136,16 @@ export const SwitchesSection: React.FC<SectionProps> = ({ doc, set, disabled, co
   const live: Record<string, boolean> = (config?.switches && typeof config.switches === 'object') ? config.switches : {};
   const names = [...new Set([...Object.keys(live), ...Object.keys(saved)])].sort();
   return (
-    <SectionCard title="Switches" description="What the app offers in every store of the organisation. Some only work in an India store, and partners are India only: the server turns those off elsewhere whatever is saved here.">
+    <SectionCard title="What the app offers" description="Each choice below can be on or off, in every store of the organisation. Some only work in an India store, and partners are India only: Growcord turns those off elsewhere whatever is saved here.">
       {names.length === 0 ? (
-        <Notice tone="warn">The server named no switch. Check that the app routes are on.</Notice>
+        <Notice tone="warn">Growcord listed no choice here. Check that the app is switched on for this store, or ask Growcord.</Notice>
       ) : (
         <ul className="divide-y divide-gray-100">
           {names.map((n) => (
             <li key={n} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
               <div>
                 <div className="text-sm font-medium text-gray-900">{codeLabel(n)}</div>
-                <div className="font-mono text-xs text-gray-500">{n}{n in live ? `, in this store now: ${live[n] ? 'on' : 'off'}` : ''}</div>
+                <div className="text-xs text-gray-500" title={n}>{n in live ? `In this store now: ${live[n] ? 'on' : 'off'}` : ''}</div>
               </div>
               <OnOff on={saved[n] === true} label={codeLabel(n)} disabled={disabled} onToggle={() => set(['switches', n], !(saved[n] === true))} />
             </li>
@@ -186,16 +187,16 @@ export const BannersSection: React.FC<SectionProps> = ({ doc, set, disabled }) =
                 </span>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
-                <Txt label="Id (a-z, 0-9, _ and -)" value={b.id} disabled={disabled} maxLength={64} onChange={(v) => set(['banners', i, 'id'], v)} />
+                <Txt label="Short name (lower case letters, digits, _ and -)" value={b.id} disabled={disabled} maxLength={64} onChange={(v) => set(['banners', i, 'id'], v)} />
                 <Txt label="Headline" value={b.title} disabled={disabled} maxLength={120} onChange={(v) => set(['banners', i, 'title'], v)} />
                 <Txt label="Text under it" value={b.body} disabled={disabled} onChange={(v) => set(['banners', i, 'body'], v || undefined)} className="md:col-span-2" />
-                <Txt label="Opens (an app path such as /products/arnica, or https://)" value={b.link} disabled={disabled} onChange={(v) => set(['banners', i, 'link'], v || undefined)} className="md:col-span-2" />
+                <Txt label="Opens (a screen of the app such as /products/arnica, or a web address starting https://)" value={b.link} disabled={disabled} onChange={(v) => set(['banners', i, 'link'], v || undefined)} className="md:col-span-2" />
                 <div className="md:col-span-2">
                   <ImageField label="Picture" value={b.image_url ?? ''} folder="app" disabled={disabled} onChange={(url) => set(['banners', i, 'image_url'], url || undefined)} />
                 </div>
-                <Txt label="Languages (tags, comma separated; empty is every language)" value={(b.locales ?? []).join(', ')} disabled={disabled}
+                <Txt label="Languages (short codes such as hi, ta, separated by commas; empty is every language)" value={(b.locales ?? []).join(', ')} disabled={disabled}
                   onChange={(v) => { const l = v.split(',').map((s) => s.trim()).filter(Boolean); set(['banners', i, 'locales'], l.length ? l : undefined); }} />
-                <Field label="Platforms (none ticked is every platform)">
+                <Field label="Devices (none ticked is every device)">
                   <span className="flex flex-wrap gap-3">
                     {PLATFORM_FIELDS.map((p) => {
                       const list: string[] = b.platforms ?? [];
@@ -239,7 +240,7 @@ export const SupportSection: React.FC<SectionProps> = ({ doc, set, disabled, con
         </div>
       </SectionCard>
 
-      <SectionCard title="Sign in" description="The code sign-in (phone or e-mail, code length and life) is the store's own login setting; the app only adds these.">
+      <SectionCard title="Sign in" description="Codes sent by phone or e-mail, their length and how long they last are the store's own login settings. The app only adds the choices below.">
         <div className="space-y-4">
           {s && (
             <p className="text-sm text-gray-600">
@@ -254,11 +255,11 @@ export const SupportSection: React.FC<SectionProps> = ({ doc, set, disabled, con
               <OnOff on={getIn(doc, ['sign_in', 'google', 'enabled']) === true} label="Sign in with Google" disabled={disabled}
                 onToggle={() => set(['sign_in', 'google', 'enabled'], !(getIn(doc, ['sign_in', 'google', 'enabled']) === true))} />
             </div>
-            <Txt label="Web client id (required when on)" value={getIn(doc, ['sign_in', 'google', 'server_client_id'])} disabled={disabled}
+            <Txt label="Google web client ID (needed when on)" hint="Find it in the Google Cloud console under Credentials." value={getIn(doc, ['sign_in', 'google', 'server_client_id'])} disabled={disabled}
               onChange={(v) => set(['sign_in', 'google', 'server_client_id'], v || undefined)} className="md:col-span-2" />
-            <Txt label="iOS client id" value={getIn(doc, ['sign_in', 'google', 'ios_client_id'])} disabled={disabled}
+            <Txt label="Google iOS client ID" value={getIn(doc, ['sign_in', 'google', 'ios_client_id'])} disabled={disabled}
               onChange={(v) => set(['sign_in', 'google', 'ios_client_id'], v || undefined)} />
-            <Txt label="Android client id" value={getIn(doc, ['sign_in', 'google', 'android_client_id'])} disabled={disabled}
+            <Txt label="Google Android client ID" value={getIn(doc, ['sign_in', 'google', 'android_client_id'])} disabled={disabled}
               onChange={(v) => set(['sign_in', 'google', 'android_client_id'], v || undefined)} />
           </div>
           <div className="grid gap-4 rounded-lg border border-gray-200 p-3 md:grid-cols-2">
@@ -267,24 +268,24 @@ export const SupportSection: React.FC<SectionProps> = ({ doc, set, disabled, con
               <OnOff on={getIn(doc, ['sign_in', 'apple', 'enabled']) === true} label="Sign in with Apple" disabled={disabled}
                 onToggle={() => set(['sign_in', 'apple', 'enabled'], !(getIn(doc, ['sign_in', 'apple', 'enabled']) === true))} />
             </div>
-            <Txt label="Services id (Android and the web)" value={getIn(doc, ['sign_in', 'apple', 'services_id'])} disabled={disabled}
+            <Txt label="Apple Services ID (Android and the web)" hint="Find it in your Apple developer account under Identifiers." value={getIn(doc, ['sign_in', 'apple', 'services_id'])} disabled={disabled}
               onChange={(v) => set(['sign_in', 'apple', 'services_id'], v || undefined)} className="md:col-span-2" />
           </div>
         </div>
       </SectionCard>
 
-      <SectionCard title="Push identifiers" description="The public Firebase ids built into the app. The server's own push credentials stay on the server.">
+      <SectionCard title="Notification details" description="Firebase details built into the app, used to send notifications to phones. Find them in your Firebase console under Project settings. Growcord's own sending passwords stay with Growcord.">
         <div className="grid gap-4 md:grid-cols-2">
-          <Txt label="Firebase project id" value={getIn(doc, ['push', 'project_id'])} disabled={disabled} onChange={(v) => set(['push', 'project_id'], v || undefined)} />
-          <Txt label="Sender id (digits)" value={getIn(doc, ['push', 'sender_id'])} disabled={disabled} onChange={(v) => set(['push', 'sender_id'], v || undefined)} />
+          <Txt label="Firebase project ID" value={getIn(doc, ['push', 'project_id'])} disabled={disabled} onChange={(v) => set(['push', 'project_id'], v || undefined)} />
+          <Txt label="Firebase sender ID (digits)" value={getIn(doc, ['push', 'sender_id'])} disabled={disabled} onChange={(v) => set(['push', 'sender_id'], v || undefined)} />
           <Txt label="Web API key" value={getIn(doc, ['push', 'api_key'])} disabled={disabled} onChange={(v) => set(['push', 'api_key'], v || undefined)} />
-          <Txt label="iOS bundle id for APNs" value={getIn(doc, ['push', 'apns_bundle_id'])} disabled={disabled} onChange={(v) => set(['push', 'apns_bundle_id'], v || undefined)} />
-          <Txt label="Android Firebase app id" value={getIn(doc, ['push', 'android_app_id'])} disabled={disabled} onChange={(v) => set(['push', 'android_app_id'], v || undefined)} />
-          <Txt label="iOS Firebase app id" value={getIn(doc, ['push', 'ios_app_id'])} disabled={disabled} onChange={(v) => set(['push', 'ios_app_id'], v || undefined)} />
+          <Txt label="iOS bundle ID for APNs" hint="APNs is Apple's notification service." value={getIn(doc, ['push', 'apns_bundle_id'])} disabled={disabled} onChange={(v) => set(['push', 'apns_bundle_id'], v || undefined)} />
+          <Txt label="Android Firebase app ID" value={getIn(doc, ['push', 'android_app_id'])} disabled={disabled} onChange={(v) => set(['push', 'android_app_id'], v || undefined)} />
+          <Txt label="iOS Firebase app ID" value={getIn(doc, ['push', 'ios_app_id'])} disabled={disabled} onChange={(v) => set(['push', 'ios_app_id'], v || undefined)} />
         </div>
         {config?.push?.apps && (
           <p className="mt-3 text-xs text-gray-500">
-            Push app found for Android: {config.push.apps.android ? 'yes' : 'no'}; for iOS: {config.push.apps.ios ? 'yes' : 'no'}.
+            Notifications set up for Android: {config.push.apps.android ? 'yes' : 'no'}; for iPhone: {config.push.apps.ios ? 'yes' : 'no'}.
           </p>
         )}
       </SectionCard>
@@ -301,12 +302,16 @@ export const BrandSection: React.FC<SectionProps> = ({ doc, set, disabled, confi
   const pd = config?.price_display ?? null;
   return (
     <div className="space-y-6">
-      <SectionCard title="Theme" description="The app takes the website's colours, fonts and logo. Change them where the website's are." action={<Link to="/appearance/style" className="text-sm text-blue-700 underline">Edit the style</Link>}>
+      <AppColours served={coloursServed(config)} main={String(getIn(doc, ['brand', 'main_color']) ?? '')} button={String(getIn(doc, ['brand', 'button_color']) ?? '')} disabled={disabled}
+        set={(k, v) => set(['brand', k], v)} />
+
+      <SectionCard title="Fonts and logo" description="The app has its own two colours now. Its fonts and logo still follow the website. Change them on the website's Style page." action={<Link to="/appearance/style" className="text-sm text-blue-700 underline">Edit the style</Link>}>
         {Object.keys(colors).length === 0 && Object.keys(fonts).length === 0 ? (
-          <p className="text-sm text-gray-500">The server has not answered the theme yet.</p>
+          <p className="text-sm text-gray-500">The website's fonts and colours could not be read yet.</p>
         ) : (
           <div className="space-y-3">
-            <div className="flex flex-wrap gap-3">
+            <p className="text-xs text-gray-500">The website's colours, shown for reference</p>
+            <div className="flex flex-wrap gap-3 opacity-80">
               {Object.entries(colors).map(([k, c]) => (
                 <div key={k} className="flex items-center gap-2 text-xs">
                   <span className="h-6 w-6 rounded border border-gray-200" style={{ background: c }} aria-hidden />
@@ -348,7 +353,7 @@ export const BrandSection: React.FC<SectionProps> = ({ doc, set, disabled, confi
 /* ── legal and privacy ─────────────────────────────────────────────────── */
 
 /** The kinds of legal page the document names (`legal.pages` fields). */
-const LEGAL_KINDS = ['privacy', 'terms', 'returns', 'shipping', 'grievance'] as const;
+export const LEGAL_KINDS = ['privacy', 'terms', 'returns', 'shipping', 'grievance'] as const;
 
 export const LegalSection: React.FC<SectionProps> = ({ doc, set, disabled, config }) => {
   const [pages, setPages] = useState<Array<{ slug: string; title: string; active: boolean }> | null>(null);
@@ -371,7 +376,7 @@ export const LegalSection: React.FC<SectionProps> = ({ doc, set, disabled, confi
 
   return (
     <div className="space-y-6">
-      <SectionCard title="Legal pages" description="The pages the app links to. Unset: the store's own published policy page of that kind.">
+      <SectionCard title="Legal pages" description="The pages the app links to. If you choose nothing, the store's own published policy page of that kind is used.">
         <div className="grid gap-4 md:grid-cols-2">
           {LEGAL_KINDS.map((k) => (
             <Field key={k} label={`${codeLabel(k)} page`}>
@@ -386,7 +391,7 @@ export const LegalSection: React.FC<SectionProps> = ({ doc, set, disabled, confi
         </div>
       </SectionCard>
 
-      <SectionCard title="Notice and age" description="The privacy notice version is recorded with every consent the app takes.">
+      <SectionCard title="Notice and age" description="The version of the privacy notice is saved with every agreement a shopper gives in the app.">
         <div className="grid gap-4 md:grid-cols-2">
           <Txt label="Privacy notice version" value={getIn(doc, ['legal', 'notice_version'])} disabled={disabled} maxLength={40}
             onChange={(v) => set(['legal', 'notice_version'], v || undefined)} hint="Letters, digits, dots, _ and -, such as 2026.11" />
@@ -395,7 +400,7 @@ export const LegalSection: React.FC<SectionProps> = ({ doc, set, disabled, confi
         </div>
       </SectionCard>
 
-      <SectionCard title="How results are ordered" description="Shown to shoppers in their language. Unset, the app shows the server's own true description of the order.">
+      <SectionCard title="How results are ordered" description="Shown to shoppers in their language. If left empty, the app shows Growcord's own plain description of the order.">
         <div className="space-y-3">
           {cfgLegal?.ranking_notice && !cfgLegal.ranking_notice_stored && <p className="text-xs text-gray-500">Now: {cfgLegal.ranking_notice}</p>}
           {locales.map((t) => (
@@ -434,7 +439,7 @@ export const LegalSection: React.FC<SectionProps> = ({ doc, set, disabled, confi
         ) : <p className="text-sm text-gray-500">No seller facts reached the app yet.</p>}
       </SectionCard>
 
-      <SectionCard title="Privacy" description="What the app may do with a shopper's data. Ad events and promotional messages never run outside a full market, whatever is saved.">
+      <SectionCard title="Privacy" description="What the app may do with a shopper's data. Ad events and promotional messages never run in a country where the store is not fully open, whatever is saved.">
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="App analytics">
             <SelectInput value={getIn(doc, ['privacy', 'analytics']) ?? ''} disabled={disabled}
