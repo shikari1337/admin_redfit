@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { shipmentsAPI, errorText } from '../../services/api';
@@ -24,6 +24,8 @@ import {
   pickupCancelText, pickupChangeable, shipmentAwb, shipmentBoxes, shipmentCharge, shipmentCod, shipmentCourier, shipmentTags,
 } from './shipmentFacts';
 import { NdrActionButtons, NdrActionDialog, type NdrTarget } from './NdrActions';
+import { deliveryRequestOf } from '@/lib/deliverySupport';
+import { DeliverySupportPanel } from './DeliverySupportPanel';
 import { ComplaintChip, FakeAttemptDialog, ReportFakeButton, fakeAttemptAPI, type FakeTarget } from './FakeAttempt';
 import { type Complaint, complaintForAttempt, fakeReportAllowed, isOpenComplaint } from '@/lib/fakeAttempt';
 import PickupModal from './PickupModal';
@@ -101,12 +103,14 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [fakeTarget, setFakeTarget] = useState<FakeTarget | null>(null);
 
+  const request = useRef(0);
   const load = useCallback((id: string) => {
+    const read = ++request.current;
     setLoading(true); setLoadError(null);
     shipmentsAPI.getById(id)
-      .then((res: any) => setShipment(res?.data ?? res))
-      .catch((e: any) => { setShipment(null); setLoadError(errorText(e, 'The shipment could not be loaded.')); })
-      .finally(() => setLoading(false));
+      .then((res: any) => { if (read === request.current) setShipment(res?.data ?? res); })
+      .catch((e: any) => { if (read !== request.current) return; setShipment(null); setLoadError(errorText(e, 'The shipment could not be loaded.')); })
+      .finally(() => { if (read === request.current) setLoading(false); });
   }, []);
 
   useEffect(() => {
@@ -114,6 +118,7 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
     setPickupOpen(false); setDocError(null); setDocNote(null); setFakeTarget(null); setComplaints([]);
     if (!shipmentId) { setShipment(null); return; }
     load(shipmentId);
+    return () => { request.current++; };
   }, [shipmentId, load]);
 
   const milestones: Record<string, string> = shipment?.milestones ?? {};
@@ -122,7 +127,7 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
   // The complaints are read only for a parcel with failed tries on screen, and again whenever the parcel is read again
   // (after a report too).
   useEffect(() => {
-    if (!shipmentId || !shipment || tries === 0) return;
+    if (!shipmentId || shipmentId !== (shipment?._id ?? shipment?.id) || tries === 0) return;
     let live = true;
     fakeAttemptAPI.forShipment(shipmentId)
       .then((l) => { if (live) setComplaints(l); })
@@ -252,7 +257,7 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
         {loading && <p className="text-sm text-muted-foreground mt-6">Loading...</p>}
         {!loading && loadError && <p className="text-sm text-red-600 mt-6">{loadError}</p>}
 
-        {!loading && shipment && (
+        {!loading && shipment && shipmentId === (shipment._id ?? shipment.id) && (
           <div className="mt-6 space-y-6">
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -494,6 +499,10 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
                   )}
                 </div>
               </>
+            )}
+
+            {shipmentId && !manual && (failed || ndr || answer || returned || deliveryRequestOf(shipment)) && (
+              <DeliverySupportPanel key={shipmentId} shipmentId={shipmentId} growship={provider === 'growcord_ship'} knownAction={answer?.action} />
             )}
 
             {/* NDR detail: why it is failing, what the customer said, and the answers this courier takes */}

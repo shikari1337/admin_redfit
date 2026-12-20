@@ -90,13 +90,13 @@ const NdrQueue: React.FC<Props> = ({ rows, canManage, onAnswer, onOpen, refreshK
             <Link to="/settings/shipping" className="underline underline-offset-2">Change in Shipping settings</Link>
           </span>
         )}
-        <div className="ml-auto flex items-center gap-3 text-xs">
+        <div className="ml-auto flex flex-wrap items-center gap-3 text-xs">
           <label className="flex items-center gap-1.5">
             <input type="checkbox" checked={showAll} onChange={(e) => { setShowAll(e.target.checked); setLimit(PAGE); }} />
-            Show answered ones too
+            Include answered requests
           </label>
           <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => read()} disabled={loading}>
-            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />} Read again
+            {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />} Refresh queue
           </Button>
         </div>
       </div>
@@ -185,7 +185,7 @@ const QueueRow: React.FC<{
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span><span className="text-muted-foreground">Kind: </span>{kindWords(i.kind)}</span>
           {likelyFake && (
-            <Badge variant="warn" title="The courier marked it not attempted, or the buyer said nobody came: report it if the courier did not really try">Likely fake</Badge>
+            <Badge variant="warn" title="The courier marked it not attempted, or the buyer said nobody came: report it if the courier did not really try">Check this attempt</Badge>
           )}
         </p>
         {i.courierNoTry > 0 && (
@@ -202,7 +202,8 @@ const QueueRow: React.FC<{
         {auto && <p className="text-xs text-muted-foreground">{auto}</p>}
         {i.complaint && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-muted-foreground">Fake attempt: </span>
+            <span className="text-muted-foreground">Courier ticket </span>
+            <button type="button" className="font-medium text-blue-700 hover:underline" onClick={() => onOpen(i.id)}>View updates</button>
             <ComplaintChip complaint={{ ...i.complaint, via: i.complaint.via ?? (i.provider === 'growcord_ship' ? 'growcord_ship' : 'own') }} />
           </div>
         )}

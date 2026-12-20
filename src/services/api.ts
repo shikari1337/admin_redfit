@@ -3515,6 +3515,7 @@ export const shipmentsAPI = {
     endDate?: string;
     page?: number;
     limit?: number;
+    courierName?: string;
     /** Text search over the board: AWB, order number, customer name or phone. */
     q?: string;
   }) => {
@@ -4726,7 +4727,7 @@ export const modulesAPI = {
 
 // ─── BILLING API ─────────────────────────────────────────────────────────────
 export const billingAPI = {
-  getInvoices: async (params?: { page?: number; limit?: number; status?: string; kind?: 'ship' | 'platform' } | { review_month: string }) => {
+  getInvoices: async (params?: { page?: number; limit?: number; status?: string; kind?: 'ship' | 'platform'; billing_month?: string } | { review_month: string }) => {
     const response = await api.get('/billing/invoices', { params });
     return response.data;
   },

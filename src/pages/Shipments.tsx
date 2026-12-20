@@ -13,14 +13,18 @@ import { ShipmentTabs, ShipmentFilters, ShipmentTable, PendingOrdersTable, Picku
 import type { TabType, StatusCounts, ReconcileResultData, NdrTarget } from '../components/shipments';
 import { usePickupAllRunning, type PickupAllFilters } from '../components/shipments/PickupAllButton';
 import { TAB_STATUS, TAB_TYPES } from '../components/shipments/ShipmentTabs';
+import { STATUS_OPTIONS } from '../components/shipments/ShipmentFilters';
 import ShipmentCreationModal, { type ShipProviderId } from '../components/order/ShipmentCreationModal';
 import OrderBulkBar from '../components/order/OrderBulkBar';
 import PrintLabelsDialog from '../components/shipments/PrintLabelsDialog';
 import { getStatusLabel } from '../components/order/StatusBadge';
-import { isTerminal, pickupCancelText, providerLabel, providerOf, shipmentAwb, shipmentMatches } from '../components/shipments/shipmentFacts';
+import { isTerminal, pickupCancelText, providerLabel, providerOf, shipmentAwb, shipmentCourier, shipmentMatches } from '../components/shipments/shipmentFacts';
 import { cancelShipmentAsked } from '../components/shipments/cancelShipment';
 import { fmtRupees } from '@/lib/money';
 import { NOT_TAKEN_TEXT, notTakenBookings, notTakenMatcher, type GsConsignment } from '@/lib/v2/growship';
+import { BulkStatus } from '../components/shipments/BulkStatus';
+import { ShipmentMonth, rangeForMonth, wholeMonthOf } from '../components/shipments/ShipmentMonth';
+import { SYNC_PAGE_SIZE } from '@/lib/deliverySupport';
 import NdrQueue from '../components/shipments/NdrQueue';
 import FakeAttemptList, { FailedDeliverySwitch, useComplaintCounts, type FailedDeliveryView } from '../components/shipments/FakeAttemptList';
 import { PeriodSortBar, usePeriodFilter } from '../hooks/usePeriodFilter';
@@ -54,10 +58,15 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   // `?tab=` opens a tab (the Growcord Ship menu links straight to Failed Delivery); the tab in use is kept there.
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const initialTab: TabType = tabParam && (TAB_TYPES as string[]).includes(tabParam) ? (tabParam as TabType) : 'pending_orders';
-  const [activeTab, setActiveTab] = useState<TabType>(initialTab);
-  // The first read already asks for the tab's statuses, so a ?tab= link never shows another list first.
-  const [statusFilter, setStatusFilter] = useState(TAB_STATUS[initialTab] ?? '');
+  // A single tab source avoids requesting the old status first when navigation changes.
+  const activeTab: TabType = tabParam && (TAB_TYPES as string[]).includes(tabParam) ? (tabParam as TabType) : 'pending_orders';
+  // A Status picker value with no tab of its own (Returned, Cancelled, Picked Up and the rest) filters All booked by
+  // exactly that status; the picker's own list decides, so no value it offers is dropped.
+  const exact = searchParams.get('shipment_status') || '';
+  const statusFilter = activeTab === 'all_booked' && STATUS_OPTIONS.some(o => o.value === exact)
+    ? exact : TAB_STATUS[activeTab];
+  const [courierText, setCourierText] = useState('');
+  const [courierName, setCourierName] = useState('');
   const [warehouseFilter, setWarehouseFilter] = useState('');
   const [providerFilter, setProviderFilter] = useState<string>(fixedProvider ?? '');
   // Each read is numbered; an answer to an older read is dropped, so a slow reply never replaces a newer list.
@@ -75,6 +84,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   const period = usePeriodFilter();
   const boardStart = fixedProvider ? period.from : startDate;
   const boardEnd = fixedProvider ? period.to : endDate;
+  const month = wholeMonthOf(boardStart, boardEnd);
   const boardSort = fixedProvider ? period.sort : 'newest';
   const [warehouses, setWarehouses] = useState<any[]>([]);
   const [selectedShipment, setSelectedShipment] = useState<any | null>(null);
@@ -126,7 +136,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   const [countsLoaded, setCountsLoaded] = useState(false);
   // While Ask pickup for all is sending, tick and schedule is held back, so the same parcels are not asked twice.
   const pickupAllRunning = usePickupAllRunning();
-  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, pages: 0 });
+  const [pagination, setPagination] = useState({ page: 1, limit: SYNC_PAGE_SIZE, total: 0, pages: 0 });
   // The shipping charges of every shipment the tab and filters match (the board's own sum, not this page's).
   const [chargeTotals, setChargeTotals] = useState<{ total: number | null; counted: number; unknown: number } | null>(null);
   const [openingOrder, setOpeningOrder] = useState<string | null>(null);
@@ -149,6 +159,17 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   // carrier's board, for staff who may book (shipments.manage, as Ship from a file); the plain board is unchanged.
   const canBulkShip = !!fixedProvider && hasPerm('shipments.manage');
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
+  // The tab and its status live in the address, so a menu link or Back can change them without setActiveTab. Any
+  // change goes back to the first page with nothing ticked, before the board is read (set during render, so the
+  // read never asks for the old page of the new tab).
+  const tabKey = activeTab + '|' + statusFilter;
+  const [pagedTab, setPagedTab] = useState(tabKey);
+  if (pagedTab !== tabKey) {
+    setPagedTab(tabKey);
+    setSelectedShipments([]);
+    setSelectedOrders([]);
+    setPagination(p => (p.page === 1 ? p : { ...p, page: 1 }));
+  }
 
   useEffect(() => {
     fetchWarehouses();
@@ -157,14 +178,16 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
 
   useEffect(() => {
     const next = searchText.trim();
-    if (next === query) return;
+    const courier = courierText.trim();
+    if (next === query && courier === courierName) return;
     const t = setTimeout(() => {
       setQuery(next);
+      setCourierName(courier);
       setSelectedShipments([]);
       setPagination((p) => ({ ...p, page: 1 }));
     }, 400);
     return () => clearTimeout(t);
-  }, [searchText, query]);
+  }, [searchText, query, courierName, courierText]);
 
   const fetchProviders = async () => {
     try {
@@ -194,37 +217,21 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
     return list;
   }, [providers, fixedProvider]);
 
-  useEffect(() => {
-    // Map tab to status filter (Pending Orders uses its own list).
-    setStatusFilter(TAB_STATUS[activeTab] ?? '');
+  const setActiveTab = (tab: TabType, narrowed = '') => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', tab);
+    if (narrowed) next.set('shipment_status', narrowed);
+    else next.delete('shipment_status');
+    setSearchParams(next, { replace: true });
     setSelectedShipments([]);
     setSelectedOrders([]);
     setPagination(prev => ({ ...prev, page: 1 }));
-  }, [activeTab]);
-
-  // A link that names a tab opens it, also when this board is already on screen; a link with no tab (the menu's
-  // All shipments) goes back to the first tab.
-  useEffect(() => {
-    if (tabParam && (TAB_TYPES as string[]).includes(tabParam)) {
-      if (tabParam !== activeTab) setActiveTab(tabParam as TabType);
-    } else if (!tabParam && activeTab !== 'pending_orders') {
-      setActiveTab('pending_orders');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabParam]);
-  // The tab in use goes into the address (replacing it, no new history entry) once a tab other than the first is
-  // opened, so a reload or a shared link lands on the same tab.
-  useEffect(() => {
-    if (activeTab === tabParam || (!tabParam && activeTab === 'pending_orders')) return;
-    const next = new URLSearchParams(searchParams);
-    next.set('tab', activeTab);
-    setSearchParams(next, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab]);
+  };
 
   useEffect(() => {
     fetchShipments();
-  }, [statusFilter, warehouseFilter, providerFilter, boardStart, boardEnd, boardSort, pagination.page, query]);
+    return () => { fetchSeq.current++; };
+  }, [activeTab, statusFilter, warehouseFilter, providerFilter, boardStart, boardEnd, boardSort, pagination.page, query, courierName]);
 
   const fetchWarehouses = async () => {
     try {
@@ -257,6 +264,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
     if (boardStart) f.startDate = boardStart;
     if (boardEnd) f.endDate = boardEnd;
     if (query) f.q = query;
+    if (courierName) f.courierName = courierName;
     return f;
   };
 
@@ -273,7 +281,6 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           limit: pagination.limit,
         });
         if (stale()) return;
-        console.log('[Shipments] getPendingOrders response:', response);
         let ordersData: any[] = [];
         if (Array.isArray(response)) {
           ordersData = response;
@@ -292,7 +299,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         // its period, the reply also counts the period, for the tab badges, as on every other tab).
         try {
           const countsResp = await shipmentsAPI.getAll(fixedProvider
-            ? { page: 1, limit: 1, shippingProvider: fixedProvider, ...(boardStart ? { startDate: boardStart } : {}), ...(boardEnd ? { endDate: boardEnd } : {}) }
+            ? { page: 1, limit: 1, shippingProvider: fixedProvider, ...(courierName ? { courierName } : {}), ...(boardStart ? { startDate: boardStart } : {}), ...(boardEnd ? { endDate: boardEnd } : {}) }
             : { page: 1, limit: 1 });
           const counts = countsResp?.statusCounts || countsResp?.data?.statusCounts;
           if (counts && !stale()) {
@@ -317,7 +324,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         try {
           response = await shipmentsAPI.getAll(params);
         } catch (error: any) {
-          if (!params.q || error?.response?.status !== 400) throw error;
+          if (!params.q || params.courierName || error?.response?.status !== 400) throw error;
           delete params.q;
           response = await shipmentsAPI.getAll(params);
           local = true;
@@ -354,7 +361,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
       }
     } catch (error) {
       if (stale()) return;
-      console.error('Failed to fetch shipments:', error);
+      setShipments([]); setPendingOrders([]); setSelectedShipments([]); setChargeTotals(null);
       setLoadError(errorText(error, 'The shipments could not be loaded.'));
     } finally {
       if (!stale()) { loadedOnce.current = true; setLoading(false); }
@@ -463,7 +470,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   };
 
   const handleBulkSubmitPickup = async () => {
-    if (selectedShipments.length === 0 || !pickupDate) {
+    if (checked.length === 0 || !pickupDate) {
       alert('Please select at least one shipment and a pickup date');
       return;
     }
@@ -477,7 +484,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
     // pickups.
     setSchedulingBulkPickup(true);
     try {
-      const res = await shipmentsAPI.schedulePickupBulk(selectedShipments, {
+      const res = await shipmentsAPI.schedulePickupBulk(checked, {
         scheduledDate: pickupDate,
         pickupTimeSlot: pickupTimeSlot || undefined,
         notes: pickupNotes || undefined,
@@ -648,9 +655,9 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
       setManualTrackingUrl('');
 
       // Open the tab the new parcel is in: a booked parcel waits for its pickup, a manual one is already on its way.
-      setActiveTab(selectedShippingProvider === 'manual' ? 'in_transit' : 'ready_to_pick');
-      // fetchShipments will be triggered by activeTab change, but force it for same-tab case
-      fetchShipments();
+      const next = selectedShippingProvider === 'manual' ? 'in_transit' : 'ready_to_pick';
+      setActiveTab(next);
+      if (next === activeTab && pagination.page === 1) fetchShipments();
     } catch (error: any) {
       console.error('Failed to create shipment:', error);
       alert(`Error: ${errorText(error, 'Failed to create shipment')}`);
@@ -703,11 +710,18 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
     return Object.keys(out).length ? out : undefined;
   }, [notTaken, shipments]);
 
-  const selectableIds = useMemo(() => (
-    ['ready_to_pick', 'pickup_scheduled', 'in_transit'].includes(activeTab)
-      ? shipments.filter((s) => providerOf(s) !== 'manual' && !isTerminal(s.status) && !notBooked?.[s._id]).map((s) => s._id)
-      : []
-  ), [activeTab, shipments, notBooked]);
+  const documentTab = ['ready_to_pick', 'pickup_scheduled', 'in_transit'].includes(activeTab);
+  const visible = shipments.filter(s => s._id && providerOf(s) !== 'manual' && !isTerminal(s.status) && !notBooked?.[s._id]);
+  const tracked = visible.filter(s => !!shipmentAwb(s)).map(s => ({ id: String(s._id), label: String(s.shipmentNumber || shipmentAwb(s)) }));
+  const canRefresh = hasPerm('shipments.manage') && activeTab !== 'pending_orders';
+  const filtersSettled = !loading && !loadError && courierText.trim() === courierName && searchText.trim() === query;
+  const selectableIds: string[] = filtersSettled ? documentTab ? visible.map(s => s._id) : canRefresh ? tracked.map(s => s.id) : [] : [];
+  const checked = selectedShipments.filter(id => selectableIds.includes(id));
+  const couriers = Array.from(new Set(shipments.map(s => shipmentCourier(s)?.trim() || '').filter(Boolean))).sort();
+  useEffect(() => {
+    setSelectedShipments(prev => prev.filter(id => shipments.some(s => s._id === id && !isTerminal(s.status) && providerOf(s) !== 'manual' && !notBooked?.[id])));
+  }, [shipments, notBooked]);
+  useEffect(() => { setSelectedShipments([]); }, [pagination.page, warehouseFilter, providerFilter, boardStart, boardEnd, boardSort, activeTab, statusFilter]);
 
   // The pending list's route takes only a page, so the search box looks through the orders on this page.
   const visiblePendingOrders = useMemo(() => {
@@ -754,7 +768,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   return (
     <div>
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4">
         <div className="min-w-0">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{title || 'Shipments'}</h1>
           {intro && <p className="mt-1 text-sm text-gray-500">{intro}</p>}
@@ -772,7 +786,14 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
               Parcels entered by hand
             </Link>
           )}
-          <button
+          {fixedProvider && hasPerm('billing.read') && (
+            <Link to={month ? '/growship/billing?billing_month=' + month + '&period=custom&from=' + boardStart + '&to=' + boardEnd : '/growship/billing'}
+              className="inline-flex items-center gap-2 rounded-md border bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50">
+              Shipping bills
+            </Link>
+          )}
+          {/* The store wide status sync, on both boards as live (the courier status card below checks one page only). */}
+          {hasPerm('shipments.manage') && <button
             onClick={async () => {
               setFetchingStatus(true);
               try {
@@ -794,7 +815,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           >
             {fetchingStatus ? <FaSpinner className="animate-spin" size={14} /> : <FaSync size={14} />}
             {fetchingStatus ? 'Fetching...' : 'Sync Status'}
-          </button>
+          </button>}
           {hasShiprocket && (!fixedProvider || (fixedProvider as string) === 'shiprocket') && (
           <button
             onClick={() => handleReconcile('shiprocket')}
@@ -829,10 +850,21 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
       {/* Filters - ABOVE the tabs */}
       <ShipmentFilters
         statusFilter={statusFilter}
-        onStatusChange={(status) => {
-          setStatusFilter(status);
-          setSelectedShipments([]);
-          setPagination(prev => ({ ...prev, page: 1 }));
+        onStatusChange={status => {
+          const tab = TAB_TYPES.find(t => t !== 'pending_orders' && TAB_STATUS[t] === status);
+          setActiveTab(tab ?? 'all_booked', tab ? '' : status);
+        }}
+        courier={courierText}
+        couriers={couriers}
+        onCourierChange={setCourierText}
+        onReset={() => {
+          setQuery(''); setSearchText(''); setCourierText(''); setCourierName('');
+          setWarehouseFilter(''); setProviderFilter(fixedProvider ?? ''); setStartDate(''); setEndDate('');
+          periodChanging();
+          const next = new URLSearchParams(searchParams);
+          for (const key of ['shipment_status', 'period', 'sort', 'from', 'to']) next.delete(key);
+          // The tab stays (Ready to Pick stays Ready to Pick); only the filters are cleared.
+          setSearchParams(next, { replace: true });
         }}
         warehouseFilter={warehouseFilter}
         providerFilter={providerFilter}
@@ -866,8 +898,14 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         notApplied={activeTab === 'pending_orders'}
         // GS-DATES-1: a carrier's board picks a period and a date sort here instead of the two date fields.
         dateControl={fixedProvider ? (
+          <div className="col-span-2 flex min-w-0 flex-wrap items-end gap-3 xl:col-span-4">
+          <ShipmentMonth month={month} label="Booking month" onChange={value => {
+            periodChanging();
+            if (value) period.setPeriod('custom', rangeForMonth(value));
+            else period.setPeriod('all');
+          }} />
           <PeriodSortBar
-            className="md:col-span-2"
+            className={activeTab === 'pending_orders' ? 'opacity-60' : undefined}
             filter={period}
             label="Booked"
             onChange={periodChanging}
@@ -876,6 +914,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
               ? 'To book lists every order still to book, whatever its date, so the period and the sort do not change it. They set the other tabs: their lists, their numbers and the shipping charges shown.'
               : 'The parcels booked in this period, newest or oldest first, and the tab numbers. The Act now tiles above count every parcel still waiting, whatever its date, and a tab whose parcels wait says how many more wait outside the period.'}
           />
+          </div>
         ) : undefined}
       />
 
@@ -896,7 +935,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           ends the board on screen and its counts are read again. */}
       {hasPerm('shipments.manage') && (
         <PickupAllButton
-          active={activeTab === 'ready_to_pick'}
+          active={activeTab === 'ready_to_pick' && filtersSettled}
           total={activeTab === 'ready_to_pick' ? Number(pagination.total) || 0 : 0}
           filters={(() => { const f = boardFilters(); if (searchLocal) delete f.q; return f; })()}
           localQuery={searchLocal && query ? query : undefined}
@@ -953,6 +992,9 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
               </button>
             </div>
           )}
+          {activeTab === 'ndr_failed_delivery' && (
+            <p className="mb-2 text-xs text-slate-600">The support queue covers all dates for this provider. Booking filters apply to the shipment table below.</p>
+          )}
           {/* FAKE-ATTEMPT-1: the queue (as before, first) or the fake attempts reported, with their counts. */}
           {activeTab === 'ndr_failed_delivery' && (
             <FailedDeliverySwitch view={ndrView} onView={setNdrView} waiting={ndrWaiting} counts={fakeCounts} />
@@ -998,9 +1040,14 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
             </div>
           )}
 
+          {canRefresh && (
+            <BulkStatus rows={tracked} selected={checked} disabled={!filtersSettled || fetchingStatus}
+              onDone={() => { setSelectedShipments([]); setNdrReads(n => n + 1); void fetchShipments(); }} />
+          )}
+
           {/* Bulk actions: booked parcels waiting for their pickup (pickup itself only while none is booked). */}
           <BulkActionsBar
-            selectedCount={selectedShipments.length}
+            selectedCount={documentTab ? checked.length : 0}
             onBulkPickup={activeTab === 'ready_to_pick' && !pickupAllRunning ? () => setShowBulkPickupModal(true) : undefined}
             onBulkDownloadLabel={handleBulkDownloadLabel}
             onBulkDownloadManifest={handleBulkDownloadManifest}
@@ -1010,7 +1057,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
             shipments={shipments}
             selectableIds={selectableIds}
             providerNames={providerNames}
-            selectedShipments={selectedShipments}
+            selectedShipments={checked}
             onSelectShipment={(id, checked) => {
               if (checked) {
                 setSelectedShipments((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -1086,7 +1133,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
       <PickupModal
         isOpen={showBulkPickupModal}
         isBulk={true}
-        shipmentCount={selectedShipments.length}
+        shipmentCount={checked.length}
         onClose={() => {
           setShowBulkPickupModal(false);
           setPickupDate('');
