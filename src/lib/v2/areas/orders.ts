@@ -315,7 +315,7 @@ export const ORDER_ROUTES: V2Route[] = [
   { m: 'POST', from: '/orders/manual/lines/from-sheet', row: 'commerce orders.ts:2592', run: async ({body}) => {
     // OrderSheet expects raw bytes. Browser MIME guesses for CSV vary by platform.
     const file = body as File;
-    const contentType = /\.csv$/i.test(file.name) ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const contentType = /\.csv$/i.test(file.name) ? 'text/csv' : /\.xls$/i.test(file.name) ? 'application/vnd.ms-excel' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     const response = await v2http.post(`${O}/manual-orders/lines-from-sheet`, file, {
       headers: { 'Content-Type': contentType }, timeout: 120000,
     });

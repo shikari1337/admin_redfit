@@ -6647,7 +6647,7 @@ export const salesAPI = {
     problems: Array<{ line: number; sku: string; reason: string }>;
     read: number; matched: number; headers: string[];
   }> => {
-    if (!/\.(xlsx|csv)$/i.test(file.name)) throw Error('Choose an .xlsx or .csv file.');
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) throw Error('Choose an .xlsx, .xls or .csv file.');
     if (!file.size || file.size > 8 * 1024 * 1024) throw Error('Choose a non-empty sheet up to 8 MB.');
     const r = await api.post('/orders/manual/lines/from-sheet', file);
     return r.data?.data ?? r.data;

@@ -148,7 +148,7 @@ const BulkAddFromSheet: React.FC<Props> = ({ onAdd }) => {
         </li>
         <li className="rounded-md border border-line bg-surface p-2.5">
           <p className="text-xs font-semibold text-ink"><span className="text-ink-mute">3</span> Send it back</p>
-          <input ref={fileRef} type="file" accept=".xlsx,.csv" className="sr-only"
+          <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="sr-only"
             aria-label="Choose an order sheet"
             onChange={(e) => pick(e.target.files?.[0])} />
           <Button type="button" size="sm" className="mt-1.5 h-7 text-xs" disabled={busy}
@@ -156,7 +156,7 @@ const BulkAddFromSheet: React.FC<Props> = ({ onAdd }) => {
             {busy ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" /> : <Upload className="mr-1.5 h-3 w-3" />}
             {busy ? 'Reading…' : 'Choose file'}
           </Button>
-          <p className="mt-1 text-[11px] text-ink-mute">.xlsx or .csv, up to 8 MB and 2,000 rows</p>
+          <p className="mt-1 text-[11px] text-ink-mute">.xlsx, .xls or .csv, up to 8 MB and 2,000 rows</p>
         </li>
       </ol>
 
