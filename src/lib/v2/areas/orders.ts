@@ -233,6 +233,8 @@ const listQuery = (c: V2Ctx) => ({
   to: c.query.to ?? c.query.endDate,
   cod_over: c.query.cod_over,
   flagged: c.query.flagged,
+  // GT-1058: only orders whose buyer had ordered here before (commerce read.rs `ListQuery`).
+  repeat_customer: c.query.repeat_customer,
   limit: c.query.limit,
   offset: c.query.offset ?? (c.query.page ? (Number(c.query.page) - 1) * (Number(c.query.limit) || 20) : undefined),
 });
@@ -279,7 +281,7 @@ export const ORDER_ROUTES: V2Route[] = [
   { m: 'GET', from: '/orders/assignment-queue', row: 'commerce orders.ts:407', to: `${O}/order-queue`, query: (c) => ({ assigned_to: c.query.assignedTo, limit: c.query.limit, offset: c.query.offset }) },
   // CsvQuery (commerce api/order_desk/export.rs) takes the list's own filters, read through the list's one filter and
   // channel scope (read.rs `caller_filter`): the file holds what the list shows.
-  { m: 'GET', from: '/orders/export/csv', row: 'commerce orders.ts:1885', to: `${O}/orders/export`, query: (c) => ({ ids: Array.isArray(c.query.ids) ? c.query.ids.join(',') : c.query.ids, status: c.query.status, from: c.query.from, to: c.query.to, cod_over: c.query.cod_over, payment_status: c.query.payment_status, order_type: c.query.order_type, channel: c.query.channel, search: c.query.search, flagged: c.query.flagged, lines: c.query.lines }) },
+  { m: 'GET', from: '/orders/export/csv', row: 'commerce orders.ts:1885', to: `${O}/orders/export`, query: (c) => ({ ids: Array.isArray(c.query.ids) ? c.query.ids.join(',') : c.query.ids, status: c.query.status, from: c.query.from, to: c.query.to, cod_over: c.query.cod_over, payment_status: c.query.payment_status, order_type: c.query.order_type, channel: c.query.channel, search: c.query.search, flagged: c.query.flagged, repeat_customer: c.query.repeat_customer, lines: c.query.lines }) },
   { m: 'GET', from: '/orders/export', row: 'commerce orders.ts:1885 (merged)', to: `${O}/orders/export`, query: (c) => ({ status: c.query.status, from: c.query.startDate ?? c.query.from, to: c.query.endDate ?? c.query.to }) },
   { m: 'GET', from: '/orders/export/erp/status', row: 'commerce orders.ts:1966', to: `${O}/erp-exports/status` },
   // PreviewQuery (commerce api/order_desk/export.rs:260) is closed: `excludeCancelled` → `exclude_cancelled`.

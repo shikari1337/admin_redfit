@@ -56,6 +56,11 @@ interface OptionalColumn {
 
 const num = (v: any) => Number(v) || 0;
 
+/** "2nd", "3rd", "11th": the plural rules are the browser's own (Intl), only the four endings are English. */
+const ORDINAL_RULES = new Intl.PluralRules('en-IN', { type: 'ordinal' });
+const ORDINAL_ENDING: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' };
+const ordinal = (n: number) => `${n}${ORDINAL_ENDING[ORDINAL_RULES.select(n)] ?? 'th'}`;
+
 const OPTIONAL_COLUMNS: OptionalColumn[] = [
   {
     key: 'items', label: 'Items', defaultOn: true, align: 'center',
@@ -221,6 +226,12 @@ const Orders: React.FC = () => {
   const [showColumnPicker, setShowColumnPicker] = useState(false);
   /** Every order whose courier was told to collect more than the buyer owes: a SERVER filter. */
   const [codOver, setCodOver] = useState(false);
+  /**
+   * GT-1058: only orders whose buyer had ordered from this store before (the same customer or
+   * phone as the order page's buyer history): a SERVER filter (`repeat_customer`), so the count
+   * and the export follow it.
+   */
+  const [repeatOnly, setRepeatOnly] = useState(false);
   const activeCols = OPTIONAL_COLUMNS.filter((c) => visibleCols.includes(c.key) || (codOver && c.key === 'cod'));
   const toggleCol = (key: string) => {
     setVisibleCols((cur) => {
@@ -344,7 +355,7 @@ const Orders: React.FC = () => {
   const hidingOnPage = orders.length - onPageFiltered.length;
 
   /** Every filter as one object — what a saved view is. */
-  const currentView = { statusFilter, typeFilter, channelFilter, paymentFilter, flagFilter, fulfilFilter, datePreset, search, codOver };
+  const currentView = { statusFilter, typeFilter, channelFilter, paymentFilter, flagFilter, fulfilFilter, datePreset, search, codOver, repeatOnly };
   const { views, save: saveView, remove: removeView } = useSavedViews<typeof currentView>('orders');
   const applyView = (v: typeof currentView) => {
     setStatusFilter(v.statusFilter ?? 'all');
@@ -354,13 +365,14 @@ const Orders: React.FC = () => {
     setFlagFilter((v.flagFilter ?? 'all') as any);
     setFulfilFilter((v.fulfilFilter ?? 'all') as any);
     setCodOver(!!v.codOver);
+    setRepeatOnly(!!v.repeatOnly);
     pickDate(v.datePreset ?? 'all');
     setSearch(v.search ?? '');
     setPage(1);
   };
   const clearFilters = () => applyView({
     statusFilter: 'all', typeFilter: 'all', channelFilter: 'all',
-    paymentFilter: 'all', flagFilter: 'all', fulfilFilter: 'all', datePreset: 'all', search: '', codOver: false,
+    paymentFilter: 'all', flagFilter: 'all', fulfilFilter: 'all', datePreset: 'all', search: '', codOver: false, repeatOnly: false,
   } as any);
   /** A preset is recomputed when applied, so a saved "Past 7 days" means the last 7 days TODAY. */
   function pickDate(key: string) {
@@ -373,7 +385,7 @@ const Orders: React.FC = () => {
   // Any filter or search change starts back at page 1 (a narrower result can leave the page number
   // past the last real page) and asks ONCE, for page 1. It used to ask twice from page 2 on: first
   // the new filters with the old page, then page 1, and a late first answer could replace the second.
-  const filterKey = JSON.stringify([statusFilter, typeFilter, channelFilter, paymentFilter, codOver, flaggedOnly, debouncedSearch, dates.from, dates.to, pageSize]);
+  const filterKey = JSON.stringify([statusFilter, typeFilter, channelFilter, paymentFilter, codOver, flaggedOnly, repeatOnly, debouncedSearch, dates.from, dates.to, pageSize]);
   useEffect(() => {
     const stop = () => {
       exportJob.current?.abort();
@@ -403,6 +415,7 @@ const Orders: React.FC = () => {
     if (paymentFilter !== 'all') params.payment_status = paymentFilter;
     if (codOver) params.cod_over = true;
     if (flaggedOnly) params.flagged = true;
+    if (repeatOnly) params.repeat_customer = true;
     if (dates.from) params.from = dates.from;
     if (dates.to) params.to = dates.to;
     if (debouncedSearch) params.search = debouncedSearch;
@@ -570,7 +583,7 @@ const Orders: React.FC = () => {
   // payment-status display in the admin.
 
   const anyFilter = statusFilter !== 'all' || paymentFilter !== 'all' || flagFilter !== 'all'
-    || typeFilter !== 'all' || channelFilter !== 'all' || fulfilFilter !== 'all' || datePreset !== 'all' || !!search || codOver;
+    || typeFilter !== 'all' || channelFilter !== 'all' || fulfilFilter !== 'all' || datePreset !== 'all' || !!search || codOver || repeatOnly;
   /** A filter the server applies, so the export follows it (the page-only ones do not travel). */
   const serverFiltered = Object.keys(serverFilters()).length > 0;
 
@@ -769,6 +782,7 @@ const Orders: React.FC = () => {
           <FilterChip on={flagFilter === 'po'}
             onClick={() => setFlagFilter(flagFilter === 'po' ? 'all' : 'po')}>Has a customer PO</FilterChip>
           <FilterChip on={codOver} tone="bad" onClick={() => setCodOver((v) => !v)}>COD sent above due</FilterChip>
+          <FilterChip on={repeatOnly} tone="good" onClick={() => setRepeatOnly((v) => !v)}>Repeat customers</FilterChip>
           {anyFilter && (
             <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-ink-soft" onClick={clearFilters}>
               Clear all
@@ -877,6 +891,8 @@ const Orders: React.FC = () => {
                 const canShip = canAccess('shipping') && canManageShipments
                   && (order.orderStatus === 'confirmed' || order.orderStatus === 'processing');
                 const flagged = order.isFlagged ?? order.is_flagged;
+                // GT-1058: this order's place among its buyer's orders here (1 = their first).
+                const buyerSeq = num(order.customerOrderSeq ?? order.customer_order_seq);
                 // Why it needs a person. The list row carries the flag's words; a hold's own
                 // reason shows here only once the row carries it too.
                 const why: string | undefined = (order.orderStatus === 'on_hold' ? order.holdReason ?? order.hold_reason : undefined)
@@ -926,6 +942,10 @@ const Orders: React.FC = () => {
                     </TableCell>
                     <TableCell className="px-3 py-2.5">
                       <div className="font-medium text-ink">{order.shippingAddress?.fullName || 'Unknown customer'}</div>
+                      {buyerSeq > 1 && (
+                        <Badge variant="outline" className="mt-0.5 border-good bg-good-bg px-1.5 py-0 text-[10px] text-good-ink"
+                          title={`${ordinal(buyerSeq)} order from this customer`}>Repeat</Badge>
+                      )}
                       {phone && (
                         /* The number IS the WhatsApp link, as it always was — one click, always visible. */
                         <button type="button" onClick={() => handleWhatsAppClick(phone)}
