@@ -702,8 +702,7 @@ const Products: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
-  // Pagination + filter state
-  const [page, setPage] = useState(1);
+  // Pagination + filter state (the page number lives below, beside the address it belongs to)
   const [total, setTotal] = useState(0);
   const [topCategories, setTopCategories] = useState<Array<{ _id: string; name: string; slug: string }>>([]);
   const [productForms, setProductForms] = useState<Array<{ slug: string; name: string }>>([]);
@@ -719,6 +718,15 @@ const Products: React.FC = () => {
    */
   const [sp, setSp] = useSearchParams();
   const q = (k: string) => sp.get(k) ?? '';
+  /**
+   * The page number belongs to the address it was chosen on (review 1 S1): when anything else changes the address (a
+   * figure tile above the list, the Back button, another screen's link), the list opens at page 1 in that same render,
+   * so it never asks a filtered list for a page it does not have.
+   */
+  const addr = sp.toString();
+  const [pageAt, setPageAt] = useState<{ addr: string; page: number }>({ addr, page: 1 });
+  const page = pageAt.addr === addr ? pageAt.page : 1;
+  const setPage = (n: number) => setPageAt({ addr, page: n });
   const missing = useMemo(() => (sp.get('missing') || '').split(',').filter(Boolean), [sp]);
   const setFilter = (patch: Record<string, string | string[]>) => {
     const next = new URLSearchParams(sp);
@@ -741,6 +749,11 @@ const Products: React.FC = () => {
   // Search — debounced, 3-char minimum (matches the project's search convention elsewhere).
   const [searchInput, setSearchInput] = useState(() => sp.get('search') ?? '');
   const search = (sp.get('search') ?? '').trim().length >= 3 ? (sp.get('search') ?? '').trim() : '';
+  // The box follows the address when something else changes it (a figure tile drops the search, Back brings one).
+  const searchInAddress = sp.get('search') ?? '';
+  useEffect(() => {
+    setSearchInput((typed) => (typed === searchInAddress ? typed : searchInAddress));
+  }, [searchInAddress]);
   useEffect(() => {
     const t = setTimeout(() => {
       if ((sp.get('search') ?? '') !== searchInput) setFilter({ search: searchInput });
