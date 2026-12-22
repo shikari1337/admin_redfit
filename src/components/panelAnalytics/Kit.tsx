@@ -528,9 +528,13 @@ export const KpiTile: React.FC<{
    * The list behind this figure, as an in-app route already filtered to its rows (FIGURES-KIT-1). A link laid over
    * the whole tile opens it; the label row sits above that link, so an (i) in the label opens its tip and is never
    * inside the link (one link and one tip per tile, both valid). The kit's StatTile in the suite does the same.
+   * The link layer covers everything else in the tile: a link or button inside `sub` cannot be reached with `to`.
    */
   to?: string;
-  /** The link's spoken name. Default "<label>: open the list" for a text label, else "Open the list". */
+  /**
+   * The link's spoken name. Default "<label>: open the list" for a text label, else "Open the list". Pass it whenever
+   * the label is not plain text (an (i) in it), so the links in a strip get distinct names.
+   */
   linkLabel?: string;
 }> = ({ label, value, sub, delta, spark, hero, compareRows, unavailable, className, testId, to, linkLabel }) => {
   const labelClass = cn('text-gray-600', hero ? 'text-sm font-medium' : 'text-xs font-medium');
