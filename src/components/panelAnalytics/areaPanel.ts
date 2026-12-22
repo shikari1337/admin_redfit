@@ -74,11 +74,14 @@ export const AREA_LIST_ROUTES: Record<string, ListRoute> = {
       featured: (v) => (v === 'true' ? ['featured', 'yes'] : null),
     },
   },
-  // pages/Orders.tsx: from and to are the days placed (store days), as the panel's own window.
+  // pages/Orders.tsx: from and to are the days placed (store days), as the panel's own window; status and channel in
+  // the list's own words (status, from and to are read from the address once lane L4 ORDERS-1 merges).
   '/api/v2/commerce/orders': {
     to: '/orders',
-    words: { from: same('from'), to: same('to') },
+    words: { from: same('from'), to: same('to'), status: same('status'), channel: same('channel') },
   },
+  // pages/Channels.tsx: every connection, no filter. The SKU mappings list has no screen address: no row, no link.
+  '/api/v2/commerce/channels': { to: '/channels', words: {} },
 };
 
 const asList = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
