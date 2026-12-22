@@ -750,13 +750,17 @@ const Products: React.FC = () => {
   const [searchInput, setSearchInput] = useState(() => sp.get('search') ?? '');
   const search = (sp.get('search') ?? '').trim().length >= 3 ? (sp.get('search') ?? '').trim() : '';
   // The box follows the address when something else changes it (a figure tile drops the search, Back brings one).
+  // Its own writes are known by the last text it sent, so a key pressed while that write lands is never undone.
   const searchInAddress = sp.get('search') ?? '';
+  const sentSearch = useRef(searchInAddress);
   useEffect(() => {
-    setSearchInput((typed) => (typed === searchInAddress ? typed : searchInAddress));
+    if (searchInAddress === sentSearch.current) return;
+    sentSearch.current = searchInAddress;
+    setSearchInput(searchInAddress);
   }, [searchInAddress]);
   useEffect(() => {
     const t = setTimeout(() => {
-      if ((sp.get('search') ?? '') !== searchInput) setFilter({ search: searchInput });
+      if ((sp.get('search') ?? '') !== searchInput) { sentSearch.current = searchInput; setFilter({ search: searchInput }); }
     }, 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
