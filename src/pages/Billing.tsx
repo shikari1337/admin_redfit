@@ -23,6 +23,7 @@ import { saveBlob } from '@/lib/saveBlob';
 import { fmtRupees } from '@/lib/money';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 // BUY-1 (owner 25 Nov 2026): a store admin buys Growcord products here.
 import { useAuth } from '@/contexts/AuthContext';
@@ -46,8 +47,11 @@ interface InvoiceSummary {
   fees_subtotal: number; gst: number; cgst: number; sgst: number; igst: number;
   gst_rate: number | null; supply: string | null; total: number;
   lines: FeeLine[];
-  /** SHIP-INV-1: 'ship' is a Growcord Ship courier invoice; absent or 'platform' is the usual Growcord bill. */
-  kind?: 'platform' | 'ship';
+  /** SHIP-INV-1: 'ship' is a Growcord Ship courier invoice; absent or 'platform' is the usual Growcord bill.
+   *  WALLET-PAY-1: 'instalment' is an agreed monthly payment, invoiced on its own. */
+  kind?: 'platform' | 'ship' | 'instalment';
+  /** WALLET-PAY-1: paid from the store's wallet (the server reads it off the payment). */
+  paid_from_wallet?: boolean;
   tax_invoice: { number: string | null; date: string | null; status: string; available: boolean } | null;
   /** Earlier tax invoices for this bill that were cancelled (a correction re-issued it). */
   cancelled?: Array<{ number: string; date: string | null; cancelled_on: string | null; reason: string | null; total: number }>;
@@ -154,6 +158,10 @@ function PlanCard({ usage }: { usage: Usage | null }) {
 }
 
 const PAGE = 50;
+/** An invoice's kind in words: the row, the filter and the search read the same names. */
+const KIND_WORDS: Record<string, string> = { instalment: 'Agreed monthly payment' };
+/** WALLET-PAY-1: which invoices the wallet pays, in words. */
+const WALLET_KIND_WORDS: Record<string, string> = { platform: 'monthly platform invoices', instalment: 'agreed monthly payments' };
 const pct = (n: number) => `${Number(n) % 1 === 0 ? Number(n) : Number(n).toFixed(2)}%`;
 const day = (iso?: string | null) => (iso ? formatDay(`${String(iso).slice(0, 10)}T12:00:00`) : '—');
 /** dd/mm/yy — the order table has fourteen columns and no room for a long date. */
@@ -221,30 +229,49 @@ function Tile({ label, value, sub, tone, tip }: { label: string; value: string; 
   );
 }
 
-/** A Growcord Ship invoice: paid from the wallet when raised, so there is no order list and never a Pay button. */
-function ShipInvoiceDetail({ invoice, onDownload, busy }: {
+/**
+ * An invoice with no order list: a Growcord Ship invoice (paid from the wallet when raised, never a Pay button) or,
+ * WALLET-PAY-1, an agreed monthly payment (its lines and totals, and Pay now while it is open).
+ */
+function ShipInvoiceDetail({ invoice, onDownload, onPay, busy }: {
   invoice: InvoiceSummary;
   onDownload: (kind: 'tax' | 'orders' | 'parcels', inv: InvoiceSummary) => void;
+  onPay?: (invoice: InvoiceSummary) => void;
   busy: string | null;
 }) {
+  const instalment = invoice.kind === 'instalment';
   return (
     <div className="bg-white p-4">
       <p className="text-sm font-medium text-gray-900">
-        Growcord Ship courier services, {invoice.period.label}
-        <InfoTip text="This month's courier charges for your store, with the GST Growcord Ship charged on each parcel. It was paid from your wallet as the parcels were charged." />
+        {instalment ? `${KIND_WORDS.instalment}, ${invoice.period.label}` : `Growcord Ship courier services, ${invoice.period.label}`}
+        <InfoTip text={instalment
+          ? 'A monthly payment agreed with Growcord, apart from commission, with GST added. It is invoiced at the start of its month.'
+          : "This month's courier charges for your store, with the GST Growcord Ship charged on each parcel. It was paid from your wallet as the parcels were charged."} />
       </p>
+      {instalment && (invoice.lines ?? []).length > 0 && (
+        <ul className="mt-1 list-none p-0 text-sm text-gray-700">
+          {invoice.lines.map((l, i) => <li key={i}>{l.description}</li>)}
+        </ul>
+      )}
       <dl className="mt-2 grid max-w-sm grid-cols-2 gap-x-6 gap-y-1 text-sm">
-        <dt className="text-gray-500">Charges before GST</dt><dd className="text-right tabular-nums">{fmtRupees(invoice.fees_subtotal)}</dd>
+        <dt className="text-gray-500">{instalment ? 'Amount before GST' : 'Charges before GST'}</dt><dd className="text-right tabular-nums">{fmtRupees(invoice.fees_subtotal)}</dd>
         <dt className="text-gray-500">GST</dt><dd className="text-right tabular-nums">{fmtRupees(invoice.gst)}</dd>
         <dt className="font-semibold text-gray-900">Total</dt><dd className="text-right font-semibold tabular-nums">{fmtRupees(invoice.total)}</dd>
       </dl>
       <div className="mt-3 flex flex-wrap gap-2">
+        {instalment && onPay && ['pending', 'overdue'].includes(invoice.status) && (
+          <Button disabled={busy === `pay:${invoice.id}`} onClick={() => onPay(invoice)}>
+            {busy === `pay:${invoice.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <WalletCards className="size-3.5" />} Pay now
+          </Button>
+        )}
         <Button size="sm" variant="outline" disabled={!invoice.tax_invoice?.available || busy === `tax:${invoice.id}`} onClick={() => onDownload('tax', invoice)}>
           <FileText className="size-3.5" /> Download GST invoice
         </Button>
-        <Button size="sm" variant="outline" disabled={busy === `parcels:${invoice.id}`} onClick={() => onDownload('parcels', invoice)}>
-          <ListOrdered className="size-3.5" /> Parcel list (PDF)
-        </Button>
+        {!instalment && (
+          <Button size="sm" variant="outline" disabled={busy === `parcels:${invoice.id}`} onClick={() => onDownload('parcels', invoice)}>
+            <ListOrdered className="size-3.5" /> Parcel list (PDF)
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -470,7 +497,9 @@ export default function Billing() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [find, setFind] = useState('');
-  const [kindFilter, setKindFilter] = useState<'' | 'ship' | 'platform'>('');
+  const [kindFilter, setKindFilter] = useState<'' | 'ship' | 'platform' | 'instalment'>('');
+  /** WALLET-PAY-1: whether due invoices are paid from the wallet (set by Growcord with the store's consent). */
+  const [walletPay, setWalletPay] = useState<{ on: boolean; when: 'due_date' | 'on_issue'; kinds: string[] } | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -483,13 +512,24 @@ export default function Billing() {
       .then((inv) => {
         if (!live) return;
         const list: any[] = Array.isArray(inv) ? inv : inv?.invoices ?? [];
-        setInvoices(list.map((i) => (i.summary ? { ...i.summary, kind: i.summary.kind ?? i.kind } : null)).filter(Boolean));
+        setInvoices(list.map((i) => (i.summary ? {
+          ...i.summary, kind: i.summary.kind ?? i.kind, paid_from_wallet: (i.paid_from_wallet ?? i.summary.paid_from_wallet) === true,
+        } : null)).filter(Boolean));
 
       })
       .catch((e: any) => { if (live) { setInvoices([]); setError(e?.response?.data?.message || e?.response?.data?.error?.message || 'Billing could not be loaded.'); } })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [kindFilter]);
+
+  useEffect(() => {
+    let live = true;
+    // A read that fails only leaves out the wallet line; the invoices and Pay now do not depend on it.
+    billingAPI.getOverview()
+      .then((d) => { if (live) setWalletPay(d?.wallet_pay ?? null); })
+      .catch(() => { if (live) setWalletPay(null); });
+    return () => { live = false; };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -575,7 +615,7 @@ export default function Billing() {
     if (statusFilter && statusFilter !== 'cancelled' && inv.status !== statusFilter) return false;
     const q = find.trim().toLowerCase();
     if (!q) return true;
-    return [inv.invoice_number, inv.tax_invoice?.number, inv.kind === 'ship' ? 'GrowShip Growcord Ship' : 'Platform', inv.reference, inv.period.label, inv.period.from, inv.status, ...(inv.lines ?? []).map(l => l.description), ...(inv.cancelled ?? []).map((c) => c.number)]
+    return [inv.invoice_number, inv.tax_invoice?.number, inv.kind === 'ship' ? 'GrowShip Growcord Ship' : inv.kind && KIND_WORDS[inv.kind] ? KIND_WORDS[inv.kind] : 'Platform', inv.paid_from_wallet ? 'Paid from your wallet' : null, inv.reference, inv.period.label, inv.period.from, inv.status, ...(inv.lines ?? []).map(l => l.description), ...(inv.cancelled ?? []).map((c) => c.number)]
       .some((v) => String(v ?? '').toLowerCase().includes(q));
   }), [invoices, find, statusFilter, kindFilter]);
   /** The register in serial order, newest number first; a bill not yet numbered sits on top. */
@@ -659,6 +699,16 @@ export default function Billing() {
 
           <PlanCard usage={usage} />
 
+          {walletPay?.on && (
+            <p className="flex items-center gap-2 rounded-lg border bg-white px-4 py-3 text-sm text-gray-800 shadow-sm" data-wallet-pay>
+              <WalletCards className="size-4 shrink-0 text-brand-600" aria-hidden />
+              <span>{walletPay.when === 'on_issue'
+                ? 'Growcord invoices are paid from your wallet on the day they are raised.'
+                : 'Due Growcord invoices are paid from your wallet on their due date.'}</span>
+              <InfoTip text={`This covers your ${(walletPay.kinds ?? []).map((k) => WALLET_KIND_WORDS[k] ?? k).join(' and ') || 'Growcord invoices'}. A whole invoice is taken when your wallet has enough for it, less the TDS you deduct, if any. If it does not, the invoice stays open and you can pay it with Pay now. Your GST invoice is issued as usual.`} />
+            </p>
+          )}
+
           <div className="rounded-lg border bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
               <h2 className="text-base font-semibold text-gray-900">GST invoices</h2>
@@ -668,6 +718,7 @@ export default function Billing() {
                   <option value="">All invoices</option>
                   <option value="ship">GrowShip GST invoices</option>
                   <option value="platform">Platform invoices</option>
+                  <option value="instalment">{KIND_WORDS.instalment}</option>
                 </select>
                 <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find an invoice…" className="h-8 w-44 text-sm" aria-label="Find an invoice" />
                 <select
@@ -742,7 +793,9 @@ export default function Billing() {
                             <span className="font-semibold text-gray-900">{inv.invoice_number}</span>
                             <span className="block text-xs text-gray-500">{inv.kind === 'ship'
                               ? 'GrowShip · Paid from wallet'
+                              : inv.kind === 'instalment' ? KIND_WORDS.instalment
                               : ['Platform', inv.fixed_fee > 0 && 'Subscription', inv.setup_fee > 0 && 'Setup', inv.commission > 0 && 'Commission', inv.messaging > 0 && 'Messages'].filter(Boolean).join(' · ')}</span>
+                            {inv.kind !== 'ship' && inv.paid_from_wallet && <Badge variant="info" className="mt-1">Paid from your wallet</Badge>}
                             {!inv.tax_invoice?.available && (
                               <span className="block text-xs text-gray-400">{inv.status === 'waived' ? 'No tax invoice (waived)' : 'Tax invoice not issued yet'}</span>
                             )}
@@ -775,7 +828,7 @@ export default function Billing() {
                                 disabled={!inv.tax_invoice?.available || busy === `tax:${inv.id}`} onClick={() => download('tax', inv)}>
                                 {busy === `tax:${inv.id}` ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />} Download GST invoice
                               </Button>
-                              {inv.kind === 'ship' ? (
+                              {inv.kind === 'instalment' ? null : inv.kind === 'ship' ? (
                               <Button
                                 size="sm" variant="outline" title="Download the parcel by parcel list"
                                 disabled={busy === `parcels:${inv.id}`} onClick={() => download('parcels', inv)}>
@@ -797,8 +850,8 @@ export default function Billing() {
                               {/* w-0 min-w-full: a wide order table inside this cell must scroll in
                                   its own box, never widen the invoice table (and the page) around it. */}
                               <div className="w-0 min-w-full">
-                                {inv.kind === 'ship'
-                                  ? <ShipInvoiceDetail invoice={inv} onDownload={download} busy={busy} />
+                                {inv.kind === 'ship' || inv.kind === 'instalment'
+                                  ? <ShipInvoiceDetail invoice={inv} onDownload={download} onPay={payNow} busy={busy} />
                                   : <InvoiceDetail invoice={inv} onDownload={download} onPay={payNow} busy={busy} />}
                               </div>
                             </TableCell>

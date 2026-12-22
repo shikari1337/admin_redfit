@@ -19,6 +19,8 @@ import {
   isShipDebit, isShipRefund, linkMoves, netFor, plainNote, type WalletLinks, type WalletMove,
 } from '@/lib/growshipWallet';
 import { readCorrectionsSince, readMovesSince } from '@/lib/growshipWalletRead';
+// WALLET-PAY-1: one wording of a wallet category for both wallet pages (growcord_invoice reads Growcord invoice).
+import { walletCategoryText as categoryText } from '@/lib/walletCategory';
 
 type Movement = WalletMove;
 
@@ -33,7 +35,6 @@ const PAIR_DAYS = 7;
 /** The page's own reads (refunds, corrections) take at most this many movements. */
 const PAGE_READ_CAP = 1000;
 
-const categoryText = (c: string | null | undefined) => String(c ?? '').replace(/_/g, ' ') || 'Other';
 const at = (t: Movement) => Date.parse(t.created_at) || 0;
 const newestFirst = (a: Movement, b: Movement) => at(b) - at(a);
 const oldestFirst = (a: Movement, b: Movement) => at(a) - at(b);
@@ -393,7 +394,7 @@ const GrowshipWallet: React.FC = () => {
                 return (
                 <Tr key={t.id} className={forDebit ? 'bg-emerald-50/40' : fix ? 'bg-blue-50/40' : undefined}>
                   <Td muted className="whitespace-nowrap">{formatDate(t.created_at, 'dd MMM yyyy, HH:mm', '')}</Td>
-                  <Td className="capitalize">{categoryText(t.category)}</Td>
+                  <Td>{categoryText(t.category)}</Td>
                   <Td>{order}</Td>
                   {canAwb && <Td className="font-mono text-xs">{names.awb(t)}</Td>}
                   <Td className="max-w-xs text-xs text-gray-500">
