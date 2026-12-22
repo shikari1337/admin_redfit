@@ -23,6 +23,7 @@ import { getDomainStore } from '../services/api';
 import NotificationBell from './NotificationBell';
 import { useAuth } from '../contexts/AuthContext';
 import { isSigningOut } from '../lib/v2/session';
+import { useStaffUsage } from '../lib/usage';
 import { SetupBanner } from './SetupBanner';
 import { TestModeBanner } from './TestModeBanner';
 import RouteGuard from './RouteGuard';
@@ -48,6 +49,7 @@ const Layout: React.FC = () => {
   const { user, canAccess, hasPerm, isAuthenticated, logout, modulesLoaded } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  useStaffUsage(); // USAGE-1: each screen opened, as its route pattern (lib/usage.ts)
 
   // Redirect to login if auth is lost mid-session (token expired etc.)
   useEffect(() => {
