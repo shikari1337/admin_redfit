@@ -154,8 +154,8 @@ interface CartDetail {
   createdAt?: string;
   updatedAt?: string;
   user?: { name?: string; email?: string; phoneNumber?: string } | null;
-  /** GT-1065: the buyer's real orders at this store, this cart's own order left out (above 0 = a
-   *  repeat customer; commerce CartDeskView.orders_before). */
+  /** GT-1065: the buyer's real orders at this store placed before this cart was last active, this
+   *  cart's own order left out (above 0 = a repeat customer; commerce CartDeskView.orders_before). */
   ordersBefore?: number | null;
   orders_before?: number | null;
   checkoutAttempts?: CheckoutAttempt[];
@@ -520,7 +520,7 @@ const AbandonedCartDetail: React.FC = () => {
   };
 
   const activeCoupons = coupons.filter((c: any) => c.isActive ?? c.is_active);
-  // GT-1065: the buyer's real orders here, this cart's own order left out (0 = not a repeat customer).
+  // GT-1065: the buyer's real orders here before this cart's last activity (0 = not a repeat customer).
   const ordersBefore = Number(cart.ordersBefore ?? cart.orders_before) || 0;
 
 

@@ -55,8 +55,8 @@ interface CartRecord {
    *  (db/queries/carts.ts CHASEABLE_CART_SQL), so this screen can never promise
    *  a nudge that never goes out. */
   notChaseableReason?: string | null;
-  /** GT-1065: the buyer's real orders at this store, this cart's own order left out (above 0 = a
-   *  repeat customer; commerce CartDeskView.orders_before). */
+  /** GT-1065: the buyer's real orders at this store placed before this cart was last active, this
+   *  cart's own order left out (above 0 = a repeat customer; commerce CartDeskView.orders_before). */
   ordersBefore?: number | null;
   orders_before?: number | null;
   user?: {
@@ -87,7 +87,7 @@ const AbandonedCarts: React.FC = () => {
   // Guest carts have no phone/email on file — they can never be contacted, so
   // they're hidden by default; staff can still opt back in to see them.
   const [includeGuests, setIncludeGuests] = useState(false);
-  /** GT-1065: only carts whose buyer already ordered here: a SERVER filter (`repeat_customer`), so
+  /** GT-1065: only carts whose buyer had ordered here before: a SERVER filter (`repeat_customer`), so
    *  the count and the pages follow it. */
   const [repeatOnly, setRepeatOnly] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -384,7 +384,7 @@ const AbandonedCarts: React.FC = () => {
           <FilterChip on={repeatOnly} tone="good" onClick={() => { setRepeatOnly(!repeatOnly); setPage(1); }}>
             Repeat customers
           </FilterChip>
-          <InfoTip text="Carts of signed-in customers who already ordered from this store. A failed online payment or an abandoned checkout is not an order, and neither is the order this cart became." />
+          <InfoTip text="Carts of signed-in customers who had ordered from this store before they last used the cart. A failed online payment or an abandoned checkout is not an order, and neither is the order this cart became." />
         </div>
       </div>
 
@@ -544,7 +544,7 @@ const AbandonedCarts: React.FC = () => {
                     && Math.abs(customerTotal - savedTotal) >= 1;
                   const itemSummary = lines.slice(0, 2).map((i) => i.productName).join(', ')
                     + (itemCount > 2 ? ` +${itemCount - 2} more` : '');
-                  // GT-1065: the buyer's real orders here, this cart's own order left out (0 = not a repeat customer).
+                  // GT-1065: the buyer's real orders here before this cart's last activity (0 = not a repeat customer).
                   const ordersBefore = Number(cart.ordersBefore ?? cart.orders_before) || 0;
                   
                   return (
