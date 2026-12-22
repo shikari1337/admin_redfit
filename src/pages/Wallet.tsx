@@ -13,6 +13,8 @@ import { localeDateTime } from '../utils/date';
 import InfoTip from '@/components/common/InfoTip';
 import { downloadCsv, type CsvColumn } from '@/lib/csv';
 import { fmtCurrencyMinor, fmtRupees } from '@/lib/money';
+// WALLET-PAY-1: one wording of a wallet category for both wallet pages (growcord_invoice reads Growcord invoice).
+import { walletCategoryText as categoryText } from '@/lib/walletCategory';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
@@ -74,7 +76,6 @@ const fmtRate = (n: number | undefined) =>
   (typeof n === 'number' && Number.isFinite(n)
     ? n.toLocaleString('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 4 })
     : 'Not priced');
-const categoryText = (c: string | null | undefined) => String(c ?? '').replace(/_/g, ' ') || 'Other';
 
 const WalletPage: React.FC = () => {
   const navigate = useNavigate();
@@ -384,7 +385,7 @@ const WalletPage: React.FC = () => {
               ) : shownTx.map(tx => (
                 <TableRow key={tx.id}>
                   <TableCell className="text-sm">{localeDateTime(tx.created_at, undefined, 'en-IN')}</TableCell>
-                  <TableCell className="capitalize text-sm">{categoryText(tx.category)}</TableCell>
+                  <TableCell className="text-sm">{categoryText(tx.category)}</TableCell>
                   <TableCell className="text-xs text-muted-foreground max-w-xs truncate">{tx.note || tx.reference || '—'}</TableCell>
                   <TableCell className={`text-right font-medium flex items-center justify-end gap-1 ${tx.direction === 'credit' ? 'text-green-600' : 'text-destructive'}`}>
                     {tx.direction === 'credit' ? <ArrowDownLeft className="h-3.5 w-3.5" /> : <ArrowUpRight className="h-3.5 w-3.5" />}
