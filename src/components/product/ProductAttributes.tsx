@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FaChevronDown, FaChevronUp } from 'react-icons/fa';
+import { Link } from 'react-router-dom';
 import { attributesAPI, attributeValuesAPI } from '../../services/api';
 import { slugify } from '../../lib/slug';
 
@@ -187,8 +188,8 @@ const ProductAttributes: React.FC<ProductAttributesProps> = ({
       {loadingAttributes ? (
         <div className="text-sm text-gray-500">Loading attributes...</div>
       ) : availableAttributes.length === 0 ? (
-        <div className="text-sm text-gray-500 p-4 bg-gray-50 rounded-lg">
-          No attributes available. <a href="/admin/attributes" className="text-blue-600 hover:underline">Create attributes first</a>
+        <div className="text-sm text-gray-500 p-4 bg-white rounded-lg border border-dashed border-gray-300">
+          No attributes available. <Link to="/products/attributes" target="_blank" rel="noopener noreferrer" title="Opens Attributes in a new tab, so this product keeps what you typed" className="text-blue-600 hover:underline">Create attributes first</Link>
         </div>
       ) : (
         <div className="space-y-3">

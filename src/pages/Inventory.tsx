@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { api, inventoryAPI, exportsAPI, blobErrorMessage, type InventoryHealth, type ImportResponse } from '../services/api';
 import { payload } from '../lib/unwrap';
-import { fmtRupees } from '../lib/money';
+import { fmtMinor, fmtRupees } from '../lib/money';
+import { useDateRange } from '../components/panelAnalytics/DateRangeBar';
+import { AreaFigures, useAreaPanel, type AreaFigure } from '../components/panelAnalytics/AreaFigures';
 import { saveBlob } from '../lib/saveBlob';
 import { Pagination, FilterChips, type ChipGroup } from '@/components/erp';
 import InfoTip from '../components/common/InfoTip';
@@ -91,6 +93,57 @@ const downloadBlob = saveBlob;
 
 const money = (n?: number | null) =>
   n == null || n === 0 ? '—' : `₹${Number(n).toLocaleString('en-IN')}`;
+
+/** One series of the inventory panel's movements, and its total over the dates (the buckets cover them once each). */
+function movementOf(rows: unknown, key: 'qty_in' | 'qty_out'): { total: number | null; spark: number[] | null } {
+  if (!Array.isArray(rows)) return { total: null, spark: null };
+  const spark = rows.map((r: any) => Number(r?.[key] ?? 0)).map((n) => (Number.isFinite(n) ? n : 0));
+  return { total: spark.reduce((a, b) => a + b, 0), spark };
+}
+
+/**
+ * Stock movement in the chosen dates (ADMIN-BUILD-1 L5, insights GET /panels/inventory): units in and units out with
+ * their trend and their change against the previous period, and the stock's value at average cost (standing). No
+ * list filters the stock ledger by direction and dates from its address, so these tiles open nothing. The panel's
+ * own out of stock and low stock counts are left out: the tiles above use the list's rule (the ledger figure and the
+ * store's own low line), and one page never shows two answers to one question.
+ */
+function StockMovementFigures() {
+  const { canAccess, modulesLoaded } = useAuth();
+  const enabled = modulesLoaded && canAccess('analytics');
+  const dates = useDateRange('30d');
+  const panel = useAreaPanel<any>('inventory', dates.range, enabled);
+  if (!enabled) return null;
+  const nowIn = movementOf(panel.now?.movements, 'qty_in');
+  const nowOut = movementOf(panel.now?.movements, 'qty_out');
+  const uncosted = Number(panel.now?.summary?.uncosted_skus ?? 0);
+  const figures: AreaFigure[] = [
+    {
+      key: 'units-in', goodWhen: 'neutral', value: nowIn.total, spark: nowIn.spark,
+      previous: movementOf(panel.before?.movements, 'qty_in').total,
+      label: <>Units in<InfoTip className="ml-1" text="Units that came into stock in these dates, from the stock ledger. Opening balances are left out." /></>,
+    },
+    {
+      key: 'units-out', goodWhen: 'neutral', value: nowOut.total, spark: nowOut.spark,
+      previous: movementOf(panel.before?.movements, 'qty_out').total,
+      label: <>Units out<InfoTip className="ml-1" text="Units that left stock in these dates for any reason (sold, damaged, sent back), from the stock ledger." /></>,
+    },
+    {
+      key: 'value-at-cost', value: panel.now?.summary?.stock_value_minor, format: (n) => fmtMinor(n),
+      label: (
+        <>
+          Value at cost
+          <InfoTip className="ml-1" text="What you hold now, at each SKU's average cost. It does not change with the dates."
+            where={uncosted > 0 ? `${uncosted.toLocaleString('en-IN')} SKUs with stock have no cost yet and are left out, so this is lower than the real value.` : undefined} />
+        </>
+      ),
+    },
+  ];
+  return (
+    <AreaFigures testId="inv-movement-figures" title="Stock movement" dates={dates} figures={figures}
+      loading={panel.loading} error={panel.error} status={panel.status} className="mb-4" />
+  );
+}
 
 export default function Inventory() {
   // Does this store keep stock by LOT? The `batches` store module decides
@@ -559,6 +612,8 @@ export default function Inventory() {
         </div>
       </div>
 
+
+      <StockMovementFigures />
 
       {/* DEC-069: while the ERP keeps stock, manual changes are locked (downloads stay open). */}
       <InventoryLockBanner className="mb-4" />

@@ -19,6 +19,9 @@ import {
   type ChipGroup, type ColumnDef,
 } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
+import { useDateRange } from '@/components/panelAnalytics/DateRangeBar';
+import { AreaFigures, useAreaPanel } from '@/components/panelAnalytics/AreaFigures';
+import { areaFigureOf, areaTile, type AreaPanelAnswer } from '@/components/panelAnalytics/areaPanel';
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -603,6 +606,45 @@ function renderCell(key: string, p: any): React.ReactNode {
   }
 }
 
+/**
+ * The catalogue's figures (ADMIN-BUILD-1 L5, insights GET /panels/catalogue): every product, the active, inactive and
+ * featured ones (standing: no change against a period), and what sold in the chosen dates with its value (the
+ * server's sum). Each opens this list with its chip on. The sold figure is answered only to a role that also reads
+ * orders: without it the strip shows the four standing figures and no date bar.
+ */
+const CatalogueFigures: React.FC = () => {
+  const { hasPerm, canAccess, modulesLoaded } = useAuth();
+  const enabled = modulesLoaded && canAccess('analytics');
+  const dates = useDateRange('30d');
+  const panel = useAreaPanel<AreaPanelAnswer>('catalogue', dates.range, enabled);
+  if (!enabled) return null;
+  // The server decides (the answer has the figure or not); before it answers, the role says what to expect.
+  const sales = panel.now ? !!areaFigureOf(panel.now, 'sold') : hasPerm('orders.read');
+  const soldCount = areaFigureOf(panel.now, 'sold')?.count;
+  const figures = [
+    areaTile(panel.now, panel.before, 'products', { label: 'All products' }),
+    areaTile(panel.now, panel.before, 'active', { label: 'Active' }),
+    areaTile(panel.now, panel.before, 'hidden', { label: 'Inactive' }),
+    areaTile(panel.now, panel.before, 'featured', { label: 'Featured' }),
+    ...(sales ? [areaTile(panel.now, panel.before, 'sold', {
+      label: (
+        <>
+          Sold in these dates
+          <InfoTip className="ml-1"
+            text="The value of the product lines on orders placed in these dates. Cancelled orders and free replacements are left out."
+            where="Opens the orders placed in these dates, cancelled ones and replacements included." />
+        </>
+      ),
+      linkLabel: 'Sold in these dates: open the orders',
+      sub: soldCount !== undefined ? `${soldCount.toLocaleString('en-IN')} products` : undefined,
+    })] : []),
+  ];
+  return (
+    <AreaFigures testId="catalogue-figures" dates={sales ? dates : undefined} range={dates.range} figures={figures}
+      loading={panel.loading} error={panel.error} status={panel.status} />
+  );
+};
+
 type ImportType = 'products' | 'specs' | 'washcare' | 'faqs';
 
 const IMPORT_LABELS: Record<ImportType, string> = {
@@ -694,7 +736,7 @@ const Products: React.FC = () => {
     setPage(1);
   };
   const activeFilterCount =
-    ['status', 'category', 'brand', 'form', 'stock', 'identifier', 'sort'].filter((k) => q(k)).length + missing.length;
+    ['status', 'featured', 'category', 'brand', 'form', 'stock', 'identifier', 'sort'].filter((k) => q(k)).length + missing.length;
 
   // Search — debounced, 3-char minimum (matches the project's search convention elsewhere).
   const [searchInput, setSearchInput] = useState(() => sp.get('search') ?? '');
@@ -778,6 +820,8 @@ const Products: React.FC = () => {
       if (q('category')) params.categorySlug = q('category');
       if (q('brand')) params.brand = q('brand');
       if (q('status')) params.active = q('status') === 'active' ? 'true' : 'false';
+      // The list reads only featured=true (commerce products/list.rs parse_request); the catalogue figures open it so.
+      if (q('featured') === 'yes') params.featured = 'true';
       if (q('stock')) params.inStock = q('stock') === 'in' ? 'true' : 'false';
       if (q('sort')) params.sort = q('sort');
       // The chip keeps the value's slug in the URL; variations store the
@@ -1200,6 +1244,12 @@ const Products: React.FC = () => {
       ],
     },
     {
+      key: 'featured', label: 'Featured', value: q('featured'),
+      onChange: (v: string) => setFilter({ featured: v }),
+      help: 'Products with Feature this product switched on.',
+      options: [{ value: 'yes', label: 'Featured only' }],
+    },
+    {
       key: 'category', label: 'Category', value: q('category'),
       onChange: (v: string) => setFilter({ category: v }),
       options: topCategories.map((c) => ({ value: c.slug, label: c.name })),
@@ -1340,6 +1390,8 @@ const Products: React.FC = () => {
           </>
         }
       />
+
+      <CatalogueFigures />
 
       {importResult && (
         <div className={`rounded-md border p-4 text-sm ${importResult.errors.length > 0 ? 'border-warn-300 bg-warn-bg text-warn-ink' : 'border-good-300 bg-good-bg text-good-ink'}`}>
