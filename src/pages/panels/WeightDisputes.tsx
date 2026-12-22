@@ -13,8 +13,8 @@ import {
   StatCard, StatGrid, TableShell, THead, Th, TBody, Tr, Td, EmptyRow, EmptyState, Chip,
 } from '../../components/erp';
 import {
-  ClaimFields, FieldError, blankClaim, claimBody, claimByText, claimMissing, claimOf, claimRefusal, noClaimText,
-  openShipmentPhoto, type ClaimBlock, type ClaimDraft, type ClaimErrors,
+  ClaimFields, FieldError, blankClaim, claimBody, claimByText, claimMissing, claimNeedsOf, claimOf, claimRefusal,
+  evidencePhotoCount, needsText, noClaimText, openShipmentPhoto, type ClaimBlock, type ClaimDraft, type ClaimErrors,
 } from './WeightClaimForm';
 
 /**
@@ -111,12 +111,12 @@ const Countdown: React.FC<{ d: Dispute }> = ({ d }) => {
 };
 
 /**
- * The deadline cell of a row. A Growcord Ship charge the server marks with a claim block (WEIGHT-CLAIM-1) shows its
+ * The deadline cell of a row. A charge the server marks with a claim block (WEIGHT-CLAIM-1) shows its
  * claim date, or why it cannot be claimed; every other row keeps its countdown.
  */
 const RowDeadline: React.FC<{ d: Dispute }> = ({ d }) => {
   const c = claimOf(d);
-  if (!isGsDispute(d) || !c || d.status !== 'open') return <Countdown d={d} />;
+  if (!c || d.status !== 'open') return <Countdown d={d} />;
   if (c.can_claim) return <span className="text-xs font-medium text-gray-700">{claimByText(c) || 'Open for a claim'}</span>;
   return <span className="block max-w-[14rem] text-xs text-gray-500">{noClaimText(c)}</span>;
 };
@@ -222,6 +222,16 @@ const WeightDisputes: React.FC = () => {
   const [claimDraft, setClaimDraft] = useState<ClaimDraft>(blankClaim());
   const [claimPhotos, setClaimPhotos] = useState<string[]>([]);
   const [claimErrors, setClaimErrors] = useState<ClaimErrors>({});
+  /*
+   * WEIGHT-CLAIM-1: the claim rule applies wherever the server puts a claim block on the dispute, which is exactly
+   * where it enforces a claim (by AWB, whatever the row's courier name says).
+   */
+  const dClaim = detail ? claimOf(detail) : null;
+  const claimMode = !!dClaim;
+  const canClaimNow = claimMode && detail?.status === 'open' && !!dClaim?.can_claim;
+  const needs = claimNeedsOf(dClaim);
+  const oldPhotos = evidencePhotoCount(detail?.evidence);
+  const claimNeeds = canClaimNow ? claimMissing(needs, claimDraft, actionNote, oldPhotos + claimPhotos.length, photoUrl) : null;
 
   const reload = async (nextStatus = status) => {
     try {
@@ -294,13 +304,11 @@ const WeightDisputes: React.FC = () => {
 
   const transition = async (to: string) => {
     if (!detail) return;
-    // WEIGHT-CLAIM-1: a Growcord Ship charge the server marks with a claim block is claimed with what the courier asks.
-    const asClaim = to === 'disputing' && isGsDispute(detail) && !!claimOf(detail);
-    if (asClaim) {
-      if (!claimOf(detail)?.can_claim) { setClaimErrors({ status: noClaimText(claimOf(detail)) }); return; }
-      const missing = claimMissing(claimDraft, actionNote, claimPhotos.length, photoUrl);
-      if (missing) { setClaimErrors({ [missing.field]: missing.message }); return; }
-    }
+    // WEIGHT-CLAIM-1: a charge the server marks with a claim block is claimed with what the courier asks, and only
+    // through the claim form; a refusal shows under a claim field only while that form is on screen.
+    const asClaim = to === 'disputing' && canClaimNow;
+    if (to === 'disputing' && claimMode && !canClaimNow) { setMsg(noClaimText(dClaim)); return; }
+    if (asClaim && claimNeeds) { setClaimErrors({ [claimNeeds.field]: claimNeeds.message }); return; }
     // Growcord Ship reads the reason: a dispute of its charge says why (GS-FEAT-1 F5).
     if (to === 'disputing' && isGsDispute(detail) && actionNote.trim().length < 4) {
       setMsg('Say why the weight Growcord Ship charged is wrong (for example what your scale read at dispatch), then fight it.');
@@ -315,7 +323,7 @@ const WeightDisputes: React.FC = () => {
           evidence: photoUrl.trim() ? [{ kind: 'photo', url: photoUrl.trim() }] : undefined,
         });
       setOkMsg(
-        asClaim ? 'Claim sent to Growcord Ship with the weight, the box size, your photos and your reason. Growcord Ship files it with the courier; the answer and any refund show here.'
+        asClaim ? 'Claim sent to Growcord Ship. Growcord Ship files it with the courier; the answer and any refund show here.'
         : to === 'disputing' && isGsDispute(detail) ? 'Dispute sent to Growcord Ship with your reason and evidence. Its answer and any refund show here.'
         : to === 'disputing' ? 'Dispute filed. Keep the courier reference handy and record their answer here.'
         : to === 'accepted' ? 'Charge accepted. This one is closed.'
@@ -324,8 +332,9 @@ const WeightDisputes: React.FC = () => {
       setActionNote(''); setPhotoUrl('');
       await openDetail(detail.id); await reload();
     } catch (e: any) {
-      // A refused claim (WEIGHT_CLAIM_NOT_POSSIBLE / WEIGHT_CLAIM_INCOMPLETE) shows under the field it names.
-      const refused = to === 'disputing' ? claimRefusal(e) : null;
+      // A refused claim shows under the field it names while the claim form is on screen; any other refusal, in the
+      // server's words at the top, so it is never hidden.
+      const refused = asClaim ? claimRefusal(e) : null;
       if (refused) setClaimErrors({ [refused.field]: refused.message });
       else setMsg(e?.response?.data?.message ?? e.message);
     }
@@ -351,11 +360,6 @@ const WeightDisputes: React.FC = () => {
   };
 
   const t = summary?.totals;
-  // WEIGHT-CLAIM-1: the claim rule applies to a Growcord Ship charge the server marks with a claim block.
-  const dClaim = detail ? claimOf(detail) : null;
-  const claimMode = !!detail && isGsDispute(detail) && !!dClaim;
-  const canClaimNow = claimMode && detail?.status === 'open' && !!dClaim?.can_claim;
-  const claimNeeds = canClaimNow ? claimMissing(claimDraft, actionNote, claimPhotos.length, photoUrl) : null;
 
   return (
     <Page>
@@ -488,8 +492,8 @@ const WeightDisputes: React.FC = () => {
               <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
                 <span className="font-mono">{detail.awb || detail.order_number || '—'}</span>
                 <Chip tone={STATUS_TONE[detail.status] ?? 'neutral'}>{STATUS_LABEL[detail.status] ?? detail.status}</Chip>
-                <Countdown d={detail} />
-                {isGsDispute(detail) && <InfoTip text={gsWindowRule(config?.windowDays)} side="bottom" />}
+                {!claimMode && <Countdown d={detail} />}
+                {(isGsDispute(detail) || claimMode) && <InfoTip text={gsWindowRule(config?.windowDays)} side="bottom" />}
               </div>
               <div className="mt-0.5 text-xs text-gray-500">
                 {detail.courier ? `${detail.courier}, ` : ''}
@@ -527,7 +531,7 @@ const WeightDisputes: React.FC = () => {
               {claimMode && detail.status === 'open' && (dClaim?.can_claim ? (
                 <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
                   <strong>You can raise a claim.</strong>{claimByText(dClaim) ? ` ${claimByText(dClaim)}.` : ''}{' '}
-                  Growcord Ship files it with the courier, with what the courier asks for: the weight, the box size and a photo.
+                  Growcord Ship files it with the courier{needsText(needs) ? `, with what the courier asks for: ${needsText(needs)}.` : '.'}
                   <span className="block"><FieldError text={claimErrors.status} /></span>
                 </div>
               ) : (
@@ -540,6 +544,8 @@ const WeightDisputes: React.FC = () => {
               )}
               {canClaimNow && (
                 <ClaimFields
+                  needs={needs}
+                  evidencePhotos={oldPhotos}
                   draft={claimDraft}
                   onDraft={(patch) => { setClaimDraft((d) => ({ ...d, ...patch })); setClaimErrors({}); }}
                   shipmentId={detail.shipment_id}
@@ -568,7 +574,7 @@ const WeightDisputes: React.FC = () => {
                     <Btn variant="outline" disabled={busy} onClick={() => transition('accepted')}>Accept the charge</Btn>
                   </>
                 )}
-                {detail.status === 'disputing' && !isGsDispute(detail) && (
+                {detail.status === 'disputing' && !isGsDispute(detail) && !claimMode && (
                   <>
                     <Btn variant="success" disabled={busy} onClick={() => transition('won')}><CheckCircle2 className="h-4 w-4" />Courier refunded it</Btn>
                     <Btn variant="danger" disabled={busy} onClick={() => transition('lost')}>Courier said no</Btn>
@@ -576,13 +582,13 @@ const WeightDisputes: React.FC = () => {
                 )}
                 {canClaimNow && claimNeeds && <span className="text-xs text-gray-500">Still needed: {claimNeeds.message}</span>}
               </div>
-              {isGsDispute(detail) ? (
+              {isGsDispute(detail) || claimMode ? (
                 <p className="text-xs text-gray-500">
                   {claimMode
                     ? (detail.status === 'disputing'
                       ? 'Growcord Ship files your claim with the courier and you will see the outcome here. If the courier accepts it, the whole charge comes back to your wallet. You can still add evidence.'
                       : dClaim?.can_claim
-                        ? 'Send the claim gives Growcord Ship the weight, the box size, your photos and your reason to file with the courier. Accept it if the weight is right.'
+                        ? `Send the claim gives Growcord Ship your reason${needsText(needs) ? `, ${needsText(needs)}` : ''} to file with the courier. Accept it if the weight is right.`
                         : 'This charge cannot be claimed from the courier, so it stands. Accept it to close it now.')
                     : detail.status === 'disputing'
                       ? 'Growcord Ship decides this dispute: you will see the outcome here. A refund goes back to your wallet. You can still add evidence.'
@@ -692,7 +698,7 @@ const WeightDisputes: React.FC = () => {
                 <Td><RowDeadline d={d} /></Td>
                 <Td><Chip tone={STATUS_TONE[d.status] ?? 'neutral'}>{STATUS_LABEL[d.status] ?? d.status}</Chip></Td>
                 <Td>
-                  {isGsDispute(d) && d.status === 'open' && (!claimOf(d) || claimOf(d)?.can_claim) && (
+                  {d.status === 'open' && (claimOf(d) ? !!claimOf(d)?.can_claim : isGsDispute(d)) && (
                     <Btn size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); openDetail(d.id); }}>
                       <ShieldAlert className="h-4 w-4" />{claimOf(d) ? 'Raise a claim' : 'Dispute'}
                     </Btn>
