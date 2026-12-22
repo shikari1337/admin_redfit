@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { saveBlob } from '../lib/saveBlob';
 import { getTenantApiKey, ordersAPI, shippingAPI } from '../services/api';
@@ -191,6 +191,9 @@ const COLUMN_PREF_KEY = 'orders.columns.v1';
 const PAGE_SIZES = [25, 50, 100];
 const PAGE_SIZE_KEY = 'admin_orders_page_size';
 
+/** The price books an order is taken at (`order_type`): the Retail and B2B tabs, and the chip when B2B is off. */
+const PRICE_BOOK = [['retail', 'Retail'], ['b2b', 'B2B']] as const;
+
 /** A day as the list's `from` and `to` take it (YYYY-MM-DD, a store day); anything else is no day. */
 const isDay = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
@@ -329,11 +332,22 @@ const Orders: React.FC = () => {
   // entry, the bulk portal. Distinct from the retail/B2B tab above, which is the
   // PRICE SCOPE: a counter sale to a wholesale customer is both `pos` and `b2b`.
   const [orderParams, setOrderParams] = useSearchParams();
+  const location = useLocation();
+  /**
+   * Every address write of this page goes through here, with replace, and is marked as the page's own: the link
+   * intake (below) then leaves the filters alone for it (review 1 S3). One write per turn; two in one turn would undo
+   * each other.
+   */
+  const ownWrite = useRef(false);
+  const writeAddress = (next: URLSearchParams) => {
+    ownWrite.current = true;
+    setOrderParams(next, { replace: true });
+  };
   const channelFilter = orderParams.get('channel') || 'all';
   const setChannelFilter = (code: string) => {
     const next = new URLSearchParams(orderParams);
     if (!code || code === 'all') next.delete('channel'); else next.set('channel', code);
-    setOrderParams(next, { replace: true });
+    writeAddress(next);
   };
   const [channels, setChannels] = useState<Array<{ code: string; label: string; description?: string }>>([]);
   // Channels this user is scoped to. EMPTY = every channel; when it is not empty
@@ -472,10 +486,9 @@ const Orders: React.FC = () => {
    * The status, the days and the price book the list shows stay in the address (review 1 S2), as `?status=` always
    * did: Back from an order gives the same list again. A change of the Status or Date chip, the Retail or B2B tab (or a
    * saved view) writes them back with replace, so the address always says what the list shows and Back never steps
-   * through filter changes. Only the words given are written; the others stay as they are. The link intake below
-   * knows this write is the page's own and leaves the other filters alone.
+   * through filter changes. Only the words given are written; the others stay as they are. It writes through
+   * writeAddress, so the link intake knows the write is the page's own and leaves the other filters alone.
    */
-  const ownWrite = useRef<string | null>(null);
   const keepInAddress = (w: { status?: string; from?: string; to?: string; channel?: string; type?: string }) => {
     const next = new URLSearchParams(orderParams);
     const put = (k: string, v: string | undefined, none: string) => {
@@ -487,22 +500,27 @@ const Orders: React.FC = () => {
     put('to', w.to, '');
     put('channel', w.channel, 'all');
     put('order_type', w.type, 'all');
-    ownWrite.current = JSON.stringify(linkFilters(next));
-    setOrderParams(next, { replace: true });
+    writeAddress(next);
+  };
+  /** The price book, from the Retail or B2B tab or (B2B module off) its chip: state and address together. */
+  const pickType = (type: 'all' | 'retail' | 'b2b') => {
+    setTypeFilter(type);
+    keepInAddress({ type });
   };
 
   /**
-   * A link (a figure on this page or elsewhere, the browser's Back button) changes `status`, `from`, `to` or
-   * `order_type` in the address: the list takes them as its filters, the ones the link does not name cleared, so it
-   * holds exactly the figure's rows. The words stay in the address.
+   * Every arrival at the list that is not the page's own address write (a figure on this page or elsewhere, the
+   * menu, Back) gives the list exactly the address's filters: `status`, `from`, `to`, `order_type` and `channel`
+   * (read from the address directly), the ones it does not name cleared. A figure clicked again therefore resets the
+   * list to its rows, even when its words are already in the address (review 1 S3: each navigation has its own
+   * location key), and the menu's All Orders shows every order. The words stay in the address.
    */
-  const linkKey = JSON.stringify(linkFilters(orderParams));
   useEffect(() => {
-    const own = linkKey === ownWrite.current;
-    ownWrite.current = null;
-    if (own) return;
-    const l = linkFilters(orderParams);
-    if (!l) return;
+    if (ownWrite.current) {
+      ownWrite.current = false;
+      return;
+    }
+    const l = linkFilters(orderParams) ?? { status: 'all', from: '', to: '', type: 'all' as const };
     setStatusFilter(l.status);
     setTypeFilter(l.type);
     setPaymentFilter('all');
@@ -515,7 +533,7 @@ const Orders: React.FC = () => {
     setDatePreset(l.from || l.to ? 'custom' : 'all');
     dates.setRange(l.from, l.to);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [linkKey]);
+  }, [location.key]);
   /** A preset is recomputed when applied, so a saved "Past 7 days" means the last 7 days TODAY. Answers its days. */
   function pickDate(key: string): { from: string; to: string } {
     setDatePreset(key);
@@ -753,18 +771,14 @@ const Orders: React.FC = () => {
       title: 'Every channel and both price books',
     }];
 
-    // The price book. Only when the store actually sells B2B.
+    // The price book. Only when the store actually sells B2B (module off: the Price book chip, beside Status).
     if (b2bEnabled) {
-      ([['retail', 'Retail'], ['b2b', 'B2B']] as const).forEach(([key, label], i) => {
+      PRICE_BOOK.forEach(([key, label], i) => {
         tabs.push({
           key: `type-${key}`,
           label,
           on: typeFilter === key,
-          onPick: () => {
-            const type = typeFilter === key ? 'all' : key;
-            setTypeFilter(type);
-            keepInAddress({ type });
-          },
+          onPick: () => pickType(typeFilter === key ? 'all' : key),
           title: key === 'b2b'
             ? 'Orders priced from a wholesale price book, wherever they were taken'
             : 'Orders priced at retail, wherever they were taken',
@@ -930,6 +944,13 @@ const Orders: React.FC = () => {
               : datePreset !== 'all' ? DASHBOARD_PRESETS.find((x) => x.key === datePreset)?.label : undefined}
             options={DASHBOARD_PRESETS.map((x) => [x.key, x.label] as const)}
             current={datePreset} onPick={(v) => keepInAddress({ status: statusFilter, ...pickDate(v ?? 'all') })} />
+          {/* A link can open the list at a price book (order_type) while the B2B module is off and its tabs are
+              hidden: the filter then shows here, and can be cleared, never a hidden filter (review 1 N11). */}
+          {modulesLoaded && !b2bEnabled && typeFilter !== 'all' && (
+            <MenuChip name="Price book" value={label(PRICE_BOOK, typeFilter)} options={PRICE_BOOK}
+              current={typeFilter} onPick={(v) => pickType(v === 'retail' || v === 'b2b' ? v : 'all')}
+              hint="A link opened the list at this price book. Pick it again to see both." />
+          )}
           <MenuChip name="Payment" value={label(PAYMENT, paymentFilter)} options={PAYMENT}
             current={paymentFilter} onPick={(v) => setPaymentFilter((v ?? 'all') as any)} />
           <MenuChip name="Fulfilment" value={label(FULFIL, fulfilFilter)} options={FULFIL}
