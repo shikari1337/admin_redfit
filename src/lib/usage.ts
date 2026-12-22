@@ -16,7 +16,7 @@
  * Who calls it: `components/Layout.tsx` (`useStaffUsage`, screen opened), `lib/v2/http.ts` (`noteRefusal`), and
  * the area lanes' main tasks (`startTask` and `doneTask`, or `markAction` for a one step action).
  */
-import { useContext, useEffect } from 'react';
+import { useContext, useEffect, useMemo } from 'react';
 import { UNSAFE_RouteContext, matchRoutes, useLocation } from 'react-router-dom';
 import type { RouteObject } from 'react-router-dom';
 import { V2_API_URL, V2_ENABLED } from './v2/config';
@@ -59,7 +59,12 @@ const REFUSAL_REPEAT_MS = 10_000;
 /** Refusals made in the page itself, which are reported whatever their status. */
 const LOCAL_REFUSALS = new Set(['v2.backend_gap', 'v2.not_migrated']);
 
-let screen = '/';
+/**
+ * The screen in use, as its route pattern; `null` while none is known (before the shell's first screen, on an address
+ * with no pattern, and after the shell is left for a full screen page such as the POS). With no screen nothing is
+ * sent: a refusal on the POS is never filed under the last screen of the shell.
+ */
+let screen: string | null = null;
 let queue: StaffEvent[] = [];
 let stopped = false;
 let flushing = false;
@@ -203,18 +208,25 @@ export function useStaffUsage(): void {
   const { pathname } = useLocation();
   const { matches } = useContext(UNSAFE_RouteContext);
   const root = matches[0]?.route;
+  // The route objects are rebuilt whenever the router re-renders; the effect follows the pattern and the address (plain
+  // strings), so a re-render on the same screen is never a second opening.
+  const pattern = useMemo(() => patternOf(root, pathname), [root, pathname]);
   useEffect(() => {
-    const pattern = patternOf(root, pathname);
-    if (!pattern) return undefined;
     screen = pattern;
+    if (!pattern) return undefined;
     const timer = window.setTimeout(() => {
       const t = Date.now();
       if (lastOpen.screen === pattern && t - lastOpen.at < REPEAT_MS) return;
       lastOpen = { screen: pattern, at: t };
       push({ action: 'staff_screen_open', metadata: { app: APP, screen: pattern } });
     }, SETTLE_MS);
-    return () => window.clearTimeout(timer);
-  }, [root, pathname]);
+    // Leaving the screen, or the shell itself (Layout unmounts for /pos, /scan, the builders): no screen is known until
+    // the next one is set, so nothing is filed under this one.
+    return () => {
+      window.clearTimeout(timer);
+      screen = null;
+    };
+  }, [pattern, pathname]);
 }
 
 /**
@@ -224,18 +236,21 @@ export function useStaffUsage(): void {
 export function noteRefusal(status: number | undefined, code: string | undefined): void {
   const s = Number(status ?? 0);
   const local = LOCAL_REFUSALS.has(String(code ?? ''));
-  if (!local && (s < 400 || s >= 500 || s === 401)) return;
+  const at = screen;
+  if (!at || (!local && (s < 400 || s >= 500 || s === 401))) return;
   const c = codeOf(s, code);
-  const k = `${screen}|${c}`;
+  const k = `${at}|${c}`;
   const t = Date.now();
   if (t - (lastRefusal.get(k) ?? 0) < REFUSAL_REPEAT_MS) return;
   lastRefusal.set(k, t);
-  push({ action: 'staff_refused', metadata: { app: APP, screen, code: c } });
+  push({ action: 'staff_refused', metadata: { app: APP, screen: at, code: c } });
 }
 
-/** A one step action of the closed list done on the current screen (no time). */
+/** A one step action of the closed list done on the current screen (no time); none while no screen is known. */
 export function markAction(name: StaffTask): void {
-  push({ action: 'staff_action', metadata: { app: APP, screen, name } });
+  const at = screen;
+  if (!at) return;
+  push({ action: 'staff_action', metadata: { app: APP, screen: at, name } });
 }
 
 /** A task of the closed list started on the current screen; `doneTask` sends its time. */
@@ -243,12 +258,16 @@ export function startTask(name: StaffTask): void {
   started.set(name, performance.now());
 }
 
-/** A started task finished: its time from `startTask`, on the current screen. A task never started sends nothing. */
+/**
+ * A started task finished: its time from `startTask`, on the current screen. A task never started, or finished while
+ * no screen is known, sends nothing.
+ */
 export function doneTask(name: StaffTask): void {
   const from = started.get(name);
   started.delete(name);
-  if (from === undefined) return;
+  const at = screen;
+  if (from === undefined || !at) return;
   const ms = Math.round(performance.now() - from);
   if (ms < 0 || ms > MAX_TASK_MS) return;
-  push({ action: 'staff_task_done', metadata: { app: APP, screen, name, ms } });
+  push({ action: 'staff_task_done', metadata: { app: APP, screen: at, name, ms } });
 }
