@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { couponsAPI } from '../services/api';
 import { codeLabel } from '@/lib/v2/appSettings';
-import { APP_SALES_CHANNEL, couponChannels, couponFirstChannelOrder } from '@/lib/v2/appGrowth';
+import { APP_SALES_CHANNEL, couponChannels, couponExcludedBrands, couponFirstChannelOrder } from '@/lib/v2/appGrowth';
 import { useAuth } from '../contexts/AuthContext';
 import { FaPlus, FaEdit, FaTrash, FaCheckCircle, FaTimesCircle } from 'react-icons/fa';
 import { Card, CardContent } from '@/components/ui/card';
@@ -478,6 +478,12 @@ const Coupons: React.FC = () => {
                               <span className="text-[11px] text-indigo-700">
                                 {couponChannels(coupon).join() === APP_SALES_CHANNEL ? 'App only' : `Only: ${couponChannels(coupon).map(codeLabel).join(', ')}`}
                                 {couponFirstChannelOrder(coupon) ? ', first order' : ''}
+                              </span>
+                            )}
+                            {/* GT-1026: brands the coupon does not apply to. */}
+                            {couponExcludedBrands(coupon).length > 0 && (
+                              <span className="text-[11px] text-amber-700">
+                                Not for {couponExcludedBrands(coupon).length} brand{couponExcludedBrands(coupon).length === 1 ? '' : 's'}
                               </span>
                             )}
                           </div>

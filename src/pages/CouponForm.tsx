@@ -12,7 +12,9 @@ import { fromStoreDateTimeInput, isoDaysFromToday, storeDateTimeInput } from '..
 import { codeLabel } from '@/lib/v2/appSettings';
 import {
   APP_SALES_CHANNEL, WEBSITE_SALES_CHANNEL, couponChannels, couponFirstChannelOrder, couponKnowsChannels,
+  couponExcludedBrands, couponKnowsExcludedBrands,
 } from '@/lib/v2/appGrowth';
+import { CatalogItemPicker } from '@/components/common/CatalogItemPicker';
 
 type CouponType = 'percentage' | 'fixed' | 'b2g1';
 type Segment = 'all' | 'retail' | 'b2b';
@@ -88,6 +90,10 @@ const CouponForm: React.FC = () => {
   // The coupon read carried the channel fields: this server keeps them, so they are always sent back.
   const [knowsChannels, setKnowsChannels] = useState(false);
   const [savedChannels, setSavedChannels] = useState<string[]>([]);
+  // GT-1026 (tenant 527 `excluded_brand_ids`): the brands the coupon does not apply to; none = every brand.
+  const [excludedBrands, setExcludedBrands] = useState<string[]>([]);
+  // The coupon read carried the brand field: this server keeps it, so it is always sent back.
+  const [knowsBrands, setKnowsBrands] = useState(false);
   const only = (code: string) => channels.length === 1 && channels[0] === code;
   const channelMode = channels.length === 0 ? 'all' : only(APP_SALES_CHANNEL) ? 'app' : only(WEBSITE_SALES_CHANNEL) ? 'website' : 'kept';
 
@@ -124,6 +130,8 @@ const CouponForm: React.FC = () => {
       setSavedChannels(couponChannels(c));
       setFirstChannelOrder(couponFirstChannelOrder(c));
       setKnowsChannels(couponKnowsChannels(c));
+      setExcludedBrands(couponExcludedBrands(c));
+      setKnowsBrands(couponKnowsExcludedBrands(c));
     } catch (err: any) {
       setLoadError(err.response?.data?.message || err.message || 'Could not load the coupon');
     } finally {
@@ -192,6 +200,8 @@ const CouponForm: React.FC = () => {
       ...(knowsChannels || channels.length > 0 || firstChannelOrder
         ? { sales_channels: channels, first_channel_order: channels.length > 0 && firstChannelOrder }
         : {}),
+      // The brand field goes only when this server keeps it or brands were chosen (a server before tenant 527 refuses it).
+      ...(knowsBrands || excludedBrands.length > 0 ? { excluded_brand_ids: excludedBrands } : {}),
     };
   };
 
@@ -436,6 +446,18 @@ const CouponForm: React.FC = () => {
                       The server applies the best live app offer to orders placed in the app by itself, with no code typed, and the app shows the result as the App price. The website never lists it or accepts it.
                     </p>
                   )}
+                </div>
+
+                {/* GT-1026: brands left out of this coupon. Their items still count towards the minimum order. */}
+                <div className="space-y-2 rounded-md border p-3">
+                  <span className={LABEL}>Does not apply to these brands</span>
+                  <CatalogItemPicker kind="brand" value={excludedBrands} onChange={setExcludedBrands} max={200}
+                    ordered={false} disabled={readOnly || saving} />
+                  <p className={HINT}>
+                    {excludedBrands.length > 0
+                      ? 'Items of these brands get no discount from this coupon. They still count towards the minimum order, and other offers still apply to them.'
+                      : 'Empty: the coupon applies to every brand.'}
+                  </p>
                 </div>
               </div>
             </fieldset>
