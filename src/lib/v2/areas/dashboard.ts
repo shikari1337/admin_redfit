@@ -58,7 +58,9 @@ function savedReportBody(b: any): Record<string, unknown> {
   return out;
 }
 
-export const lift = (d: any) => (d && typeof d === 'object' && d.figures && typeof d.figures === 'object'
+// An area panel (AreaPanelView, insights views.rs: payments, catalogue, customers, channels, messaging, content)
+// answers `figures` as a LIST beside `groups`: it stays as it came (components/panelAnalytics/areaPanel.ts reads it).
+export const lift = (d: any) => (d && typeof d === 'object' && d.figures && typeof d.figures === 'object' && !Array.isArray(d.figures)
   ? { ...d.figures, panel: d.panel, range: d.range, bucket: d.bucket }
   : d);
 
