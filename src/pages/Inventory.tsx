@@ -577,7 +577,7 @@ export default function Inventory() {
             Inventory value
             <InfoTip
               className="ml-1"
-              text="Each SKU's quantity in the older stock column, times its selling price."
+              text="Units in stock for each product, times its selling price."
             />
           </span>
           <span className="stat-value">{fmtRupees(Math.round(valuation?.grand_total ?? 0))}</span>
