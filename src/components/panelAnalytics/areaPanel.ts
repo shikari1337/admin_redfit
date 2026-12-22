@@ -86,6 +86,15 @@ export const AREA_LIST_ROUTES: Record<string, ListRoute> = {
     to: '/customers',
     words: { activity: same('activity'), kind: same('kind') },
   },
+  // pages/payments/Payments.tsx (KEYS :25, read through useUrlFilters): the ledger's own TransactionsQuery words
+  // (payments api/store.rs:82 to :101), by capture day.
+  '/api/v2/payments/store/transactions': {
+    to: '/panel/orders/payments',
+    words: {
+      from: same('from'), to: same('to'), status: same('status'), recon_status: same('recon_status'),
+      method: same('method'), source: same('source'),
+    },
+  },
   // pages/Channels.tsx: every connection, no filter. The SKU mappings list has no screen address: no row, no link.
   '/api/v2/commerce/channels': { to: '/channels', words: {} },
 };
