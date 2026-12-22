@@ -917,7 +917,9 @@ const ReturnDetailPanel: React.FC<Props> = ({
           onSettled={(r) => {
             setShowSettle(false);
             const out = stepResult(r);
-            setFlash(out?.message ?? 'Settled.');
+            // MKT-FILES-22DEC: the settle answer names `settlement` / `refundBy` "marketplace" for a marketplace's order.
+            setFlash(out?.message ?? (refundedByMarketplace(out) || out?.settlement === 'marketplace'
+              ? 'Recorded as refunded by the marketplace.' : 'Settled.'));
             // The step's `document` is the stored row; the desk's view (charges, pickup) is read again.
             refresh().catch(() => undefined);
           }}

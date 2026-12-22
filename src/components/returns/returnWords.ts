@@ -77,8 +77,9 @@ export const RESOLUTION_META: Record<string, { label: string; icon: React.Elemen
 };
 
 /**
- * MKT-FILES-22DEC: a return of an order billed by a marketplace (1mg, HealthMug: the Return view's `billed_outside`,
- * or `refund_by` "marketplace"). The marketplace refunds its buyer; the desk asks for no photos and offers no gateway
+ * MKT-FILES-22DEC: a return of an order billed by a marketplace (1mg, HealthMug): the Return view's and the eligibility
+ * answer's `billed_outside`, the Return view's `refund_by` or the settle and preview answers' `refundBy` "marketplace".
+ * The marketplace refunds its buyer; the desk asks for no photos and offers no gateway
  * or bank refund, it only records the goods coming back and that the marketplace refunded.
  */
 export const MARKETPLACE_REFUND = 'Refunded by the marketplace';

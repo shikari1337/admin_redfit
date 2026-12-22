@@ -5,6 +5,7 @@ import { payload } from '@/lib/unwrap';
 import { inrMinor } from '../../components/erp';
 import { formatDate } from '../../utils/date';
 import { ReturnTermsLine, outcomeOf, type EligibleLine as EligLine } from './ReturnTerms';
+import { refundedByMarketplace } from './returnWords';
 
 /**
  * RAISE A RETURN FOR A CUSTOMER: the desk's half of the shopper's return form, for a customer who
@@ -77,9 +78,11 @@ const RaiseReturnModal: React.FC<Props> = ({ meta, onClose, onRaised }) => {
 
   // Photos: the store's rule for this order (the strictest of its items' policies), else the store default;
   // a reason that asks for a photo needs at least one; the server's own minimum when it refused.
+  // MKT-FILES-22DEC: an order billed by a marketplace (eligibility `billed_outside`) never asks for photos.
+  const billedOutside = refundedByMarketplace(elig);
   const policy = elig?.photo_policy ?? elig?.photoPolicy ?? meta?.photo_policy ?? meta?.photoPolicy ?? null;
-  const policyMin = policy?.required ? Math.max(0, Number(policy.min_photos ?? policy.minPhotos ?? 1) || 0) : 0;
-  const reasonNeedsPhoto = chosenReasons.some((r) => !!(r?.photo_required ?? r?.photoRequired));
+  const policyMin = !billedOutside && policy?.required ? Math.max(0, Number(policy.min_photos ?? policy.minPhotos ?? 1) || 0) : 0;
+  const reasonNeedsPhoto = !billedOutside && chosenReasons.some((r) => !!(r?.photo_required ?? r?.photoRequired));
   const minPhotos = Math.max(policyMin, reasonNeedsPhoto ? 1 : 0, serverMinPhotos);
   const photosShort = Math.max(0, minPhotos - photos.length);
   // What the server will refuse, in its own words: the order's reason, then each chosen item's
@@ -326,7 +329,7 @@ const RaiseReturnModal: React.FC<Props> = ({ meta, onClose, onRaised }) => {
                                 <option value="">Why is it coming back?</option>
                                 {reasons.map((r) => (
                                   <option key={r.code} value={r.code}>
-                                    {r.label}{(r.photo_required ?? r.photoRequired) ? ' (photo needed)' : ''}
+                                    {r.label}{!billedOutside && (r.photo_required ?? r.photoRequired) ? ' (photo needed)' : ''}
                                   </option>
                                 ))}
                               </select>
@@ -433,6 +436,9 @@ const RaiseReturnModal: React.FC<Props> = ({ meta, onClose, onRaised }) => {
                       </span>
                     ))}
                   </div>
+                )}
+                {billedOutside && minPhotos === 0 && (
+                  <p className="text-xs text-muted-foreground mt-1.5">Billed by the marketplace: no photos needed.</p>
                 )}
                 {photoSentence && <p className="text-xs text-destructive mt-1.5">{photoSentence}</p>}
               </div>
