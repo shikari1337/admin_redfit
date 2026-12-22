@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Loader2, AlertTriangle, RefreshCw, Wallet, PackagePlus } from 'lucide-react';
+import { X, Loader2, AlertTriangle, RefreshCw, Wallet, PackagePlus, Store } from 'lucide-react';
 import { api } from '../../services/api';
 import { payload } from '@/lib/unwrap';
 import { inrMinor } from '../../components/erp';
+import { MARKETPLACE_REFUND, refundedByMarketplace } from './returnWords';
 
 /**
  * SETTLE A RETURN — the one screen where a return turns into money or goods.
@@ -63,13 +64,25 @@ const OPTIONS: Array<{
   },
 ];
 
+/** MKT-FILES-22DEC: the one choice for a return of an order a marketplace billed (1mg, HealthMug). The marketplace
+ *  refunds its buyer, so no gateway or bank refund, replacement or store credit is offered. */
+const MARKETPLACE_OPTION: (typeof OPTIONS)[number] = {
+  code: 'refund', label: MARKETPLACE_REFUND, icon: Store,
+  blurb: 'The marketplace refunds its buyer. Nothing is paid from here.',
+  consequence:
+    'The return is closed as refunded by the marketplace, against the marketplace\'s own bill. ' +
+    'No gateway or bank refund opens and no money moves from here.',
+};
+
 const SettleReturnModal: React.FC<Props> = ({ returnDoc, onClose, onSettled }) => {
+  const outside = refundedByMarketplace(returnDoc);
+  const options = outside ? [MARKETPLACE_OPTION] : OPTIONS;
   const receivedLines: Line[] = useMemo(
     () => (returnDoc?.lines ?? []).filter((l: Line) => Number(l.qty_received) > 0),
     [returnDoc]);
 
   const [resolution, setResolution] = useState<Resolution>(
-    ['refund', 'replacement', 'store_credit'].includes(returnDoc?.resolution)
+    !outside && ['refund', 'replacement', 'store_credit'].includes(returnDoc?.resolution)
       ? returnDoc.resolution : 'refund');
   const [selected, setSelected] = useState<Record<string, boolean>>(
     Object.fromEntries(receivedLines.map((l) => [l.id, true])));
@@ -82,7 +95,7 @@ const SettleReturnModal: React.FC<Props> = ({ returnDoc, onClose, onSettled }) =
     .filter((l) => selected[l.id])
     .reduce((s, l) => s + Number(l.eligible_amount_minor ?? 0), 0);
 
-  const opt = OPTIONS.find((o) => o.code === resolution)!;
+  const opt = options.find((o) => o.code === resolution) ?? options[0];
   const alreadySettled = !!returnDoc?.credit_note_id;
 
   // The credit note's own figure (RET-NET-1), priced by the backend and written nowhere: each
@@ -135,7 +148,8 @@ const SettleReturnModal: React.FC<Props> = ({ returnDoc, onClose, onSettled }) =
       const res = await api.post(`/returns/${returnDoc.id}/settle`, {
         resolution,
         lineIds: chosenIds.length === receivedLines.length ? null : chosenIds,
-        settlement: resolution === 'refund' ? 'bank' : undefined,
+        // A marketplace's buyer is refunded by the marketplace (CONTRACT MKT-FILES-22DEC section 3): never a bank refund.
+        settlement: outside ? 'marketplace' : resolution === 'refund' ? 'bank' : undefined,
         note: note.trim() || undefined,
       }, {
         // One credit note and possibly one order — a double-submit is the
@@ -189,7 +203,7 @@ const SettleReturnModal: React.FC<Props> = ({ returnDoc, onClose, onSettled }) =
               <div>
                 <p className="text-sm font-medium mb-2">What does the customer get?</p>
                 <div className="grid gap-2">
-                  {OPTIONS.map((o) => {
+                  {options.map((o) => {
                     const Icon = o.icon;
                     const on = resolution === o.code;
                     return (
@@ -330,7 +344,8 @@ const SettleReturnModal: React.FC<Props> = ({ returnDoc, onClose, onSettled }) =
                        hover:bg-primary/90 disabled:opacity-50 inline-flex items-center gap-2"
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            {resolution === 'replacement' ? 'Credit & send replacement'
+            {outside ? 'Record as refunded by the marketplace'
+              : resolution === 'replacement' ? 'Credit & send replacement'
               : resolution === 'store_credit' ? 'Issue store credit' : 'Credit & refund'}
           </button>
         </div>

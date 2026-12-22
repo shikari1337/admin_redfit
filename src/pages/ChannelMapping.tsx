@@ -14,7 +14,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { useChannelAccount } from '../hooks/useChannelAccount';
 import { channelLink } from '../lib/channelDesk';
 import { parseCsv, downloadCsv } from '../lib/csv';
-import { TATA, activeListCodes, activeListCounts } from '../lib/tata1mg';
+import { ACTIVE_CODE_COLUMN, TATA, activeListCodes, activeListCounts } from '../lib/tata1mg';
+import { HEALTHMUG, productListCounts, sheetTable, tableWithColumn } from '../lib/marketFiles';
 import { Link2, Save, Trash2, Upload, Download, Info } from 'lucide-react';
 import { Page, PageHeader, Pagination } from '@/components/erp';
 
@@ -204,6 +205,7 @@ function AccountMappings() {
       </CardContent></Card>
 
       {platformCode === TATA && channelId && <ActiveList key={channelId} channelId={channelId} version={attempt} onChanged={() => reload(a => a + 1)} />}
+      {platformCode === HEALTHMUG && channelId && <ProductList key={channelId} channelId={channelId} version={attempt} onChanged={() => reload(a => a + 1)} />}
 
       {showCsv && (
         <Card><CardContent className="p-4 space-y-2">
@@ -262,16 +264,9 @@ function AccountMappings() {
   );
 }
 
-/** Which mapped SKUs are active on 1mg, and the action that sets them from 1mg's own inventory report. */
-function ActiveList({ channelId, version, onChanged }: { channelId: string; version: number; onChanged: () => void }) {
-  const { toast } = useToast();
+/** How many of the channel's mapped SKUs are active (two counts of one page each); null when the read fails. */
+function useListCounts(channelId: string, version: number) {
   const [counts, setCounts] = useState<{ active: number; mapped: number } | null>(null);
-  const [codes, setCodes] = useState<string[]>([]);
-  const [fileName, setFileName] = useState('');
-  const [problem, setProblem] = useState('');
-  const [preview, setPreview] = useState<ReturnType<typeof activeListCounts> | null>(null);
-  const [busy, setBusy] = useState(false);
-
   useEffect(() => {
     let cancelled = false;
     Promise.all([
@@ -281,12 +276,32 @@ function ActiveList({ channelId, version, onChanged }: { channelId: string; vers
       .catch(() => { if (!cancelled) setCounts(null); });
     return () => { cancelled = true; };
   }, [channelId, version]);
+  return counts;
+}
+
+/** 1mg's file as text rows: a CSV as it is, an XLSX through the seller template reader (its sheet with the code column). */
+async function listRows(file: File): Promise<string[][]> {
+  if (/\.csv$/i.test(file.name)) return parseCsv(await file.text());
+  const { sellerFile } = await import('../lib/tataTemplate');
+  const book = await sellerFile(file);
+  return tableWithColumn(book.sheets.map((s) => sheetTable(book.read(s).rows)), ACTIVE_CODE_COLUMN);
+}
+
+/** Which mapped SKUs are active on 1mg, and the action that sets them from 1mg's inventory report or its SKU map. */
+function ActiveList({ channelId, version, onChanged }: { channelId: string; version: number; onChanged: () => void }) {
+  const { toast } = useToast();
+  const counts = useListCounts(channelId, version);
+  const [codes, setCodes] = useState<string[]>([]);
+  const [fileName, setFileName] = useState('');
+  const [problem, setProblem] = useState('');
+  const [preview, setPreview] = useState<ReturnType<typeof activeListCounts> | null>(null);
+  const [busy, setBusy] = useState(false);
 
   async function choose(file: File) {
     setPreview(null); setCodes([]); setProblem(''); setFileName(file.name);
-    if (!/\.csv$/i.test(file.name)) { setProblem('Choose the inventory report from 1mg as a CSV file.'); return; }
+    if (!/\.(csv|xlsx)$/i.test(file.name)) { setProblem("Choose 1mg's inventory report or SKU map as a CSV or XLSX file."); return; }
     try {
-      const read = activeListCodes(parseCsv(await file.text()));
+      const read = activeListCodes(await listRows(file));
       if (read.error) { setProblem(read.error); return; }
       setBusy(true);
       setCodes(read.codes);
@@ -314,8 +329,8 @@ function ActiveList({ channelId, version, onChanged }: { channelId: string; vers
         {counts ? counts.active.toLocaleString('en-IN') + ' active out of ' + counts.mapped.toLocaleString('en-IN') + ' mapped. ' : ''}
         The inventory file we make carries only the active SKUs. Update the list when 1mg's listing changes.
       </p>
-      <label className="block text-xs">Update the list from 1mg's inventory report (CSV with a "Vendor SKU ID" column)
-        <input type="file" accept=".csv" disabled={busy} className="block w-full text-xs mt-1" aria-label="1mg inventory report"
+      <label className="block text-xs">Update the list from 1mg's inventory report or SKU map (CSV or XLSX with a "Vendor SKU ID" column)
+        <input type="file" accept=".csv,.xlsx" disabled={busy} className="block w-full text-xs mt-1" aria-label="1mg inventory report or SKU map"
           onChange={e => { const f = e.target.files?.[0]; if (f) void choose(f); e.target.value = ''; }} />
       </label>
       {fileName && <p className="text-xs break-all">{fileName}</p>}
@@ -337,6 +352,89 @@ function ActiveList({ channelId, version, onChanged }: { channelId: string; vers
           <div className="flex gap-2">
             <Button onClick={confirmIt} disabled={busy}>{busy ? 'Updating' : 'Confirm'}</Button>
             <Button variant="ghost" onClick={() => { setPreview(null); setCodes([]); setFileName(''); }} disabled={busy}>Cancel</Button>
+          </div>
+        </div>
+      )}
+    </CardContent></Card>
+  );
+}
+
+/**
+ * MKT-FILES-22DEC H1 (CONTRACT 4): HealthMug's SKUs from its own product list. Every row whose base SKU is yours is
+ * mapped (a pack "_N" to the base SKU), switched on when HealthMug has it active and not disabled. Preview, then
+ * confirm with the same file; nothing is deleted.
+ */
+function ProductList({ channelId, version, onChanged }: { channelId: string; version: number; onChanged: () => void }) {
+  const { toast } = useToast();
+  const counts = useListCounts(channelId, version);
+  const [file, setFile] = useState<File | null>(null);
+  const [problem, setProblem] = useState('');
+  const [preview, setPreview] = useState<ReturnType<typeof productListCounts> | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function choose(f: File) {
+    setPreview(null); setFile(null); setProblem('');
+    if (!/\.(csv|xlsx)$/i.test(f.name)) { setProblem("Choose HealthMug's product list as a CSV or XLSX file."); return; }
+    if (!f.size || f.size > 20 * 1024 * 1024) { setProblem('The product list must be a file of up to 20 MB.'); return; }
+    setBusy(true);
+    try {
+      const p = productListCounts(await channelsAPI.mappingsFromList(channelId, f, true));
+      if (p.rows === null) throw new Error('The server did not say what the list would change. Please try again.');
+      setFile(f); setPreview(p);
+    } catch (e: any) {
+      setProblem(e?.response?.data?.message || e?.message || 'Could not read this file.');
+    } finally { setBusy(false); }
+  }
+  async function confirmIt() {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const done = productListCounts(await channelsAPI.mappingsFromList(channelId, file, false));
+      toast({
+        title: 'HealthMug list updated',
+        description: `${done.newMappings ?? 0} new, ${done.updated ?? 0} updated, ${done.switchedOn ?? 0} switched on, ${done.switchedOff ?? 0} switched off.`,
+      });
+      setPreview(null); setFile(null);
+      onChanged();
+    } catch (e: any) {
+      toast({ title: 'Could not update the list', description: e?.response?.data?.message || e?.message || 'Please try again.', variant: 'destructive' });
+    } finally { setBusy(false); }
+  }
+
+  const tiles: Array<[string, number | null]> = preview ? [
+    ['Rows in the list', preview.rows], ['Yours', preview.ours], ['Packs', preview.packs], ['New mappings', preview.newMappings],
+    ['Updated', preview.updated], ['Switched on', preview.switchedOn], ['Switched off', preview.switchedOff], ['Not yours', preview.notOurs],
+  ] : [];
+  return (
+    <Card><CardContent className="p-4 space-y-2 text-sm">
+      <div className="font-semibold">SKUs on HealthMug</div>
+      <p className="text-xs text-muted-foreground">
+        {counts ? counts.active.toLocaleString('en-IN') + ' active out of ' + counts.mapped.toLocaleString('en-IN') + ' mapped. ' : ''}
+        Every row of the list whose SKU is yours is mapped; a pack (SKU ending "_2", "_3" and so on) is mapped to your single SKU.
+        It is active when HealthMug shows it active and not disabled.
+      </p>
+      <label className="block text-xs">Update the list from HealthMug&apos;s product list (CSV or XLSX)
+        <input type="file" accept=".csv,.xlsx" disabled={busy} className="block w-full text-xs mt-1" aria-label="HealthMug product list"
+          onChange={e => { const f = e.target.files?.[0]; if (f) void choose(f); e.target.value = ''; }} />
+      </label>
+      {file && <p className="text-xs break-all">{file.name}</p>}
+      {problem && <p role="alert" className="text-xs text-red-700">{problem}</p>}
+      {preview && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            {tiles.filter(([, v]) => v !== null).map(([l, v]) => (
+              <div key={l} className="rounded-lg border bg-white p-2"><div className="text-gray-500">{l}</div>
+                <div className="text-lg font-semibold tabular-nums">{(v as number).toLocaleString('en-IN')}</div></div>
+            ))}
+          </div>
+          {preview.notOursCodes.length > 0 && (
+            <p className="text-xs text-amber-800 break-words"><Info className="h-3 w-3 inline mr-1" />
+              Not yours{(preview.notOurs ?? 0) > preview.notOursCodes.length ? ' (first ' + preview.notOursCodes.length + ')' : ''}: {preview.notOursCodes.join(', ')}</p>
+          )}
+          <p className="text-xs text-muted-foreground">Nothing is deleted. SKUs switched off are kept and can be switched on later.</p>
+          <div className="flex gap-2">
+            <Button onClick={confirmIt} disabled={busy}>{busy ? 'Updating' : 'Confirm'}</Button>
+            <Button variant="ghost" onClick={() => { setPreview(null); setFile(null); }} disabled={busy}>Cancel</Button>
           </div>
         </div>
       )}

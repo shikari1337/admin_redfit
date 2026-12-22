@@ -6230,6 +6230,16 @@ export const channelsAPI = {
     const r = await api.post(`/channels/${channelId}/mappings/active-list`, { codes, dry_run: dryRun }, { timeout: 300000 });
     return r.data?.data ?? r.data;
   },
+  /** MKT-FILES-22DEC: map the channel's SKUs from its own product list (HealthMug). dry_run true changes nothing. */
+  mappingsFromList: async (channelId: string, file: File, dryRun: boolean) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('dry_run', String(dryRun));
+    const r = await api.post(`/channels/${channelId}/mappings/from-list`, form, {
+      headers: { 'Content-Type': 'multipart/form-data' }, timeout: 300000,
+    });
+    return r.data?.data ?? r.data;
+  },
   bulkMappings: async (mappings: any[]) => {
     const r = await api.post('/channels/mappings/bulk', { mappings }); return r.data;
   },
@@ -6341,6 +6351,29 @@ export const channelsAPI = {
     const cd = String(r.headers?.['content-disposition'] ?? '');
     const name = /filename="?([^";]+)"?/.exec(cd)?.[1] ?? 'channel-inventory.xlsx';
     return { queued: false, blob: new Blob([r.data as ArrayBuffer]), fileName: name };
+  },
+  /**
+   * MKT-FILES-22DEC: the channel's own product list in, the same file out with our stock (HealthMug).
+   * `stockFromListSummary` answers the counts only; `stockFromListFile` the CSV itself.
+   */
+  stockFromListSummary: async (channelId: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    const r = await api.post(`/channels/${channelId}/export/inventory-from-list`, form, {
+      params: { summary: true }, headers: { 'Content-Type': 'multipart/form-data' }, timeout: 300000,
+    });
+    return r.data?.data ?? r.data;
+  },
+  stockFromListFile: async (channelId: string, file: File, fallbackName: string) => {
+    const form = new FormData();
+    form.append('file', file);
+    const r = await api.post(`/channels/${channelId}/export/inventory-from-list`, form, {
+      params: { summary: false }, headers: { 'Content-Type': 'multipart/form-data' }, responseType: 'blob', timeout: 300000,
+    });
+    if (!(r.data instanceof Blob) || !r.data.size) throw new Error('No stock file came back. Check the product list and try again.');
+    const cd = String(r.headers?.['content-disposition'] ?? '');
+    const name = /filename="?([^";]+)"?/.exec(cd)?.[1] ?? fallbackName;
+    return { blob: r.data as Blob, fileName: name };
   },
   /** A one-row sample in the marketplace's own stock layout, to check the columns before the first real file. */
   inventoryTemplate: async (channelId: string) => {

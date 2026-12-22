@@ -29,6 +29,7 @@ import { FaCheckCircle } from 'react-icons/fa';
 import OrderBulkBar from '../components/order/OrderBulkBar';
 import { Pagination } from '@/components/erp';
 import { confirmWaitsForPayment, isOnApprovedCredit } from '@/lib/orderPayment';
+import { channelWords } from '../lib/marketFiles';
 
 /**
  * THE OPTIONAL COLUMNS.
@@ -692,7 +693,7 @@ const Orders: React.FC = () => {
           <SearchBox
             value={search}
             onChange={setSearch}
-            placeholder="Order #, SKU, product, customer name, email or phone"
+            placeholder="Order # or marketplace order no., SKU, product, customer name, email or phone"
             label="Search orders"
             className="w-full sm:w-96"
           />
@@ -872,7 +873,7 @@ const Orders: React.FC = () => {
                   <p className="mt-1 text-xs text-ink-soft">
                     {total === 0 && !anyFilter
                       ? 'The first sale from the website, the counter or a phone call will land here.'
-                      : 'Clear a chip above, or search by order number, SKU, name, email or phone.'}
+                      : 'Clear a chip above, or search by order number (ours or the marketplace\'s), SKU, name, email or phone.'}
                   </p>
                   {anyFilter && (
                     <Button size="sm" variant="outline" className="mt-2" onClick={clearFilters}>Clear the filters</Button>
@@ -885,6 +886,8 @@ const Orders: React.FC = () => {
                 const b2b = (order.orderType ?? order.order_type) === 'b2b';
                 const tier = order.b2bTier ?? order.b2b_tier;
                 const channelCode = order.salesChannel ?? order.sales_channel;
+                // MKT-FILES-22DEC: a marketplace order keeps our number and shows the channel's own beside it.
+                const channelNo: string | undefined = order.channelOrderNo ?? order.channel_order_no ?? undefined;
                 const poRef = String(order.notes ?? '').match(/PO Ref:\s*([^\n]+)/i)?.[1]?.trim();
                 const canConfirm = canManageOrders && order.orderStatus === 'pending';
                 // An unpaid prepaid order waits for its money; one on the buyer's approved credit does not (B2B-SHIP-1).
@@ -913,6 +916,11 @@ const Orders: React.FC = () => {
                         className="whitespace-nowrap font-medium tabular-nums text-ink hover:underline">
                         {order.orderId || order._id?.substring(0, 8).toUpperCase()}
                       </Link>
+                      {channelNo && (
+                        <div className="whitespace-nowrap text-[11px] tabular-nums text-ink-soft">
+                          {channelWords(channelCode, channels.find(c => c.code === channelCode)?.label).orderNo} {channelNo}
+                        </div>
+                      )}
                       <div className="mt-0.5 flex flex-wrap gap-1">
                         {channelCode && channelCode !== 'online_store' && (
                           <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">

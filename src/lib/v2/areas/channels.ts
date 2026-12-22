@@ -14,6 +14,8 @@ import { wrapData, shapeBody, pageAs } from '../shape';
 
 
 const APPLY_PARTS: Spec = { '#mp': 'j', create_orders: 's', dry_run: 's', file: 'f', mapping: 's', mode: 's', purpose: 's' };
+// MKT-FILES-22DEC CONTRACT 4: the channel's own product list (CSV or XLSX) as a multipart `file`.
+const LIST_PARTS: Spec = { '#mp': 'j', dry_run: 's', file: 'f' };
 const EXPORT_FIELDS: Spec = { format: 's', include_zero: 'b', only_mapped: 'b' };
 const BULK_ROWS: Spec = { rows: [{ buffer_qty: 'j', channel_id: 's', external_id: 's', external_sku: 'j', external_title: 'j', is_active: 'b', product_id: 'j', sync_inventory: 'b', sync_listing: 'b', variation_id: 'j' }] };
 
@@ -51,7 +53,8 @@ function briefPlan(p: any): any {
         order_ref: o?.order_ref,
         order_date: o?.order_date ?? null,
         lines: lines.length,
-        units: lines.reduce((s, l) => s + (Number(l?.quantity) || 0), 0),
+        // `quantity` is the sheet's count (packs on a pack listing); `units` the pieces, when the server gives them.
+        units: lines.reduce((s, l) => s + (Number(l?.units ?? l?.quantity) || 0), 0),
         buyer: buyer(o),
         phone: o?.buyer && typeof o.buyer === 'object' ? textOf(o.buyer.phone) : null,
         city: address(o, 'city'),
@@ -59,9 +62,30 @@ function briefPlan(p: any): any {
         payment_method: o?.payment_method,
         money: o?.money,
         notes: rowsOf(o?.notes),
-        items: lines.slice(0, 20).map((l) => ({ sku: l?.sku, name: l?.product_name, quantity: l?.quantity, unit_price: l?.unit_price, line_total: l?.line_total })),
+        // MKT-FILES-22DEC CONTRACT 2 (a channel billed outside): the channel's order number and bill, the order's figures
+        // as it will be created and the file's own sum beside them; absent = null.
+        channel_order_no: o?.channel_order_no ?? null,
+        bill_no: o?.bill_no ?? null,
+        bill_date: o?.bill_date ?? null,
+        mrp_total: o?.mrp_total ?? null,
+        discount: o?.discount ?? null,
+        tax: o?.tax ?? null,
+        total: o?.total ?? null,
+        file_total: o?.file_total ?? null,
+        matches: typeof o?.matches === 'boolean' ? o.matches : null,
+        // The lines in the server's (the sheet's) order; CONTRACT 2 adds the sheet's figures per line.
+        items: lines.slice(0, 20).map((l) => ({
+          sku: l?.sku, name: l?.product_name, quantity: l?.quantity, unit_price: l?.unit_price, line_total: l?.line_total,
+          row: l?.row ?? null, mrp: l?.mrp ?? null, units: l?.units ?? null, pack_size: l?.pack_size ?? null,
+          discount: l?.discount ?? null, tax_rate: l?.tax_rate ?? null, batch: l?.batch ?? null,
+        })),
       };
     }),
+    // CONTRACT 2 and 3: bills before the first bill date to process, and the sheet's return lines (absent = null).
+    history: p.history ?? null,
+    // BO 22 Dec: orders held for the store to fix (a line problem), never created; not in `problems`.
+    held: rowsOf(p.held),
+    returns: p.returns ?? null,
   };
 }
 
@@ -142,6 +166,11 @@ export const CHANNEL_ROUTES: V2Route[] = [
   },
   // TATA-FLOW-1 contract B: the marketplace's own SKU list sets which mappings are active (preview with dry_run, then apply).
   { m: 'POST', from: '/channels/:id/mappings/active-list', row: 'TATA-FLOW-1 CONTRACT.md B', to: '/api/v2/commerce/channels/{id}/mappings/active-list', bs: {'codes':['s'],'dry_run':'b'}, reply: wrapData },
+  // MKT-FILES-22DEC CONTRACT 4: mappings from the channel's own product list (HealthMug); dry_run (default true) changes nothing.
+  { m: 'POST', from: '/channels/:id/mappings/from-list', row: 'MKT-FILES-22DEC CONTRACT.md 4', to: '/api/v2/commerce/channels/{id}/mappings/from-list', bs: LIST_PARTS, reply: wrapData },
+  // MKT-FILES-22DEC CONTRACT 4: the channel's product list in, the same file out with our stock. `summary=true` answers the
+  // counts (JSON); `summary=false` answers the CSV, which the caller asks for as a blob (binary answers skip `reply`).
+  { m: 'POST', from: '/channels/:id/export/inventory-from-list', row: 'MKT-FILES-22DEC CONTRACT.md 4', to: '/api/v2/commerce/channels/{id}/export-inventory/from-list', qs: ['summary'], bs: { '#mp': 'j', file: 'f' }, reply: wrapData },
   { m: 'GET', from: '/channels/:id/import/history', row: 'commerce channels.ts:497', to: '/api/v2/commerce/channels/{id}/import-history', qs: ['limit'] },
   { m: 'POST', from: '/channels/:id/import/preview', row: 'commerce channels.ts:291', to: '/api/v2/commerce/channels/{id}/import/preview', bs: {'#mp':'j','create_orders':'s','file':'f','purpose':'s'} },
   // ChannelOrderDocumentsView {items, total, limit, unavailable, reason} (commerce views/channels.rs:388; a row's `total` is Money, :354); channelsAPI.orderDocuments reads r.data.data.rows and ChannelDaily d.total_minor (paise).
