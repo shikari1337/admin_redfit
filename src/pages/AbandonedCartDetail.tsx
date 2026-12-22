@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { FaArrowLeft, FaCopy, FaExternalLinkAlt, FaSms, FaWhatsapp, FaEnvelope } from 'react-icons/fa';
 import { cartsAPI, journeyAPI, couponsAPI } from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
+import RepeatBadge, { orderedBefore } from '../components/common/RepeatBadge';
 import ButtonLoader from '../components/ButtonLoader';
 import { useAuth } from '@/contexts/AuthContext';
 import { localeDateTime } from '../utils/date';
@@ -153,6 +154,10 @@ interface CartDetail {
   createdAt?: string;
   updatedAt?: string;
   user?: { name?: string; email?: string; phoneNumber?: string } | null;
+  /** GT-1065: the buyer's real orders at this store, this cart's own order left out (above 0 = a
+   *  repeat customer; commerce CartDeskView.orders_before). */
+  ordersBefore?: number | null;
+  orders_before?: number | null;
   checkoutAttempts?: CheckoutAttempt[];
   charges?: CartCharges;
 }
@@ -515,6 +520,8 @@ const AbandonedCartDetail: React.FC = () => {
   };
 
   const activeCoupons = coupons.filter((c: any) => c.isActive ?? c.is_active);
+  // GT-1065: the buyer's real orders here, this cart's own order left out (0 = not a repeat customer).
+  const ordersBefore = Number(cart.ordersBefore ?? cart.orders_before) || 0;
 
 
 
@@ -865,6 +872,7 @@ const AbandonedCartDetail: React.FC = () => {
             {cart.user ? (
               <div className="space-y-1.5 text-sm text-gray-700">
                 <div className="font-medium text-gray-900">{cart.user.name || 'Unnamed user'}</div>
+                {ordersBefore > 0 && <RepeatBadge title={orderedBefore(ordersBefore)} />}
                 {cart.user.email && <div className="text-gray-600">{cart.user.email}</div>}
                 {cart.user.phoneNumber ? (
                   <div className="text-gray-600">{cart.user.phoneNumber}</div>

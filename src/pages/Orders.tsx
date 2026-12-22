@@ -9,6 +9,7 @@ import { FaTruck, FaEye, FaDownload, FaPlus, FaSearchDollar, FaFileExcel, FaWhat
 import RecoverPaymentModal from '../components/order/RecoverPaymentModal';
 import ErpExportModal from '../components/order/ErpExportModal';
 import { getStatusColorClass } from '../components/order/StatusBadge';
+import RepeatBadge from '../components/common/RepeatBadge';
 import { saveOrderNav } from '../lib/orderNav';
 import { FilterChip, MenuChip, SegmentTabs, SearchBox, ListHeader, SavedViewBar, useSavedViews } from '../components/sales/ListChrome';
 import type { SegmentTab } from '../components/sales/ListChrome';
@@ -942,10 +943,7 @@ const Orders: React.FC = () => {
                     </TableCell>
                     <TableCell className="px-3 py-2.5">
                       <div className="font-medium text-ink">{order.shippingAddress?.fullName || 'Unknown customer'}</div>
-                      {buyerSeq > 1 && (
-                        <Badge variant="outline" className="mt-0.5 border-good bg-good-bg px-1.5 py-0 text-[10px] text-good-ink"
-                          title={`${ordinal(buyerSeq)} order from this customer`}>Repeat</Badge>
-                      )}
+                      {buyerSeq > 1 && <RepeatBadge title={`${ordinal(buyerSeq)} order from this customer`} />}
                       {phone && (
                         /* The number IS the WhatsApp link, as it always was — one click, always visible. */
                         <button type="button" onClick={() => handleWhatsAppClick(phone)}

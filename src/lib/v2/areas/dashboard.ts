@@ -135,8 +135,8 @@ export const DASHBOARD_ROUTES: V2Route[] = [
   { m: 'GET', from: '/refunds/summary', row: 'commerce refunds.ts:69', to: '/api/v2/commerce/refunds/summary', reply: (d) => d?.summary ?? d },
   {
     m: 'GET', from: '/carts/admin', row: 'commerce carts.ts:224 — GET /carts', to: '/api/v2/commerce/carts',
-    // the handler declares `search` (not `q`) and `include_guests`; unknown fields are refused (ADMIN-V2-2)
-    query: (c) => ({ status: c.query.status, search: c.query.search, include_guests: c.query.includeGuests ?? c.query.include_guests, limit: c.query.limit, offset: c.query.offset ?? offsetOf(c) }),
+    // the handler declares `search` (not `q`), `include_guests` and `repeat_customer` (GT-1065); unknown fields are refused (ADMIN-V2-2)
+    query: (c) => ({ status: c.query.status, search: c.query.search, include_guests: c.query.includeGuests ?? c.query.include_guests, repeat_customer: c.query.repeatCustomer ?? c.query.repeat_customer, limit: c.query.limit, offset: c.query.offset ?? offsetOf(c) }),
     reply: cartList,
   },
   { m: 'GET', from: '/contact/stats', row: 'crm — GET /api/v2/crm/inbox/stats', to: '/api/v2/crm/inbox/stats' },
