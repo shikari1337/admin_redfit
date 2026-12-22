@@ -4,7 +4,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from 'recharts';
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowUpRight, Lightbulb, Minus, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ChevronRight, Lightbulb, Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import { token } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { fmtRupees } from '@/lib/money';
@@ -524,30 +524,53 @@ export const KpiTile: React.FC<{
   /** Hero only: this period and the one before, as amounts. */
   compareRows?: CompareRow[] | null;
   unavailable?: string; className?: string; testId?: string;
-}> = ({ label, value, sub, delta, spark, hero, compareRows, unavailable, className, testId }) => (
-  <div className={cn(CARD, 'flex min-w-0 flex-col', hero ? 'p-5' : 'p-4', className)} data-testid={testId}>
-    <div className={cn('text-gray-600', hero ? 'text-sm font-medium' : 'text-xs font-medium')}>{label}</div>
-    {unavailable ? (
-      <div className="mt-2 text-sm text-gray-400" data-unavailable>{unavailable}</div>
-    ) : (
-      <>
-        <div data-value
-          className={cn('mt-1 break-words font-semibold leading-tight text-gray-900',
-            hero ? 'text-4xl sm:text-5xl' : 'text-lg sm:text-2xl')}>
-          {value}
+  /**
+   * The list behind this figure, as an in-app route already filtered to its rows (FIGURES-KIT-1): the whole tile
+   * opens it. An (i) in the label still opens its tip, not the list (InfoTip stops the click).
+   */
+  to?: string;
+}> = ({ label, value, sub, delta, spark, hero, compareRows, unavailable, className, testId, to }) => {
+  const labelClass = cn('text-gray-600', hero ? 'text-sm font-medium' : 'text-xs font-medium');
+  const body = (
+    <>
+      {to ? (
+        <div className={cn(labelClass, 'flex items-start justify-between gap-2')}>
+          <span className="min-w-0">{label}</span>
+          <ChevronRight aria-hidden className="mt-px size-3.5 shrink-0 text-gray-400 transition-colors group-hover:text-gray-700" />
         </div>
-        {delta && <DeltaLine delta={delta} />}
-        {sub && <div className="mt-1 text-xs text-gray-500">{sub}</div>}
-        {(spark && spark.length >= 3) || (compareRows && compareRows.length) ? (
-          <div className={cn('mt-auto', hero ? 'space-y-4 pt-5' : 'pt-3')}>
-            {spark && spark.length >= 3 && <Sparkline values={spark} height={hero ? 64 : 28} area={hero} />}
-            {compareRows && compareRows.length > 0 && <CompareBars rows={compareRows} />}
+      ) : (
+        <div className={labelClass}>{label}</div>
+      )}
+      {unavailable ? (
+        <div className="mt-2 text-sm text-gray-400" data-unavailable>{unavailable}</div>
+      ) : (
+        <>
+          <div data-value
+            className={cn('mt-1 break-words font-semibold leading-tight text-gray-900',
+              hero ? 'text-4xl sm:text-5xl' : 'text-lg sm:text-2xl')}>
+            {value}
           </div>
-        ) : null}
-      </>
-    )}
-  </div>
-);
+          {delta && <DeltaLine delta={delta} />}
+          {sub && <div className="mt-1 text-xs text-gray-500">{sub}</div>}
+          {(spark && spark.length >= 3) || (compareRows && compareRows.length) ? (
+            <div className={cn('mt-auto', hero ? 'space-y-4 pt-5' : 'pt-3')}>
+              {spark && spark.length >= 3 && <Sparkline values={spark} height={hero ? 64 : 28} area={hero} />}
+              {compareRows && compareRows.length > 0 && <CompareBars rows={compareRows} />}
+            </div>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+  const tileClass = cn(CARD, 'flex min-w-0 flex-col', hero ? 'p-5' : 'p-4', className);
+  if (!to) return <div className={tileClass} data-testid={testId}>{body}</div>;
+  return (
+    <Link to={to} data-testid={testId} data-figure-link
+      className={cn(tileClass, 'group transition-shadow hover:border-gray-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus')}>
+      {body}
+    </Link>
+  );
+};
 
 /** The quiet line a block shows when it cannot be read — never a zero that looks real. */
 export const Unavailable: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
