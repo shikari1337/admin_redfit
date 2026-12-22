@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   RotateCcw, RefreshCw, Camera, Plus,
-  AlertTriangle, ExternalLink, Loader2,
+  AlertTriangle, ExternalLink, Loader2, Store,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { payload } from '@/lib/unwrap';
@@ -11,7 +11,7 @@ import { inrMinor, Chip } from '../components/erp';
 import { formatDate } from '../utils/date';
 import ReturnDetailPanel from '../components/returns/ReturnDetailPanel';
 import RaiseReturnModal from '../components/returns/RaiseReturnModal';
-import { RESOLUTION_META, STATUS_LABEL, STATUS_TONE } from '../components/returns/returnWords';
+import { MARKETPLACE_REFUND, RESOLUTION_META, STATUS_LABEL, STATUS_TONE, refundedByMarketplace } from '../components/returns/returnWords';
 import { FilterChip, SearchBox } from '../components/sales/ListChrome';
 import { ExportMenu, type CsvColumn } from '@/components/erp';
 
@@ -308,9 +308,17 @@ const Returns: React.FC = () => {
                         ?? r.reason ?? '—'}
                     </td>
                     <td className="px-4 py-3">
-                      <Chip tone={res.tone}>
-                        <ResIcon className="h-3 w-3 mr-1 inline" />{res.label}
-                      </Chip>
+                      {refundedByMarketplace(r) ? (
+                        <span title="The marketplace refunds its buyer; nothing is paid from here.">
+                          <Chip tone="blue">
+                            <Store className="h-3 w-3 mr-1 inline" />{MARKETPLACE_REFUND}
+                          </Chip>
+                        </span>
+                      ) : (
+                        <Chip tone={res.tone}>
+                          <ResIcon className="h-3 w-3 mr-1 inline" />{res.label}
+                        </Chip>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <Chip tone={STATUS_TONE[r.status] ?? 'neutral'}>

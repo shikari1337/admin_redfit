@@ -76,6 +76,15 @@ export const RESOLUTION_META: Record<string, { label: string; icon: React.Elemen
   undecided:    { label: 'Undecided',    icon: Clock,       tone: 'neutral' },
 };
 
+/**
+ * MKT-FILES-22DEC: a return of an order billed by a marketplace (1mg, HealthMug: the Return view's `billed_outside`,
+ * or `refund_by` "marketplace"). The marketplace refunds its buyer; the desk asks for no photos and offers no gateway
+ * or bank refund, it only records the goods coming back and that the marketplace refunded.
+ */
+export const MARKETPLACE_REFUND = 'Refunded by the marketplace';
+export const refundedByMarketplace = (doc: any): boolean =>
+  doc?.billed_outside === true || doc?.billedOutside === true || doc?.refund_by === 'marketplace' || doc?.refundBy === 'marketplace';
+
 /** A code from one of the server's `{code, label}` lists (`/returns/meta` qc_outcomes, exceptions) in its words;
  *  the code itself, spaced, when the list does not name it. */
 export const wordsFor = (list: unknown, code?: string | null): string => {

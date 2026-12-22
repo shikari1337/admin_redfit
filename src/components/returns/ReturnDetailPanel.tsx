@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   X, Loader2, PackageCheck, CheckCircle2, XCircle, ExternalLink, Clock,
-  ShieldAlert, Receipt, RotateCcw, Trash2, Recycle, Truck, Undo2, Ban, IndianRupee,
+  ShieldAlert, Receipt, RotateCcw, Trash2, Recycle, Truck, Undo2, Ban, IndianRupee, Store,
 } from 'lucide-react';
 import { api, shippingAPI } from '../../services/api';
 import { payload } from '@/lib/unwrap';
@@ -15,7 +15,7 @@ import ReceiveGoodsModal from './ReceiveGoodsModal';
 import SettleReturnModal from './SettleReturnModal';
 import ReturnPickup, { ReturnCourierPicker, earlierPickups } from './ReturnPickup';
 import ReturnCharges from './ReturnCharges';
-import { RESOLUTION_META, STATUS_LABEL, STATUS_TONE, returnStage, stepResult, wordsFor } from './returnWords';
+import { MARKETPLACE_REFUND, RESOLUTION_META, STATUS_LABEL, STATUS_TONE, refundedByMarketplace, returnStage, stepResult, wordsFor } from './returnWords';
 import { ReturnTermsLine, useReturnEligibility, type EligibleLine } from './ReturnTerms';
 
 /**
@@ -111,6 +111,8 @@ const ReturnDetailPanel: React.FC<Props> = ({
   const canBook = stage === 'arrange' && collection !== 'delivered';
   const anotherAttempt = collection === 'failed' || collection === 'cancelled';
   const res = RESOLUTION_META[doc?.resolution] ?? RESOLUTION_META.undecided;
+  /** MKT-FILES-22DEC: the order was billed by a marketplace (1mg, HealthMug), which refunds its buyer. */
+  const byMarketplace = refundedByMarketplace(doc);
   /** An exception code in the desk's words (the server's `/returns/meta` exceptions). */
   const exceptionWords = (code?: string | null) =>
     (meta?.exceptions ?? []).find((e: any) => e.code === code)?.label ?? code ?? '';
@@ -280,9 +282,13 @@ const ReturnDetailPanel: React.FC<Props> = ({
                   {doc?.return_number ?? doc?.id?.slice(0, 8)}
                 </h2>
                 <Chip tone={STATUS_TONE[doc?.status] ?? 'neutral'}>{STATUS_LABEL[doc?.status] ?? doc?.status}</Chip>
-                <Chip tone={res.tone}>
-                  <ResIcon className="h-3 w-3 mr-1 inline" />{res.label}
-                </Chip>
+                {byMarketplace ? (
+                  <Chip tone="blue"><Store className="h-3 w-3 mr-1 inline" />{MARKETPLACE_REFUND}</Chip>
+                ) : (
+                  <Chip tone={res.tone}>
+                    <ResIcon className="h-3 w-3 mr-1 inline" />{res.label}
+                  </Chip>
+                )}
                 {doc?.is_exception && (
                   <Chip tone="red">Exception: {exceptionWords(doc.exception_reason)}</Chip>
                 )}
@@ -685,6 +691,14 @@ const ReturnDetailPanel: React.FC<Props> = ({
             <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
               <Receipt className="h-4 w-4 text-muted-foreground" /> Settlement
             </h3>
+            {byMarketplace && (settled || (!doc?.qc_outcome && totalReceived > 0)) && (
+              <p className="text-sm text-muted-foreground mb-3">
+                {settled
+                  ? <><span className="font-medium text-foreground">{MARKETPLACE_REFUND}</span>{doc?.settled_at ? `, recorded ${formatDateTime(doc.settled_at)}` : ''}. </>
+                  : 'This order was billed by the marketplace, so the marketplace refunds its buyer. '}
+                No gateway or bank refund is made from here.
+              </p>
+            )}
             {doc?.credit_note_id ? (
               <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
                 <Row label="Credit note" value={doc.credit_note_id.slice(0, 8) + '…'} />
@@ -713,22 +727,23 @@ const ReturnDetailPanel: React.FC<Props> = ({
                   {totalReceived} unit{totalReceived !== 1 ? 's' : ''} received, worth{' '}
                   <span className="font-medium text-foreground">
                     {doc?.eligible_amount_minor != null ? inrMinor(Number(doc.eligible_amount_minor)) : '—'}
-                  </span>. Nothing has been credited or refunded yet.
+                  </span>. {byMarketplace && settled ? 'The return is closed.' : 'Nothing has been credited or refunded yet.'}
                 </p>
                 {canSettle && stage === 'goods_in' && (
                   <button
                     onClick={() => setShowSettle(true)}
                     className="px-4 py-2 text-sm rounded-md bg-primary text-primary-foreground font-medium hover:bg-primary/90"
                   >
-                    Settle this return
+                    {byMarketplace ? 'Record as refunded by the marketplace' : 'Settle this return'}
                   </button>
                 )}
               </div>
             )}
-            {!canSettle && !doc?.credit_note_id && totalReceived > 0 && (
+            {!canSettle && !doc?.credit_note_id && !settled && totalReceived > 0 && (
               <p className="text-xs text-muted-foreground mt-2">
-                Settling raises a credit note and can place a replacement order, so it needs the
-                orders permission as well as returns.
+                {byMarketplace
+                  ? 'Recording the marketplace refund closes the return, so it needs the orders permission as well as returns.'
+                  : 'Settling raises a credit note and can place a replacement order, so it needs the orders permission as well as returns.'}
               </p>
             )}
           </section>
