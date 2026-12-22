@@ -309,6 +309,21 @@ export function couponFirstChannelOrder(c: Record<string, any> | null | undefine
   return (c?.first_channel_order ?? c?.firstChannelOrder) === true;
 }
 
+/**
+ * The brands a coupon does not apply to (`coupons.excluded_brand_ids`, growcord-rs tenant 527, GT-1026): the coupon's
+ * amount is worked out without their lines (the invoice still shares the order's discount across all lines); every
+ * other discount on them stays. Empty = no brand left out.
+ */
+export function couponExcludedBrands(c: Record<string, any> | null | undefined): string[] {
+  const v = c?.excluded_brand_ids ?? c?.excludedBrandIds;
+  return Array.isArray(v) ? v.filter((x: unknown): x is string => typeof x === 'string' && !!x.trim()) : [];
+}
+
+/** The coupon row carries the brand field, so this server keeps it (tenant 527 is in place). */
+export function couponKnowsExcludedBrands(c: Record<string, any> | null | undefined): boolean {
+  return !!c && ['excluded_brand_ids', 'excludedBrandIds'].some((k) => k in c);
+}
+
 /* ── app event destinations (BB) ──────────────────────────────────────── */
 
 /*

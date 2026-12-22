@@ -40,6 +40,17 @@ export const categoryPageUrl = (site: string | null, slug?: string | null): stri
 export const cmsPageUrl = (site: string | null, slug?: string | null): string | null =>
   site && slug ? `${site}/pages/${encodeURIComponent(slug)}` : null;
 
+/**
+ * A link the server gave as a page path of the store's website (an order's review link
+ * `/review/{token}`, GT-1066), made absolute on `site`; a link already absolute passes through.
+ * Null when it is a path and the store has no website address, or an API path (not a page).
+ */
+export const sitePageLink = (site: string | null, link?: string | null): string | null => {
+  if (!link) return null;
+  if (/^https?:\/\//i.test(link)) return link;
+  return site && link.startsWith('/') && !link.startsWith('/api/') ? `${site}${link}` : null;
+};
+
 /** A blog post's page: `/blog/{slug}`, the path the server's redirects and app feed use (commerce url_match.rs "blog"). */
 export const blogPostUrl = (site: string | null, slug?: string | null): string | null =>
   site && slug ? `${site}/blog/${encodeURIComponent(slug)}` : null;
