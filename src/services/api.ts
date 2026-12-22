@@ -4184,6 +4184,8 @@ export const cartsAPI = {
    *  interceptor as a non-enumerable property on the returned array. */
   listAdmin: async (params?: {
     status?: string; search?: string; includeGuests?: boolean;
+    /** GT-1065: only carts whose buyer had ordered here before (a server filter, so the total follows it). */
+    repeatCustomer?: boolean;
     limit?: number; offset?: number;
   }) => {
     const response = await api.get('/carts/admin', { params });

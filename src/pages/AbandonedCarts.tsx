@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { FilterChip, SearchBox, ListHeader } from '../components/sales/ListChrome';
 import InfoTip from '../components/common/InfoTip';
+import RepeatBadge, { orderedBefore } from '../components/common/RepeatBadge';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { FaCog, FaDownload, FaEye, FaSms, FaSyncAlt } from 'react-icons/fa';
@@ -54,6 +55,10 @@ interface CartRecord {
    *  (db/queries/carts.ts CHASEABLE_CART_SQL), so this screen can never promise
    *  a nudge that never goes out. */
   notChaseableReason?: string | null;
+  /** GT-1065: the buyer's real orders at this store placed before this cart was last active, this
+   *  cart's own order left out (above 0 = a repeat customer; commerce CartDeskView.orders_before). */
+  ordersBefore?: number | null;
+  orders_before?: number | null;
   user?: {
     _id: string;
     name?: string;
@@ -82,6 +87,9 @@ const AbandonedCarts: React.FC = () => {
   // Guest carts have no phone/email on file — they can never be contacted, so
   // they're hidden by default; staff can still opt back in to see them.
   const [includeGuests, setIncludeGuests] = useState(false);
+  /** GT-1065: only carts whose buyer had ordered here before: a SERVER filter (`repeat_customer`), so
+   *  the count and the pages follow it. */
+  const [repeatOnly, setRepeatOnly] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -113,6 +121,8 @@ const AbandonedCarts: React.FC = () => {
 
       const data = await cartsAPI.listAdmin({
         status, search, includeGuests,
+        // Sent only when on, so the list keeps working on a server that does not know the filter.
+        repeatCustomer: repeatOnly || undefined,
         limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE,
       });
       // Backend returns: { success: true, data: carts[] }
@@ -152,7 +162,7 @@ const AbandonedCarts: React.FC = () => {
     } finally {
       if (reqId === requestRef.current) setLoading(false);
     }
-  }, [status, search, includeGuests, page]);
+  }, [status, search, includeGuests, repeatOnly, page]);
 
   useEffect(() => {
     fetchCarts();
@@ -371,6 +381,10 @@ const AbandonedCarts: React.FC = () => {
             Include guest carts
           </FilterChip>
           <InfoTip text="A guest cart has no phone or email on file, so it cannot be contacted. Hidden unless you include it." />
+          <FilterChip on={repeatOnly} tone="good" onClick={() => { setRepeatOnly(!repeatOnly); setPage(1); }}>
+            Repeat customers
+          </FilterChip>
+          <InfoTip text="Carts of signed-in customers who had ordered from this store before they last used the cart. A failed online payment or an abandoned checkout is not an order, and neither is the order this cart became." />
         </div>
       </div>
 
@@ -496,10 +510,10 @@ const AbandonedCarts: React.FC = () => {
                 <tr>
                   <td colSpan={5} className="px-6 py-12 text-center">
                     <p className="text-sm font-medium text-ink">
-                      {search || includeGuests ? 'Nothing matches those filters' : status === 'converted' ? 'No recovered carts yet' : 'No carts here'}
+                      {search || includeGuests || repeatOnly ? 'Nothing matches those filters' : status === 'converted' ? 'No recovered carts yet' : 'No carts here'}
                     </p>
                     <p className="mt-1 text-xs text-ink-soft">
-                      {search || includeGuests
+                      {search || includeGuests || repeatOnly
                         ? 'Clear the search, or switch between Still shopping, Abandoned and Recovered.'
                         : 'A cart appears here once a shopper adds something and leaves.'}
                     </p>
@@ -530,6 +544,8 @@ const AbandonedCarts: React.FC = () => {
                     && Math.abs(customerTotal - savedTotal) >= 1;
                   const itemSummary = lines.slice(0, 2).map((i) => i.productName).join(', ')
                     + (itemCount > 2 ? ` +${itemCount - 2} more` : '');
+                  // GT-1065: the buyer's real orders here before this cart's last activity (0 = not a repeat customer).
+                  const ordersBefore = Number(cart.ordersBefore ?? cart.orders_before) || 0;
                   
                   return (
                   <tr key={cartIdStr} className="hover:bg-gray-50">
@@ -585,6 +601,7 @@ const AbandonedCarts: React.FC = () => {
                       {cart.user ? (
                         <div className="space-y-1 text-sm text-gray-700">
                           <div className="font-medium">{cart.user.name || 'Unnamed user'}</div>
+                          {ordersBefore > 0 && <RepeatBadge title={orderedBefore(ordersBefore)} />}
                           {cart.user.email && (
                             <div className="text-xs text-gray-500">{cart.user.email}</div>
                           )}
