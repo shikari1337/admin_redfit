@@ -94,10 +94,11 @@ export interface MenuGroup {
 
 /* sibling products (link targets) */
 
-/** Dev ports: `suite/scripts/scaffold.mjs` APPS, the one list of them. */
+/** Dev ports: `suite/scripts/scaffold.mjs` APPS, the one list of them; seo from its own `suite/apps/seo/vite.config.ts`. */
 const DEV_PORTS: Record<string, number> = {
   hub: 5200, books: 5201, ship: 5202, comms: 5203, insights: 5204, make: 5205, wms: 5206,
   trade: 5207, retail: 5208, reach: 5209, people: 5210, links: 5211, crm: 5212, finance: 5213,
+  seo: 5214,
 };
 
 /** This console's own label, the one swapped out to address a sibling. */
