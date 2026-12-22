@@ -455,7 +455,7 @@ const CouponForm: React.FC = () => {
                     ordered={false} disabled={readOnly || saving} />
                   <p className={HINT}>
                     {excludedBrands.length > 0
-                      ? 'Items of these brands get no discount from this coupon. They still count towards the minimum order, and other offers still apply to them.'
+                      ? "This coupon's amount is worked out without these brands' items. They still count towards the minimum order, and other offers still apply to them. On the invoice, the order's discount is still shared across its lines."
                       : 'Empty: the coupon applies to every brand.'}
                   </p>
                 </div>

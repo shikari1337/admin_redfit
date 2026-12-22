@@ -310,8 +310,9 @@ export function couponFirstChannelOrder(c: Record<string, any> | null | undefine
 }
 
 /**
- * The brands a coupon does not apply to (`coupons.excluded_brand_ids`, growcord-rs tenant 527, GT-1026): a line of one
- * of them takes no part of the coupon; every other discount on it stays. Empty = no brand left out.
+ * The brands a coupon does not apply to (`coupons.excluded_brand_ids`, growcord-rs tenant 527, GT-1026): the coupon's
+ * amount is worked out without their lines (the invoice still shares the order's discount across all lines); every
+ * other discount on them stays. Empty = no brand left out.
  */
 export function couponExcludedBrands(c: Record<string, any> | null | undefined): string[] {
   const v = c?.excluded_brand_ids ?? c?.excludedBrandIds;
