@@ -19,7 +19,11 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useListControls } from '../hooks/useListControls';
-import { DASHBOARD_PRESETS } from '../components/panelAnalytics/DateRangeBar';
+import { DASHBOARD_PRESETS, useDateRange } from '../components/panelAnalytics/DateRangeBar';
+import { AreaFigures, useAreaPanel, type AreaFigure } from '../components/panelAnalytics/AreaFigures';
+import { rangeLabel } from '../components/dashboard/periods';
+import InfoTip from '../components/common/InfoTip';
+import { ordersAt } from './panels/OrdersPanelDashboard';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -187,6 +191,72 @@ const COLUMN_PREF_KEY = 'orders.columns.v1';
 const PAGE_SIZES = [25, 50, 100];
 const PAGE_SIZE_KEY = 'admin_orders_page_size';
 
+/** A day as the list's `from` and `to` take it (YYYY-MM-DD, a store day); anything else is no day. */
+const isDay = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/**
+ * The filters a link opens the list with (ADMIN-BUILD-1 L4): `status`, `from` and `to`, beside the `channel` the page
+ * already keeps in its address. A figure that counts orders (this page's strip, the Order desk, another area's tile)
+ * links here with exactly its filters, so the list then holds exactly its rows. `status=all` names every status.
+ * Null when the address carries none of the three.
+ */
+function linkFilters(params: URLSearchParams): { status: string; from: string; to: string } | null {
+  const status = params.get('status');
+  const from = params.get('from');
+  const to = params.get('to');
+  if (status === null && from === null && to === null) return null;
+  return {
+    status: status && /^[a-z_]+$/.test(status) ? status : 'all',
+    from: isDay(from) ? from : '',
+    to: isDay(to) ? to : '',
+  };
+}
+
+/**
+ * The orders area's figures (ADMIN-BUILD-1 L4, PLAN 3.1): the insights orders panel for the strip's own days, each
+ * figure against the period of the same length before it, each opening this list filtered to exactly its rows
+ * (`status=all` names every status, so a figure of every order also clears a status chosen here). Money is the panel's
+ * own sum; the screen works out only the average (the panel's two figures over the same orders) and the change.
+ */
+const OrderFigures: React.FC = () => {
+  const dates = useDateRange('30d');
+  const panel = useAreaPanel<any>('orders', dates.range);
+  const s = panel.now?.summary;
+  const b = panel.before?.summary;
+  const average = (x: any): number | null => {
+    const n = Number(x?.total_orders);
+    const v = Number(x?.total_value);
+    return x && Number.isFinite(n) && Number.isFinite(v) && n > 0 ? v / n : null;
+  };
+  const every = ordersAt(dates.range, 'all');
+  const everyOrder = 'Every order placed in these days, cancelled ones included.';
+  const rate = Number(s?.cancellation_rate);
+  const figures: AreaFigure[] = [
+    { key: 'orders', label: 'Orders', value: s?.total_orders, previous: b?.total_orders, to: every },
+    {
+      key: 'value', label: <>Order value <InfoTip text={`${everyOrder} The amount is their order total.`} /></>,
+      linkLabel: 'Order value: open the list', value: s?.total_value, previous: b?.total_value, kind: 'money', to: every,
+    },
+    {
+      key: 'average', label: <>Average order <InfoTip text={`Order value divided by orders. ${everyOrder}`} /></>,
+      linkLabel: 'Average order: open the list', value: average(s), previous: average(b), kind: 'money', to: every,
+    },
+    {
+      key: 'cancelled', label: 'Cancellations', value: s?.cancelled, previous: b?.cancelled, goodWhen: 'down',
+      to: ordersAt(dates.range, 'cancelled'), sub: s && Number.isFinite(rate) ? `${rate.toFixed(1)}% of orders` : undefined,
+    },
+    {
+      key: 'returns',
+      label: <>Returns <InfoTip text="Return requests raised in these days. The returns list cannot show a range of days yet, so this figure opens no list." /></>,
+      value: s?.returns, previous: b?.returns, goodWhen: 'down',
+    },
+  ];
+  return (
+    <AreaFigures title="Order figures" dates={dates} figures={figures} loading={panel.loading} error={panel.error}
+      status={panel.status} testId="orders-figures" />
+  );
+};
+
 /** The rows per page this browser picked last time (25 when none or not allowed). */
 function rememberedPageSize(): number {
   try {
@@ -198,7 +268,9 @@ function rememberedPageSize(): number {
 }
 
 const Orders: React.FC = () => {
-  const { canAccess, hasPerm } = useAuth();
+  const { canAccess, hasPerm, modulesLoaded } = useAuth();
+  // The figures need the insights orders panel: orders.read and the Analytics product (the dashboard's own gate).
+  const showFigures = hasPerm('orders.read') && modulesLoaded && canAccess('analytics');
   // Backend (routes/orders.ts): status change / manual order create / payment
   // mark-paid all require orders.manage. Send-to-Shiprocket is a DIFFERENT
   // permission (routes/shipping.ts POST /create-shipment -> shipments.manage) —
@@ -243,11 +315,12 @@ const Orders: React.FC = () => {
     });
   };
   const [loading, setLoading] = useState(true);
-  // `?status=` opens the list already filtered — the dashboard's "orders to
-  // confirm / to pack / on hold" lines link here that way.
-  const [statusFilter, setStatusFilter] = useState(() => {
-    try { return new URLSearchParams(window.location.search).get('status') || 'all'; } catch { return 'all'; }
+  // `?status=`, `?from=` and `?to=` open the list already filtered: the dashboard's "orders to confirm / to pack /
+  // on hold" lines and the area figures link here that way. The address is the first state (linkFilters).
+  const [opened] = useState(() => {
+    try { return linkFilters(new URLSearchParams(window.location.search)); } catch { return null; }
   });
+  const [statusFilter, setStatusFilter] = useState(() => opened?.status ?? 'all');
   // Retail vs B2B tab — only meaningful (and only shown) when the B2B module is on.
   const [typeFilter, setTypeFilter] = useState<'all' | 'retail' | 'b2b'>('all');
   // WHERE the sale came from (migration 162) — a POS bill, the website, a manual
@@ -286,8 +359,9 @@ const Orders: React.FC = () => {
    * The date window. State is `useListControls` (the one list state hook) and the
    * presets are DateRangeBar's own — no new date component (Prompt 9 §5.2).
    */
-  const dates = useListControls();
-  const [datePreset, setDatePreset] = useState<string>('all');
+  const dates = useListControls({ from: opened?.from, to: opened?.to });
+  /** A preset key, 'all', or 'custom' (days a link opened the list with, shown as those days). */
+  const [datePreset, setDatePreset] = useState<string>(() => (opened?.from || opened?.to ? 'custom' : 'all'));
   const [flagFilter, setFlagFilter] = useState<'all' | 'flagged' | 'po'>('all');
   const flaggedOnly = flagFilter === 'flagged';
   // One screen of the desk. The API pages by this exact limit (its cap is 200). The person picks
@@ -357,7 +431,11 @@ const Orders: React.FC = () => {
   const hidingOnPage = orders.length - onPageFiltered.length;
 
   /** Every filter as one object — what a saved view is. */
-  const currentView = { statusFilter, typeFilter, channelFilter, paymentFilter, flagFilter, fulfilFilter, datePreset, search, codOver, repeatOnly };
+  // Days a link opened the list with (datePreset 'custom') travel with a saved view; a preset is worked out again.
+  const currentView = {
+    statusFilter, typeFilter, channelFilter, paymentFilter, flagFilter, fulfilFilter, datePreset, search, codOver, repeatOnly,
+    dateFrom: datePreset === 'custom' ? dates.from : '', dateTo: datePreset === 'custom' ? dates.to : '',
+  };
   const { views, save: saveView, remove: removeView } = useSavedViews<typeof currentView>('orders');
   const applyView = (v: typeof currentView) => {
     setStatusFilter(v.statusFilter ?? 'all');
@@ -368,14 +446,46 @@ const Orders: React.FC = () => {
     setFulfilFilter((v.fulfilFilter ?? 'all') as any);
     setCodOver(!!v.codOver);
     setRepeatOnly(!!v.repeatOnly);
-    pickDate(v.datePreset ?? 'all');
+    if (v.datePreset === 'custom' && (v.dateFrom || v.dateTo)) {
+      setDatePreset('custom');
+      dates.setRange(v.dateFrom ?? '', v.dateTo ?? '');
+    } else {
+      pickDate(v.datePreset === 'custom' ? 'all' : v.datePreset ?? 'all');
+    }
     setSearch(v.search ?? '');
     setPage(1);
   };
   const clearFilters = () => applyView({
     statusFilter: 'all', typeFilter: 'all', channelFilter: 'all',
     paymentFilter: 'all', flagFilter: 'all', fulfilFilter: 'all', datePreset: 'all', search: '', codOver: false, repeatOnly: false,
+    dateFrom: '', dateTo: '',
   } as any);
+
+  /**
+   * A link while the list is open (a figure on this page, the browser's back button) changes `status`, `from` or `to`
+   * in the address: the list takes them as its filters, the ones the link does not name cleared, so it holds exactly
+   * the figure's rows. Then they leave the address: the chips are the one source from here (the channel stays).
+   */
+  const linkKey = JSON.stringify(linkFilters(orderParams));
+  useEffect(() => {
+    const l = linkFilters(orderParams);
+    if (!l) return;
+    setStatusFilter(l.status);
+    setTypeFilter('all');
+    setPaymentFilter('all');
+    setFlagFilter('all');
+    setFulfilFilter('all');
+    setCodOver(false);
+    setRepeatOnly(false);
+    setSearch('');
+    setDebouncedSearch('');
+    setDatePreset(l.from || l.to ? 'custom' : 'all');
+    dates.setRange(l.from, l.to);
+    const next = new URLSearchParams(orderParams);
+    ['status', 'from', 'to'].forEach((k) => next.delete(k));
+    setOrderParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkKey]);
   /** A preset is recomputed when applied, so a saved "Past 7 days" means the last 7 days TODAY. */
   function pickDate(key: string) {
     setDatePreset(key);
@@ -687,6 +797,8 @@ const Orders: React.FC = () => {
         )}
       />
 
+      {showFigures && <OrderFigures />}
+
       {/* ONE toolbar: search · every filter as a chip · columns · the ⋯ menu */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -768,10 +880,13 @@ const Orders: React.FC = () => {
         <SegmentTabs tabs={orderTabs} ariaLabel="Filter orders by channel and price book" />
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <MenuChip name="Status" value={label(STATUS, statusFilter)} options={STATUS}
+          <MenuChip name="Status"
+            value={label(STATUS, statusFilter) ?? (statusFilter !== 'all' ? statusFilter.replace(/_/g, ' ') : undefined)} options={STATUS}
             current={statusFilter} onPick={(v) => setStatusFilter(v ?? 'all')} />
           <MenuChip name="Date"
-            value={datePreset !== 'all' ? DASHBOARD_PRESETS.find((x) => x.key === datePreset)?.label : undefined}
+            value={datePreset === 'custom'
+              ? rangeLabel({ from: dates.from || undefined, to: dates.to || undefined })
+              : datePreset !== 'all' ? DASHBOARD_PRESETS.find((x) => x.key === datePreset)?.label : undefined}
             options={DASHBOARD_PRESETS.map((x) => [x.key, x.label] as const)}
             current={datePreset} onPick={(v) => pickDate(v ?? 'all')} />
           <MenuChip name="Payment" value={label(PAYMENT, paymentFilter)} options={PAYMENT}

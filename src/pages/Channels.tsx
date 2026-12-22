@@ -19,6 +19,13 @@ import { useToast } from '@/hooks/use-toast';
 import { Link, useSearchParams } from 'react-router-dom';
 import { localeDateTime } from '../utils/date';
 import { META_ROUTES } from './panels/marketing/meta/routes';
+import { useDateRange } from '../components/panelAnalytics/DateRangeBar';
+import { AreaFigures, useAreaPanel } from '../components/panelAnalytics/AreaFigures';
+import {
+  areaFigureOf, areaGroupOf, areaLink, areaTile, storeMoneyOf, type AreaPanelAnswer,
+} from '../components/panelAnalytics/areaPanel';
+import InfoTip from '../components/common/InfoTip';
+import { fmtRupees } from '../lib/money';
 import {
   RefreshCw, Trash2, Settings2, Rss, CheckCircle2, ExternalLink, ClipboardList,
   AlertTriangle, Loader2, Search, Plus, ArrowRight, MoreHorizontal, Store, FileSpreadsheet,
@@ -75,9 +82,81 @@ function badge(kind: keyof typeof guides) {
   return <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${color}`}><Icon className="h-5 w-5" aria-hidden /></span>;
 }
 
+/**
+ * The sales channels' figures (ADMIN-BUILD-1 L4): the insights channels panel (L2 INSIGHTS-PANELS-1) through the one
+ * reader of area answers (areaPanel.ts). Connections and SKU mappings stand as they are now; the register and the
+ * orders by sales channel follow the dates, each against the period before. A figure opens a list only where that
+ * list then holds exactly its rows: the connections here (`?state=`), the orders list by channel and days.
+ */
+function ChannelFigures({ channelName, readOrders }: { channelName: (code: string) => string; readOrders: boolean }) {
+  const dates = useDateRange('30d');
+  const panel = useAreaPanel<AreaPanelAnswer>('channels', dates.range);
+  const now = panel.now;
+  const before = panel.before;
+  const lines = areaFigureOf(now, 'register_lines')?.count;
+  const figures = [
+    areaTile(now, before, 'connections', { label: 'Channels connected', to: '/channels?state=all' }),
+    areaTile(now, before, 'active_connections', {
+      label: <>Selling now <InfoTip text="Channels that are switched on, including any that need attention. Paused channels are left out." /></>,
+      linkLabel: 'Selling now: open the list', to: '/channels?state=on',
+    }),
+    areaTile(now, before, 'mapped_skus', {
+      label: <>SKUs mapped <InfoTip text="Active SKU mappings on every channel. SKU mapping shows one channel at a time, so this figure opens no list." /></>,
+      to: null,
+    }),
+    areaTile(now, before, 'mapping_errors', {
+      label: <>Mapping errors <InfoTip text="Active SKU mappings whose last push or pull failed. SKU mapping cannot show only these yet, so this figure opens no list." /></>,
+      goodWhen: 'down', to: null,
+    }),
+    areaTile(now, before, 'register_lines', {
+      label: <>Marketplace register <InfoTip text="The value of the marketplace order lines in the channel register for these days, by the channel's own order day. The register is read one channel at a time, so this figure opens no list." /></>,
+      to: null, sub: typeof lines === 'number' ? `${lines.toLocaleString('en-IN')} lines` : undefined,
+    }),
+  ];
+  const byChannel = areaGroupOf(now, 'orders_by_channel')?.figures ?? [];
+  return (
+    <section className="space-y-3" aria-label="Channel figures">
+      <AreaFigures title="Channel figures" dates={dates} figures={figures} loading={panel.loading} error={panel.error}
+        status={panel.status} testId="channel-figures" />
+      {byChannel.length > 0 && (
+        <Card>
+          <CardContent className="p-4">
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+              Orders by sales channel
+              <InfoTip text="Orders placed in these days through each sales channel, in any status. The amount is the sales among them, cancelled orders left out." />
+            </h2>
+            <ul className="mt-2 divide-y text-sm" data-testid="channel-orders">
+              {byChannel.map((f) => {
+                const to = readOrders && f.opens?.exact ? areaLink(f.opens) : undefined;
+                const name = f.key === 'unset' ? 'No channel recorded' : channelName(f.key);
+                const value = storeMoneyOf(f);
+                const row = (
+                  <>
+                    <span className="min-w-0 truncate font-medium">{name}</span>
+                    <span className="ml-auto tabular-nums">{f.count.toLocaleString('en-IN')} orders</span>
+                    <span className="w-28 text-right tabular-nums text-muted-foreground">{value === null ? '' : fmtRupees(value)}</span>
+                    {to && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
+                  </>
+                );
+                return (
+                  <li key={f.key}>
+                    {to
+                      ? <Link to={to} aria-label={`${name}: open its orders`} className="flex items-center gap-3 py-2 hover:underline">{row}</Link>
+                      : <div className="flex items-center gap-3 py-2">{row}</div>}
+                  </li>
+                );
+              })}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+    </section>
+  );
+}
+
 export default function Channels() {
   const { toast } = useToast();
-  const { hasPerm, canAccess } = useAuth();
+  const { hasPerm, canAccess, modulesLoaded } = useAuth();
   const manage = hasPerm('channels.manage');
   const readOrders = hasPerm('orders.read');
   const [params, setParams] = useSearchParams();
@@ -102,6 +181,17 @@ export default function Channels() {
   const [activity, setActivity] = useState('');
   const [failedOnly, setFailedOnly] = useState(false);
   const showAll = () => { setQuery(''); setFilter('All'); setKindFilter(''); setActivity(''); setParams({}); };
+  // A channel figure opens this list at a state: `?state=all` every channel, `?state=on` the ones switched on (Paused
+  // left out). The address is the starting state, then it leaves the address (as `?add=1` does).
+  const linkState = params.get('state');
+  useEffect(() => {
+    if (linkState !== 'all' && linkState !== 'on') return;
+    showAll();
+    if (linkState === 'on') setFilter('On');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkState]);
+  // The figures read the insights channels panel: the Analytics product as well as this page's own gate.
+  const showFigures = hasPerm('channels.read') && modulesLoaded && canAccess('analytics') && canAccess('channel_sync');
   const [platforms, setPlatforms] = useState<Platform[]>([]);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [logs, setLogs] = useState<SyncLog[]>([]);
@@ -304,7 +394,11 @@ export default function Channels() {
   });
   const statuses = ['All','Active','Needs attention','Paused'];
   const scoped = records.filter(r => (!account || account === r.c.id) && (!kindFilter || kindFilter === r.kind) && matchesChannel(query, r.name, r.p?.name, r.c.platform_code, r.kind));
-  const visible = scoped.filter(r => filter === 'All' || filter === r.state);
+  // 'On' (the Selling now figure): switched on, whether Active or Needs attention.
+  const visible = scoped.filter(r => filter === 'All' || filter === r.state || (filter === 'On' && r.c.is_active));
+  /** A sales channel code's name: the platform's, else the store's own name for its connection, else the code. */
+  const channelName = (code: string) => platforms.find(p => p.code === code)?.name
+    || connections.find(c => c.platform_code === code)?.display_name || code.replace(/_/g, ' ');
   const added = records.find(r => r.c.id === created);
   const nameOf = (id?: string, code?: string) => records.find(r => r.c.id === id)?.name || code || '—';
   const history = logs.filter(l => (!(activity || account) || l.channel_id === (activity || account)) &&
@@ -331,6 +425,7 @@ export default function Channels() {
           {manage && <Button onClick={add} disabled={loading || !!problem}><Plus className="mr-1.5 h-4 w-4"/>Add channel</Button>}
         </div>
       </div>
+      {showFigures && <ChannelFigures channelName={channelName} readOrders={readOrders} />}
       {problem ? <Card><CardContent className="flex items-center justify-between gap-3 p-5">
         <p role="alert" className="break-words text-sm text-destructive">{problem}</p><Button variant="outline" onClick={load}>Retry</Button>
       </CardContent></Card> : loading ? <p role="status" className="flex gap-2 p-6 text-sm"><Loader2 className="h-4 w-4 animate-spin"/>Loading channels…</p> : <>
@@ -363,6 +458,10 @@ export default function Channels() {
           </div>
           {account && <div className="flex items-center justify-between gap-2 border-b bg-muted/30 px-4 py-2 text-sm">
             {records.find(r => r.c.id === account)?.name || 'This channel is unavailable in this store.'}
+            <Button size="sm" variant="outline" onClick={showAll}>Show all channels</Button>
+          </div>}
+          {filter === 'On' && <div className="flex items-center justify-between gap-2 border-b px-4 py-2 text-sm" data-testid="channels-on">
+            Channels switched on, including any that need attention
             <Button size="sm" variant="outline" onClick={showAll}>Show all channels</Button>
           </div>}
           {!visible.length ? <div className="mx-auto max-w-md space-y-3 p-8 text-center">
