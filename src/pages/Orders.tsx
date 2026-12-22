@@ -195,20 +195,22 @@ const PAGE_SIZE_KEY = 'admin_orders_page_size';
 const isDay = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /**
- * The filters a link opens the list with (ADMIN-BUILD-1 L4): `status`, `from` and `to`, beside the `channel` the page
- * already keeps in its address. A figure that counts orders (this page's strip, the Order desk, another area's tile)
- * links here with exactly its filters, so the list then holds exactly its rows. `status=all` names every status.
- * Null when the address carries none of the three.
+ * The filters a link opens the list with (ADMIN-BUILD-1 L4): `status`, `from`, `to` and `order_type` (retail or b2b,
+ * the price book tab), beside the `channel` the page already keeps in its address. A figure that counts orders (this
+ * page's strip, the Order desk, another area's tile) links here with exactly its filters, so the list then holds
+ * exactly its rows. `status=all` names every status. Null when the address carries none of the four.
  */
-function linkFilters(params: URLSearchParams): { status: string; from: string; to: string } | null {
+function linkFilters(params: URLSearchParams): { status: string; from: string; to: string; type: 'all' | 'retail' | 'b2b' } | null {
   const status = params.get('status');
   const from = params.get('from');
   const to = params.get('to');
-  if (status === null && from === null && to === null) return null;
+  const type = params.get('order_type');
+  if (status === null && from === null && to === null && type === null) return null;
   return {
     status: status && /^[a-z_]+$/.test(status) ? status : 'all',
     from: isDay(from) ? from : '',
     to: isDay(to) ? to : '',
+    type: type === 'retail' || type === 'b2b' ? type : 'all',
   };
 }
 
@@ -315,14 +317,14 @@ const Orders: React.FC = () => {
     });
   };
   const [loading, setLoading] = useState(true);
-  // `?status=`, `?from=` and `?to=` open the list already filtered: the dashboard's "orders to confirm / to pack /
-  // on hold" lines and the area figures link here that way. The address is the first state (linkFilters).
+  // `?status=`, `?from=`, `?to=` and `?order_type=` open the list already filtered: the dashboard's "orders to confirm /
+  // to pack / on hold" lines and the area figures link here that way. The address is the first state (linkFilters).
   const [opened] = useState(() => {
     try { return linkFilters(new URLSearchParams(window.location.search)); } catch { return null; }
   });
   const [statusFilter, setStatusFilter] = useState(() => opened?.status ?? 'all');
   // Retail vs B2B tab — only meaningful (and only shown) when the B2B module is on.
-  const [typeFilter, setTypeFilter] = useState<'all' | 'retail' | 'b2b'>('all');
+  const [typeFilter, setTypeFilter] = useState<'all' | 'retail' | 'b2b'>(() => opened?.type ?? 'all');
   // WHERE the sale came from (migration 162) — a POS bill, the website, a manual
   // entry, the bulk portal. Distinct from the retail/B2B tab above, which is the
   // PRICE SCOPE: a counter sale to a wholesale customer is both `pos` and `b2b`.
@@ -454,8 +456,9 @@ const Orders: React.FC = () => {
     } else {
       days = pickDate(v.datePreset === 'custom' ? 'all' : v.datePreset ?? 'all');
     }
-    // ONE address write for the channel, the status and the days (two writes in one turn would undo each other).
-    keepInAddress({ status, ...days, channel: v.channelFilter ?? 'all' });
+    // ONE address write for the channel, the price book, the status and the days (two writes in one turn would undo
+    // each other).
+    keepInAddress({ status, ...days, channel: v.channelFilter ?? 'all', type: v.typeFilter ?? 'all' });
     setSearch(v.search ?? '');
     setPage(1);
   };
@@ -466,27 +469,32 @@ const Orders: React.FC = () => {
   } as any);
 
   /**
-   * The status and the days the list shows stay in the address (review 1 S2), as `?status=` always did: Back from an
-   * order gives the same list again. A change of the Status or Date chip (or a saved view) writes them back with
-   * replace, so the address always says what the list shows and Back never steps through chip changes. The link
-   * intake below knows this write is the page's own and leaves the other filters alone.
+   * The status, the days and the price book the list shows stay in the address (review 1 S2), as `?status=` always
+   * did: Back from an order gives the same list again. A change of the Status or Date chip, the Retail or B2B tab (or a
+   * saved view) writes them back with replace, so the address always says what the list shows and Back never steps
+   * through filter changes. Only the words given are written; the others stay as they are. The link intake below
+   * knows this write is the page's own and leaves the other filters alone.
    */
   const ownWrite = useRef<string | null>(null);
-  const keepInAddress = (w: { status: string; from: string; to: string; channel?: string }) => {
+  const keepInAddress = (w: { status?: string; from?: string; to?: string; channel?: string; type?: string }) => {
     const next = new URLSearchParams(orderParams);
-    const put = (k: string, v: string, none: string) => { if (v && v !== none) next.set(k, v); else next.delete(k); };
+    const put = (k: string, v: string | undefined, none: string) => {
+      if (v === undefined) return;
+      if (v && v !== none) next.set(k, v); else next.delete(k);
+    };
     put('status', w.status, 'all');
     put('from', w.from, '');
     put('to', w.to, '');
-    if (w.channel !== undefined) put('channel', w.channel, 'all');
+    put('channel', w.channel, 'all');
+    put('order_type', w.type, 'all');
     ownWrite.current = JSON.stringify(linkFilters(next));
     setOrderParams(next, { replace: true });
   };
 
   /**
-   * A link (a figure on this page or elsewhere, the browser's Back button) changes `status`, `from` or `to` in the
-   * address: the list takes them as its filters, the ones the link does not name cleared, so it holds exactly the
-   * figure's rows. The words stay in the address.
+   * A link (a figure on this page or elsewhere, the browser's Back button) changes `status`, `from`, `to` or
+   * `order_type` in the address: the list takes them as its filters, the ones the link does not name cleared, so it
+   * holds exactly the figure's rows. The words stay in the address.
    */
   const linkKey = JSON.stringify(linkFilters(orderParams));
   useEffect(() => {
@@ -496,7 +504,7 @@ const Orders: React.FC = () => {
     const l = linkFilters(orderParams);
     if (!l) return;
     setStatusFilter(l.status);
-    setTypeFilter('all');
+    setTypeFilter(l.type);
     setPaymentFilter('all');
     setFlagFilter('all');
     setFulfilFilter('all');
@@ -740,7 +748,8 @@ const Orders: React.FC = () => {
       key: 'all',
       label: 'All orders',
       on: channelFilter === 'all' && typeFilter === 'all',
-      onPick: () => { setChannelFilter('all'); setTypeFilter('all'); },
+      // ONE address write for both (two in one turn would undo each other).
+      onPick: () => { setTypeFilter('all'); keepInAddress({ channel: 'all', type: 'all' }); },
       title: 'Every channel and both price books',
     }];
 
@@ -751,7 +760,11 @@ const Orders: React.FC = () => {
           key: `type-${key}`,
           label,
           on: typeFilter === key,
-          onPick: () => setTypeFilter(typeFilter === key ? 'all' : (key as any)),
+          onPick: () => {
+            const type = typeFilter === key ? 'all' : key;
+            setTypeFilter(type);
+            keepInAddress({ type });
+          },
           title: key === 'b2b'
             ? 'Orders priced from a wholesale price book, wherever they were taken'
             : 'Orders priced at retail, wherever they were taken',
@@ -781,7 +794,8 @@ const Orders: React.FC = () => {
       });
     }
     return tabs;
-  }, [channels, channelAccess, channelFilter, typeFilter, b2bEnabled]);
+    // orderParams: the tabs write the address from the one they were made with, so they are made again when it changes.
+  }, [channels, channelAccess, channelFilter, typeFilter, b2bEnabled, orderParams]);
 
   const label = <T extends string>(list: ReadonlyArray<readonly [T, string]>, v: T) => list.find(([k]) => k === v)?.[1];
   const STATUS: ReadonlyArray<readonly [string, string]> = [
