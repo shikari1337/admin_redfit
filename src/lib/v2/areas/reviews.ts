@@ -70,6 +70,9 @@ export const REVIEW_ROUTES: V2Route[] = [
  *   summaryOf       GET  /moderation/summaries               (content.read)   the product's summary in any status, or null
  *   proposeSummary  POST /moderation/summaries               (content.manage) a new proposal; it takes the live one off until published
  *   setSummary      POST /moderation/summaries/{id}/status   (content.manage) publish or withdraw
+ *   orderReviewLink POST /requests/link                      (content.manage) an order's personal review link (GT-1066):
+ *                   its one review request, made now with the store's rules when it has none; a page path
+ *                   (`/review/{token}`, lib/storefront.ts sitePageLink makes it absolute) or an absolute link
  */
 export interface ReviewSummary {
   id: string;
@@ -103,6 +106,10 @@ export const reviewsV2 = {
     reviewsCall<ReviewSummary>('POST', `${RV}/moderation/summaries`, { data: { kind: 'product', product_id: productId } }),
   setSummary: async (id: string, status: 'published' | 'withdrawn'): Promise<ReviewSummary> =>
     reviewsCall<ReviewSummary>('POST', `${RV}/moderation/summaries/${encodeURIComponent(id)}/status`, { data: { status } }),
+  orderReviewLink: async (orderId: string): Promise<string> => {
+    const d = await reviewsCall<any>('POST', `${RV}/requests/link`, { data: { order_id: orderId } });
+    return String(d?.url ?? '');
+  },
 };
 
 /** The message of a failed call, whichever envelope it came back in. */

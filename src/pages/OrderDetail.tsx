@@ -11,7 +11,9 @@ import { isOnFloor, ON_FLOOR_WORDS, remainingByLineKey } from '../lib/bulkShip';
 import { formatDate } from '../utils/date';
 import { fmtRupees, fmtCurrencyMinor } from '../lib/money';
 import { providerLabel, shipmentCharge } from '../components/shipments/shipmentFacts';
-import { FaCheckCircle, FaEnvelope, FaFileInvoice, FaCreditCard, FaTruck, FaArrowLeft, FaDownload, FaWhatsapp, FaSms, FaChevronDown, FaMoneyCheckAlt, FaTag, FaPaperPlane } from 'react-icons/fa';
+import { FaCheckCircle, FaEnvelope, FaFileInvoice, FaCreditCard, FaTruck, FaArrowLeft, FaDownload, FaWhatsapp, FaSms, FaChevronDown, FaMoneyCheckAlt, FaTag, FaPaperPlane, FaLink } from 'react-icons/fa';
+import { reviewsV2, reviewsError } from '../lib/v2/areas/reviews';
+import { useStoreSiteUrl, sitePageLink } from '../lib/storefront';
 import {
   StatusBadge,
   OrderItems,
@@ -167,6 +169,7 @@ const OrderDetail: React.FC = () => {
     return null;
   }
   const { canAccess, hasPerm } = useAuth();
+  const siteUrl = useStoreSiteUrl();
   // RET-PICKUP-2 §3: the returns raised on this order (the Returns card and the return parcels), read by the route id.
   const orderReturns = useOrderReturns(id, canAccess('returns') && hasPerm('returns.read'));
   const returnParcels = returnParcelsOf(orderReturns.items);
@@ -539,6 +542,35 @@ const OrderDetail: React.FC = () => {
       toast({ variant: "destructive", title: "Error", description: error.response?.data?.message || `Failed to remove the ${label} charge.` });
     } finally {
       setRemovingCharge(null);
+    }
+  };
+
+  /**
+   * GT-1066: copy the order's personal review link (the one its delivered message carries) for staff to
+   * share by hand. Reviews makes the order's one request now when it has none, with the store's own rules,
+   * so the automatic review message stays scheduled as it would be. On a refusal (409) the server's
+   * sentence says why.
+   */
+  const [copyingReviewLink, setCopyingReviewLink] = useState(false);
+  const handleCopyReviewLink = async () => {
+    setCopyingReviewLink(true);
+    try {
+      const url = sitePageLink(siteUrl, await reviewsV2.orderReviewLink(orderKey));
+      if (!url) {
+        toast({ variant: 'destructive', title: 'No review link', description: 'This store has no website address set, so the review link cannot be made.' });
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        toast({ title: 'Review link copied' });
+      } catch {
+        // The browser refused the clipboard: show the link so staff can copy it themselves.
+        toast({ title: 'Copy this review link', description: url });
+      }
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'No review link', description: reviewsError(e, 'Could not get the review link.') });
+    } finally {
+      setCopyingReviewLink(false);
     }
   };
 
@@ -1178,6 +1210,15 @@ const OrderDetail: React.FC = () => {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+
+            {/* GT-1066: the order's personal review link, to share with the customer by hand. */}
+            {order.orderStatus === 'delivered' && canAccess('reviews') && hasPerm('content.manage') && (
+              <Button type="button" variant="outline" size="sm" className="h-7 shrink-0"
+                disabled={copyingReviewLink || !orderKey} onClick={handleCopyReviewLink}>
+                <FaLink className="mr-1.5 h-3.5 w-3.5" />
+                {copyingReviewLink ? 'Copying…' : 'Copy review link'}
+              </Button>
+            )}
 
             {/* Invoice: download the PDF or send it on a specific channel. */}
             <DropdownMenu>
