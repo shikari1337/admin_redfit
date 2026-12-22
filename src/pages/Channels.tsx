@@ -86,7 +86,8 @@ function badge(kind: keyof typeof guides) {
  * The sales channels' figures (ADMIN-BUILD-1 L4): the insights channels panel (L2 INSIGHTS-PANELS-1) through the one
  * reader of area answers (areaPanel.ts). Connections and SKU mappings stand as they are now; the register and the
  * orders by sales channel follow the dates, each against the period before. A figure opens a list only where that
- * list then holds exactly its rows: the connections here (`?state=`), the orders list by channel and days.
+ * list then holds exactly its rows: the connections here (`?state=`), the orders list by channel and days. The orders by
+ * sales channel (counts and sales value) show only with orders.read, as the catalogue's sold figure (review 1 N1).
  */
 function ChannelFigures({ channelName, readOrders }: { channelName: (code: string) => string; readOrders: boolean }) {
   const dates = useDateRange('30d');
@@ -118,16 +119,16 @@ function ChannelFigures({ channelName, readOrders }: { channelName: (code: strin
     <section className="space-y-3" aria-label="Channel figures">
       <AreaFigures title="Channel figures" dates={dates} figures={figures} loading={panel.loading} error={panel.error}
         status={panel.status} testId="channel-figures" />
-      {byChannel.length > 0 && (
+      {readOrders && byChannel.length > 0 && (
         <Card>
           <CardContent className="p-4">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">
               Orders by sales channel
-              <InfoTip text="Orders placed in these days through each sales channel, in any status. The amount is the sales among them, cancelled orders left out." />
+              <InfoTip text="Orders placed in these days through each sales channel, in any status. The amount is the sales among them, cancelled orders and replacements left out." />
             </h2>
             <ul className="mt-2 divide-y text-sm" data-testid="channel-orders">
               {byChannel.map((f) => {
-                const to = readOrders && f.opens?.exact ? areaLink(f.opens) : undefined;
+                const to = f.opens?.exact ? areaLink(f.opens) : undefined;
                 const name = f.key === 'unset' ? 'No channel recorded' : channelName(f.key);
                 const value = storeMoneyOf(f);
                 const row = (
@@ -182,12 +183,14 @@ export default function Channels() {
   const [failedOnly, setFailedOnly] = useState(false);
   const showAll = () => { setQuery(''); setFilter('All'); setKindFilter(''); setActivity(''); setParams({}); };
   // A channel figure opens this list at a state: `?state=all` every channel, `?state=on` the ones switched on (Paused
-  // left out). The address is the starting state, then it leaves the address (as `?add=1` does).
+  // left out). The address is the starting state, then it leaves the address with replace (as `?add=1` does), so the
+  // Back button goes past this page and never lands on the link again (review 1 S1; showAll's setParams pushes).
   const linkState = params.get('state');
   useEffect(() => {
     if (linkState !== 'all' && linkState !== 'on') return;
-    showAll();
-    if (linkState === 'on') setFilter('On');
+    setQuery(''); setKindFilter(''); setActivity('');
+    setFilter(linkState === 'on' ? 'On' : 'All');
+    setParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkState]);
   // The figures read the insights channels panel: the Analytics product as well as this page's own gate.

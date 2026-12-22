@@ -438,20 +438,24 @@ const Orders: React.FC = () => {
   };
   const { views, save: saveView, remove: removeView } = useSavedViews<typeof currentView>('orders');
   const applyView = (v: typeof currentView) => {
-    setStatusFilter(v.statusFilter ?? 'all');
+    const status = v.statusFilter ?? 'all';
+    setStatusFilter(status);
     setTypeFilter((v.typeFilter ?? 'all') as any);
-    setChannelFilter(v.channelFilter ?? 'all');
     setPaymentFilter((v.paymentFilter ?? 'all') as any);
     setFlagFilter((v.flagFilter ?? 'all') as any);
     setFulfilFilter((v.fulfilFilter ?? 'all') as any);
     setCodOver(!!v.codOver);
     setRepeatOnly(!!v.repeatOnly);
+    let days: { from: string; to: string };
     if (v.datePreset === 'custom' && (v.dateFrom || v.dateTo)) {
       setDatePreset('custom');
-      dates.setRange(v.dateFrom ?? '', v.dateTo ?? '');
+      days = { from: v.dateFrom ?? '', to: v.dateTo ?? '' };
+      dates.setRange(days.from, days.to);
     } else {
-      pickDate(v.datePreset === 'custom' ? 'all' : v.datePreset ?? 'all');
+      days = pickDate(v.datePreset === 'custom' ? 'all' : v.datePreset ?? 'all');
     }
+    // ONE address write for the channel, the status and the days (two writes in one turn would undo each other).
+    keepInAddress({ status, ...days, channel: v.channelFilter ?? 'all' });
     setSearch(v.search ?? '');
     setPage(1);
   };
@@ -462,12 +466,33 @@ const Orders: React.FC = () => {
   } as any);
 
   /**
-   * A link while the list is open (a figure on this page, the browser's back button) changes `status`, `from` or `to`
-   * in the address: the list takes them as its filters, the ones the link does not name cleared, so it holds exactly
-   * the figure's rows. Then they leave the address: the chips are the one source from here (the channel stays).
+   * The status and the days the list shows stay in the address (review 1 S2), as `?status=` always did: Back from an
+   * order gives the same list again. A change of the Status or Date chip (or a saved view) writes them back with
+   * replace, so the address always says what the list shows and Back never steps through chip changes. The link
+   * intake below knows this write is the page's own and leaves the other filters alone.
+   */
+  const ownWrite = useRef<string | null>(null);
+  const keepInAddress = (w: { status: string; from: string; to: string; channel?: string }) => {
+    const next = new URLSearchParams(orderParams);
+    const put = (k: string, v: string, none: string) => { if (v && v !== none) next.set(k, v); else next.delete(k); };
+    put('status', w.status, 'all');
+    put('from', w.from, '');
+    put('to', w.to, '');
+    if (w.channel !== undefined) put('channel', w.channel, 'all');
+    ownWrite.current = JSON.stringify(linkFilters(next));
+    setOrderParams(next, { replace: true });
+  };
+
+  /**
+   * A link (a figure on this page or elsewhere, the browser's Back button) changes `status`, `from` or `to` in the
+   * address: the list takes them as its filters, the ones the link does not name cleared, so it holds exactly the
+   * figure's rows. The words stay in the address.
    */
   const linkKey = JSON.stringify(linkFilters(orderParams));
   useEffect(() => {
+    const own = linkKey === ownWrite.current;
+    ownWrite.current = null;
+    if (own) return;
     const l = linkFilters(orderParams);
     if (!l) return;
     setStatusFilter(l.status);
@@ -481,17 +506,15 @@ const Orders: React.FC = () => {
     setDebouncedSearch('');
     setDatePreset(l.from || l.to ? 'custom' : 'all');
     dates.setRange(l.from, l.to);
-    const next = new URLSearchParams(orderParams);
-    ['status', 'from', 'to'].forEach((k) => next.delete(k));
-    setOrderParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linkKey]);
-  /** A preset is recomputed when applied, so a saved "Past 7 days" means the last 7 days TODAY. */
-  function pickDate(key: string) {
+  /** A preset is recomputed when applied, so a saved "Past 7 days" means the last 7 days TODAY. Answers its days. */
+  function pickDate(key: string): { from: string; to: string } {
     setDatePreset(key);
     const preset = DASHBOARD_PRESETS.find((x) => x.key === key);
     const r = preset ? preset.range() : {};
     dates.setRange(r.from ?? '', r.to ?? '');
+    return { from: r.from ?? '', to: r.to ?? '' };
   }
 
   // Any filter or search change starts back at page 1 (a narrower result can leave the page number
@@ -882,13 +905,17 @@ const Orders: React.FC = () => {
         <div className="flex flex-wrap items-center gap-1.5">
           <MenuChip name="Status"
             value={label(STATUS, statusFilter) ?? (statusFilter !== 'all' ? statusFilter.replace(/_/g, ' ') : undefined)} options={STATUS}
-            current={statusFilter} onPick={(v) => setStatusFilter(v ?? 'all')} />
+            current={statusFilter} onPick={(v) => {
+              const status = v ?? 'all';
+              setStatusFilter(status);
+              keepInAddress({ status, from: dates.from, to: dates.to });
+            }} />
           <MenuChip name="Date"
             value={datePreset === 'custom'
               ? rangeLabel({ from: dates.from || undefined, to: dates.to || undefined })
               : datePreset !== 'all' ? DASHBOARD_PRESETS.find((x) => x.key === datePreset)?.label : undefined}
             options={DASHBOARD_PRESETS.map((x) => [x.key, x.label] as const)}
-            current={datePreset} onPick={(v) => pickDate(v ?? 'all')} />
+            current={datePreset} onPick={(v) => keepInAddress({ status: statusFilter, ...pickDate(v ?? 'all') })} />
           <MenuChip name="Payment" value={label(PAYMENT, paymentFilter)} options={PAYMENT}
             current={paymentFilter} onPick={(v) => setPaymentFilter((v ?? 'all') as any)} />
           <MenuChip name="Fulfilment" value={label(FULFIL, fulfilFilter)} options={FULFIL}
