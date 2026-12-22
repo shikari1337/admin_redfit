@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { customersAPI, type CustomerListParams, type CustomerSummary } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { User, Phone, Mail, ShoppingBag, Building2, Link2, Copy, Check, Loader2, Users2 } from 'lucide-react';
@@ -15,6 +15,11 @@ import InfoTip from '../components/common/InfoTip';
 import { exportsAPI } from '../services/api';
 import { fmtRupees } from '@/lib/money';
 import { localeDate } from '../utils/date';
+import { useDateRange } from '@/components/panelAnalytics/DateRangeBar';
+import { AreaFigures, useAreaPanel, type AreaFigure } from '@/components/panelAnalytics/AreaFigures';
+import {
+  areaGroupOf, areaLink, areaTile, storeMoneyOf, type AreaPanelAnswer, type AreaPanelFigure,
+} from '@/components/panelAnalytics/areaPanel';
 
 interface StoreCustomer {
   customer_id: string;
@@ -29,8 +34,134 @@ interface StoreCustomer {
   tags?: string[];
 }
 
-type Kind = 'all' | 'b2b' | 'retail';
+type Kind = 'all' | NonNullable<CustomerListParams['kind']>;
 type Activity = 'all' | NonNullable<CustomerListParams['activity']>;
+
+/** The list's own words (commerce api/shoppers/customers.rs ListQuery), checked against the API type. */
+const ACTIVITY_WORDS: Record<NonNullable<CustomerListParams['activity']>, true> = { ordered: true, never: true, once: true, repeat: true };
+const KIND_WORDS: Record<NonNullable<CustomerListParams['kind']>, true> = { b2b: true, retail: true };
+const own = (words: object, w: string | null): boolean => !!w && Object.prototype.hasOwnProperty.call(words, w);
+
+/** The directory filters the address carries ('all': that filter is off). */
+interface ListWords { activity: Activity; kind: Kind; tag: string }
+
+/**
+ * The filters a link opens the directory with (ADMIN-BUILD-1 L6): `activity` and `kind`, the list's own words, as a
+ * figure says them through the one reader of area answers (areaPanel.ts AREA_LIST_ROUTES), and `tag`, as the customer
+ * page's tags link. A word the link does not name is off. Null when the address carries none of the three.
+ */
+function linkFilters(params: URLSearchParams): ListWords | null {
+  const a = params.get('activity');
+  const k = params.get('kind');
+  const t = params.get('tag');
+  if (a === null && k === null && t === null) return null;
+  return {
+    activity: own(ACTIVITY_WORDS, a) ? (a as Activity) : 'all',
+    kind: own(KIND_WORDS, k) ? (k as Kind) : 'all',
+    tag: t?.trim() || 'all',
+  };
+}
+
+/**
+ * One row of the customers panel's orders by order type: undefined when there is no answer (or no such breakdown),
+ * null when the answer has the breakdown and no order of that type was placed in these dates.
+ */
+function orderTypeRow(answer: AreaPanelAnswer | null | undefined, type: string): AreaPanelFigure | null | undefined {
+  const g = areaGroupOf(answer, 'by_order_type');
+  if (!g) return undefined;
+  return (Array.isArray(g.figures) ? g.figures : []).find((f) => f?.key === type) ?? null;
+}
+
+const NO_ORDERS_LIST = 'Your role cannot open the orders list, so this figure opens no list.';
+
+/**
+ * The customers' figures (ADMIN-BUILD-1 L6, insights GET /panels/customers of L2 INSIGHTS-PANELS-1): new buyers, the
+ * buyers of these dates and the value of their sales, and the B2B orders among them, each against the previous period
+ * of the same length. Counts and money only: no name or contact of anyone. Each figure opens the list behind it
+ * through the one reader of area answers (areaPanel.ts); a list that holds more than the figure's rows says so in the
+ * figure's (i). The orders list opens only for a role that reads orders. Money is the server's sum in the store's
+ * currency; the screen works out only the change.
+ */
+const CustomerFigures: React.FC<{ readOrders: boolean; b2b: boolean }> = ({ readOrders, b2b }) => {
+  const dates = useDateRange('30d');
+  const panel = useAreaPanel<AreaPanelAnswer>('customers', dates.range);
+  const orders = readOrders ? undefined : null;
+  const newBuyers = areaTile(panel.now, panel.before, 'new_buyers', { label: 'New buyers' });
+  const buyers = areaTile(panel.now, panel.before, 'buyers', { label: 'Buyers', show: 'count', to: orders });
+  const sales = { ...areaTile(panel.now, panel.before, 'buyers', { label: 'Customer sales', to: orders }), key: 'buyer_sales' };
+  const everyOrder = 'Opens every order placed in these days: guest orders, cancelled orders and replacements included.';
+  const figures: AreaFigure[] = [
+    {
+      ...newBuyers,
+      label: (
+        <>
+          New buyers
+          <InfoTip className="ml-1" text="Customers whose first order was placed in these dates. Cancelled orders do not count."
+            where={newBuyers.to
+              ? 'Opens the customers with exactly one order so far, from any date. A new buyer who has already ordered again is not in that list.'
+              : 'The customers list cannot open at these buyers, so this figure opens no list.'} />
+        </>
+      ),
+      linkLabel: 'New buyers: open the customers with one order',
+    },
+    {
+      ...buyers,
+      label: (
+        <>
+          Buyers
+          <InfoTip className="ml-1"
+            text="Signed in customers with at least one sale placed in these dates. Guest orders are left out. A sale is an order that is not cancelled and not a replacement."
+            where={buyers.to ? everyOrder : NO_ORDERS_LIST} />
+        </>
+      ),
+      linkLabel: 'Buyers: open the orders of these days',
+    },
+    {
+      ...sales,
+      label: (
+        <>
+          Customer sales
+          <InfoTip className="ml-1"
+            text="The order totals of the sales these buyers placed in these dates. Guest orders, cancelled orders and replacements are left out."
+            where={sales.to ? everyOrder : NO_ORDERS_LIST} />
+        </>
+      ),
+      linkLabel: 'Customer sales: open the orders of these days',
+    },
+  ];
+  if (b2b) {
+    // A breakdown row, read with the same reader: no row while the breakdown is there means no B2B order (zero).
+    const now = orderTypeRow(panel.now, 'b2b');
+    const before = panel.before ? orderTypeRow(panel.before, 'b2b') : undefined;
+    const money = (row: AreaPanelFigure | null | undefined) => (row === null ? 0 : row === undefined ? null : storeMoneyOf(row));
+    const to = now && readOrders ? areaLink(now.opens) : undefined;
+    figures.push({
+      key: 'b2b_sales',
+      label: (
+        <>
+          B2B sales
+          <InfoTip className="ml-1"
+            text="The order totals of the B2B orders placed in these dates, the ones priced from a wholesale price book. Cancelled orders and replacements are left out of the amount. The count below is every B2B order placed in these dates."
+            where={to
+              ? now?.opens?.exact === false ? 'Opens the B2B orders placed in these days, among others.' : 'Opens the B2B orders placed in these days.'
+              : !readOrders ? NO_ORDERS_LIST
+                : now === null ? 'No B2B order was placed in these dates, so there is no list to open.'
+                  : 'The orders list cannot open at these orders, so this figure opens no list.'} />
+        </>
+      ),
+      linkLabel: 'B2B sales: open the B2B orders of these days',
+      kind: 'money',
+      value: money(now),
+      previous: now !== undefined ? money(before) : null,
+      to,
+      sub: now === undefined ? undefined : `${(now?.count ?? 0).toLocaleString('en-IN')} B2B orders`,
+    });
+  }
+  return (
+    <AreaFigures title="Customer figures" testId="customer-figures" dates={dates} figures={figures}
+      loading={panel.loading} error={panel.error} status={panel.status} />
+  );
+};
 
 const fmtDate = (v?: string | null) => (v ? localeDate(v, { day: '2-digit', month: 'short', year: 'numeric' }, 'en-IN') : '');
 
@@ -49,12 +180,17 @@ const CUSTOMER_CSV_COLUMNS: CsvColumn<any>[] = [
 ];
 
 const Customers: React.FC = () => {
-  const { hasPerm } = useAuth();
-  // A link may open the list already narrowed (the customer page's tags link to `?tag=`).
-  const [searchParams] = useSearchParams();
+  const { hasPerm, canAccess, modulesLoaded } = useAuth();
+  // A link may open the list already narrowed (the customer page's tags link to `?tag=`; the figures above the list
+  // link to `?activity=` and `?kind=`, linkFilters). The address is the first state.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const [opened] = useState(() => linkFilters(searchParams));
   // customers.read lists and opens; customers.manage mints portal links, merges duplicates and
   // edits the store's own tags and note (customer page).
   const canManageCustomers = hasPerm('customers.manage');
+  // The figures read the insights customers panel: customers.read with the Analytics and Customers products.
+  const showFigures = hasPerm('customers.read') && modulesLoaded && canAccess('analytics') && canAccess('customers');
   const [customers, setCustomers] = useState<StoreCustomer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,11 +200,11 @@ const Customers: React.FC = () => {
   const [total, setTotal] = useState(0);
   const limit = 20;
   /** Every filter is a SERVER filter: the total and the pages are the filtered directory's. */
-  const [kind, setKind] = useState<Kind>('all');
-  const [activity, setActivity] = useState<Activity>('all');
+  const [kind, setKind] = useState<Kind>(() => opened?.kind ?? 'all');
+  const [activity, setActivity] = useState<Activity>(() => opened?.activity ?? 'all');
   /** Where the store first met them (acquisition_channel), `?origin=`. */
   const [origin, setOrigin] = useState<string>('all');
-  const [tag, setTag] = useState<string>(() => searchParams.get('tag')?.trim() || 'all');
+  const [tag, setTag] = useState<string>(() => opened?.tag ?? 'all');
   const [summary, setSummary] = useState<CustomerSummary | null>(null);
   const [summaryFailed, setSummaryFailed] = useState(false);
   const [templateBusy, setTemplateBusy] = useState(false);
@@ -111,6 +247,48 @@ const Customers: React.FC = () => {
     return () => clearTimeout(t);
   }, [search]);
 
+  /**
+   * The activity, kind and tag the list shows stay in the address (the pattern of Orders.tsx, L4 review 1 S2), as
+   * `?tag=` always did: Back from a customer gives the same list again. A chip, a tile or a tag picked here writes them
+   * back with replace, so the address always says what the list shows and Back never steps through filter changes.
+   * Only the words given are written. The link intake below knows this write (this address) is the page's own.
+   */
+  const ownWrite = useRef<string | null>(null);
+  const keepInAddress = (w: Partial<ListWords>) => {
+    const next = new URLSearchParams(searchParams);
+    const put = (k: keyof ListWords, v: string | undefined) => {
+      if (v === undefined) return;
+      if (v && v !== 'all') next.set(k, v); else next.delete(k);
+    };
+    put('activity', w.activity);
+    put('kind', w.kind);
+    put('tag', w.tag);
+    if (next.toString() === searchParams.toString()) return;
+    ownWrite.current = next.toString();
+    setSearchParams(next, { replace: true });
+  };
+
+  /**
+   * A link while the list is open (a figure above it, the menu, the Back button), even one to the address already shown,
+   * opens the list at its `activity`, `kind` and `tag`: the ones the link does not name, the origin and the search box
+   * are cleared, at page 1, so it never asks a narrower list for a page it does not have (L5 review 1 S1) and the
+   * search box never shows words the list is not searching for.
+   */
+  useEffect(() => {
+    const mine = ownWrite.current !== null && ownWrite.current === searchParams.toString();
+    ownWrite.current = null;
+    if (mine) return;
+    const l = linkFilters(searchParams) ?? { activity: 'all', kind: 'all', tag: 'all' };
+    setKind(l.kind);
+    setActivity(l.activity);
+    setTag(l.tag);
+    setOrigin('all');
+    setSearch('');
+    setDebounced('');
+    setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -140,16 +318,20 @@ const Customers: React.FC = () => {
   }, [page, debounced, kind, activity, origin, tag]);
 
   const anyFilter = kind !== 'all' || activity !== 'all' || origin !== 'all' || tag !== 'all' || !!search;
-  const clearFilters = () => { setKind('all'); setActivity('all'); setOrigin('all'); setTag('all'); setSearch(''); setPage(1); };
-  const pick = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
-  const pickKind = pick(setKind);
-  const pickActivity = pick(setActivity);
+  const clearFilters = () => {
+    setKind('all'); setActivity('all'); setOrigin('all'); setTag('all'); setSearch(''); setPage(1);
+    keepInAddress({ activity: 'all', kind: 'all', tag: 'all' });
+  };
+  const pickKind = (v: Kind) => { setKind(v); setPage(1); keepInAddress({ kind: v }); };
+  const pickActivity = (v: Activity) => { setActivity(v); setPage(1); keepInAddress({ activity: v }); };
+  const pickTag = (v: string) => { setTag(v); setPage(1); keepInAddress({ tag: v }); };
   /** One tile = one filter: clicking a lit tile clears it, clicking another narrows to it alone. */
   const cohort = (a: Activity, k: Kind) => {
     const lit = activity === a && kind === k;
     setActivity(lit ? 'all' : a);
     setKind(lit ? 'all' : k);
     setPage(1);
+    keepInAddress({ activity: lit ? 'all' : a, kind: lit ? 'all' : k });
   };
 
   // Origin and tag choices come from the server's vocabulary and the tags in use, never a local list.
@@ -213,6 +395,8 @@ const Customers: React.FC = () => {
         }
       />
 
+      {showFigures && <CustomerFigures readOrders={hasPerm('orders.read')} b2b={canAccess('b2b')} />}
+
       {/* What to act on first: each tile is a filter over the whole directory. */}
       {summary ? (
         <StatGrid cols={4}>
@@ -264,7 +448,7 @@ const Customers: React.FC = () => {
           {(tagOptions.length > 0 || tag !== 'all') && (
             <MenuChip name="Tag" value={tag !== 'all' ? tag : undefined}
               options={tagOptions} current={tag}
-              onPick={(v) => { setTag(v ?? 'all'); setPage(1); }}
+              onPick={(v) => pickTag(v ?? 'all')}
               hint="The store's own labels on a customer, set on the customer's page." />
           )}
           <InfoTip text="Every chip and tile filters the whole directory, not just this page." />
@@ -333,7 +517,7 @@ const Customers: React.FC = () => {
                           {Array.isArray(c.tags) && c.tags.length > 0 ? (
                             <span className="mt-0.5 flex flex-wrap gap-1">
                               {c.tags.slice(0, 3).map((t) => (
-                                <button key={t} type="button" onClick={() => { setTag(t); setPage(1); }}
+                                <button key={t} type="button" onClick={() => pickTag(t)}
                                   className="rounded border border-line bg-surface-2 px-1.5 text-[11px] text-ink-soft hover:border-line-strong"
                                   title={`Show everyone tagged ${t}`}>{t}</button>
                               ))}
