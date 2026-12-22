@@ -128,6 +128,50 @@ export function anyMismatch(plan: unknown): boolean {
   return sheetMoney(p.totals).matches === false || orders.some((o) => sheetMoney(o).matches === false);
 }
 
+/**
+ * An order HELD for the store to fix (BO rule of 22 Dec, 1mg and HealthMug): an order with a line problem (an unknown
+ * SKU, a bad figure, two bills, a total not matching the sheet, already on the 1mg register). It is not created; every
+ * other order of the sheet is, and a later sheet creates it once fixed. Its problems are not the plan's `problems`.
+ */
+export interface HeldOrder {
+  channelOrderNo: string; billNo: string | null; billDate: string | null;
+  rows: number[]; lines: number | null; fileTotal: number | null;
+  /** The server's own words, in sheet order. */
+  problems: string[];
+}
+
+export function heldOrders(v: unknown): HeldOrder[] {
+  return (Array.isArray(v) ? v : [])
+    .filter((h): h is Record<string, unknown> => !!h && typeof h === 'object' && text((h as Record<string, unknown>).channel_order_no) !== null)
+    .map((h) => ({
+      channelOrderNo: text(h.channel_order_no) as string,
+      billNo: text(h.bill_no), billDate: text(h.bill_date),
+      rows: (Array.isArray(h.rows) ? h.rows : []).map(count).filter((n): n is number => n !== null),
+      lines: count(h.lines), fileTotal: num(h.file_total),
+      problems: (Array.isArray(h.problems) ? h.problems : [])
+        .map((p) => (typeof p === 'string' ? text(p) : p && typeof p === 'object' ? text((p as Record<string, unknown>).message) : null))
+        .filter((m): m is string => m !== null),
+    }));
+}
+
+/** How many orders (and their sheet lines) are held: the totals' own count, else the listed ones. */
+export function heldCount(plan: unknown): { orders: number; lines: number } {
+  const p = (plan && typeof plan === 'object' ? plan : {}) as Record<string, any>;
+  const t = (p.totals?.held && typeof p.totals.held === 'object' ? p.totals.held : {}) as Record<string, unknown>;
+  const listed = heldOrders(p.held);
+  return {
+    orders: count(t.orders) ?? listed.length,
+    lines: count(t.lines) ?? listed.reduce((s, h) => s + (h.lines ?? h.rows.length), 0),
+  };
+}
+
+/** The line said after processing when orders were held. Empty when none was. */
+export function heldSentence(orders: number): string {
+  if (orders <= 0) return '';
+  const one = orders === 1;
+  return `${orders} order${one ? '' : 's'} held, nothing created for ${one ? 'it' : 'them'}. Fix ${one ? 'it' : 'them'} and upload the sheet again.`;
+}
+
 /** CONTRACT 4: the answer of the list step (mappings from the channel's product list). */
 export function productListCounts(v: unknown) {
   const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;

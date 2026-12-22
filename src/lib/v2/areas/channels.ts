@@ -53,7 +53,8 @@ function briefPlan(p: any): any {
         order_ref: o?.order_ref,
         order_date: o?.order_date ?? null,
         lines: lines.length,
-        units: lines.reduce((s, l) => s + (Number(l?.quantity) || 0), 0),
+        // `quantity` is the sheet's count (packs on a pack listing); `units` the pieces, when the server gives them.
+        units: lines.reduce((s, l) => s + (Number(l?.units ?? l?.quantity) || 0), 0),
         buyer: buyer(o),
         phone: o?.buyer && typeof o.buyer === 'object' ? textOf(o.buyer.phone) : null,
         city: address(o, 'city'),
@@ -82,6 +83,8 @@ function briefPlan(p: any): any {
     }),
     // CONTRACT 2 and 3: bills before the first bill date to process, and the sheet's return lines (absent = null).
     history: p.history ?? null,
+    // BO 22 Dec: orders held for the store to fix (a line problem), never created; not in `problems`.
+    held: rowsOf(p.held),
     returns: p.returns ?? null,
   };
 }

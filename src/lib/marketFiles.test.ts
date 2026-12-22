@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  anyMismatch, channelWords, historyCounts, isDay, marketReturns, orderTerms, processCounts, productListCounts,
-  sheetMoney, sheetTable, stockListSummary, tableWithColumn,
+  anyMismatch, channelWords, heldCount, heldOrders, heldSentence, historyCounts, isDay, marketReturns, orderTerms,
+  processCounts, productListCounts, sheetMoney, sheetTable, stockListSummary, tableWithColumn,
 } from './marketFiles.ts';
 import { activeListCodes } from './tata1mg.ts';
 
@@ -115,4 +115,30 @@ test('the channel is named plainly, with its own words for its order and its bil
   assert.deepEqual(channelWords('healthmug'), { name: 'HealthMug', orderNo: 'HealthMug order no.', billNo: 'HealthMug invoice no.' });
   assert.equal(channelWords('custom', 'Clinic orders').name, 'Clinic orders');
   assert.equal(channelWords(undefined).name, 'Marketplace');
+});
+
+test('held orders are listed with the server words; the count follows the totals; processing is not blocked', () => {
+  const plan = {
+    totals: { orders: 3, held: { orders: 2, lines: 3 }, matches: true },
+    problems: [],
+    held: [
+      { channel_order_no: 'PO1', bill_no: 'B1', bill_date: '2026-12-18', rows: [2, 3], lines: 2, file_total: 513,
+        problems: [{ row: 2, field: null, message: 'PO1 carries two bills on the sheet. One order is one bill.' }] },
+      { channel_order_no: 'PO2', bill_no: null, bill_date: null, rows: [5], lines: 1, file_total: null,
+        problems: [{ row: 5, message: 'SKU 999 is not in your catalogue.' }, { row: 5 }] },
+      { bill_no: 'no order number' },
+    ],
+  };
+  const held = heldOrders(plan.held);
+  assert.equal(held.length, 2);
+  assert.deepEqual([held[0].channelOrderNo, held[0].billNo, held[0].fileTotal, held[0].rows], ['PO1', 'B1', 513, [2, 3]]);
+  assert.deepEqual(held[1].problems, ['SKU 999 is not in your catalogue.']);
+  assert.deepEqual(heldCount(plan), { orders: 2, lines: 3 });
+  assert.deepEqual(heldCount({ held: plan.held }), { orders: 2, lines: 3 });
+  assert.deepEqual(heldCount(null), { orders: 0, lines: 0 });
+  assert.equal(anyMismatch(plan), false);
+  assert.deepEqual(processCounts(plan), { orders: 3, returns: 0 });
+  assert.equal(heldSentence(2), '2 orders held, nothing created for them. Fix them and upload the sheet again.');
+  assert.equal(heldSentence(1), '1 order held, nothing created for it. Fix it and upload the sheet again.');
+  assert.equal(heldSentence(0), '');
 });

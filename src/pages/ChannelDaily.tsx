@@ -34,7 +34,8 @@ import { billDay, isMarg, margMapping, margSummary } from '../lib/tataMarg';
 import { parseCsv } from '../lib/csv';
 import { TATA, orderMappingProblem, stockFileCounts } from '../lib/tata1mg';
 import {
-  HEALTHMUG, anyMismatch, channelWords, historyCounts, marketReturns, orderTerms, processCounts, sheetMoney, stockListSummary,
+  HEALTHMUG, anyMismatch, channelWords, heldCount, heldOrders, heldSentence, historyCounts, marketReturns, orderTerms, processCounts,
+  sheetMoney, stockListSummary,
 } from '../lib/marketFiles';
 import { fmtMinor, fmtRupees, fmtRupeesOrDash } from '../lib/money';
 import { saveBlob } from '../lib/saveBlob';
@@ -101,6 +102,8 @@ interface PlanTotals {
   rows: number; orders: number; lines: number; units: number; value: number;
   mrp_total?: number | null; discount?: number | null; tax?: number | null; total?: number | null;
   file_total?: number | null; matches?: boolean | null;
+  /** Orders held for the store to fix and their sheet lines (a channel billed outside). */
+  held?: { orders: number; lines: number } | null;
 }
 
 interface Plan {
@@ -113,6 +116,8 @@ interface Plan {
   /** CONTRACT 2 and 3, read through lib/marketFiles. */
   history?: unknown;
   returns?: unknown;
+  /** Orders held for the store to fix (a line problem): never created, not in `problems`. */
+  held?: unknown;
 }
 
 interface PreviewResponse {
@@ -137,6 +142,7 @@ interface CreateResult {
   commissionTierStamped: boolean;
   history?: unknown;
   returns?: unknown;
+  held?: unknown;
 }
 
 const TataInventory = lazy(() => import('./TataInventory'));
@@ -361,10 +367,12 @@ function DailyFiles() {
         res.created.length ? `${res.created.length} order${res.created.length === 1 ? '' : 's'} created` : '',
         raised ? `${raised} return${raised === 1 ? '' : 's'} raised on the returns desk` : '',
       ].filter(Boolean).join(', ');
-      setResultMessage(done ? `${done}.` : 'Nothing new to create.');
+      // BO 22 Dec: an order with a line problem is held, never created; the rest of the sheet is.
+      const held = outside ? heldCount(res).orders : 0;
+      setResultMessage([done ? `${done}.` : 'Nothing new to create.', heldSentence(held)].filter(Boolean).join(' '));
       toast({
         title: 'Done',
-        description: `${res.created.length} order(s) created, ${res.duplicates.length} already here${raised ? `, ${raised} return(s) raised` : ''}.`,
+        description: `${res.created.length} order(s) created, ${res.duplicates.length} already here${raised ? `, ${raised} return(s) raised` : ''}${held ? `, ${held} held for you to fix` : ''}.`,
       });
     } catch (e: any) {
       // A refusal is a real answer, not a crash: the server sends back the rows
@@ -666,7 +674,7 @@ function DailyFiles() {
                     {plan && (
                       <>
                         {outside ? (
-                          <SheetTotals totals={plan.totals} duplicates={plan.duplicates.length} />
+                          <SheetTotals totals={plan.totals} duplicates={plan.duplicates.length} held={heldCount(plan).orders} />
                         ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
                           <Stat label="Orders to create" value={String(plan.totals.orders)} tone="good" />
@@ -704,6 +712,7 @@ function DailyFiles() {
                         )}
 
                         {outside && <SheetOrders orders={plan.orders} total={plan.totals.orders} words={words} />}
+                        {outside && <HeldOrdersView value={plan.held} total={heldCount(plan).orders} words={words} />}
                         {outside && <HistoryNote value={plan.history} />}
                         {outside && <MarketReturnsView value={plan.returns} words={words} />}
 
@@ -793,7 +802,7 @@ function DailyFiles() {
                 {result && (
                   <div className="mt-4">
                     <Notice
-                      tone={result.rejected || result.partial ? 'bad' : 'good'}
+                      tone={result.rejected || result.partial ? 'bad' : outside && heldCount(result).orders > 0 ? 'warn' : 'good'}
                       icon={result.rejected || result.partial ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                       title={resultMessage || (result.rejected ? 'Nothing was created' : 'Orders created')}
                     >
@@ -817,6 +826,7 @@ function DailyFiles() {
                       )}
                       {outside && <SheetMoneyLine totals={result.totals} />}
                     </Notice>
+                    {outside && <HeldOrdersView value={result.held} total={heldCount(result).orders} words={words} done />}
                     {outside && <HistoryNote value={result.history} />}
                     {outside && <MarketReturnsView value={result.returns} words={words} done />}
                   </div>
@@ -1025,13 +1035,14 @@ function FileCheck({ value }: { value: unknown }) {
 }
 
 /** MKT-FILES-22DEC CONTRACT 2: the plan's totals, at the channel's own figures, and the file check. */
-function SheetTotals({ totals, duplicates }: { totals: PlanTotals; duplicates: number }) {
+function SheetTotals({ totals, duplicates, held }: { totals: PlanTotals; duplicates: number; held: number }) {
   const m = sheetMoney(totals);
   return (
     <>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
         <Stat label="Orders to create" value={String(totals.orders)} tone="good" />
         <Stat label="Already here" value={String(duplicates)} />
+        <Stat label="Held for you to fix" value={String(held)} />
         <Stat label="Units" value={String(totals.units)} />
         <Stat label="MRP" value={fmtRupeesOrDash(m.mrp)} />
         <Stat label="Discount" value={fmtRupeesOrDash(m.discount)} />
@@ -1142,6 +1153,55 @@ function SheetOrders({ orders, total, words }: { orders: PlanOrder[]; total: num
         <div className="p-2 text-[11px] text-gray-500 bg-gray-50">Showing the first 50 of {total}.</div>
       )}
     </div>
+  );
+}
+
+/**
+ * BO 22 Dec: the orders held for you to fix. Each is an order with a line problem, listed with the server's words; it
+ * is not created, every other order is, and a later sheet creates it once fixed. It does not stop Process.
+ */
+function HeldOrdersView({ value, total, words, done = false }: { value: unknown; total: number; words: Words; done?: boolean }) {
+  const held = heldOrders(value);
+  if (!held.length && !total) return null;
+  const count = Math.max(total, held.length);
+  return (
+    <Notice tone="warn" icon={<AlertTriangle className="h-4 w-4" />}
+      title={`Held for you to fix: ${count} order${plural(count)}`}>
+      <p>
+        {done ? 'Nothing was created for these.' : 'These are not created; every other order is.'} Fix them in {words.name}'s
+        sheet or your catalogue, then upload the sheet again: they are created then, and nothing is created twice.
+      </p>
+      {held.length > 0 && (
+        <div className="mt-2 max-h-60 overflow-auto rounded border bg-white text-gray-800">
+          <table className="w-full text-[11px]">
+            <thead className="text-gray-500">
+              <tr>
+                <th className="text-left p-1">{words.orderNo}</th><th className="text-left p-1">{words.billNo}</th>
+                <th className="text-right p-1">File total</th><th className="text-left p-1">Why it is held</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {held.slice(0, 100).map((h) => (
+                <tr key={h.channelOrderNo} className="align-top">
+                  <td className="p-1 font-mono">
+                    {h.channelOrderNo}
+                    {h.rows.length > 0 && <span className="block text-gray-500 font-sans">Row{plural(h.rows.length)} {h.rows.join(', ')}</span>}
+                  </td>
+                  <td className="p-1">{h.billNo ?? ''}{h.billDate && <span className="block text-gray-500">{h.billDate}</span>}</td>
+                  <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(h.fileTotal)}</td>
+                  <td className="p-1">
+                    <ul className="space-y-0.5">{h.problems.map((p, i) => <li key={i}>{p}</li>)}</ul>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {count > Math.min(held.length, 100) && (
+            <p className="p-1 text-gray-500">Showing {Math.min(held.length, 100)} of {count}.</p>
+          )}
+        </div>
+      )}
+    </Notice>
   );
 }
 
