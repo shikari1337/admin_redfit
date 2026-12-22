@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
 import DateRangeBar, { previousRange, useDateRange, type PanelRange, type Preset } from './DateRangeBar';
 import { usePanelStats, type ExtraParams } from './usePanelStats';
-import { KpiTile, type TileDelta } from './Kit';
+import { KpiTile, Unavailable, type TileDelta } from './Kit';
 import { fmtMoneyShort } from './vizTheme';
+import { compareLabel, periodByKey } from '../dashboard/periods';
 import { fmtRupees } from '@/lib/money';
-import { formatDayShort } from '@/utils/date';
+import { todayIso } from '@/utils/date';
 import { cn } from '@/lib/utils';
 
 /**
@@ -18,6 +19,8 @@ import { cn } from '@/lib/utils';
  *     { key: 'orders', label: 'Orders', value: panel.now?.summary?.orders, previous: panel.before?.summary?.orders,
  *       to: '/orders' },
  *   ]} />
+ *
+ * A page that gives useDateRange its own presets passes the same presets here.
  */
 
 export type DateRangeState = ReturnType<typeof useDateRange>;
@@ -40,6 +43,8 @@ export interface AreaFigure {
   goodWhen?: TileDelta['goodWhen'];
   /** The list behind the figure, filtered to its rows (an in-app route). */
   to?: string;
+  /** The list link's spoken name when the label is not plain text (for example a label with an (i)). */
+  linkLabel?: string;
   sub?: React.ReactNode;
   spark?: Array<number | null> | null;
 }
@@ -58,31 +63,42 @@ function figureText(f: AreaFigure, n: number): React.ReactNode {
   return n.toLocaleString('en-IN');
 }
 
-/** "24 Nov to 23 Dec", or one day; store days, the year only when it is not this one. */
-function periodWords(r: PanelRange): string {
-  // Noon UTC is the same calendar day in every store zone the date helpers render in.
-  const day = (iso?: string) => formatDayShort(iso ? `${iso}T12:00:00Z` : null, '');
-  return r.from === r.to ? day(r.from) : `${day(r.from)} to ${day(r.to)}`;
+/** previousRange, with none for a range that ends before it starts (a custom range typed the wrong way round). */
+function earlierPeriod(range: PanelRange): PanelRange | null {
+  if (range.from && range.to && range.from > range.to) return null;
+  return previousRange(range);
 }
 
-/** The change line's period, e.g. "vs 24 Nov to 23 Dec"; empty for all time, which has no earlier period. */
+/**
+ * The change line's period for the CURRENT range, in the dashboard's words (dashboard/periods.ts compareLabel):
+ * "vs 25 Oct to 23 Nov", and "vs all of yesterday" for today, which is still running. Empty for all time.
+ */
 export function comparedWith(range: PanelRange): string {
-  const prev = previousRange(range);
-  return prev ? `vs ${periodWords(prev)}` : '';
+  const runningDay = !!range.from && range.from === range.to && range.to === todayIso();
+  return compareLabel(periodByKey(runningDay ? 'today' : 'custom'), earlierPeriod(range));
 }
 
 /**
  * Asks one insights panel twice, for the range and for the previous period of the same length (the pattern of
- * pages/analytics/AnalyticsDashboard.tsx), through the shared panel reads and their short memory. `before` is null
- * for all time, while either read is in flight (a change is never worked out from two different periods), and when
- * the earlier read fails (the figures then carry no change line, as on the dashboard).
+ * pages/analytics/AnalyticsDashboard.tsx), through the shared panel reads and their short memory. The shared read keeps
+ * its last answer through a refetch and through a failure, so: `now` is null once the current read has failed (never
+ * the last period's figures shown as this one's), and `before` is null for all time, while either read is in flight,
+ * and when either read has failed (a change is never worked out across two unrelated periods).
  */
 export function useAreaPanel<T = any>(panel: string, range: PanelRange, enabled = true, extra?: ExtraParams) {
   const now = usePanelStats<T>(panel, range, enabled, extra);
-  const prevRange = useMemo(() => previousRange(range), [range.from, range.to]);
+  const prevRange = useMemo(() => earlierPeriod(range), [range.from, range.to]);
   const earlier = usePanelStats<T>(panel, prevRange ?? {}, enabled && prevRange !== null, extra);
-  const before = prevRange && !now.loading && !earlier.loading && !earlier.error ? earlier.data : null;
-  return { now: now.data, before, previousRange: prevRange, loading: now.loading, error: now.error, status: now.status };
+  const failed = !!now.error;
+  const before = prevRange && !failed && !now.loading && !earlier.loading && !earlier.error ? earlier.data : null;
+  return {
+    now: failed ? null : now.data,
+    before,
+    previousRange: prevRange,
+    loading: now.loading,
+    error: now.error,
+    status: now.status,
+  };
 }
 
 const COLUMNS: Record<number, string> = {
@@ -105,7 +121,7 @@ export const AreaFigures: React.FC<{
   title?: string;
   /** The current read is in flight: figures already shown stay, dimmed, until it answers. */
   loading?: boolean;
-  /** The current read failed; tiles without a figure say so. */
+  /** The read behind the figures failed: once it is not retrying, no tile shows a figure, and the strip says so. */
   error?: string | null;
   /** The failed read's HTTP status (403: the role may not read this panel). */
   status?: number | null;
@@ -114,7 +130,9 @@ export const AreaFigures: React.FC<{
 }> = ({ figures, dates, presets, range, title, loading, error, status, className, testId }) => {
   const r = dates?.range ?? range ?? {};
   const vs = useMemo(() => comparedWith(r), [r.from, r.to]);
-  const missing = loading ? 'Loading...' : status === 403 ? 'Your role cannot see this' : error ? 'Could not be read' : 'No figure yet';
+  const failed = !!error && !loading;
+  const refused = status === 403;
+  const missing = loading ? 'Loading...' : refused ? 'Your role cannot see this' : error ? 'Could not be read' : 'No figure yet';
   const dim = !!loading && figures.some((f) => figureNumber(f.value) !== null);
   return (
     <section className={cn('space-y-3', className)} data-testid={testId} aria-label={title}>
@@ -127,19 +145,24 @@ export const AreaFigures: React.FC<{
           )}
         </div>
       )}
+      {failed && (
+        <Unavailable className="text-bad-ink">
+          {refused ? 'Your role cannot see these figures.' : 'These figures could not be read just now. Change the dates or open the page again to retry.'}
+        </Unavailable>
+      )}
       <div aria-busy={loading || undefined}
         className={cn('grid grid-cols-2 gap-3 transition-opacity duration-200 sm:gap-4', COLUMNS[figures.length] ?? 'md:grid-cols-3',
           dim && 'opacity-50')}>
         {figures.map((f) => {
-          const cur = figureNumber(f.value);
+          const cur = failed ? null : figureNumber(f.value);
           const before = figureNumber(f.previous);
           const delta: TileDelta | null = cur !== null && before !== null && vs
             ? { current: cur, previous: before, label: vs, goodWhen: f.goodWhen, mode: f.kind === 'percent' ? 'points' : 'relative' }
             : null;
           return (
-            <KpiTile key={f.key} testId={`figure-${f.key}`} label={f.label} to={f.to} sub={f.sub} spark={f.spark}
-              value={cur === null ? undefined : figureText(f, cur)} unavailable={cur === null ? missing : undefined}
-              delta={delta} />
+            <KpiTile key={f.key} testId={`figure-${f.key}`} label={f.label} to={f.to} linkLabel={f.linkLabel} sub={f.sub}
+              spark={failed ? null : f.spark} value={cur === null ? undefined : figureText(f, cur)}
+              unavailable={cur === null ? missing : undefined} delta={delta} />
           );
         })}
       </div>

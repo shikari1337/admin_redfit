@@ -525,16 +525,20 @@ export const KpiTile: React.FC<{
   compareRows?: CompareRow[] | null;
   unavailable?: string; className?: string; testId?: string;
   /**
-   * The list behind this figure, as an in-app route already filtered to its rows (FIGURES-KIT-1): the whole tile
-   * opens it. An (i) in the label still opens its tip, not the list (InfoTip stops the click).
+   * The list behind this figure, as an in-app route already filtered to its rows (FIGURES-KIT-1). A link laid over
+   * the whole tile opens it; the label row sits above that link, so an (i) in the label opens its tip and is never
+   * inside the link (one link and one tip per tile, both valid). The kit's StatTile in the suite does the same.
    */
   to?: string;
-}> = ({ label, value, sub, delta, spark, hero, compareRows, unavailable, className, testId, to }) => {
+  /** The link's spoken name. Default "<label>: open the list" for a text label, else "Open the list". */
+  linkLabel?: string;
+}> = ({ label, value, sub, delta, spark, hero, compareRows, unavailable, className, testId, to, linkLabel }) => {
   const labelClass = cn('text-gray-600', hero ? 'text-sm font-medium' : 'text-xs font-medium');
   const body = (
     <>
       {to ? (
-        <div className={cn(labelClass, 'flex items-start justify-between gap-2')}>
+        // Above the link: only a button in the label (the (i)) takes the pointer; a click on the words falls through.
+        <div className={cn(labelClass, 'pointer-events-none relative z-[1] flex items-start justify-between gap-2 [&_button]:pointer-events-auto')}>
           <span className="min-w-0">{label}</span>
           <ChevronRight aria-hidden className="mt-px size-3.5 shrink-0 text-gray-400 transition-colors group-hover:text-gray-700" />
         </div>
@@ -565,10 +569,12 @@ export const KpiTile: React.FC<{
   const tileClass = cn(CARD, 'flex min-w-0 flex-col', hero ? 'p-5' : 'p-4', className);
   if (!to) return <div className={tileClass} data-testid={testId}>{body}</div>;
   return (
-    <Link to={to} data-testid={testId} data-figure-link
-      className={cn(tileClass, 'group transition-shadow hover:border-gray-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus')}>
+    <div className={cn(tileClass, 'group relative transition-shadow hover:border-gray-300 hover:shadow-md')} data-testid={testId}
+      data-figure-link>
       {body}
-    </Link>
+      <Link to={to} aria-label={linkLabel ?? (typeof label === 'string' ? `${label}: open the list` : 'Open the list')}
+        className="absolute inset-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus" />
+    </div>
   );
 };
 
