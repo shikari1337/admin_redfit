@@ -61,6 +61,11 @@ export interface AreaPanelAnswer {
 interface ListRoute {
   to: string;
   words: Record<string, (value: string) => [string, string] | null>;
+  /**
+   * Address words this screen fills with its own default when they are missing (a date range): when the figure's
+   * filter does not set one, the link writes it empty, which the screen reads as no limit. Only for such a screen.
+   */
+  blankWhenAbsent?: string[];
 }
 
 const same = (name: string) => (value: string): [string, string] => [name, value];
@@ -94,6 +99,10 @@ export const AREA_LIST_ROUTES: Record<string, ListRoute> = {
       from: same('from'), to: same('to'), status: same('status'), recon_status: same('recon_status'),
       method: same('method'), source: same('source'),
     },
+    // The page fills a missing from or to with the last 30 days (common.tsx:92, :107 to :108); an empty one is no
+    // limit (kept as '' there, dropped by data.ts params :349, none on the server, store.rs:113 to :124). A figure
+    // for all time carries neither, so its link says both empty and opens every payment it counts.
+    blankWhenAbsent: ['from', 'to'],
   },
   // pages/Channels.tsx: every connection, no filter. The SKU mappings list has no screen address: no row, no link.
   '/api/v2/commerce/channels': { to: '/channels', words: {} },
@@ -134,6 +143,7 @@ export function areaLink(opens: AreaOpens | null | undefined): string | undefine
     if (!say) return undefined;
     qs.set(say[0], say[1]);
   }
+  for (const word of route.blankWhenAbsent ?? []) if (!qs.has(word)) qs.set(word, '');
   const tail = qs.toString();
   return tail ? `${route.to}?${tail}` : route.to;
 }
