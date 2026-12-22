@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   anyMismatch, channelWords, heldCount, heldOrders, heldSentence, historyCounts, isDay, marketReturns, orderTerms,
-  processCounts, productListCounts, sheetMoney, sheetTable, stockListSummary, tableWithColumn,
+  processCounts, productListCounts, sheetLine, sheetMoney, sheetTable, stockListSummary, tableWithColumn,
 } from './marketFiles.ts';
 import { activeListCodes } from './tata1mg.ts';
 
@@ -78,13 +78,16 @@ test('history and the returns block read as sent; nothing when absent', () => {
       { order_ref: 'PO35126455534649', bill_no: 'C010292600050509', linked: true, return_id: 'a1', return_number: 'RET/26-27/00101',
         units: 1, mrp: 185, unit_price: 170, file_amount: 170, problem: null },
       { bill_no: 'no order ref' },
+      { order_ref: '', linked: false, units: 0, mrp: null, unit_price: null, file_amount: null,
+        problem: 'Row 40: the return line has no order number.' },
     ],
   });
   assert.ok(r);
   assert.equal(r.lines, 12);
   assert.deepEqual(r.linked, { returns: 1, lines: 1, units: 1, fileAmount: 170 });
   assert.deepEqual(r.unlinked, { lines: 11, units: 12, fileAmount: 2310.5 });
-  assert.equal(r.items.length, 2);
+  assert.equal(r.items.length, 3);
+  assert.deepEqual([r.items[2].orderRef, r.items[2].problem], ['', 'Row 40: the return line has no order number.']);
   assert.equal(r.items[0].linked, false);
   assert.equal(r.items[1].returnNumber, 'RET/26-27/00101');
   assert.deepEqual([r.items[1].mrp, r.items[1].unitPrice, r.items[1].fileAmount], [185, 170, 170]);
@@ -142,3 +145,22 @@ test('held orders are listed with the server words; the count follows the totals
   assert.equal(heldSentence(1), '1 order held, nothing created for it. Fix it and upload the sheet again.');
   assert.equal(heldSentence(0), '');
 });
+
+test('a pack line reads per pack as the sheet does; Price x Quantity is the Amount when no further discount', () => {
+  // HealthMug 300896_2: MRP 700 a pack of 2, price 576, 3 packs, amount 1728; the server sends per piece.
+  const pack = sheetLine({ row: 4, mrp: 350, unit_price: 288, quantity: 3, units: 6, pack_size: 2, discount: 372, line_total: 1728 });
+  assert.deepEqual(pack, { mrp: 700, price: 576, quantity: 3, packSize: 2, units: 6, discount: 372, amount: 1728 });
+  assert.equal(paiseOf(pack.price! * pack.quantity!), paiseOf(pack.amount!));
+  // An odd pack price: 171.01 for a pack of 2 is 85.51 a piece (rounded up); the pack reads 171.01 again.
+  const odd = sheetLine({ mrp: 100, unit_price: 85.51, quantity: 1, units: 2, pack_size: 2, discount: 28.99, line_total: 171.01 });
+  assert.deepEqual([odd.mrp, odd.price], [200, 171.01]);
+  // A further discount after the price: the price stays the sheet's (per piece times 2), the Amount is lower.
+  const less = sheetLine({ mrp: 350, unit_price: 288, quantity: 1, units: 2, pack_size: 2, discount: 174, line_total: 526 });
+  assert.deepEqual([less.mrp, less.price, less.amount], [700, 576, 526]);
+  // A single is left as the server sends it.
+  const one = sheetLine({ mrp: 350, unit_price: 288, quantity: 1, units: 1, pack_size: 1, discount: 62, line_total: 288 });
+  assert.deepEqual([one.mrp, one.price, one.packSize, one.units], [350, 288, 1, 1]);
+  assert.deepEqual(sheetLine(null), { mrp: null, price: null, quantity: null, packSize: 1, units: null, discount: null, amount: null });
+});
+
+function paiseOf(v: number) { return Math.round(v * 100); }

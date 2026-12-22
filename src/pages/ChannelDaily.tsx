@@ -35,7 +35,7 @@ import { parseCsv } from '../lib/csv';
 import { TATA, orderMappingProblem, stockFileCounts } from '../lib/tata1mg';
 import {
   HEALTHMUG, anyMismatch, channelWords, heldCount, heldOrders, heldSentence, historyCounts, marketReturns, orderTerms, processCounts,
-  sheetMoney, stockListSummary,
+  sheetLine, sheetMoney, stockListSummary,
 } from '../lib/marketFiles';
 import { fmtMinor, fmtRupees, fmtRupeesOrDash } from '../lib/money';
 import { saveBlob } from '../lib/saveBlob';
@@ -180,6 +180,9 @@ function DailyFiles() {
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [showMatch, setShowMatch] = useState(false);
+  /** A person changed the column match by hand. Until then a channel billed outside sends no match, and the server
+   *  reads its sheet in the channel's declared layout (review 1 B1: a sent match is used exactly as sent). */
+  const [matchEdited, setMatchEdited] = useState(false);
   const [result, setResult] = useState<CreateResult | null>(null);
   const [resultMessage, setResultMessage] = useState('');
   /** MKT-FILES-22DEC CONTRACT 1: the first bill date to process, as typed (saved to the connection). */
@@ -209,7 +212,7 @@ function DailyFiles() {
   function resetUpload() {
     setMarg(null); setChecked(false); setSaved(false);
     setFile(null); setPreview(null); setMapping({}); setResult(null);
-    setResultMessage(''); setShowMatch(false);
+    setResultMessage(''); setShowMatch(false); setMatchEdited(false);
     if (fileInput.current) fileInput.current.value = '';
   }
 
@@ -231,6 +234,8 @@ function DailyFiles() {
   const createAllowed = outside ? !!info?.fileConfig?.orders.create_orders : !!preview?.createOrders;
   const orderProblem = tata && preview && !margSheet ? orderMappingProblem(mapping, preview.headers) : '';
   const orderFields = useMemo(() => preview?.fields ?? info?.fields?.orders ?? [], [preview, info]);
+  /** The match the plan and Process send: none for a channel billed outside until a person changed it. */
+  const sentMatch = outside && !matchEdited ? {} : mapping;
 
   useEffect(() => { setStartDay(orderTerms(info?.fileConfig?.orders).processFrom ?? ''); }, [info]);
 
@@ -256,25 +261,28 @@ function DailyFiles() {
     } finally { setSavingDay(false); }
   }
 
-  /** CONTRACT 2: the plan of a channel's sheet. The preview names the columns; the dry run is the plan. */
-  async function planAtOurMrp(chosen: File) {
+  /**
+   * CONTRACT 2: the plan of a channel's sheet (1mg's Marg sheet and HealthMug's alike). The preview names the
+   * columns in the channel's declared layout; the dry run, sent with no match, reads the sheet in that same layout.
+   * The old Marg match (bill register) is never sent here.
+   */
+  async function planSheet(chosen: File) {
     setBusy('preview'); setResult(null); setResultMessage('');
     try {
       const p: PreviewResponse = await channelsAPI.importPreview(channelId, chosen, 'orders');
       if (p.channel.id !== channelId) throw new Error('The preview belongs to another channel.');
-      const marg = tata && isMarg(p.headers ?? []);
+      // Shown in the match panel; the legacy answer adds camelCase twins, so only the declared field keys.
       const keys = new Set((p.fields ?? info?.fields.orders ?? []).map(f => f.key));
-      const match: Record<string, string> = marg ? { ...margMapping }
-        : Object.fromEntries(Object.entries(p.mapping ?? {}).filter(([k]) => keys.has(k)));
       setPreview({ ...p, plan: null });
-      setMapping(match);
-      if (!marg && p.missing?.length) {
+      setMapping(Object.fromEntries(Object.entries(p.mapping ?? {}).filter(([k]) => keys.has(k))));
+      setMatchEdited(false);
+      if (p.missing?.length) {
         setShowMatch(true);
         toast({ title: 'A few columns still need matching', description: p.missing.map((m) => m.label).join(', ') });
         return;
       }
       setShowMatch(false);
-      const res = await channelsAPI.importOrders(channelId, chosen, { mapping: match, dryRun: true });
+      const res = await channelsAPI.importOrders(channelId, chosen, { mapping: {}, dryRun: true });
       if (!res?.totals || !Array.isArray(res.orders)) throw new Error('This channel needs the order import register.');
       setPreview((prev) => (prev ? { ...prev, plan: res as unknown as Plan } : prev));
     } catch (e: any) {
@@ -285,7 +293,7 @@ function DailyFiles() {
   async function runPreview(chosen: File) {
     if (!activeFile || !canWrite || busy) return;
     if (outside) {
-      if (!needsStart) await planAtOurMrp(chosen);
+      if (!needsStart) await planSheet(chosen);
       return;
     }
     setBusy('preview'); setResult(null); setResultMessage('');
@@ -342,7 +350,7 @@ function DailyFiles() {
     if (!activeFile || !file || orderProblem || !canWrite || !preview || !createAllowed || needsStart) return;
     setBusy('preview');
     try {
-      const res = await channelsAPI.importOrders(channelId, file, { mapping, dryRun: true });
+      const res = await channelsAPI.importOrders(channelId, file, { mapping: sentMatch, dryRun: true });
       if (!res?.totals || !Array.isArray(res.orders)) throw new Error('This channel needs the order import register.');
       setPreview((p) => (p ? { ...p, plan: res as unknown as Plan } : p));
       setShowMatch(false);
@@ -355,7 +363,7 @@ function DailyFiles() {
     if (!activeFile || !file || !preview?.plan || !canWrite || orderProblem || busy || preview.channel.id !== channelId || needsStart) return;
     setBusy('create');
     try {
-      const res: CreateResult = await channelsAPI.importOrders(channelId, file, { mapping, dryRun: false });
+      const res: CreateResult = await channelsAPI.importOrders(channelId, file, { mapping: sentMatch, dryRun: false });
       if (!Array.isArray(res?.created) || !Array.isArray(res.duplicates) || !Array.isArray(res.problems) ||
           res.created.some(order => !order?.order_id || !order.order_ref)) {
         throw new Error('Could not confirm the order result. Check order history before submitting again.');
@@ -647,6 +655,7 @@ function DailyFiles() {
                               value={mapping[f.key] ?? NONE}
                               onValueChange={(v) => {
                                 setPreview(p => p && ({ ...p, plan: null }));
+                                setMatchEdited(true);
                                 setMapping((m) => {
                                 const next = { ...m };
                                 if (v === NONE) delete next[f.key]; else next[f.key] = v;
@@ -688,7 +697,11 @@ function DailyFiles() {
                           <Notice tone="bad" icon={<AlertTriangle className="h-4 w-4" />}
                             title={`${plan.unmatchedSkuCount} product code${plan.unmatchedSkuCount === 1 ? '' : 's'} in this file are not in your catalogue`}>
                             <div className="font-mono text-[11px] break-all">{plan.unmatchedSkus.join(', ')}</div>
-                            <p className="mt-1">Add them, or correct the codes in the file. Nothing is created until every line matches.</p>
+                            <p className="mt-1">
+                              {outside
+                                ? 'Orders with these codes are held; the rest are created. Add the codes to your catalogue or SKU mapping, then upload the sheet again.'
+                                : 'Add them, or correct the codes in the file. Nothing is created until every line matches.'}
+                            </p>
                           </Notice>
                         )}
 
@@ -1071,9 +1084,9 @@ function SheetOrders({ orders, total, words }: { orders: PlanOrder[]; total: num
   const [open, setOpen] = useState<string | null>(null);
   if (!orders.length) return null;
   return (
-    <div className="border rounded-lg overflow-x-auto mb-3">
+    <div className="border rounded-lg overflow-auto max-h-[640px] mb-3">
       <table className="w-full text-xs">
-        <thead className="bg-gray-50 text-gray-600">
+        <thead className="bg-gray-50 text-gray-600 sticky top-0">
           <tr>
             <th className="text-left p-2">{words.orderNo}</th>
             <th className="text-left p-2">{words.billNo}</th>
@@ -1087,7 +1100,7 @@ function SheetOrders({ orders, total, words }: { orders: PlanOrder[]; total: num
           </tr>
         </thead>
         <tbody className="divide-y">
-          {orders.slice(0, 50).map((o) => {
+          {orders.map((o) => {
             const m = sheetMoney(o);
             const shown = open === o.order_ref;
             return (
@@ -1120,24 +1133,28 @@ function SheetOrders({ orders, total, words }: { orders: PlanOrder[]; total: num
                           </tr>
                         </thead>
                         <tbody>
-                          {o.items.map((l, i) => (
+                          {o.items.map((l, i) => {
+                            // As the sheet reads it: a pack line's MRP and Price per pack, Quantity in packs (review 1 S2).
+                            const line = sheetLine(l);
+                            return (
                             <tr key={String(l.row ?? i) + l.sku}>
                               <td className="p-1 text-right text-gray-500">{l.row ?? ''}</td>
                               <td className="p-1 font-mono">{l.sku}</td>
                               <td className="p-1">{l.name}</td>
-                              <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(l.mrp)}</td>
-                              <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(l.unit_price)}</td>
+                              <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(line.mrp)}</td>
+                              <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(line.price)}</td>
                               <td className="p-1 text-right">
-                                {l.quantity}
-                                {l.pack_size && l.pack_size > 1
-                                  ? <span className="block text-gray-500">pack of {l.pack_size}{l.units != null ? `, ${l.units} units` : ''}</span> : null}
+                                {line.quantity ?? l.quantity}
+                                {line.packSize > 1
+                                  ? <span className="block text-gray-500">pack of {line.packSize}{line.units != null ? `, ${line.units} units` : ''}</span> : null}
                               </td>
-                              <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(l.discount)}</td>
+                              <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(line.discount)}</td>
                               <td className="p-1 text-right">{l.tax_rate != null ? `${l.tax_rate}%` : ''}</td>
-                              <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(l.line_total)}</td>
+                              <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(line.amount)}</td>
                               <td className="p-1">{l.batch ?? ''}</td>
                             </tr>
-                          ))}
+                            );
+                          })}
                         </tbody>
                       </table>
                       {o.lines > o.items.length && <p className="p-1 text-gray-500">Showing {o.items.length} of {o.lines} lines.</p>}
@@ -1149,8 +1166,8 @@ function SheetOrders({ orders, total, words }: { orders: PlanOrder[]; total: num
           })}
         </tbody>
       </table>
-      {orders.length > 50 && (
-        <div className="p-2 text-[11px] text-gray-500 bg-gray-50">Showing the first 50 of {total}.</div>
+      {total > orders.length && (
+        <div className="p-2 text-[11px] text-gray-500 bg-gray-50">Showing {orders.length} of {total}; every order is processed.</div>
       )}
     </div>
   );
@@ -1181,7 +1198,7 @@ function HeldOrdersView({ value, total, words, done = false }: { value: unknown;
               </tr>
             </thead>
             <tbody className="divide-y">
-              {held.slice(0, 100).map((h) => (
+              {held.map((h) => (
                 <tr key={h.channelOrderNo} className="align-top">
                   <td className="p-1 font-mono">
                     {h.channelOrderNo}
@@ -1196,8 +1213,8 @@ function HeldOrdersView({ value, total, words, done = false }: { value: unknown;
               ))}
             </tbody>
           </table>
-          {count > Math.min(held.length, 100) && (
-            <p className="p-1 text-gray-500">Showing {Math.min(held.length, 100)} of {count}.</p>
+          {count > held.length && (
+            <p className="p-1 text-gray-500">Showing {held.length} of {count}.</p>
           )}
         </div>
       )}
@@ -1253,8 +1270,8 @@ function MarketReturnsView({ value, words, done = false }: { value: unknown; wor
             </thead>
             <tbody className="divide-y">
               {r.items.map((i, n) => (
-                <tr key={i.orderRef + n}>
-                  <td className="p-1 font-mono">{i.orderRef}</td>
+                <tr key={(i.orderRef || 'row') + n}>
+                  <td className="p-1 font-mono">{i.orderRef || <span className="font-sans text-gray-500">No order number</span>}</td>
                   <td className="p-1">{i.billNo ?? ''}</td>
                   <td className="p-1">{i.linked ? 'Yes' : 'No, check it'}</td>
                   <td className="p-1 text-right">{units(i.units)}</td>

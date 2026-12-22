@@ -70,16 +70,20 @@ const RaiseReturnModal: React.FC<Props> = ({ meta, onClose, onRaised }) => {
   const chosen = returnable.filter((l) => (qty[l.order_item_id] ?? 0) > 0);
   const chosenReasons = chosen.map((l) => reasonOf(lineReason[l.order_item_id]));
   const reasonCode = chosen.map((l) => lineReason[l.order_item_id]).find((c) => !!c) ?? '';
+  // MKT-FILES-22DEC: an order billed by a marketplace (eligibility `billed_outside`): the marketplace refunds its
+  // buyer, so only a refund (or left open) is offered, and no photos are asked for.
+  const billedOutside = refundedByMarketplace(elig);
+  const outsideAllows = (code?: string | null) => !billedOutside || !code || code === 'refund' || code === 'undecided';
   // The outcomes the chosen reasons offer first (the server's lists), else every outcome.
   const offeredCodes = new Set<string>(chosenReasons.flatMap((r) => (Array.isArray(r?.resolutions) ? r.resolutions : [])));
-  const offered = offeredCodes.size
+  const offered = (offeredCodes.size
     ? allResolutions.filter((o) => offeredCodes.has(o.code) || o.code === 'undecided')
-    : allResolutions;
+    : allResolutions).filter((o) => outsideAllows(o.code));
+  /** The outcome asked: one the order cannot have (a replacement on a marketplace's order) is left open. */
+  const wanted = outsideAllows(resolution) ? resolution : '';
 
   // Photos: the store's rule for this order (the strictest of its items' policies), else the store default;
   // a reason that asks for a photo needs at least one; the server's own minimum when it refused.
-  // MKT-FILES-22DEC: an order billed by a marketplace (eligibility `billed_outside`) never asks for photos.
-  const billedOutside = refundedByMarketplace(elig);
   const policy = elig?.photo_policy ?? elig?.photoPolicy ?? meta?.photo_policy ?? meta?.photoPolicy ?? null;
   const policyMin = !billedOutside && policy?.required ? Math.max(0, Number(policy.min_photos ?? policy.minPhotos ?? 1) || 0) : 0;
   const reasonNeedsPhoto = !billedOutside && chosenReasons.some((r) => !!(r?.photo_required ?? r?.photoRequired));
@@ -88,7 +92,7 @@ const RaiseReturnModal: React.FC<Props> = ({ meta, onClose, onRaised }) => {
   // What the server will refuse, in its own words: the order's reason, then each chosen item's
   // for the outcome asked (left open = decided after checking the goods). The server judges again
   // when the return is raised; this only lets the desk give its reason first.
-  const asked = resolution || 'undecided';
+  const asked = wanted || 'undecided';
   const lineRefusals = chosen
     .map((l) => {
       const o = outcomeOf(l, asked);
@@ -133,7 +137,7 @@ const RaiseReturnModal: React.FC<Props> = ({ meta, onClose, onRaised }) => {
     setLineReason((r) => ({ ...r, [l.order_item_id]: code }));
     // The reason's first outcome, while the desk has not chosen one.
     const first = Array.isArray(reasonOf(code)?.resolutions) ? reasonOf(code).resolutions[0] : '';
-    if (first && !resolution) setResolution(first);
+    if (first && !resolution && outsideAllows(first)) setResolution(first);
   };
 
   const upload = async (files: FileList | null) => {
@@ -183,7 +187,7 @@ const RaiseReturnModal: React.FC<Props> = ({ meta, onClose, onRaised }) => {
         // The return's own reason: the first ticked item's; each item carries its own below.
         reasonCode,
         // Left open is said as such: an absent outcome is read by the server as a refund.
-        resolution: resolution || 'undecided',
+        resolution: wanted || 'undecided',
         returnMode: mode || undefined,
         notes: notes.trim() || undefined,
         photos: photos.length ? photos : undefined,
@@ -346,7 +350,7 @@ const RaiseReturnModal: React.FC<Props> = ({ meta, onClose, onRaised }) => {
               <div className="grid sm:grid-cols-2 gap-3">
                 <label className="text-sm sm:col-span-2">
                   <span className="block font-medium mb-1">They want</span>
-                  <select value={resolution} onChange={(e) => setResolution(e.target.value)}
+                  <select value={wanted} onChange={(e) => setResolution(e.target.value)}
                           className="w-full rounded-md border border-border bg-background px-2 py-2 text-sm">
                     <option value="">Decide after checking the goods</option>
                     {offered.filter((o) => o.code !== 'undecided').map((o) => (

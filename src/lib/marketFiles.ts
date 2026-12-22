@@ -81,6 +81,7 @@ export function historyCounts(v: unknown): { bills: number; lines: number } | nu
 }
 
 export interface MarketReturnItem {
+  /** Empty when the reader could not take the line (BR sends such a line with its reason in `problem`). */
   orderRef: string; billNo: string | null; linked: boolean;
   returnId: string | null; returnNumber: string | null;
   units: number | null; mrp: number | null; unitPrice: number | null; fileAmount: number | null; problem: string | null;
@@ -104,14 +105,52 @@ export function marketReturns(v: unknown): MarketReturns | null {
     lines: count(r.lines), units: count(r.units),
     linked: { returns: count(linked.returns), lines: count(linked.lines), units: count(linked.units), fileAmount: num(linked.file_amount) },
     unlinked: { lines: count(unlinked.lines), units: count(unlinked.units), fileAmount: num(unlinked.file_amount) },
+    // A line the reader refused has no order number but carries its reason: listed, never dropped.
     items: (Array.isArray(r.items) ? r.items : [])
-      .filter((i: unknown) => i && typeof i === 'object' && text((i as Record<string, unknown>).order_ref))
+      .filter((i: unknown) => i && typeof i === 'object'
+        && (text((i as Record<string, unknown>).order_ref) || text((i as Record<string, unknown>).problem)))
       .map((i: Record<string, unknown>) => ({
-        orderRef: text(i.order_ref) as string, billNo: text(i.bill_no), linked: i.linked === true,
+        orderRef: text(i.order_ref) ?? '', billNo: text(i.bill_no), linked: i.linked === true,
         returnId: text(i.return_id), returnNumber: text(i.return_number), units: count(i.units),
         mrp: num(i.mrp), unitPrice: num(i.unit_price), fileAmount: num(i.file_amount), problem: text(i.problem),
       })),
   };
+}
+
+/**
+ * A plan line as the sheet reads it. The server gives a pack line's MRP and price per piece (MRP / N, the gross over
+ * the units) beside the sheet's quantity in packs; the sheet states them per pack. Here a pack line is per pack again,
+ * so Price x Quantity is the sheet's gross, and the Amount when it carries no further discount. The pack MRP is exact
+ * from the line's own MRP discount (MRP x Quantity = Amount + Discount); the pack price is Amount / Quantity when the
+ * per-piece price is that, rounded up to the paisa, else the per-piece price times N.
+ */
+export interface SheetLine {
+  mrp: number | null; price: number | null; quantity: number | null;
+  /** Pieces in a pack; 1 for a single. */
+  packSize: number;
+  units: number | null; discount: number | null; amount: number | null;
+}
+
+const paise = (v: number) => Math.round(v * 100);
+
+export function sheetLine(v: unknown): SheetLine {
+  const l = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const size = Math.max(1, count(l.pack_size) ?? 1);
+  const quantity = num(l.quantity), amount = num(l.line_total), discount = num(l.discount);
+  const pieceMrp = num(l.mrp), piecePrice = num(l.unit_price);
+  const units = count(l.units) ?? (quantity !== null ? quantity * size : null);
+  if (size === 1) return { mrp: pieceMrp, price: piecePrice, quantity, packSize: 1, units, discount, amount };
+  const q = quantity !== null && quantity > 0 ? quantity : null;
+  const mrp = q !== null && amount !== null && discount !== null && paise(amount + discount) % q === 0
+    ? paise(amount + discount) / q / 100
+    : pieceMrp !== null ? paise(pieceMrp * size) / 100 : null;
+  let price = piecePrice !== null ? paise(piecePrice * size) / 100 : null;
+  if (price !== null && q !== null && amount !== null && paise(amount) % q === 0) {
+    const flat = paise(amount) / q;
+    const over = paise(price) - flat;
+    if (over >= 0 && over <= size - 1) price = flat / 100;
+  }
+  return { mrp, price, quantity, packSize: size, units, discount, amount };
 }
 
 /** What processing the file would do: new orders, and the return lines it holds (linked are raised on the desk,
