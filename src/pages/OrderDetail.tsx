@@ -69,6 +69,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { COD_FEE_LABEL } from "@/lib/orderMoney";
 import { confirmWaitsForPayment, isOnApprovedCredit } from "@/lib/orderPayment";
+import { channelWords } from "../lib/marketFiles";
 
 /**
  * Staff ids this order already names, to their names (ORDER-FLAG-1): the timeline shows a person
@@ -1009,6 +1010,13 @@ const OrderDetail: React.FC = () => {
             <FaArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Orders
           </Button>
           <h1 className="shrink-0 text-base font-bold text-slate-900">#{order.orderId}</h1>
+          {/* MKT-FILES-22DEC: a marketplace order keeps our number; the channel's own sits beside it. */}
+          {(order.channelOrderNo ?? order.channel_order_no) && (
+            <Badge variant="outline" className="shrink-0 border-slate-300 bg-white font-medium tabular-nums text-slate-700"
+              title="The marketplace's own order number">
+              {channelWords(order.salesChannel ?? order.sales_channel, order.channelLabel ?? order.channel_label).orderNo} {order.channelOrderNo ?? order.channel_order_no}
+            </Badge>
+          )}
           <span className="flex shrink-0 items-center gap-1">
             <span className="text-[11px] font-semibold text-slate-500">Status</span>
             <StatusBadge status={order.orderStatus} type="order" className="font-semibold uppercase" />

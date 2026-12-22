@@ -13,10 +13,11 @@
  * the file mentions that the catalogue does not have. Nothing is written until
  * the person has seen that.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { channelsAPI, exportsAPI } from '../services/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -29,16 +30,19 @@ import { useChannelAccount } from '../hooks/useChannelAccount';
 import { channelKind, channelLink } from '../lib/channelDesk';
 import { ChannelHistory, RecentUploads } from './ChannelImport';
 import { margLayout } from '../lib/tataFiles';
-import { isMarg, margMapping, margSummary } from '../lib/tataMarg';
+import { billDay, isMarg, margMapping, margSummary } from '../lib/tataMarg';
 import { parseCsv } from '../lib/csv';
 import { TATA, orderMappingProblem, stockFileCounts } from '../lib/tata1mg';
-import { fmtMinor, fmtRupees } from '../lib/money';
+import {
+  HEALTHMUG, anyMismatch, channelWords, historyCounts, marketReturns, orderTerms, processCounts, sheetMoney, stockListSummary,
+} from '../lib/marketFiles';
+import { fmtMinor, fmtRupees, fmtRupeesOrDash } from '../lib/money';
 import { saveBlob } from '../lib/saveBlob';
-import { localeDateTime } from '../utils/date';
+import { localeDateTime, todayIso } from '../utils/date';
 import { channelFileRefusal } from '../lib/v2/areas/channels';
 import {
   UploadCloud, Download, FileSpreadsheet, CheckCircle2, AlertTriangle, Loader2,
-  RotateCcw, Info, PackageSearch, ClipboardList, Copy,
+  RotateCcw, Info, PackageSearch, ClipboardList, Copy, CalendarDays, Undo2,
 } from 'lucide-react';
 
 interface FieldHelp {
@@ -51,7 +55,11 @@ interface FileConfig {
   commission_tier: 'retail' | 'b2b' | 'manual' | 'none';
   maps: Record<string, Record<string, string>>;
   export: { format: 'xlsx' | 'csv'; sheet_name: string; file_name: string; include_zero: boolean; only_mapped: boolean; column_order: string[] };
-  orders: { create_orders: boolean; payment_method: string; payment_status: string; order_status: string; deduct_stock: boolean; link_customer: boolean };
+  orders: {
+    create_orders: boolean; payment_method: string; payment_status: string; order_status: string; deduct_stock: boolean; link_customer: boolean;
+    // MKT-FILES-22DEC CONTRACT 1 (read through lib/marketFiles orderTerms; absent on an older server).
+    price_source?: string; billed_outside?: boolean; process_from?: string | null; pack_pattern?: string | null;
+  };
   placeholder: boolean;
   notes: string;
 }
@@ -77,16 +85,34 @@ interface PlanOrder {
   payment_method: string;
   money: { subtotal: number; discount: number; tax: number; shipping: number; total: number; stated_total: number | null; difference: number | null; tax_included: boolean };
   notes: string[];
-  items: Array<{ sku: string; name: string; quantity: number; unit_price: number; line_total: number }>;
+  items: Array<{
+    sku: string; name: string; quantity: number; unit_price: number; line_total: number;
+    // MKT-FILES-22DEC CONTRACT 2 (a channel billed outside): the sheet's figures; null when the server did not send them.
+    row?: number | null; mrp?: number | null; units?: number | null; pack_size?: number | null;
+    discount?: number | null; tax_rate?: number | null; batch?: string | null;
+  }>;
+  channel_order_no?: string | null; bill_no?: string | null; bill_date?: string | null;
+  mrp_total?: number | null; discount?: number | null; tax?: number | null; total?: number | null;
+  file_total?: number | null; matches?: boolean | null;
+}
+
+/** Totals of a plan or a result; the sheet's figures of CONTRACT 2 only on a channel billed outside. */
+interface PlanTotals {
+  rows: number; orders: number; lines: number; units: number; value: number;
+  mrp_total?: number | null; discount?: number | null; tax?: number | null; total?: number | null;
+  file_total?: number | null; matches?: boolean | null;
 }
 
 interface Plan {
   registerAvailable: boolean;
-  totals: { rows: number; orders: number; lines: number; units: number; value: number };
+  totals: PlanTotals;
   problems: RowProblem[]; problemCount: number;
   unmatchedSkus: string[]; unmatchedSkuCount: number;
   duplicates: Array<{ order_ref: string; order_number: string | null; lines: number; total: number }>;
   orders: PlanOrder[];
+  /** CONTRACT 2 and 3, read through lib/marketFiles. */
+  history?: unknown;
+  returns?: unknown;
 }
 
 interface PreviewResponse {
@@ -107,8 +133,10 @@ interface CreateResult {
   duplicates: Array<{ order_ref: string; order_number: string | null }>;
   problems: RowProblem[];
   rejected: boolean; partial: boolean;
-  totals: { rows: number; orders: number; lines: number; units: number; value: number };
+  totals: PlanTotals;
   commissionTierStamped: boolean;
+  history?: unknown;
+  returns?: unknown;
 }
 
 const TataInventory = lazy(() => import('./TataInventory'));
@@ -148,6 +176,9 @@ function DailyFiles() {
   const [showMatch, setShowMatch] = useState(false);
   const [result, setResult] = useState<CreateResult | null>(null);
   const [resultMessage, setResultMessage] = useState('');
+  /** MKT-FILES-22DEC CONTRACT 1: the first bill date to process, as typed (saved to the connection). */
+  const [startDay, setStartDay] = useState('');
+  const [savingDay, setSavingDay] = useState(false);
 
   const [historyVersion, refreshHistory] = useState(0);
   const [stockVersion, refreshStock] = useState(0);
@@ -177,14 +208,80 @@ function DailyFiles() {
   }
 
   const tata = info?.channel.platform_code === TATA;
+  const healthmug = info?.channel.platform_code === HEALTHMUG;
   const fileChannel = !storeSource && info?.channel.id === channelId &&
     info.channel.platform_code === selected?.platform_code && info.fileConfig?.file_based;
   const activeFile = fileChannel && selected?.is_active && info?.channel.is_active;
-  const orderProblem = tata && preview ? orderMappingProblem(mapping, preview.headers) : '';
+  // MKT-FILES-22DEC: the sheet of a channel that bills the buyer itself (1mg and HealthMug) goes through the order
+  // plan at the channel's own figures, line for line, with its bill and returns; processing waits for the first bill
+  // date to process.
+  const terms = orderTerms(info?.fileConfig?.orders);
+  const outside = !!fileChannel && terms.billedOutside;
+  const words = channelWords(info?.channel.platform_code, info?.channel.display_name);
+  const market = words.name;
+  const needsStart = outside && !terms.processFrom;
+  /** 1mg's own orders sheet (Marg layout): the server matches its columns, so nothing is matched here. */
+  const margSheet = outside && tata && !!preview && isMarg(preview.headers ?? []);
+  const createAllowed = outside ? !!info?.fileConfig?.orders.create_orders : !!preview?.createOrders;
+  const orderProblem = tata && preview && !margSheet ? orderMappingProblem(mapping, preview.headers) : '';
   const orderFields = useMemo(() => preview?.fields ?? info?.fields?.orders ?? [], [preview, info]);
+
+  useEffect(() => { setStartDay(orderTerms(info?.fileConfig?.orders).processFrom ?? ''); }, [info]);
+
+  /** CONTRACT 1: save the first bill date to process on the connection (the existing settings write). */
+  async function saveStartDay() {
+    if (!canWrite || !outside || savingDay || busy || !info || info.channel.id !== channelId) return;
+    const day = startDay.trim();
+    if (day && billDay(day) !== day) {
+      toast({ title: 'Choose a real day', description: 'Pick the first bill date from the calendar.', variant: 'destructive' });
+      return;
+    }
+    setSavingDay(true);
+    try {
+      await channelsAPI.updateConnection(channelId, { config: { process_from: day || null } });
+      resetUpload();
+      await loadChannel(channelId);
+      toast({
+        title: day ? 'Start date saved' : 'Start date cleared',
+        description: day ? `Bills of ${market} dated ${day} or later are processed.` : 'Processing waits until a start date is set.',
+      });
+    } catch (e: any) {
+      toast({ title: 'Could not save the start date', description: e?.response?.data?.message ?? e?.message ?? 'Please try again.', variant: 'destructive' });
+    } finally { setSavingDay(false); }
+  }
+
+  /** CONTRACT 2: the plan of a channel's sheet. The preview names the columns; the dry run is the plan. */
+  async function planAtOurMrp(chosen: File) {
+    setBusy('preview'); setResult(null); setResultMessage('');
+    try {
+      const p: PreviewResponse = await channelsAPI.importPreview(channelId, chosen, 'orders');
+      if (p.channel.id !== channelId) throw new Error('The preview belongs to another channel.');
+      const marg = tata && isMarg(p.headers ?? []);
+      const keys = new Set((p.fields ?? info?.fields.orders ?? []).map(f => f.key));
+      const match: Record<string, string> = marg ? { ...margMapping }
+        : Object.fromEntries(Object.entries(p.mapping ?? {}).filter(([k]) => keys.has(k)));
+      setPreview({ ...p, plan: null });
+      setMapping(match);
+      if (!marg && p.missing?.length) {
+        setShowMatch(true);
+        toast({ title: 'A few columns still need matching', description: p.missing.map((m) => m.label).join(', ') });
+        return;
+      }
+      setShowMatch(false);
+      const res = await channelsAPI.importOrders(channelId, chosen, { mapping: match, dryRun: true });
+      if (!res?.totals || !Array.isArray(res.orders)) throw new Error('This channel needs the order import register.');
+      setPreview((prev) => (prev ? { ...prev, plan: res as unknown as Plan } : prev));
+    } catch (e: any) {
+      toast({ title: 'We could not read that file', description: e?.response?.data?.message ?? e?.message ?? 'Please check it and try again.', variant: 'destructive' });
+    } finally { setBusy(''); }
+  }
 
   async function runPreview(chosen: File) {
     if (!activeFile || !canWrite || busy) return;
+    if (outside) {
+      if (!needsStart) await planAtOurMrp(chosen);
+      return;
+    }
     setBusy('preview'); setResult(null); setResultMessage('');
     try {
       const rows = tata && chosen.name.toLowerCase().endsWith('.csv')
@@ -236,7 +333,7 @@ function DailyFiles() {
   }
 
   async function reRunPlan() {
-    if (!activeFile || !file || orderProblem || !canWrite || !preview?.createOrders) return;
+    if (!activeFile || !file || orderProblem || !canWrite || !preview || !createAllowed || needsStart) return;
     setBusy('preview');
     try {
       const res = await channelsAPI.importOrders(channelId, file, { mapping, dryRun: true });
@@ -249,7 +346,7 @@ function DailyFiles() {
   }
 
   async function createOrders() {
-    if (!activeFile || !file || !preview?.plan || !canWrite || orderProblem || busy || preview.channel.id !== channelId) return;
+    if (!activeFile || !file || !preview?.plan || !canWrite || orderProblem || busy || preview.channel.id !== channelId || needsStart) return;
     setBusy('create');
     try {
       const res: CreateResult = await channelsAPI.importOrders(channelId, file, { mapping, dryRun: false });
@@ -258,11 +355,17 @@ function DailyFiles() {
         throw new Error('Could not confirm the order result. Check order history before submitting again.');
       }
       setResult(res);
-      setResultMessage(
-        res.created.length
-          ? `${res.created.length} order${res.created.length === 1 ? '' : 's'} created.`
-          : 'Nothing new to create.');
-      toast({ title: 'Done', description: `${res.created.length} order(s) created, ${res.duplicates.length} already here.` });
+      // CONTRACT 3: on a real run each matched return line is a return on the desk.
+      const raised = outside ? marketReturns(res.returns)?.linked.returns ?? 0 : 0;
+      const done = [
+        res.created.length ? `${res.created.length} order${res.created.length === 1 ? '' : 's'} created` : '',
+        raised ? `${raised} return${raised === 1 ? '' : 's'} raised on the returns desk` : '',
+      ].filter(Boolean).join(', ');
+      setResultMessage(done ? `${done}.` : 'Nothing new to create.');
+      toast({
+        title: 'Done',
+        description: `${res.created.length} order(s) created, ${res.duplicates.length} already here${raised ? `, ${raised} return(s) raised` : ''}.`,
+      });
     } catch (e: any) {
       // A refusal is a real answer, not a crash: the server sends back the rows
       // to fix along with a 422 (v2: in `details.result`), and this screen must show them.
@@ -420,7 +523,9 @@ function DailyFiles() {
                       <UploadCloud className="h-4 w-4 text-gray-500" /> Today's orders
                     </h2>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      {tata ? 'For billed sales and returns, choose All Orders → Export Sales → Marg in 1mg. Use a separate unbilled order file to create new Growcord Books orders.'
+                      {outside
+                        ? `Upload ${market}'s orders sheet${tata ? ' (All Orders, Export Sales, Marg)' : ''} exactly as you got it. Each order is made line for line as the sheet, at ${market}'s MRP, price and discount, with its order number and bill on it. The sheet's returns are matched to your orders. Check the plan, then process.`
+                        : tata ? 'For billed sales and returns, choose All Orders, then Export Sales, then Marg in 1mg. Use a separate unbilled order file to create new Growcord Books orders.'
                         : 'Upload the marketplace order file and check the preview before creating orders.'}
                     </p>
                   </div>
@@ -434,6 +539,34 @@ function DailyFiles() {
                   )}
                 </div>
 
+                {outside && (
+                  <div className="mb-3 rounded-lg border p-3 text-xs">
+                    <div className="flex flex-wrap items-end gap-2">
+                      <label className="min-w-[200px] flex-1">
+                        <span className="flex items-center gap-1.5 text-sm font-medium text-gray-800">
+                          <CalendarDays className="h-4 w-4 text-gray-500" /> First bill date to process
+                        </span>
+                        <Input type="date" className="mt-1 h-9" value={startDay} aria-label="First bill date to process"
+                          disabled={!canWrite || savingDay || busy !== ''} onChange={(e) => setStartDay(e.target.value)} />
+                      </label>
+                      {canWrite && (
+                        <Button size="sm" variant="outline" onClick={saveStartDay}
+                          disabled={savingDay || busy !== '' || startDay === (terms.processFrom ?? '')}>
+                          {savingDay ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null} Save
+                        </Button>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-gray-500">
+                      Bills dated before this day are counted, never made into orders. Set it to the day your team stops
+                      entering {market} bills in the ERP by hand.
+                    </p>
+                    {needsStart && (
+                      <p role="alert" className="mt-1.5 text-amber-800">
+                        Set the first bill date to process before uploading the orders sheet.
+                      </p>
+                    )}
+                  </div>
+                )}
                 {marg && <div className="space-y-3 text-sm">
                   <strong className="break-all">Marg sales register · {file?.name}</strong>
                   <p>Already billed by 1mg. Saving records the bill references only. It creates no orders, invoices, stock movements or ledger entries.</p>
@@ -454,21 +587,28 @@ function DailyFiles() {
                     <input
                       ref={fileInput} type="file" className="hidden"
                       accept={tata ? ".xlsx,.csv" : ".xlsx,.xls,.csv"}
-                      disabled={!canWrite || busy !== ''}
+                      disabled={!canWrite || busy !== '' || needsStart}
                       onChange={(e) => {
                         const f = e.target.files?.[0];
                         if (f) { setFile(f); runPreview(f); }
                       }}
                     />
                     <FileSpreadsheet className="h-8 w-8 mx-auto text-gray-400 mb-2" />
-                    <div className="text-sm font-medium">Choose the order file</div>
-                    <div className="text-xs text-gray-500 mt-1">.xlsx or .csv, exactly as the marketplace gave it to you</div>
+                    <div className="text-sm font-medium">{outside ? `Choose ${market}'s orders sheet` : 'Choose the order file'}</div>
+                    <div className="text-xs text-gray-500 mt-1">
+                      {needsStart ? 'Set the first bill date to process first.' : '.xlsx or .csv, exactly as the marketplace gave it to you'}
+                    </div>
                     {busy === 'preview' && <Loader2 className="h-4 w-4 animate-spin mx-auto mt-3" />}
                   </label>
                 )}
 
                 {preview && (
                   <>
+                    {margSheet ? (
+                      <div className="text-xs text-gray-600 mb-3 tabular-nums">
+                        <strong>{file?.name}</strong>, {preview.rowCount.toLocaleString('en-IN')} rows, read in 1mg's own columns.
+                      </div>
+                    ) : (
                     <div className="text-xs text-gray-600 mb-3 tabular-nums">
                       <strong>{file?.name}</strong>, {preview.rowCount.toLocaleString('en-IN')} rows,
                       columns matched from {preview.mappingSource === 'saved' ? 'your saved match'
@@ -480,8 +620,9 @@ function DailyFiles() {
                         {showMatch ? 'hide' : 'change'} the column match
                       </button>
                     </div>
+                    )}
 
-                    {!preview.createOrders && <p role="alert">Order creation is disabled on this connection.</p>}
+                    {!createAllowed && <p role="alert">Order creation is disabled on this connection.</p>}
                     {orderProblem && <p className="text-amber-800 text-sm mb-2">{orderProblem}</p>}
                     {showMatch && (
                       <div className="border rounded-lg divide-y mb-4 max-h-[420px] overflow-y-auto">
@@ -514,7 +655,7 @@ function DailyFiles() {
                           </div>
                         ))}
                         <div className="p-3 bg-gray-50 flex justify-end">
-                          <Button size="sm" onClick={reRunPlan} disabled={!!busy || !!orderProblem || !canWrite || !preview.createOrders}>
+                          <Button size="sm" onClick={reRunPlan} disabled={!!busy || !!orderProblem || !canWrite || !createAllowed || needsStart}>
                             {busy === 'preview' ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
                             Check the file again
                           </Button>
@@ -524,12 +665,16 @@ function DailyFiles() {
 
                     {plan && (
                       <>
+                        {outside ? (
+                          <SheetTotals totals={plan.totals} duplicates={plan.duplicates.length} />
+                        ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
                           <Stat label="Orders to create" value={String(plan.totals.orders)} tone="good" />
                           <Stat label="Already here" value={String(plan.duplicates.length)} />
                           <Stat label="Units" value={String(plan.totals.units)} />
                           <Stat label="Value" value={fmtRupees(plan.totals.value)} />
                         </div>
+                        )}
 
                         {plan.unmatchedSkuCount > 0 && (
                           <Notice tone="bad" icon={<AlertTriangle className="h-4 w-4" />}
@@ -558,7 +703,11 @@ function DailyFiles() {
                           </Notice>
                         )}
 
-                        {plan.orders.length > 0 && (
+                        {outside && <SheetOrders orders={plan.orders} total={plan.totals.orders} words={words} />}
+                        {outside && <HistoryNote value={plan.history} />}
+                        {outside && <MarketReturnsView value={plan.returns} words={words} />}
+
+                        {!outside && plan.orders.length > 0 && (
                           <div className="border rounded-lg overflow-x-auto mb-3">
                             <table className="w-full text-xs">
                               <thead className="bg-gray-50 text-gray-600">
@@ -592,7 +741,7 @@ function DailyFiles() {
                           </div>
                         )}
 
-                        {plan.orders.some((o) => o.money.difference) && (
+                        {!outside && plan.orders.some((o) => o.money.difference) && (
                           <Notice tone="warn" icon={<Info className="h-4 w-4" />} title="Some orders do not add up to their own total">
                             <ul className="space-y-0.5">
                               {plan.orders.filter((o) => o.money.difference).slice(0, 10).map((o) => (
@@ -604,6 +753,23 @@ function DailyFiles() {
                         )}
 
                         <div className="flex items-center justify-end gap-2">
+                          {outside ? (() => {
+                            // A sheet of returns only is still processed (matched ones go to the returns desk). An order
+                            // that does not add up to the file is never processed (CONTRACT 2: the server refuses it too).
+                            const todo = processCounts(plan);
+                            const mismatch = anyMismatch(plan);
+                            return <>
+                              {mismatch && <span className="text-xs text-red-700">Fix the orders that do not match the file first.</span>}
+                              <Button
+                                onClick={createOrders}
+                                disabled={!canWrite || busy !== '' || !(todo.orders + todo.returns) || blockingProblems.length > 0 || !info.registerAvailable || needsStart || mismatch}
+                              >
+                                {busy === 'create' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+                                Process: {todo.orders} order{todo.orders === 1 ? '' : 's'}
+                                {todo.returns ? `, ${todo.returns} return line${todo.returns === 1 ? '' : 's'}` : ''}
+                              </Button>
+                            </>;
+                          })() : (
                           <Button
                             onClick={createOrders}
                             disabled={!canWrite || busy !== '' || !plan.totals.orders || blockingProblems.length > 0 || !info.registerAvailable}
@@ -611,6 +777,7 @@ function DailyFiles() {
                             {busy === 'create' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
                             Create {plan.totals.orders} order{plan.totals.orders === 1 ? '' : 's'}
                           </Button>
+                          )}
                         </div>
                       </>
                     )}
@@ -648,7 +815,10 @@ function DailyFiles() {
                           {result.problems.slice(0, 25).map((p, i) => <li key={i}>{p.message}</li>)}
                         </ul>
                       )}
+                      {outside && <SheetMoneyLine totals={result.totals} />}
                     </Notice>
+                    {outside && <HistoryNote value={result.history} />}
+                    {outside && <MarketReturnsView value={result.returns} words={words} done />}
                   </div>
                 )}
               </CardContent>
@@ -728,29 +898,41 @@ function DailyFiles() {
                 <h2 className="text-base font-semibold flex items-center gap-2 mb-1">
                   <Download className="h-4 w-4 text-gray-500" /> Today's stock file
                 </h2>
-                <p className="text-xs text-gray-500 mb-3">
-                  {tata
-                    ? <>We make this file from our own stock, in 1mg's own layout, for every SKU that is active on 1mg. Each SKU
-                      carries its first expiring batch, that batch's expiry and MRP. No seller file is needed. The quantity is
-                      what 1mg may sell: stock at that MRP, less anything held by open orders, less your {info.channel.inventory_buffer_pct}% safety buffer.
-                      SKUs with no stock are listed with 0 so 1mg stops selling them.</>
-                    : <>Your stock in {info.channel.display_name}'s own layout, ready to upload to them. The quantity is
-                      what they may sell: stock, less anything held by open orders, less your {info.channel.inventory_buffer_pct}% safety buffer.</>}
-                </p>
-                <Button className="w-full" onClick={downloadStockFile} disabled={busy !== ''}>
-                  {busy === 'export' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Download className="h-4 w-4 mr-1" />}
-                  {tata ? 'Download inventory file' : <>Download the {cfg?.export.format.toUpperCase()} file</>}
-                </Button>
-                <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={downloadSample} disabled={busy !== ''}>
-                  Download a one-row sample
-                </Button>
-                <div className="mt-3 text-[11px] text-gray-500">
-                  <div className="font-medium text-gray-600 mb-0.5">Columns it will have</div>
-                  {info.exportColumns.map((c) => c.header).join(', ') || 'None configured yet.'}
-                </div>
-                {tata && canWrite && <p className="mt-3 text-[11px] text-gray-600">
-                  Which SKUs are active on 1mg is kept in <Link className="text-primary underline" to={channelLink('/channels/mapping', channelId)}>SKU mapping</Link>,
-                  where you can update that list from 1mg's inventory report.
+                {(() => {
+                  // The file made in the channel's configured layout (for HealthMug, kept as the other way below).
+                  const ownLayout = <>
+                    <p className="text-xs text-gray-500 mb-3">
+                      {tata
+                        ? <>We make this file from our own stock, in 1mg's own layout, for every SKU that is active on 1mg. Each SKU
+                          carries its first expiring batch, that batch's expiry and MRP. No seller file is needed. The quantity is
+                          what 1mg may sell: stock at that MRP, less anything held by open orders, less your {info.channel.inventory_buffer_pct}% safety buffer.
+                          SKUs with no stock are listed with 0 so 1mg stops selling them.</>
+                        : <>Your stock in {info.channel.display_name}'s own layout, ready to upload to them. The quantity is
+                          what they may sell: stock, less anything held by open orders, less your {info.channel.inventory_buffer_pct}% safety buffer.</>}
+                    </p>
+                    <Button className="w-full" onClick={downloadStockFile} disabled={busy !== ''}>
+                      {busy === 'export' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Download className="h-4 w-4 mr-1" />}
+                      {tata ? 'Download inventory file' : <>Download the {cfg?.export.format.toUpperCase()} file</>}
+                    </Button>
+                    <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={downloadSample} disabled={busy !== ''}>
+                      Download a one-row sample
+                    </Button>
+                    <div className="mt-3 text-[11px] text-gray-500">
+                      <div className="font-medium text-gray-600 mb-0.5">Columns it will have</div>
+                      {info.exportColumns.map((c) => c.header).join(', ') || 'None configured yet.'}
+                    </div>
+                  </>;
+                  return healthmug ? <>
+                    <ListStockFile key={channelId} channelId={channelId} platformCode={info.channel.platform_code} market={market} />
+                    <details className="mt-4 border-t pt-3">
+                      <summary className="cursor-pointer text-xs font-medium text-gray-700">Make it in our own layout instead</summary>
+                      <div className="mt-2">{ownLayout}</div>
+                    </details>
+                  </> : ownLayout;
+                })()}
+                {(tata || healthmug) && canWrite && <p className="mt-3 text-[11px] text-gray-600">
+                  Which SKUs are {tata ? 'active on 1mg' : 'listed on HealthMug'} is kept in <Link className="text-primary underline" to={channelLink('/channels/mapping', channelId)}>SKU mapping</Link>,
+                  where you can update that list from {tata ? "1mg's inventory report or SKU map" : "HealthMug's product list"}.
                 </p>}
                 <ChannelHistory key={stockVersion} channelId={channelId} source="exportHistory">
                   {exports => exports.length > 0 && (
@@ -793,10 +975,17 @@ function DailyFiles() {
                   <li><strong>Commission:</strong> {TIER_WORDS[cfg?.commission_tier ?? 'retail']}, stamped on every order this file creates.</li>
                   <li><strong>New orders arrive as:</strong> {cfg?.orders.order_status}, payment {cfg?.orders.payment_status === 'completed' ? 'already collected by the marketplace' : 'pending'}{tata && ' for prepaid orders. COD stays pending'}.</li>
                   <li><strong>Stock:</strong> {tata ? 'Review the stock result on each created order.' : cfg?.orders.deduct_stock ? 'taken off when the order is created' : 'not changed'}.</li>
+                  {outside ? <>
+                    <li><strong>Prices:</strong> {market}'s own MRP, price and discount, line for line as its sheet. Each order's total must match the file.</li>
+                    <li><strong>Numbers:</strong> each order keeps your own order number and shows {market}'s order number beside it. {market}'s bill number and date go on the order; Growcord issues no invoice of its own for it.</li>
+                    <li><strong>Returns:</strong> {market} refunds the buyer. Matched returns go to the returns desk; stock comes back when you book the goods in.</li>
+                  </> : (
                   <li><strong>Prices and GST:</strong> exactly as the file states them. We never re-price a marketplace order.</li>
+                  )}
                 </ul>
                 <p className="pt-1 text-gray-500">
-                  {tata ? 'Match order columns before importing. The stock file is made by us from our stock.' : 'A super admin sets the columns and the commission tier for this channel.'}
+                  {outside ? `The orders sheet is read in ${market}'s own columns.${healthmug ? '' : ' The stock file is made by us from our stock.'}`
+                    : tata ? 'Match order columns before importing. The stock file is made by us from our stock.' : 'A super admin sets the columns and the commission tier for this channel.'}
                 </p>
               </CardContent>
             </Card>
@@ -817,6 +1006,300 @@ function StockCounts({ summary }: { summary: any }) {
       {c.leftOutCodes.length > 0 && <span title={c.leftOutCodes.join(', ')} className="ml-1 inline-flex align-middle"><Info className="h-3 w-3" aria-label={'Left out: ' + c.leftOutCodes.join(', ')} /></span>}
       , {c.noGstRate} without a GST rate
     </span>
+  );
+}
+
+const plural = (n: number) => (n === 1 ? '' : 's');
+const units = (n: number | null) => (n === null ? '' : n.toLocaleString('en-IN'));
+type Words = ReturnType<typeof channelWords>;
+
+/** Whether an order (or the file) adds up to the file's own figures; nothing when the server did not say. */
+function FileCheck({ value }: { value: unknown }) {
+  const m = sheetMoney(value);
+  if (m.matches === null) return null;
+  return m.matches
+    ? <span className="inline-flex items-center gap-1 text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> Matches the file</span>
+    : <span className="inline-flex items-center gap-1 font-medium text-red-700">
+        <AlertTriangle className="h-3.5 w-3.5" /> Does not match the file{m.fileTotal !== null ? ` (file: ${fmtRupees(m.fileTotal)})` : ''}
+      </span>;
+}
+
+/** MKT-FILES-22DEC CONTRACT 2: the plan's totals, at the channel's own figures, and the file check. */
+function SheetTotals({ totals, duplicates }: { totals: PlanTotals; duplicates: number }) {
+  const m = sheetMoney(totals);
+  return (
+    <>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+        <Stat label="Orders to create" value={String(totals.orders)} tone="good" />
+        <Stat label="Already here" value={String(duplicates)} />
+        <Stat label="Units" value={String(totals.units)} />
+        <Stat label="MRP" value={fmtRupeesOrDash(m.mrp)} />
+        <Stat label="Discount" value={fmtRupeesOrDash(m.discount)} />
+        <Stat label="Tax" value={fmtRupeesOrDash(m.tax)} />
+        <Stat label="Total" value={fmtRupeesOrDash(m.total)} />
+      </div>
+      <p className="text-xs mb-3"><FileCheck value={totals} /></p>
+    </>
+  );
+}
+
+/** The same figures in one line, under the result of processing. */
+function SheetMoneyLine({ totals }: { totals: PlanTotals | undefined }) {
+  const m = sheetMoney(totals);
+  if (m.total === null) return null;
+  return (
+    <p className="mt-2">
+      MRP {fmtRupeesOrDash(m.mrp)}, discount {fmtRupeesOrDash(m.discount)}, tax {fmtRupeesOrDash(m.tax)}, total {fmtRupees(m.total)}.{' '}
+      <FileCheck value={totals} />
+    </p>
+  );
+}
+
+/** Each planned order with the channel's order number and bill and its figures; a click shows its lines as the sheet's. */
+function SheetOrders({ orders, total, words }: { orders: PlanOrder[]; total: number; words: Words }) {
+  const [open, setOpen] = useState<string | null>(null);
+  if (!orders.length) return null;
+  return (
+    <div className="border rounded-lg overflow-x-auto mb-3">
+      <table className="w-full text-xs">
+        <thead className="bg-gray-50 text-gray-600">
+          <tr>
+            <th className="text-left p-2">{words.orderNo}</th>
+            <th className="text-left p-2">{words.billNo}</th>
+            <th className="text-left p-2">Buyer</th>
+            <th className="text-right p-2">Units</th>
+            <th className="text-right p-2">MRP</th>
+            <th className="text-right p-2">Discount</th>
+            <th className="text-right p-2">Tax</th>
+            <th className="text-right p-2">Total</th>
+            <th className="text-left p-2">File</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {orders.slice(0, 50).map((o) => {
+            const m = sheetMoney(o);
+            const shown = open === o.order_ref;
+            return (
+              <Fragment key={o.order_ref}>
+                <tr className={m.matches === false ? 'bg-red-50' : undefined}>
+                  <td className="p-2 font-mono">
+                    <button type="button" className="underline" aria-expanded={shown} title="Show the lines"
+                      onClick={() => setOpen(shown ? null : o.order_ref)}>{o.channel_order_no ?? o.order_ref}</button>
+                  </td>
+                  <td className="p-2">{o.bill_no ?? ''}{o.bill_date && <span className="block text-gray-500">{o.bill_date}</span>}</td>
+                  <td className="p-2">{o.buyer}{o.city ? `, ${o.city}` : ''}</td>
+                  <td className="p-2 text-right">{o.units}</td>
+                  <td className="p-2 text-right tabular-nums">{fmtRupeesOrDash(m.mrp)}</td>
+                  <td className="p-2 text-right tabular-nums">{fmtRupeesOrDash(m.discount)}</td>
+                  <td className="p-2 text-right tabular-nums">{fmtRupeesOrDash(m.tax)}</td>
+                  <td className="p-2 text-right tabular-nums font-medium">{fmtRupeesOrDash(m.total)}</td>
+                  <td className="p-2"><FileCheck value={o} /></td>
+                </tr>
+                {shown && (
+                  <tr>
+                    <td colSpan={9} className="p-2 bg-gray-50">
+                      <table className="w-full text-[11px]">
+                        <thead className="text-gray-500">
+                          <tr>
+                            <th className="text-right p-1">Row</th><th className="text-left p-1">SKU</th><th className="text-left p-1">Product</th>
+                            <th className="text-right p-1">MRP</th><th className="text-right p-1">Price</th>
+                            <th className="text-right p-1">Quantity</th><th className="text-right p-1">Discount</th>
+                            <th className="text-right p-1">GST</th><th className="text-right p-1">Amount</th>
+                            <th className="text-left p-1">Batch</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {o.items.map((l, i) => (
+                            <tr key={String(l.row ?? i) + l.sku}>
+                              <td className="p-1 text-right text-gray-500">{l.row ?? ''}</td>
+                              <td className="p-1 font-mono">{l.sku}</td>
+                              <td className="p-1">{l.name}</td>
+                              <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(l.mrp)}</td>
+                              <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(l.unit_price)}</td>
+                              <td className="p-1 text-right">
+                                {l.quantity}
+                                {l.pack_size && l.pack_size > 1
+                                  ? <span className="block text-gray-500">pack of {l.pack_size}{l.units != null ? `, ${l.units} units` : ''}</span> : null}
+                              </td>
+                              <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(l.discount)}</td>
+                              <td className="p-1 text-right">{l.tax_rate != null ? `${l.tax_rate}%` : ''}</td>
+                              <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(l.line_total)}</td>
+                              <td className="p-1">{l.batch ?? ''}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {o.lines > o.items.length && <p className="p-1 text-gray-500">Showing {o.items.length} of {o.lines} lines.</p>}
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+      {orders.length > 50 && (
+        <div className="p-2 text-[11px] text-gray-500 bg-gray-50">Showing the first 50 of {total}.</div>
+      )}
+    </div>
+  );
+}
+
+/** CONTRACT 2: bills dated before the first bill date to process. */
+function HistoryNote({ value }: { value: unknown }) {
+  const h = historyCounts(value);
+  if (!h || !h.bills) return null;
+  return (
+    <Notice tone="info" icon={<CalendarDays className="h-4 w-4" />}
+      title={`Sold before your start date (not processed): ${h.bills} bill${plural(h.bills)}, ${h.lines} line${plural(h.lines)}`}>
+      They are counted only and never become orders here.
+    </Notice>
+  );
+}
+
+/** CONTRACT 3: the sheet's return lines, matched to your orders or listed for a person. `done`: after processing. */
+function MarketReturnsView({ value, words, done = false }: { value: unknown; words: Words; done?: boolean }) {
+  const r = marketReturns(value);
+  if (!r || !r.lines) return null;
+  const { linked, unlinked } = r;
+  return (
+    <Notice tone="info" icon={<Undo2 className="h-4 w-4" />} title={`${r.lines} return line${plural(r.lines)} in this sheet`}>
+      <ul className="space-y-0.5">
+        {linked.lines !== null && (
+          <li>
+            <strong>Returns matched to your orders:</strong> {units(linked.lines)} line{plural(linked.lines)}, {units(linked.units)} units,{' '}
+            {fmtRupeesOrDash(linked.fileAmount)} as in the sheet
+            {done && linked.returns !== null ? `, ${linked.returns} return${plural(linked.returns)} raised on the returns desk` : ''}.
+          </li>
+        )}
+        {unlinked.lines !== null && (
+          <li>
+            <strong>Returns of orders sold before your start date (for you to check):</strong> {units(unlinked.lines)} line{plural(unlinked.lines)},{' '}
+            {units(unlinked.units)} units, {fmtRupeesOrDash(unlinked.fileAmount)} as in the sheet. No stock and no credit note for these.
+          </li>
+        )}
+      </ul>
+      <p className="mt-1">{words.name} refunds the buyer. Stock comes back only when you book the goods in on the returns desk.</p>
+      {r.items.length > 0 && (
+        <div className="mt-2 max-h-60 overflow-auto rounded border bg-white text-gray-800">
+          <table className="w-full text-[11px]">
+            <thead className="text-gray-500">
+              <tr>
+                <th className="text-left p-1">{words.orderNo}</th><th className="text-left p-1">{words.billNo}</th>
+                <th className="text-left p-1">Matched</th><th className="text-right p-1">Units</th>
+                <th className="text-right p-1">MRP</th><th className="text-right p-1">Price</th>
+                <th className="text-right p-1">Amount</th><th className="text-left p-1">Return</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {r.items.map((i, n) => (
+                <tr key={i.orderRef + n}>
+                  <td className="p-1 font-mono">{i.orderRef}</td>
+                  <td className="p-1">{i.billNo ?? ''}</td>
+                  <td className="p-1">{i.linked ? 'Yes' : 'No, check it'}</td>
+                  <td className="p-1 text-right">{units(i.units)}</td>
+                  <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(i.mrp)}</td>
+                  <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(i.unitPrice)}</td>
+                  <td className="p-1 text-right tabular-nums">{fmtRupeesOrDash(i.fileAmount)}</td>
+                  <td className="p-1">
+                    {i.returnId
+                      ? <Link className="underline font-medium" to={`/returns?open=${encodeURIComponent(i.returnId)}`}>{i.returnNumber ?? 'Open'}</Link>
+                      : i.problem ?? ''}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Notice>
+  );
+}
+
+/**
+ * MKT-FILES-22DEC H3 (CONTRACT 4): HealthMug's own product list in, the same file out with your stock. Only Qty,
+ * Available Qty and MRP are written; the summary is read first, then the file is made from the same upload.
+ */
+function ListStockFile({ channelId, platformCode, market }: { channelId: string; platformCode: string; market: string }) {
+  const { toast } = useToast();
+  const [file, setFile] = useState<File | null>(null);
+  const [summary, setSummary] = useState<ReturnType<typeof stockListSummary> | null>(null);
+  const [working, setWorking] = useState<'' | 'check' | 'download'>('');
+
+  async function choose(f: File) {
+    setFile(null); setSummary(null);
+    if (!/\.(csv|xlsx)$/i.test(f.name)) {
+      toast({ title: 'Choose the product list', description: `Use ${market}'s product list as a CSV or XLSX file.`, variant: 'destructive' });
+      return;
+    }
+    if (!f.size || f.size > 20 * 1024 * 1024) {
+      toast({ title: 'That file cannot be used', description: 'The product list must be a file of up to 20 MB.', variant: 'destructive' });
+      return;
+    }
+    setWorking('check');
+    try {
+      const s = stockListSummary(await channelsAPI.stockFromListSummary(channelId, f));
+      if (s.rows === null) throw new Error('The server did not say what the file would hold. Please try again.');
+      setFile(f); setSummary(s);
+    } catch (e: any) {
+      toast({ title: 'Could not read the product list', description: e?.response?.data?.message ?? e?.message ?? 'Please try again.', variant: 'destructive' });
+    } finally { setWorking(''); }
+  }
+
+  async function download() {
+    if (!file || working) return;
+    setWorking('download');
+    try {
+      const { blob, fileName } = await channelsAPI.stockFromListFile(channelId, file, `${platformCode}-stock-${todayIso()}.csv`);
+      saveBlob(blob, fileName);
+      toast({ title: 'Downloaded', description: fileName });
+    } catch (e: any) {
+      toast({ title: 'Could not make the stock file', description: e?.response?.data?.message ?? e?.message ?? 'Please try again.', variant: 'destructive' });
+    } finally { setWorking(''); }
+  }
+
+  const tiles: Array<[string, number | null]> = summary ? [
+    ['Rows in the list', summary.rows], ['Yours', summary.ours], ['Packs', summary.packs],
+    ['Zero stock', summary.zeroRows], ['Not yours (0 written)', summary.notOurs], ['Price above your MRP', summary.priceAboveMrp],
+  ] : [];
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-gray-500">
+        Upload {market}'s latest product list. You get the same file back: only Qty, Available Qty and MRP are filled from
+        your stock, and every other column stays as {market} wrote it. A pack of N shows your units divided by N. SKUs you do
+        not hold get 0.
+      </p>
+      <label className="block border-2 border-dashed rounded-lg p-4 text-center cursor-pointer hover:bg-gray-50 text-xs">
+        <input type="file" className="hidden" accept=".csv,.xlsx" disabled={working !== ''} aria-label={`${market} product list`}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) void choose(f); e.target.value = ''; }} />
+        <FileSpreadsheet className="h-6 w-6 mx-auto text-gray-400 mb-1" />
+        <span className="font-medium">{file ? file.name : `Choose ${market}'s product list`}</span>
+        {working === 'check' && <Loader2 className="h-4 w-4 animate-spin mx-auto mt-2" />}
+      </label>
+      {summary && (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            {tiles.filter(([, v]) => v !== null).map(([label, v]) => <Stat key={label} label={label} value={units(v)} />)}
+          </div>
+          {summary.sharePct !== null && (
+            <p className="text-[11px] text-gray-600">{market} gets {summary.sharePct}% of your units, after open orders and buffers.</p>
+          )}
+          {summary.priceAboveMrp ? (
+            <p className="text-[11px] text-amber-800 break-words">
+              {market}'s price is above your MRP on {summary.priceAboveMrp} row{plural(summary.priceAboveMrp)}. They are listed, never
+              changed; fix the price on {market}.
+              {summary.priceAboveMrpCodes.length > 0 && <span className="block font-mono mt-0.5">
+                {summary.priceAboveMrpCodes.join(', ')}{summary.priceAboveMrp > summary.priceAboveMrpCodes.length ? ' and more' : ''}
+              </span>}
+            </p>
+          ) : null}
+          <Button className="w-full" onClick={download} disabled={working !== ''}>
+            {working === 'download' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Download className="h-4 w-4 mr-1" />}
+            Download {market} stock file
+          </Button>
+        </>
+      )}
+    </div>
   );
 }
 
