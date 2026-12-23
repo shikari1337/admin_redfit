@@ -13,6 +13,7 @@ import {
   count, focusParams, plural, readAllRows, readFocus, errorText,
   type FocusFilters, type FocusKnobs, type FocusRow,
 } from '@/lib/inventoryFocus';
+import { DRAFT_LINES_MAX, canDraftOrders, type DraftPick, type DraftPicks } from './draftPicks';
 
 /**
  * RESTOCK-PO-1, Reorder, From sales: tick products (a tick on each row of the list, FocusTable `pick`; "Tick every
@@ -22,8 +23,6 @@ import {
  * server until a person presses a button.
  */
 
-/** The most lines one draft takes (make api/reorder.rs DRAFT_LINES_MAX). */
-export const DRAFT_LINES_MAX = 500;
 /** The most units one line orders (make api/reorder.rs DRAFT_UNITS_MAX). */
 export const DRAFT_UNITS_MAX = 100000;
 
@@ -32,26 +31,9 @@ const WHO = 'Only staff with Purchasing: manage, in a store with the Purchasing 
 
 /* ── Ticked products ────────────────────────────────────────────────────── */
 
-export interface DraftPick {
-  row: FocusRow;
-  /** The units as typed; starts at the suggested units. */
-  units: string;
-}
-
-export interface DraftPicks {
-  /** In the order they were ticked. */
-  list: DraftPick[];
-  size: number;
-  isPicked: (r: FocusRow) => boolean;
-  /** Tick or untick one product; a tick past the cap is ignored. */
-  toggle: (r: FocusRow, on: boolean) => void;
-  /** Tick these rows, stopping at the cap: how many were ticked, and how many the cap left out. */
-  add: (rows: FocusRow[]) => { added: number; full: number };
-  setUnits: (variationId: string, units: string) => void;
-  /** Untick these products. */
-  drop: (variationIds: string[]) => void;
-  clear: () => void;
-}
+/** The shared tick shapes (draftPicks.ts) over the Product focus rows. */
+type FocusPick = DraftPick<FocusRow>;
+export type FocusPicks = DraftPicks<FocusRow>;
 
 /** The suggested units as the box starts, or empty when nothing sold (a person types a number then). */
 const startUnits = (r: FocusRow): string => {
@@ -81,13 +63,13 @@ function unitsProblem(text: string): string {
 }
 
 /** The ticked products of From sales, kept across groups and pages (at most 500, the server's cap). */
-export function useDraftPicks(): DraftPicks {
+export function useDraftPicks(): FocusPicks {
   // The ref is the truth between renders, so "add" can say at once how many it ticked.
-  const ref = useRef<Map<string, DraftPick>>(new Map());
-  const [picks, setPicks] = useState<Map<string, DraftPick>>(ref.current);
-  const commit = (next: Map<string, DraftPick>) => { ref.current = next; setPicks(next); };
+  const ref = useRef<Map<string, FocusPick>>(new Map());
+  const [picks, setPicks] = useState<Map<string, FocusPick>>(ref.current);
+  const commit = (next: Map<string, FocusPick>) => { ref.current = next; setPicks(next); };
 
-  return useMemo<DraftPicks>(() => ({
+  return useMemo<FocusPicks>(() => ({
     list: Array.from(picks.values()),
     size: picks.size,
     isPicked: (r) => picks.has(r.variation_id),
@@ -153,17 +135,16 @@ function draftAnswer(d: any): DraftAnswer {
   };
 }
 
-/** The product a refusal's field names (`lines[3].units`), from the lines as sent, or ''. */
-function productOfField(e: unknown, sent: DraftPick[]): string {
+/** The line a refusal's field names (`lines[3].variation_id`, kernel `details.errors[0].field`), from the lines as sent. */
+function pickOfField(e: unknown, sent: FocusPick[]): FocusPick | null {
   const m = /^lines\[(\d+)\]/.exec(errorField(e));
-  const p = m ? sent[Number(m[1])] : undefined;
-  return p ? `${p.row.name} (${p.row.sku})` : '';
+  return (m && sent[Number(m[1])]) || null;
 }
 
 /* ── The block ──────────────────────────────────────────────────────────── */
 
 const DraftFromSales: React.FC<{
-  picks: DraftPicks;
+  picks: FocusPicks;
   /** The knobs and filters the list on view uses, so "Tick every" reads the same rows in the same order. */
   sent: Partial<FocusKnobs>;
   filters: FocusFilters;
@@ -172,8 +153,8 @@ const DraftFromSales: React.FC<{
   ready: boolean;
 }> = ({ picks, sent, filters, total, ready }) => {
   const { hasPerm, canAccess } = useAuth();
-  // The server's own gates (make api/reorder.rs draft route): purchasing.manage, Inventory and Purchasing modules.
-  const canDraft = hasPerm('purchasing.manage') && canAccess('purchasing') && canAccess('inventory');
+  // The server's own gates (make api/reorder.rs draft route), the same answer FromSales uses for the row ticks.
+  const canDraft = canDraftOrders(hasPerm, canAccess);
   const poLink = canOpenPath(PO_ROUTE, hasPerm, canAccess);
 
   const [tickBusy, setTickBusy] = useState(false);
@@ -182,7 +163,7 @@ const DraftFromSales: React.FC<{
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<(DraftAnswer & { names: Map<string, string> }) | null>(null);
-  const [failed, setFailed] = useState<{ error: unknown; product: string } | null>(null);
+  const [failed, setFailed] = useState<{ error: unknown; pick: FocusPick | null } | null>(null);
   // "Only those without units": the products lacking units when it was chosen, so a row stays while it is typed in.
   const [only, setOnly] = useState<Set<string> | null>(null);
 
@@ -219,7 +200,7 @@ const DraftFromSales: React.FC<{
       picks.drop(asked.map((p) => p.row.variation_id).filter((id) => !left.has(id)));
       setOnly(null);
     } catch (e) {
-      setFailed({ error: e, product: productOfField(e, asked) });
+      setFailed({ error: e, pick: pickOfField(e, asked) });
     } finally { setBusy(false); setConfirm(false); }
   };
 
@@ -232,7 +213,7 @@ const DraftFromSales: React.FC<{
           <span className="font-semibold text-gray-900">Draft orders</span>
           {lines.length > 0
             ? <>: {plural(lines.length, 'product', 'products')} ticked, {plural(unitsTotal, 'unit', 'units')}</>
-            : ': tick products, set the units, then make one draft order per brand'}
+            : `: ${canDraft ? 'tick products in the list below, set the units, then make one draft order per brand' : 'one draft order per brand, made by staff with Purchasing: manage'}`}
           <InfoTip className="ml-1" text={`One draft order per brand. Products with no supplier are linked to their brand from the ERP at its PTS. Drafts only: nothing is sent to anyone until you send it from Purchase orders. One draft takes at most ${count(DRAFT_LINES_MAX)} products, 1 to ${count(DRAFT_UNITS_MAX)} units each.`} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -252,9 +233,10 @@ const DraftFromSales: React.FC<{
 
       {tickNote && <div className="text-xs text-gray-600">{tickNote}</div>}
       {tickError && <div className="text-xs text-red-700">{tickError}</div>}
-      {missing.length > 0 && (
+      {/* The filter's way back stays while the filter is on, even once every product has units (review S2). */}
+      {(missing.length > 0 || only) && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-amber-800">
-          <span>{plural(missing.length, 'ticked product has', 'ticked products have')} no units yet: type a number for each before making the drafts.</span>
+          {missing.length > 0 && <span>{plural(missing.length, 'ticked product has', 'ticked products have')} no units yet: type a number for each before making the drafts.</span>}
           <button type="button" className="font-medium underline" onClick={() => setOnly(only ? null : new Set(missing.map((p) => p.row.variation_id)))}>
             {only ? 'Show every ticked product' : 'Show only those'}
           </button>
@@ -264,7 +246,14 @@ const DraftFromSales: React.FC<{
       {failed && (
         <div className="space-y-1">
           <ErrorNote error={failed.error} what="Making draft orders from sales" />
-          {failed.product && <div className="text-xs text-red-700">Product: {failed.product}</div>}
+          {failed.pick && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-red-700">
+              <span className="min-w-0 break-words">Product: {failed.pick.row.name} ({failed.pick.row.sku})</span>
+              {picks.isPicked(failed.pick.row) && (
+                <Btn variant="outline" size="sm" onClick={() => { picks.toggle(failed.pick!.row, false); setFailed(null); }}>Untick it</Btn>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -304,7 +293,8 @@ const DraftFromSales: React.FC<{
         </div>
       )}
 
-      {lines.length > 0 ? (
+      {/* Nothing ticked: the header line above carries the one instruction (review N4). */}
+      {lines.length > 0 && (
         <ul className="max-h-80 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200" data-testid="reorder-from-sales-ticked">
           {shown.map((p) => {
             const r = p.row;
@@ -334,10 +324,6 @@ const DraftFromSales: React.FC<{
             );
           })}
         </ul>
-      ) : (
-        <div className="text-xs text-gray-500">
-          No product is ticked. Tick products in the list below, or tick every product in this list at once, then change the units here.
-        </div>
       )}
 
       <ConfirmDialog open={confirm} title="Make draft orders" confirmLabel="Make draft orders" busy={busy}

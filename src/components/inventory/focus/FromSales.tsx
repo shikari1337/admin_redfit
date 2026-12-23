@@ -14,6 +14,7 @@ import { FocusTable, ChipRow } from './FocusTable';
 import FocusDrawer from './FocusDrawer';
 import { BUY_CSV, csvName } from './focusCsv';
 import DraftFromSales, { useDraftPicks } from './DraftFromSales';
+import { canDraftOrders } from './draftPicks';
 
 /**
  * Reorder, From sales: what to buy from what sold, with no reorder point needed. The Product focus groups Reorder now
@@ -24,7 +25,7 @@ const PAGE_SIZE = 50;
 type BuyGroup = 'reorder' | 'wanted_out';
 
 const FromSales: React.FC = () => {
-  const { canAccess } = useAuth();
+  const { canAccess, hasPerm } = useAuth();
   const lotsOn = canAccess('batches');
   // Nothing is changed in this view, so nothing is sent: the server uses the store's saved thresholds and says which.
   const knobState = useFocusKnobs();
@@ -42,8 +43,10 @@ const FromSales: React.FC = () => {
   const [csvNote, setCsvNote] = useState('');
   const [open, setOpen] = useState<FocusRow | null>(null);
   const [stockFor, setStockFor] = useState<string | null>(null);
-  // RESTOCK-PO-1: the ticked products, kept across both groups and every page.
+  // RESTOCK-PO-1: the ticked products, kept across both groups and every page. Row ticks only for staff who may make
+  // the draft orders (the button's own gate); everyone else sees the table as before.
   const picks = useDraftPicks();
+  const canDraft = canDraftOrders(hasPerm, canAccess);
 
   const filters = { ...EMPTY_FILTERS, group, sort, dir };
   const key = JSON.stringify(focusParams(sent, filters, PAGE_SIZE, (page - 1) * PAGE_SIZE));
@@ -128,7 +131,7 @@ const FromSales: React.FC = () => {
             empty={group === 'reorder'
               ? (knobs.cover_days === undefined ? 'Nothing to reorder.' : `Nothing is out of stock or sells out within ${count(knobs.cover_days)} days.`)
               : 'No product shoppers asked for is out of stock.'}
-            sort={sort} dir={dir} onSort={onSort} onOpen={setOpen} testId="reorder-from-sales-table" pick={picks} />
+            sort={sort} dir={dir} onSort={onSort} onOpen={setOpen} testId="reorder-from-sales-table" pick={canDraft ? picks : undefined} />
         </div>
         <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
       </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useInventoryLock } from '../../hooks/useInventoryLock';
 import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -275,10 +276,15 @@ const Purchasing: React.FC = () => {
   };
 
   // RESTOCK-PO-1: `?po=<id>` (a draft made on Reorder, From sales) opens that order once, on arrival. An id that is not
-  // an order of this store leaves the list as it is.
+  // an order of this store leaves the list as it is. Then `po` leaves the address (replace), so a reload shows the list.
+  const navigate = useNavigate();
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('po') ?? '';
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) openDetail(id).catch(() => undefined);
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get('po');
+    if (id === null) return;
+    const dropPo = () => { q.delete('po'); const rest = q.toString(); navigate({ search: rest ? `?${rest}` : '' }, { replace: true }); };
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) openDetail(id).catch(() => undefined).finally(dropPo);
+    else dropPo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

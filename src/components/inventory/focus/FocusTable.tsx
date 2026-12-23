@@ -10,7 +10,7 @@ import {
   type FocusRow, type FocusSort, type SortDir,
 } from '@/lib/inventoryFocus';
 import type { Tone } from '@/components/erp/StatusChip';
-import { DRAFT_LINES_MAX, type DraftPicks } from './DraftFromSales';
+import { DRAFT_LINES_MAX, type DraftPicks } from './draftPicks';
 
 /**
  * The Product focus list, as a table on a desk and as cards on a phone. Two shapes of columns: `focus` (what the
@@ -154,13 +154,13 @@ export const FocusTable: React.FC<{
   onOpen: (row: FocusRow) => void;
   testId?: string;
   /** The ticked products of the draft orders: a tick column on a desk and a tick on each phone card. */
-  pick?: DraftPicks;
+  pick?: DraftPicks<FocusRow>;
 }> = ({ rows, variant = 'focus', loading, empty, sort, dir, onSort, onOpen, testId, pick }) => {
   const cols = COLUMNS[variant];
   // The table's width in columns: the tick column counts only when there is one.
   const span = cols.length + (pick ? 1 : 0);
   /** One row's tick box: it never opens the drawer, and it is off past the server's cap unless already ticked. */
-  const tick = (r: FocusRow, p: DraftPicks) => {
+  const tick = (r: FocusRow, p: DraftPicks<FocusRow>) => {
     const on = p.isPicked(r);
     const full = !on && p.size >= DRAFT_LINES_MAX;
     return (
