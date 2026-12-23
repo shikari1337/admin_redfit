@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useSettingsSection } from '../hooks/useSettingsSection';
+import { savedSomeBeforeError } from '../lib/v2/areas/settingsRegistryWrite';
 import { useAuth } from '../contexts/AuthContext';
 
 /** The two settings of the B2B module (registry module `b2b`): while it is off the server keeps no such setting. */
@@ -757,7 +758,7 @@ const PaymentDiscountSettings: React.FC = () => {
     loadRules();
   }, []);
 
-  const { formData, setFormData, loading, saving, handleSubmit } = useSettingsSection<FormData>({
+  const { formData, setFormData, loading, saving, reload, handleSubmit } = useSettingsSection<FormData>({
     defaults: DEFAULT_FORM_DATA,
     parse: (settings) => ({
       razorpayDiscountPercent: Number(settings.razorpayDiscountPercent) || 0,
@@ -780,7 +781,11 @@ const PaymentDiscountSettings: React.FC = () => {
       setSavedDiscount(inForce(f.razorpayDiscountPercent, f.quantityDiscounts));
       setDiscountNote({ ok: true, text: 'Saved. Checkout applies these from the next quote.' });
     },
-    onError: (e) => setDiscountNote({ ok: false, text: errorOf(e, 'The discounts were not saved.') }),
+    // A partly saved answer wrote the rest: read again so the in force line shows what checkout applies now.
+    onError: (e) => {
+      setDiscountNote({ ok: false, text: errorOf(e, 'The discounts were not saved.') });
+      if (savedSomeBeforeError(e)) void reload();
+    },
   });
 
   const setTier = (index: number, patch: Partial<QuantityDiscount>) =>

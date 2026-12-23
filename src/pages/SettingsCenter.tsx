@@ -73,9 +73,10 @@ const firstGroupOf = (v: CenterView) =>
 /**
  * The set up figure (SETTINGS-1), read from the registry this page already loads; nothing is counted that the
  * server did not answer. A setting counts when the store keeps it (scope store: not a platform value, a fixed
- * limit or a value worked out from other records), its area is a numbered group, and the server could read it.
- * It is saved when the store holds its own value (`exists`); until then its default value applies. An area is
- * set up when every setting in it that counts is saved. Only what this person may read is in the registry.
+ * limit or a value worked out from other records), its area is a numbered group, the server could read it, and
+ * this person can change it here (`canWrite`, and not a setting edited on its own page, `readonly`), so changing
+ * and saving it is what raises the figure. It is saved when the store holds its own value (`exists`); until then
+ * its default value applies. An area is set up when every setting in it that counts is saved.
  */
 interface SetupArea { id: string; no: number; label: string; total: number; saved: number }
 interface Setup { areas: SetupArea[]; total: number; saved: number; unsaved: RegistryDef[] }
@@ -83,7 +84,8 @@ interface Setup { areas: SetupArea[]; total: number; saved: number; unsaved: Reg
 function setupOf(v: CenterView): Setup {
   const groups = [...v.groups].sort((a, b) => a.no - b.no);
   const order = new Map(groups.map((g, i) => [g.id, i] as const));
-  const counted = v.definitions.filter((d) => d.scope === 'store' && !d.unavailable && order.has(d.group));
+  const counted = v.definitions.filter((d) => d.scope === 'store' && !d.unavailable && order.has(d.group)
+    && d.canWrite && !d.readonly && d.fields.some((f) => !f.readonly));
   const areas = groups.map((g) => {
     const mine = counted.filter((d) => d.group === g.id);
     return { id: g.id, no: g.no, label: g.label, total: mine.length, saved: mine.filter((d) => d.exists).length };
@@ -431,7 +433,8 @@ const SettingsCenter: React.FC = () => {
             <div className="border-b border-gray-100 px-4 py-2.5">
               <div className="text-sm font-semibold">Not saved yet</div>
               <div className="text-xs text-muted-foreground">
-                Settings your store has not saved. Each uses its default value until someone checks it and saves it.
+                Settings your store has not saved. Each works with its default value, as shown. Change and save any you
+                want different.
               </div>
             </div>
           )}
@@ -492,10 +495,10 @@ const SettingsCenter: React.FC = () => {
 
 /* ────────────────────────── set up figure (SETTINGS-1) ────────────────────────── */
 
-const SETUP_TIP = 'An area is set up when your store has saved every setting in it. A setting not saved yet uses its '
-  + 'default value, which may already be right: open it, check it and save it to keep your own choice. Values the '
-  + 'platform sets, fixed limits and values worked out from other records are not counted, nor settings your role '
-  + 'cannot see.';
+const SETUP_TIP = 'Counts the settings you can change on this page. Settings still on their default work as shown. '
+  + 'Change and save any you want different, and it counts as saved. An area is set up when your store has saved '
+  + 'every setting in it. Settings changed on their own page, values the platform sets, fixed limits and settings '
+  + 'your role cannot change are not counted.';
 
 /** The figure (areas set up, settings saved) and the areas still to finish, each opening its unsaved settings. */
 const SetupStrip: React.FC<{ setup: Setup }> = ({ setup }) => {
@@ -516,9 +519,9 @@ const SetupStrip: React.FC<{ setup: Setup }> = ({ setup }) => {
           testId="settings-setup-figure"
         />
         <div className={cn(CARD, 'hidden min-w-0 p-3 md:block')}>
-          <div className="text-xs font-medium text-gray-600">{open.length ? 'Areas to finish' : 'Every area is set up'}</div>
+          <div className="text-xs font-medium text-gray-600">{open.length ? 'Areas with settings on their default' : 'Every area is set up'}</div>
           {open.length > 0 && (
-            <ul className="mt-2 flex max-h-[4.75rem] flex-wrap gap-1.5 overflow-auto" aria-label="Areas to finish">
+            <ul className="mt-2 flex max-h-[4.75rem] flex-wrap gap-1.5 overflow-auto" aria-label="Areas with settings on their default">
               {open.map((a) => (
                 <li key={a.id}>
                   <Link to={areaLink(a.id)} aria-label={`${a.label}: ${a.saved} of ${a.total} saved, open the ones not saved yet`}

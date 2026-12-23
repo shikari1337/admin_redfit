@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { useSettingsSection } from '../hooks/useSettingsSection';
+import { savedSomeBeforeError } from '../lib/v2/areas/settingsRegistryWrite';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -40,9 +41,10 @@ const SOCIAL_FIELDS: Array<{ key: keyof StoreConfig['social']; label: string }> 
 /**
  * Store Configuration: who the store is, as the website footer, the contact page, invoices and e-mails show it.
  *
- * Saved as the `storeConfig` setting (Settings Center 1.1) plus the older `general`, `contact` and `logo`
- * mirrors some readers still use (`storeConfigSavePayload`). On v2 the bulk save goes through the registry's
- * own write, one setting at a time (`lib/v2/areas/settings.ts`, `settingsRegistryWrite.ts`). Pickers read
+ * Saved as the `storeConfig` setting (Settings Center 1.1) plus the older `general`, `contact`, `logo` and
+ * single value `currency` mirrors some readers still use (`storeConfigSavePayload`). On v2 the bulk save goes
+ * through the registry's own write, one setting at a time (`lib/v2/areas/settings.ts`, `settingsRegistryWrite.ts`).
+ * Pickers read
  * the backend reference registry (every country, currency, language and state); the timezone is the
  * platform's, shown read-only.
  */
@@ -73,7 +75,11 @@ const StoreConfiguration: React.FC = () => {
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     },
-    onError: (err: any) => setError(err?.response?.data?.message || err?.message || 'The configuration was not saved.'),
+    // A partly saved answer wrote the rest: read again so the page shows what the store holds now.
+    onError: (err: any) => {
+      setError(err?.response?.data?.message || err?.message || 'The configuration was not saved.');
+      if (savedSomeBeforeError(err)) void reload();
+    },
   });
 
   const states = useSubdivisions(cfg.address.country, cfg.address.country === 'IN' ? INDIAN_STATE_OPTIONS : []);

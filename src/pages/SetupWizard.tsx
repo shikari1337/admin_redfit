@@ -92,10 +92,21 @@ const SetupWizard: React.FC = () => {
   // shippingConfig (deliveryEnabled, slaHours, ...) stays without being sent back. The COD switch and fee are
   // the registry's own `cod` setting (kept inside shippingConfig, where checkout reads them): sent inside
   // shippingConfig, which does not declare them, they were dropped without a word.
-  const shippingFees = () => ({
-    shippingFee: parseFloat(defaultShippingFee) || 0,
-    freeShippingThreshold: parseFloat(freeShippingAmount) || 0,
-  });
+  // An empty box writes nothing, so the amount in force stays. It never saves as 0: checkout ships every order free
+  // when the free shipping amount is 0 (domain/orders/shipping.rs shipping_fee_for, subtotal at or above it), and
+  // a fee of 0 charges no shipping at all; with nothing saved checkout uses 500 and 49 (resolve_shipping_config).
+  const amountOrNothing = (text: string): number | undefined => {
+    const n = parseFloat(text);
+    return text.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : undefined;
+  };
+  const shippingFees = () => {
+    const fees: { shippingFee?: number; freeShippingThreshold?: number } = {};
+    const fee = amountOrNothing(defaultShippingFee);
+    const freeFrom = amountOrNothing(freeShippingAmount);
+    if (fee !== undefined) fees.shippingFee = fee;
+    if (freeFrom !== undefined) fees.freeShippingThreshold = freeFrom;
+    return fees;
+  };
   const codSetting = () => ({ codEnabled, codFee: parseFloat(codFee) || 0 });
 
   // ─── Load existing settings so the wizard pre-fills ─────────────────────────
@@ -184,11 +195,14 @@ const SetupWizard: React.FC = () => {
       }
 
       if (stepId === 'shipping') {
-        await api.post('/settings/bulk', {
-          settings: [
-            { key: 'shippingConfig', value: shippingFees(), grp: 'shipping', is_public: true },
-          ],
-        });
+        const fees = shippingFees();
+        if (Object.keys(fees).length) {
+          await api.post('/settings/bulk', {
+            settings: [
+              { key: 'shippingConfig', value: fees, grp: 'shipping', is_public: true },
+            ],
+          });
+        }
       }
 
       return true;
@@ -656,12 +670,12 @@ const SetupWizard: React.FC = () => {
                   <div className="space-y-2">
                     <Label htmlFor="w-freeShipping">Free Shipping Threshold (₹)</Label>
                     <Input id="w-freeShipping" type="number" min={0} value={freeShippingAmount} onChange={e => setFreeShippingAmount(e.target.value)} placeholder="500" />
-                    <p className="text-xs text-muted-foreground">Orders above this amount get free shipping. Set 0 to disable.</p>
+                    <p className="text-xs text-muted-foreground">Orders at or above this amount ship free. 0 makes every order ship free. Leave it empty to keep the amount in force now.</p>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="w-defaultFee">Default Shipping Fee (₹)</Label>
-                    <Input id="w-defaultFee" type="number" min={0} value={defaultShippingFee} onChange={e => setDefaultShippingFee(e.target.value)} placeholder="99" />
-                    <p className="text-xs text-muted-foreground">Applied when the order doesn't qualify for free shipping.</p>
+                    <Input id="w-defaultFee" type="number" min={0} value={defaultShippingFee} onChange={e => setDefaultShippingFee(e.target.value)} placeholder="49" />
+                    <p className="text-xs text-muted-foreground">Charged when the order does not ship free. Leave it empty to keep the fee in force now.</p>
                   </div>
                   <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
                     The COD switch and COD charge are on the <strong>Payment</strong> step (one setting, not two). You can set up advanced

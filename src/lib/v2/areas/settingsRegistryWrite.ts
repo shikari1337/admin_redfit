@@ -46,6 +46,15 @@ export interface RegistrySaveResult {
   kept: string[];
 }
 
+/**
+ * True when a failed save still wrote something: a partly saved answer, or a refusal after earlier settings were
+ * written. What the page shows as in force is then out of date, so the page reads the settings again.
+ */
+export function savedSomeBeforeError(error: unknown): boolean {
+  const data = (error as { response?: { data?: { code?: unknown; saved?: unknown } } })?.response?.data;
+  return data?.code === 'v2.settings_partly_saved' || (Array.isArray(data?.saved) && data.saved.length > 0);
+}
+
 function flatten(obj: unknown, prefix = '', out: Record<string, unknown> = {}): Record<string, unknown> {
   if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
     for (const [k, v] of Object.entries(obj as Record<string, unknown>)) flatten(v, prefix ? `${prefix}.${k}` : k, out);
@@ -163,7 +172,7 @@ export async function saveSettingsThroughRegistry(body: unknown): Promise<Regist
       const err = new Error(`${title} was not saved: ${why}${saved.length ? ` (already saved: ${saved.join(', ')})` : ''}`) as Error & { response?: unknown };
       err.response = e?.response ?? { status: 400, data: { success: false, message: err.message } };
       if (err.response && typeof err.response === 'object') {
-        (err.response as any).data = { ...((err.response as any).data ?? {}), message: err.message };
+        (err.response as any).data = { ...((err.response as any).data ?? {}), message: err.message, saved };
       }
       throw err;
     }

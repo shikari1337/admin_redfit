@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useSettingsSection } from '../hooks/useSettingsSection';
+import { savedSomeBeforeError } from '../lib/v2/areas/settingsRegistryWrite';
 
 const DEFAULT_FORM_DATA = {
   metaPixel: {
@@ -215,6 +216,12 @@ const ApiIntegrationSettings: React.FC = () => {
       await api.put('/settings', submitData);
     },
     onSuccess: () => { reload(); },
+    // The hook's own failure alert, then (SETTINGS-1) a fresh read when a partly saved answer wrote the rest, so
+    // the page shows what is in force.
+    onError: (e) => {
+      alert(e?.response?.data?.message || 'Failed to save settings');
+      if (savedSomeBeforeError(e)) void reload();
+    },
     successMessage: 'Settings saved successfully!',
   });
 

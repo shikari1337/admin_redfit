@@ -21,6 +21,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Chip } from '@/components/erp';
 import { useSettingsSection } from '../hooks/useSettingsSection';
+import { savedSomeBeforeError } from '../lib/v2/areas/settingsRegistryWrite';
 
 interface UpiApp { name: string; urlTemplate: string; enabled: boolean; icon?: string }
 
@@ -155,7 +156,12 @@ const PaymentGatewaySettings: React.FC = () => {
       });
     },
     onSuccess: () => { setSaveError(null); setNotice('Saved. Checkout offers these from now on.'); reload(); },
-    onError: (e) => { setNotice(null); setSaveError(errText(e, 'The payment settings were not saved.')); },
+    // A partly saved answer wrote the rest: read again so the saved state shown is what checkout offers now.
+    onError: (e) => {
+      setNotice(null);
+      setSaveError(errText(e, 'The payment settings were not saved.'));
+      if (savedSomeBeforeError(e)) void reload();
+    },
   });
 
   const dirty = useMemo(() => JSON.stringify(formData) !== JSON.stringify(saved), [formData, saved]);
