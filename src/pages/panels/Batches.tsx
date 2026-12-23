@@ -13,6 +13,7 @@ import SheetsBar from '../../components/inventory/SheetsBar';
 import BatchEditDrawer, { lotSaleText, type BatchRecord } from '../../components/inventory/BatchEditDrawer';
 import { useInventoryLock } from '../../hooks/useInventoryLock';
 import InventoryLockBanner from '../../components/inventory/InventoryLockBanner';
+import ExpiringLine from '../../components/inventory/focus/ExpiringLine';
 
 /**
  * Batches & Expiry.
@@ -324,6 +325,9 @@ const Batches: React.FC = () => {
         <StatCard label="Stock value" value={money(stats.value) ?? '-'} icon={PackageCheck}
           sub="at batch price, else batch MRP" />
       </StatGrid>
+
+      {/* INV-FOCUS-1: lots that will not sell before they expire, opening Product focus (lots on only). */}
+      <ExpiringLine />
 
       <InventoryLockBanner />
 

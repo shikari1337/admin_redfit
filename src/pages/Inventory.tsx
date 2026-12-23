@@ -18,6 +18,11 @@ import FetchFromErpButton from '../components/inventory/FetchFromErpButton';
 import InventoryLockBanner from '../components/inventory/InventoryLockBanner';
 import { useInventoryLock } from '../hooks/useInventoryLock';
 import { useAuth } from '../contexts/AuthContext';
+import { canOpenPath } from '../lib/routePermissions';
+import { FOCUS_ROUTE, GROUP_INFO, focusLink, type FocusGroup } from '../lib/inventoryFocus';
+
+/** INV-FOCUS-1: the Product focus groups Stock levels links to, by their short names. */
+const FOCUS_LINKS: FocusGroup[] = ['wanted_out', 'reorder', 'dead', 'slow'];
 
 interface Valuation {
   grand_total?: number;
@@ -684,6 +689,18 @@ export default function Inventory() {
             )}
           </FilterChips>
         </div>
+        {/* INV-FOCUS-1: products to act on, from sales, visits and searches, open in Product focus. */}
+        {canOpenPath(FOCUS_ROUTE, hasPerm, canAccess) && (
+          <div className="flex flex-wrap items-center gap-2" data-testid="inv-focus-links">
+            <span className="text-xs text-gray-500">Product focus</span>
+            {FOCUS_LINKS.map((g) => (
+              <Link key={g} to={focusLink(g)} title={GROUP_INFO[g].label}
+                className="inline-flex h-8 items-center rounded-md border border-line bg-surface px-3 text-xs font-medium text-ink-soft hover:border-line-strong hover:text-ink">
+                {GROUP_INFO[g].short}
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
 
       {loading ? (
