@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Truck, Upload, Calculator, Receipt, AlertTriangle, XCircle, Banknote } from 'lucide-react';
 import { api, shipmentsAPI, errorText } from '../../services/api';
@@ -22,6 +22,9 @@ import {
 import { codPayoutsAPI, type CodPayer } from '../payments/data';
 import { GROWSHIP_COD_REMITTANCE } from '../../lib/menu';
 import { moduleOn, permitted } from '../../components/menu/menuAccess';
+import { AreaFigures, type AreaFigure, type DateRangeState } from '../../components/panelAnalytics/AreaFigures';
+import { previousRange, useDateRange, type PanelRange } from '../../components/panelAnalytics/DateRangeBar';
+import InfoTip from '../../components/common/InfoTip';
 
 const GS = 'growcord_ship' as const;
 /** Bookings no courier took shown on the card (each one's order is looked up on the board). */
@@ -41,6 +44,143 @@ const notDeliveredOf = (o: any): NotDelivered | null =>
       }
     : null;
 const parcelsText = (n: number) => `${n.toLocaleString('en-IN')} parcel${n === 1 ? '' : 's'}`;
+
+/**
+ * The Growcord Ship board on one tab for the days of `range`: its period is a custom range of those days, or All time
+ * (the board opens on This month without one, so a link with no period would show other rows). None for a range the
+ * board cannot hold (one end only, or the days the wrong way round).
+ */
+function gsBoardAt(tab: TabType, range: PanelRange): string | undefined {
+  if (!range.from && !range.to) return `/growship/shipments?tab=${tab}&period=all`;
+  if (!range.from || !range.to || range.from > range.to) return undefined;
+  return `/growship/shipments?${new URLSearchParams({ tab, period: 'custom', from: range.from, to: range.to }).toString()}`;
+}
+
+/** The tabs a booked parcel can be in (cancelled parcels have none): their sum is the parcels booked in the days. */
+const BOOKED_TABS: TabType[] = [
+  'ready_to_pick', 'pickup_scheduled', 'in_transit', 'ndr_failed_delivery', 'delivered', 'rto_in_transit', 'rto_delivered', 'rto_failed',
+];
+
+/** One Growcord Ship board read over some days (one row asked): the count of each tab over those days, and their charges. */
+interface GsDays {
+  counts: Partial<Record<TabType, number>> | null;
+  charges: { total: number | null; counted: number; unknown: number } | null;
+}
+function readGsDays(range: PanelRange): Promise<GsDays> {
+  const dated = !!(range.from || range.to);
+  return shipmentsAPI.getAll({
+    shippingProvider: GS, page: 1, limit: 1,
+    ...(range.from ? { startDate: range.from } : {}), ...(range.to ? { endDate: range.to } : {}),
+  }).then((r: any): GsDays => {
+    // With days the board counts them apart (periodCounts); a reply without that count gives no figure, never the
+    // counts of every date shown as the period's.
+    const c = dated ? r?.periodCounts : r?.statusCounts;
+    const ct = r?.chargeTotals;
+    return {
+      counts: c && typeof c === 'object' ? c : null,
+      charges: ct && typeof ct === 'object'
+        ? { total: ct.total == null ? null : Number(ct.total), counted: Number(ct.counted) || 0, unknown: Number(ct.unknown) || 0 }
+        : null,
+    };
+  });
+}
+
+/**
+ * Two board reads for the strip: the days, and the period of the same length before them (none for all time). A
+ * failed read of the days shows no figure; a failed read of the period before only drops the change lines.
+ */
+function useGsDays(range: PanelRange, enabled: boolean) {
+  const prev = useMemo(
+    () => (range.from && range.to && range.from > range.to ? null : previousRange(range)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [range.from, range.to],
+  );
+  const [state, setState] = useState<{ now: GsDays | null; before: GsDays | null; loading: boolean; error: string | null; status: number | null }>(
+    { now: null, before: null, loading: enabled, error: null, status: null },
+  );
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    setState((st) => ({ ...st, loading: true }));
+    Promise.all([readGsDays(range), prev ? readGsDays(prev).catch((): GsDays | null => null) : Promise.resolve(null)])
+      .then(([now, before]) => { if (live) setState({ now, before, loading: false, error: null, status: null }); })
+      .catch((e) => {
+        if (live) setState({ now: null, before: null, loading: false, error: errorText(e, 'The parcels could not be read.'), status: Number(e?.response?.status) || null });
+      });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range.from, range.to, enabled]);
+  return state;
+}
+
+const countOf = (c: Partial<Record<TabType, number>> | null | undefined, tab: TabType): number | null =>
+  c ? Number(c[tab]) || 0 : null;
+const bookedOf = (c: Partial<Record<TabType, number>> | null | undefined): number | null =>
+  c ? BOOKED_TABS.reduce((n, t) => n + (Number(c[t]) || 0), 0) : null;
+
+/**
+ * Growcord Ship's own figures (ADMIN-BUILD-1 L7, PLAN 3.1): its parcels booked in the days, by where they are now, and
+ * their charges, from the Growcord Ship board's own reads, each against the period of the same length before. Each
+ * opens the Growcord Ship board on its tab at the same days, where the tab count and the charge line are the same read.
+ * The insights panels count every carrier, so they are not used here.
+ */
+const GsFigures: React.FC<{ dates: DateRangeState }> = ({ dates }) => {
+  const r = dates.range;
+  const read = useGsDays(r, true);
+  const c = read.now?.counts;
+  const bc = read.before?.counts;
+  const booked = bookedOf(c);
+  const inDays = r.from || r.to ? ' in these days' : '';
+  const backSoon = countOf(c, 'rto_in_transit');
+  const share = (n: number | null) => (n !== null && booked ? `${((n / booked) * 100).toFixed(1)}% of booked` : undefined);
+  const ch = read.now?.charges;
+  // The board sends no total when no parcel of the days has a charge; with no parcel counted at all that is Rs 0.
+  const chargesOf = (x: GsDays['charges'] | undefined): number | null | undefined =>
+    x ? (x.total ?? (x.counted === 0 && x.unknown === 0 ? 0 : null)) : undefined;
+  const figures: AreaFigure[] = [
+    {
+      key: 'gs-booked',
+      label: <>Booked <InfoTip text={`Growcord Ship parcels booked${inDays}, counted by where they are now. Cancelled parcels are left out here. Opens every Growcord Ship parcel booked${inDays}, so the list also shows cancelled ones.`} /></>,
+      linkLabel: 'Booked: open the list',
+      value: booked, previous: bookedOf(bc),
+      to: gsBoardAt('all_booked', r),
+    },
+    {
+      key: 'gs-delivered',
+      label: 'Delivered',
+      value: countOf(c, 'delivered'), previous: countOf(bc, 'delivered'),
+      to: gsBoardAt('delivered', r),
+      sub: share(countOf(c, 'delivered')),
+    },
+    {
+      key: 'gs-failed',
+      label: <>Failed delivery <InfoTip text={`Growcord Ship parcels booked${inDays} that wait after a failed delivery attempt right now. Opens the Failed Delivery tab: its table holds exactly these parcels, and the queue above the table covers every date.`} /></>,
+      linkLabel: 'Failed delivery: open the list',
+      value: countOf(c, 'ndr_failed_delivery'), previous: countOf(bc, 'ndr_failed_delivery'), goodWhen: 'down',
+      to: gsBoardAt('ndr_failed_delivery', r),
+      sub: share(countOf(c, 'ndr_failed_delivery')),
+    },
+    {
+      key: 'gs-returned',
+      label: 'Returned (RTO)',
+      value: countOf(c, 'rto_delivered'), previous: countOf(bc, 'rto_delivered'), goodWhen: 'down',
+      to: gsBoardAt('rto_delivered', r),
+      sub: backSoon ? `${backSoon.toLocaleString('en-IN')} more on the way back` : share(countOf(c, 'rto_delivered')),
+    },
+    {
+      key: 'gs-charges',
+      label: <>Shipping charges <InfoTip text={`What Growcord Ship charged for its parcels booked${inDays}, return charges included and cancelled parcels left out. Opens every Growcord Ship parcel booked${inDays}; the charge line above that list is this same figure.`} /></>,
+      linkLabel: 'Shipping charges: open the list',
+      value: chargesOf(ch), previous: chargesOf(read.before?.charges) ?? null, kind: 'money', goodWhen: 'neutral',
+      to: gsBoardAt('all_booked', r),
+      sub: ch?.unknown ? `${parcelsText(ch.unknown)} with no charge recorded` : undefined,
+    },
+  ];
+  return (
+    <AreaFigures title="Growcord Ship figures" dates={dates} figures={figures} loading={read.loading} error={read.error}
+      status={read.status} testId="growship-figures" />
+  );
+};
 
 /** The board's tabs, in the order a parcel moves, each with its count from the same board read (PICKUP-ALL-1). */
 const TABS: Array<{ tab: TabType; label: string }> = [
@@ -71,6 +211,9 @@ const GrowshipOverview: React.FC = () => {
   // The header links the COD remittance tab on its own gate (COD-RTO-1 review 1 N14: no statement read for it).
   const canCodRemittance = permitted(GROWSHIP_COD_REMITTANCE, { hasPerm, canAccess }) && moduleOn(GROWSHIP_COD_REMITTANCE, { hasPerm, canAccess });
   const { wallet, error: walletError, reload: reloadWallet } = useStoreWallet(canBilling);
+  // The strip reads the Growcord Ship board, as the rest of this page does (shipments.read).
+  const showFigures = hasPerm('shipments.read');
+  const figureDates = useDateRange('30d');
 
   const [account, setAccount] = useState<GsAccount | null | undefined>(undefined);
   const [accountError, setAccountError] = useState<string | null>(null);
@@ -205,6 +348,8 @@ const GrowshipOverview: React.FC = () => {
         <p className="text-sm text-red-600">{accountError}</p>
       )}
 
+      {showFigures && <GsFigures dates={figureDates} />}
+
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <WalletCard wallet={wallet} error={walletError} onChanged={reloadWallet} />
@@ -227,14 +372,14 @@ const GrowshipOverview: React.FC = () => {
       <section className="space-y-2">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold text-gray-900">Growcord Ship parcels by status</h2>
-          <Link to="/growship/shipments" className="text-sm text-blue-700 hover:underline">
+          <Link to="/growship/shipments?tab=all_booked&period=all" className="text-sm text-blue-700 hover:underline">
             All parcels{recentTotal != null ? ` (${recentTotal.toLocaleString('en-IN')})` : ''}
           </Link>
         </div>
         {listError && <p className="text-sm text-red-600">{listError}</p>}
         <div className="flex flex-wrap gap-2">
           {TABS.map((t) => (
-            <Link key={t.tab} to={`/growship/shipments?tab=${t.tab}`} className={btn({ variant: 'outline', size: 'sm' })}>
+            <Link key={t.tab} to={t.tab === 'pending_orders' ? `/growship/shipments?tab=${t.tab}` : `/growship/shipments?tab=${t.tab}&period=all`} className={btn({ variant: 'outline', size: 'sm' })}>
               {t.label}{tabCounts ? ` (${(Number(tabCounts[t.tab]) || 0).toLocaleString('en-IN')})` : ''}
             </Link>
           ))}
@@ -296,7 +441,7 @@ const GrowshipOverview: React.FC = () => {
       <SectionCard
         title="Latest Growcord Ship parcels"
         flush
-        action={<Link to="/growship/shipments?tab=ready_to_pick" className="text-sm text-blue-700 hover:underline">Open the board</Link>}
+        action={<Link to="/growship/shipments?tab=all_booked&period=all" className="text-sm text-blue-700 hover:underline">Open the board</Link>}
       >
         <TableShell className="rounded-none border-0 shadow-none">
           <table className="w-full text-sm">

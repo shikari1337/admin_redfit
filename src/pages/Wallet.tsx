@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { localeDateTime } from '../utils/date';
 import InfoTip from '@/components/common/InfoTip';
+import { WithdrawToBankLink } from './growship/CodWithdrawSection';
 import { downloadCsv, type CsvColumn } from '@/lib/csv';
 import { fmtCurrencyMinor, fmtRupees } from '@/lib/money';
 // WALLET-PAY-1: one wording of a wallet category for both wallet pages (growcord_invoice reads Growcord invoice).
@@ -254,20 +255,24 @@ const WalletPage: React.FC = () => {
               )}
             </div>
             {canManageBilling && (
-              <div className="flex items-end gap-2">
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-muted-foreground">Amount (₹)</label>
-                  <Input
-                    id="wallet-topup"
-                    type="number" min="1" step="1" value={rechargeAmount}
-                    onChange={e => setRechargeAmount(e.target.value)}
-                    className="w-32 h-9"
-                  />
+              <div className="space-y-2">
+                <div className="flex items-end gap-2">
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-muted-foreground">Amount (₹)</label>
+                    <Input
+                      id="wallet-topup"
+                      type="number" min="1" step="1" value={rechargeAmount}
+                      onChange={e => setRechargeAmount(e.target.value)}
+                      className="w-32 h-9"
+                    />
+                  </div>
+                  <Button onClick={handleRecharge} disabled={recharging} className="h-9">
+                    {recharging ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
+                    Add Money
+                  </Button>
                 </div>
-                <Button onClick={handleRecharge} disabled={recharging} className="h-9">
-                  {recharging ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
-                  Add Money
-                </Button>
+                {/* Shown only when the store pays Growcord Ship from this wallet: the request is on COD remittance. */}
+                <WithdrawToBankLink className="inline-flex items-center gap-1.5 text-sm text-blue-700 hover:underline [&_svg]:h-4 [&_svg]:w-4" />
               </div>
             )}
           </div>

@@ -127,7 +127,9 @@ export const WalletCard: React.FC<{
   onChanged: () => void;
   /** Rupees the next bookings need, when known: the card says whether the balance covers it. */
   needed?: number | null;
-}> = ({ wallet, error, onChanged, needed }) => {
+  /** The Wallet history link in the card's corner; off on the wallet history page itself. Default on. */
+  historyLink?: boolean;
+}> = ({ wallet, error, onChanged, needed, historyLink = true }) => {
   const { hasPerm } = useAuth();
   if (!hasPerm('billing.read')) {
     return (
@@ -142,7 +144,7 @@ export const WalletCard: React.FC<{
     <SectionCard
       title={<span className="flex items-center gap-2"><WalletIcon className="h-4 w-4 text-gray-500" /> Wallet</span>}
       description="Your organisation's one wallet: every store of it spends from here. Growcord Ship freight is taken from it when a parcel is booked."
-      action={<Link to="/growship/wallet" className="text-sm text-blue-700 hover:underline">Wallet history</Link>}
+      action={historyLink ? <Link to="/growship/wallet" className="text-sm text-blue-700 hover:underline">Wallet history</Link> : undefined}
     >
       {wallet === undefined && <p className="text-sm text-gray-500">Reading the balance...</p>}
       {wallet === null && <p className="text-sm text-red-600">{error || 'The wallet could not be read.'}</p>}
