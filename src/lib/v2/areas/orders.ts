@@ -235,6 +235,9 @@ const listQuery = (c: V2Ctx) => ({
   flagged: c.query.flagged,
   // GT-1058: only orders whose buyer had ordered here before (commerce read.rs `ListQuery`).
   repeat_customer: c.query.repeat_customer,
+  // ORDERS-PANEL-2: the order's own payment word (cod, prepaid) and one person's desk (a user id), read.rs `ListQuery`.
+  payment_method: c.query.payment_method,
+  assigned_to: c.query.assigned_to,
   limit: c.query.limit,
   offset: c.query.offset ?? (c.query.page ? (Number(c.query.page) - 1) * (Number(c.query.limit) || 20) : undefined),
 });

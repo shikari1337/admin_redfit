@@ -379,7 +379,8 @@ const SalesTeam: React.FC = () => {
                 )}
               </SectionCard>
 
-              <Link to={`/orders?assignedTo=${openAgent.id}`}
+              {/* The orders list's own word (ORDERS-PANEL-2): every order on this person's desk, whatever its status or day. */}
+              <Link to={`/orders?assigned_to=${encodeURIComponent(openAgent.id)}`}
                 className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline">
                 See everything on their desk
               </Link>

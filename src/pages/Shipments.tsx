@@ -9,7 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { AreaFigures, useAreaPanel, type AreaFigure, type DateRangeState } from '../components/panelAnalytics/AreaFigures';
 import { useDateRange, type PanelRange } from '../components/panelAnalytics/DateRangeBar';
 import InfoTip from '../components/common/InfoTip';
-import { ordersAt } from './panels/OrdersPanelDashboard';
+import { AREA_ORDERS_LIST, areaListAt } from '../components/panelAnalytics/areaPanel';
 import { doneTask, startTask } from '@/lib/usage';
 import { api, shipmentsAPI, warehousesAPI, shippingAPI, errorText } from '../services/api';
 import { isOnFloor, ON_FLOOR_WORDS, remainingByLineKey } from '../lib/bulkShip';
@@ -132,7 +132,7 @@ const ShipmentFigures: React.FC<{ dates: DateRangeState; readOrders: boolean }> 
       linkLabel: 'Days to deliver: open the orders',
       value: d?.median_days, previous: db?.median_days, goodWhen: 'down',
       format: (n) => `${n.toFixed(1)} days`,
-      to: readOrders ? ordersAt(r, 'delivered') : undefined,
+      to: readOrders ? areaListAt(AREA_ORDERS_LIST, r, [{ name: 'status', value: 'delivered' }]) : undefined,
       sub: deliveredOrders !== null ? `over ${plural(deliveredOrders, 'delivered order', 'delivered orders')}` : undefined,
       unavailable: speed.error ? (speed.status === 403 ? 'Your role cannot see this' : 'Could not be read just now') : undefined,
     },

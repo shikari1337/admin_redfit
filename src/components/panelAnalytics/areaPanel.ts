@@ -75,6 +75,11 @@ interface ListRoute {
 
 const same = (name: string) => (value: string): [string, string] => [name, value];
 
+/** The orders list's API path (commerce `GET /api/v2/commerce/orders`), its row below. */
+export const AREA_ORDERS_LIST = '/api/v2/commerce/orders';
+/** The returns desk's API path (commerce `GET /api/v2/commerce/returns`), its row below. */
+export const AREA_RETURNS_LIST = '/api/v2/commerce/returns';
+
 export const AREA_LIST_ROUTES: Record<string, ListRoute> = {
   // pages/Products.tsx: status=active|inactive is the list's active=true|false, featured=yes its featured=true.
   '/api/v2/commerce/products': {
@@ -85,10 +90,27 @@ export const AREA_LIST_ROUTES: Record<string, ListRoute> = {
     },
   },
   // pages/Orders.tsx: from and to are the days placed (store days), as the panel's own window; status and channel in
-  // the list's own words (status, from and to are read from the address once lane L4 ORDERS-1 merges).
-  '/api/v2/commerce/orders': {
+  // the list's own words (status, from and to are read from the address once lane L4 ORDERS-1 merges). payment_status,
+  // payment_method (the order's own word, cod or prepaid) and assigned_to (one person's desk) are read from the address
+  // too (ORDERS-PANEL-2, commerce order_desk read.rs ListQuery).
+  [AREA_ORDERS_LIST]: {
     to: '/orders',
-    words: { from: same('from'), to: same('to'), status: same('status'), channel: same('channel'), order_type: same('order_type') },
+    words: {
+      from: same('from'), to: same('to'), status: same('status'), channel: same('channel'), order_type: same('order_type'),
+      payment_status: same('payment_status'), payment_method: same('payment_method'), assigned_to: same('assigned_to'),
+    },
+  },
+  // pages/panels/Refunds.tsx: the refund queue's own words status, from and to (commerce api/refunds ListQuery, by the
+  // day a refund was raised), read from the address on every arrival (REFUNDS-LINK-1).
+  '/api/v2/commerce/refunds': {
+    to: '/panel/orders/refunds',
+    words: { status: same('status'), from: same('from'), to: same('to') },
+  },
+  // pages/Returns.tsx: from and to, the store days a return was raised (commerce api/returns ListQuery), read from the
+  // address on every arrival (ORDERS-PANEL-2). Its status tabs are not read from the address, so a status gives no link.
+  [AREA_RETURNS_LIST]: {
+    to: '/returns',
+    words: { from: same('from'), to: same('to') },
   },
   // pages/Customers.tsx: activity ordered|never|once|repeat and kind b2b|retail, the list's own words
   // (commerce api/shoppers/customers.rs:113 to 121), read from the address once lane L6 CUSTOMERS-1 merges.
@@ -159,6 +181,22 @@ export function areaLink(opens: AreaOpens | null | undefined): string | undefine
   for (const word of route.blankWhenAbsent ?? []) if (!qs.has(word)) qs.set(word, '');
   const tail = qs.toString();
   return tail ? `${route.to}?${tail}` : route.to;
+}
+
+/**
+ * The admin link of `list` narrowed by `words` and the days of `range` (areaLink), for a figure the screen works out
+ * itself from a panel that names no list (the orders panel's summary): undefined when the screen cannot say a word.
+ */
+export function areaListAt(list: string, range: { from?: string; to?: string }, words: AreaFilterWord[]): string | undefined {
+  return areaLink({
+    list,
+    filter: [
+      ...words,
+      ...(range.from ? [{ name: 'from', value: range.from }] : []),
+      ...(range.to ? [{ name: 'to', value: range.to }] : []),
+    ],
+    exact: true,
+  });
 }
 
 export interface AreaTile extends AreaFigure {

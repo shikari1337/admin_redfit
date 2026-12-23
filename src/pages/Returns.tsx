@@ -14,6 +14,8 @@ import RaiseReturnModal from '../components/returns/RaiseReturnModal';
 import { MARKETPLACE_REFUND, RESOLUTION_META, STATUS_LABEL, STATUS_TONE, refundedByMarketplace } from '../components/returns/returnWords';
 import { FilterChip, SearchBox } from '../components/sales/ListChrome';
 import { ExportMenu, type CsvColumn } from '@/components/erp';
+import { RangeFields, useUrlFilters } from './payments/common';
+import { isDay } from '@/lib/marketFiles';
 
 /**
  * THE RETURNS DESK.
@@ -53,6 +55,9 @@ const RETURN_CSV_COLUMNS: CsvColumn<any>[] = [
 
 const PAGE_SIZE = 50;
 
+/** The days a return was raised, store days, as the list's own `from` and `to` (commerce api/returns ListQuery). */
+const DAY_KEYS = ['from', 'to'] as const;
+
 const Returns: React.FC = () => {
   const { hasPerm } = useAuth();
   const canManage = hasPerm('returns.manage');
@@ -74,6 +79,12 @@ const Returns: React.FC = () => {
     return () => clearTimeout(t);
   }, [search]);
   const [resolution, setResolution] = useState('all');
+  // The days raised (ORDERS-PANEL-2: the Returns figure on Orders and on the Orders panel links here with its days):
+  // the address is the filter, read on every change and written back (useUrlFilters). A day that is not a calendar
+  // day is no filter.
+  const [days, setDays] = useUrlFilters(DAY_KEYS);
+  const from = isDay(days.from) ? days.from : '';
+  const to = isDay(days.to) ? days.to : '';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [meta, setMeta] = useState<any>(null);
@@ -91,6 +102,8 @@ const Returns: React.FC = () => {
       if (tab !== 'all') params.status = tab;
       if (resolution !== 'all') params.resolution = resolution;
       if (searchNow.trim()) params.search = searchNow.trim();
+      if (from) params.from = from;
+      if (to) params.to = to;
       const res = await api.get('/returns', { params });
       const data = payload<any[]>(res) ?? [];
       setRows(Array.isArray(data) ? data : []);
@@ -102,11 +115,11 @@ const Returns: React.FC = () => {
       setError(e?.response?.data?.message || 'Could not load returns.');
       setRows([]);
     } finally { setLoading(false); }
-  }, [tab, page, searchNow, resolution]);
+  }, [tab, page, searchNow, resolution, from, to]);
 
-  // A tab, search or resolution change goes back to the first page and asks ONCE. It used to ask
+  // A tab, search, resolution or days change goes back to the first page and asks ONCE. It used to ask
   // twice from the second page on: the new filter with the old page, then the first page.
-  const filterKey = `${tab}|${searchNow}|${resolution}`;
+  const filterKey = `${tab}|${searchNow}|${resolution}|${from}|${to}`;
   const lastFilterKey = useRef(filterKey);
   useEffect(() => {
     if (lastFilterKey.current !== filterKey) {
@@ -214,6 +227,10 @@ const Returns: React.FC = () => {
           <FilterChip on={resolution === 'store_credit'} onClick={() => setResolution(resolution === 'store_credit' ? 'all' : 'store_credit')}>Store credit</FilterChip>
           <FilterChip on={resolution === 'undecided'} tone="warn" onClick={() => setResolution(resolution === 'undecided' ? 'all' : 'undecided')}>Not decided</FilterChip>
         </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <span className="inline-flex h-9 items-center text-xs font-medium text-ink-soft">Raised</span>
+          <RangeFields from={from} to={to} onChange={(r) => setDays(r)} />
+        </div>
         <span className="ml-auto flex items-center gap-2">
           <span className="text-sm tabular-nums text-ink-soft">{total} return{total === 1 ? '' : 's'}</span>
           <ExportMenu filename="returns" columns={RETURN_CSV_COLUMNS} rows={rows} canExport />
@@ -252,7 +269,9 @@ const Returns: React.FC = () => {
                   <RotateCcw className="h-8 w-8 mx-auto mb-2 opacity-40" />
                   <p className="font-medium">Nothing here</p>
                   <p className="text-xs mt-1">
-                    {tab === 'all'
+                    {from || to
+                      ? 'No returns raised in these days.'
+                      : tab === 'all'
                       ? 'No return requests yet. Customers raise these from their order page.'
                       : `No returns in "${TABS.find((t) => t.key === tab)?.label}".`}
                   </p>
