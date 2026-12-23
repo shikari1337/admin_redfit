@@ -72,6 +72,8 @@ const same = (name: string) => (value: string): [string, string] => [name, value
 
 /** The orders list's API path (commerce `GET /api/v2/commerce/orders`), its row below. */
 export const AREA_ORDERS_LIST = '/api/v2/commerce/orders';
+/** The returns desk's API path (commerce `GET /api/v2/commerce/returns`), its row below. */
+export const AREA_RETURNS_LIST = '/api/v2/commerce/returns';
 
 export const AREA_LIST_ROUTES: Record<string, ListRoute> = {
   // pages/Products.tsx: status=active|inactive is the list's active=true|false, featured=yes its featured=true.
@@ -98,6 +100,12 @@ export const AREA_LIST_ROUTES: Record<string, ListRoute> = {
   '/api/v2/commerce/refunds': {
     to: '/panel/orders/refunds',
     words: { status: same('status'), from: same('from'), to: same('to') },
+  },
+  // pages/Returns.tsx: from and to, the store days a return was raised (commerce api/returns ListQuery), read from the
+  // address on every arrival (ORDERS-PANEL-2). Its status tabs are not read from the address, so a status gives no link.
+  [AREA_RETURNS_LIST]: {
+    to: '/returns',
+    words: { from: same('from'), to: same('to') },
   },
   // pages/Customers.tsx: activity ordered|never|once|repeat and kind b2b|retail, the list's own words
   // (commerce api/shoppers/customers.rs:113 to 121), read from the address once lane L6 CUSTOMERS-1 merges.

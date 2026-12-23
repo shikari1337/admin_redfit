@@ -24,7 +24,7 @@ import { AreaFigures, useAreaPanel, type AreaFigure } from '../components/panelA
 import { rangeLabel } from '../components/dashboard/periods';
 import InfoTip from '../components/common/InfoTip';
 import { ordersAt } from './panels/OrdersPanelDashboard';
-import { AREA_ORDERS_LIST as ORDERS_LIST, areaListAt } from '../components/panelAnalytics/areaPanel';
+import { AREA_ORDERS_LIST as ORDERS_LIST, AREA_RETURNS_LIST, areaListAt } from '../components/panelAnalytics/areaPanel';
 import { paymentLabel } from '../components/dashboard/shared';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -289,8 +289,9 @@ const OrderFigures: React.FC = () => {
     },
     {
       key: 'returns',
-      label: <>Returns <InfoTip text="Return requests raised in these days. The returns list cannot show a range of days yet, so this figure opens no list." /></>,
-      value: s?.returns, previous: b?.returns, goodWhen: 'down',
+      label: <>Returns <InfoTip text="Return requests raised in these days, whatever their status. Opens those returns." /></>,
+      linkLabel: 'Returns: open the returns raised in these days',
+      value: s?.returns, previous: b?.returns, goodWhen: 'down', to: areaListAt(AREA_RETURNS_LIST, dates.range, []),
     },
   ];
   return (

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   RotateCcw, RefreshCw, Camera, Plus,
   AlertTriangle, ExternalLink, Loader2, Store,
@@ -53,6 +53,17 @@ const RETURN_CSV_COLUMNS: CsvColumn<any>[] = [
 
 const PAGE_SIZE = 50;
 
+/**
+ * A day the address names as the list's `from` or `to` take it (YYYY-MM-DD, the store day a return was raised,
+ * commerce api/returns ListQuery); anything else is no day (ORDERS-PANEL-2).
+ */
+const dayIn = (params: URLSearchParams, name: 'from' | 'to'): string => {
+  const v = params.get(name);
+  return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+};
+
+const DAY_INPUT = 'h-8 rounded-md border border-input bg-surface px-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-ring';
+
 const Returns: React.FC = () => {
   const { hasPerm } = useAuth();
   const canManage = hasPerm('returns.manage');
@@ -61,6 +72,10 @@ const Returns: React.FC = () => {
   const canSettle = canManage && hasPerm('orders.manage');
   const canShip = hasPerm('shipments.manage');
 
+  // The address: `?open=<id>` (one return, below), and `?from=YYYY-MM-DD&to=YYYY-MM-DD`, the days raised (the
+  // orders strip's Returns figure links here with its days).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const [rows, setRows] = useState<any[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [total, setTotal] = useState(0);
@@ -74,6 +89,26 @@ const Returns: React.FC = () => {
     return () => clearTimeout(t);
   }, [search]);
   const [resolution, setResolution] = useState('all');
+  // The days raised, read from the address on every arrival and written back on every change.
+  const [from, setFrom] = useState(() => dayIn(searchParams, 'from'));
+  const [to, setTo] = useState(() => dayIn(searchParams, 'to'));
+  useEffect(() => {
+    // Every arrival (a figure's link, the menu, Back) gives the list exactly the address's days, a missing one
+    // cleared. The page's own writes (showDays) say what the list already shows, so for them this changes nothing.
+    setFrom(dayIn(searchParams, 'from')); setTo(dayIn(searchParams, 'to'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+  /** Change the days shown and keep them in the address (replace), so Back and a reload give the same list. */
+  const showDays = (d: { from?: string; to?: string }) => {
+    if (d.from !== undefined) setFrom(d.from);
+    if (d.to !== undefined) setTo(d.to);
+    const next = new URLSearchParams(searchParams);
+    for (const [k, v] of Object.entries(d)) {
+      if (v === undefined) continue;
+      if (v) next.set(k, v); else next.delete(k);
+    }
+    setSearchParams(next, { replace: true });
+  };
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [meta, setMeta] = useState<any>(null);
@@ -91,6 +126,8 @@ const Returns: React.FC = () => {
       if (tab !== 'all') params.status = tab;
       if (resolution !== 'all') params.resolution = resolution;
       if (searchNow.trim()) params.search = searchNow.trim();
+      if (from) params.from = from;
+      if (to) params.to = to;
       const res = await api.get('/returns', { params });
       const data = payload<any[]>(res) ?? [];
       setRows(Array.isArray(data) ? data : []);
@@ -102,11 +139,11 @@ const Returns: React.FC = () => {
       setError(e?.response?.data?.message || 'Could not load returns.');
       setRows([]);
     } finally { setLoading(false); }
-  }, [tab, page, searchNow, resolution]);
+  }, [tab, page, searchNow, resolution, from, to]);
 
-  // A tab, search or resolution change goes back to the first page and asks ONCE. It used to ask
+  // A tab, search, resolution or days change goes back to the first page and asks ONCE. It used to ask
   // twice from the second page on: the new filter with the old page, then the first page.
-  const filterKey = `${tab}|${searchNow}|${resolution}`;
+  const filterKey = `${tab}|${searchNow}|${resolution}|${from}|${to}`;
   const lastFilterKey = useRef(filterKey);
   useEffect(() => {
     if (lastFilterKey.current !== filterKey) {
@@ -122,7 +159,6 @@ const Returns: React.FC = () => {
   };
 
   // `/returns?open=<id>`: the order page's returns link straight to one return (RET-PICKUP-2 §3).
-  const [searchParams, setSearchParams] = useSearchParams();
   const openId = searchParams.get('open');
   useEffect(() => {
     if (!openId) return;
@@ -214,6 +250,15 @@ const Returns: React.FC = () => {
           <FilterChip on={resolution === 'store_credit'} onClick={() => setResolution(resolution === 'store_credit' ? 'all' : 'store_credit')}>Store credit</FilterChip>
           <FilterChip on={resolution === 'undecided'} tone="warn" onClick={() => setResolution(resolution === 'undecided' ? 'all' : 'undecided')}>Not decided</FilterChip>
         </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-soft">
+          <FilterChip on={!from && !to} onClick={() => showDays({ from: '', to: '' })}>Any day</FilterChip>
+          <span>Raised</span>
+          <input type="date" aria-label="Raised on or after" value={from} max={to || undefined}
+            onChange={(e) => showDays({ from: e.target.value })} className={DAY_INPUT} />
+          <span>to</span>
+          <input type="date" aria-label="Raised on or before" value={to} min={from || undefined}
+            onChange={(e) => showDays({ to: e.target.value })} className={DAY_INPUT} />
+        </div>
         <span className="ml-auto flex items-center gap-2">
           <span className="text-sm tabular-nums text-ink-soft">{total} return{total === 1 ? '' : 's'}</span>
           <ExportMenu filename="returns" columns={RETURN_CSV_COLUMNS} rows={rows} canExport />
@@ -252,7 +297,9 @@ const Returns: React.FC = () => {
                   <RotateCcw className="h-8 w-8 mx-auto mb-2 opacity-40" />
                   <p className="font-medium">Nothing here</p>
                   <p className="text-xs mt-1">
-                    {tab === 'all'
+                    {from || to
+                      ? 'No returns raised in these days.'
+                      : tab === 'all'
                       ? 'No return requests yet. Customers raise these from their order page.'
                       : `No returns in "${TABS.find((t) => t.key === tab)?.label}".`}
                   </p>
