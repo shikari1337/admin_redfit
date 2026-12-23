@@ -46,13 +46,25 @@ export interface RegistrySaveResult {
   kept: string[];
 }
 
+const errorData = (error: unknown) =>
+  (error as { response?: { data?: { code?: unknown; saved?: unknown } } })?.response?.data;
+
+/**
+ * True for a partly saved answer: every section was sent and written, only fields the server does not keep were
+ * left out. The form may then be read again whole: what it shows is what the store holds.
+ */
+export function isPartlySaved(error: unknown): boolean {
+  return errorData(error)?.code === 'v2.settings_partly_saved';
+}
+
 /**
  * True when a failed save still wrote something: a partly saved answer, or a refusal after earlier settings were
- * written. What the page shows as in force is then out of date, so the page reads the settings again.
+ * written. What the page shows as in force is then out of date. After a refusal the form keeps what was typed
+ * (the refused section and the ones after it were never written); only the in force figures are read again.
  */
 export function savedSomeBeforeError(error: unknown): boolean {
-  const data = (error as { response?: { data?: { code?: unknown; saved?: unknown } } })?.response?.data;
-  return data?.code === 'v2.settings_partly_saved' || (Array.isArray(data?.saved) && data.saved.length > 0);
+  const saved = errorData(error)?.saved;
+  return isPartlySaved(error) || (Array.isArray(saved) && saved.length > 0);
 }
 
 function flatten(obj: unknown, prefix = '', out: Record<string, unknown> = {}): Record<string, unknown> {

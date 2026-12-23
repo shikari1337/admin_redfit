@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../services/api';
-import { savedSomeBeforeError } from '../lib/v2/areas/settingsRegistryWrite';
+import { isPartlySaved, savedSomeBeforeError } from '../lib/v2/areas/settingsRegistryWrite';
 
 /**
  * Shared load/mask/submit lifecycle for an admin Settings page.
@@ -108,6 +108,17 @@ export function useSettingsSection<T>(options: UseSettingsSectionOptions<T>): Us
     }
   }, []);
 
+  // SETTINGS-1: after a refusal that followed earlier writes, read what is in force for the page's own figures
+  // (onLoaded) without touching the form, so nothing the person typed is lost.
+  const refreshInForce = useCallback(async () => {
+    try {
+      const raw = optsRef.current.fetcher ? await optsRef.current.fetcher() : await defaultFetcher();
+      if (raw) optsRef.current.onLoaded?.(raw);
+    } catch (error) {
+      console.error('Failed to read the settings again:', error);
+    }
+  }, []);
+
   useEffect(() => {
     if (!skipInitialFetch) reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -128,13 +139,15 @@ export function useSettingsSection<T>(options: UseSettingsSectionOptions<T>): Us
       console.error('Failed to save settings:', error);
       if (optsRef.current.onError) optsRef.current.onError(error);
       else alert(error?.response?.data?.message || 'Failed to save settings');
-      // SETTINGS-1: a partly saved answer, or a refusal after earlier settings were written, changed what is in
-      // force: read the settings again so the page shows it (the message above stays).
-      if (savedSomeBeforeError(error)) void reload();
+      // SETTINGS-1: a partly saved answer wrote every section, so the form is read again whole and shows what the
+      // store holds. A refusal after earlier writes keeps the form as typed (the refused section and the ones after
+      // it were never sent) and reads only the in force figures. The message above stays either way.
+      if (isPartlySaved(error)) void reload();
+      else if (savedSomeBeforeError(error)) void refreshInForce();
     } finally {
       setSaving(false);
     }
-  }, [formData, reload]);
+  }, [formData, reload, refreshInForce]);
 
   return { formData, setFormData, loading, saving, reload, handleSubmit };
 }
