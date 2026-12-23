@@ -25,8 +25,9 @@ const TABS = [
 const InventoryFocus: React.FC = () => {
   const { canAccess } = useAuth();
   const lotsOn = canAccess('batches');
+  // One set of thresholds for both tabs and the drawer: reads send only what was changed on this visit.
   const knobState = useFocusKnobs();
-  const { knobs, ready } = knobState;
+  const { knobs, known } = knobState;
   const navigate = useNavigate();
   const params = useParams();
   const [sp] = useSearchParams();
@@ -51,11 +52,11 @@ const InventoryFocus: React.FC = () => {
         </>}
         actions={(
           <>
-            <SelectInput aria-label="Days counted" value={knobs.window_days} disabled={!ready}
-              onChange={(e) => knobState.tryForVisit({ ...knobs, window_days: Number(e.target.value) })}>
+            <SelectInput aria-label="Days counted" value={knobs.window_days} disabled={!known}
+              onChange={(e) => knobState.tryForVisit({ window_days: Number(e.target.value) })}>
               {windows.map((d) => <option key={d} value={d}>Last {d} days</option>)}
             </SelectInput>
-            <Btn variant="outline" onClick={() => setKnobsOpen(true)} disabled={!ready}>
+            <Btn variant="outline" onClick={() => setKnobsOpen(true)} disabled={!known}>
               <SlidersHorizontal /> Thresholds
             </Btn>
           </>
@@ -63,9 +64,12 @@ const InventoryFocus: React.FC = () => {
       />
 
       {knobState.local && (
-        <div className="flex flex-wrap items-center gap-1 text-xs text-gray-600">
-          These numbers are tried on this visit and not saved.
-          <InfoTip text="Open Thresholds and choose Save for the store to keep them for everyone." />
+        <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
+          <span className="flex items-center gap-1">
+            These numbers are tried on this visit and not saved.
+            <InfoTip text="Open Thresholds and choose Save for the store to keep them for everyone." />
+          </span>
+          <Btn variant="ghost" size="sm" onClick={knobState.dropVisit}>Use the store&apos;s numbers</Btn>
         </div>
       )}
 
@@ -73,10 +77,10 @@ const InventoryFocus: React.FC = () => {
         onChange={(k) => navigate(k === 'search' ? searchDemandLink() : FOCUS_ROUTE)} />
 
       {tab === 'list'
-        ? <FocusList knobs={knobs} ready={ready} lotsOn={lotsOn} onOpen={(row) => setOpen({ sku: row.sku, row })} />
-        : <SearchDemand knobs={knobs} ready={ready} onOpenSku={(sku) => setOpen({ sku, row: null })} />}
+        ? <FocusList state={knobState} lotsOn={lotsOn} onOpen={(row) => setOpen({ sku: row.sku, row })} />
+        : <SearchDemand state={knobState} onOpenSku={(sku) => setOpen({ sku, row: null })} />}
 
-      <FocusDrawer sku={open?.sku ?? null} row={open?.row ?? null} knobs={knobs} lotsOn={lotsOn}
+      <FocusDrawer sku={open?.sku ?? null} row={open?.row ?? null} state={knobState} lotsOn={lotsOn}
         onClose={() => setOpen(null)}
         onStock={(id) => { setOpen(null); setStockFor(id); }} />
       <StockDetailDrawer variationId={stockFor} onClose={() => setStockFor(null)} lockedWhy={lock.why} />

@@ -24,7 +24,9 @@ type BuyGroup = 'reorder' | 'wanted_out';
 const FromSales: React.FC = () => {
   const { canAccess } = useAuth();
   const lotsOn = canAccess('batches');
-  const { knobs, ready } = useFocusKnobs();
+  // Nothing is changed in this view, so nothing is sent: the server uses the store's saved thresholds and says which.
+  const knobState = useFocusKnobs();
+  const { knobs, sent, noteKnobs } = knobState;
   const lock = useInventoryLock();
   const fromErp = lock.locked && String(lock.state?.source ?? '').startsWith('erp:');
   const [group, setGroup] = useState<BuyGroup>('reorder');
@@ -39,28 +41,18 @@ const FromSales: React.FC = () => {
   const [open, setOpen] = useState<FocusRow | null>(null);
   const [stockFor, setStockFor] = useState<string | null>(null);
 
-  // New thresholds start again at the first page.
-  const knobKey = JSON.stringify(knobs);
-  const seenKnobs = useRef<string | null>(null);
-  useEffect(() => {
-    if (!ready) return;
-    if (seenKnobs.current !== null && seenKnobs.current !== knobKey) setPage(1);
-    seenKnobs.current = knobKey;
-  }, [ready, knobKey]);
-
   const filters = { ...EMPTY_FILTERS, group, sort, dir };
-  const key = JSON.stringify(focusParams(knobs, filters, PAGE_SIZE, (page - 1) * PAGE_SIZE));
+  const key = JSON.stringify(focusParams(sent, filters, PAGE_SIZE, (page - 1) * PAGE_SIZE));
   const seq = useRef(0);
   useEffect(() => {
-    if (!ready) return;
     const mine = ++seq.current;
     setLoading(true); setError('');
-    readFocus(focusParams(knobs, filters, PAGE_SIZE, (page - 1) * PAGE_SIZE))
-      .then((a) => { if (mine === seq.current) setData(a); })
+    readFocus(focusParams(sent, filters, PAGE_SIZE, (page - 1) * PAGE_SIZE))
+      .then((a) => { if (mine === seq.current) { setData(a); noteKnobs(a.knobs); } })
       .catch((e) => { if (mine === seq.current) setError(errorText(e, 'Could not read what sold.')); })
       .finally(() => { if (mine === seq.current) setLoading(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, ready]);
+  }, [key]);
 
   const counts = new Map((data?.groups ?? []).map((g) => [g.group, g.skus]));
   const chips = (['reorder', 'wanted_out'] as const).map((g) => ({
@@ -79,7 +71,7 @@ const FromSales: React.FC = () => {
     setCsvBusy(true); setCsvNote('');
     try {
       const [a, b] = await Promise.all((['reorder', 'wanted_out'] as const).map((g) =>
-        readFocus(focusParams(knobs, { ...EMPTY_FILTERS, group: g }, CSV_LIMIT, 0))));
+        readFocus(focusParams(sent, { ...EMPTY_FILTERS, group: g }, CSV_LIMIT, 0))));
       downloadCsv(csvName('reorder-from-sales'), BUY_CSV, [...a.rows, ...b.rows]);
       const cut = (a.total - a.rows.length) + (b.total - b.rows.length);
       if (cut > 0) setCsvNote(`${count(cut)} products did not fit in the file. Each group holds at most ${count(CSV_LIMIT)}.`);
@@ -120,14 +112,14 @@ const FromSales: React.FC = () => {
           <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{signalsText(data.window)}</div>
         )}
         <div className="rounded-xl border border-gray-200 bg-white">
-          <FocusTable rows={data?.rows ?? []} variant="buy" loading={loading || !ready}
+          <FocusTable rows={data?.rows ?? []} variant="buy" loading={loading}
             empty={group === 'reorder' ? `Nothing sells out within ${knobs.cover_days} days.` : 'No product shoppers asked for is out of stock.'}
             sort={sort} dir={dir} onSort={onSort} onOpen={setOpen} testId="reorder-from-sales-table" />
         </div>
         <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
       </div>
 
-      <FocusDrawer sku={open?.sku ?? null} row={open} knobs={knobs} lotsOn={lotsOn}
+      <FocusDrawer sku={open?.sku ?? null} row={open} state={knobState} lotsOn={lotsOn}
         onClose={() => setOpen(null)} onStock={(id) => { setOpen(null); setStockFor(id); }} />
       <StockDetailDrawer variationId={stockFor} onClose={() => setStockFor(null)} lockedWhy={lock.why} />
     </SectionCard>

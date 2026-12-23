@@ -9,7 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { canOpenPath } from '@/lib/routePermissions';
 import {
   GROUP_INFO, count, coverText, dayText, errorText, nextStep, pctText, readFocusSku, signalsText, windowText,
-  type FocusKnobs, type FocusRow, type FocusSkuAnswer,
+  type FocusKnobsState, type FocusRow, type FocusSkuAnswer,
 } from '@/lib/inventoryFocus';
 
 /**
@@ -20,14 +20,17 @@ import {
 const FocusDrawer: React.FC<{
   /** The SKU to show; null keeps the drawer closed. */
   sku: string | null;
-  /** The row it was opened from, worked out with the store's thresholds: its group is the one the list showed. */
+  /** The row it was opened from, shown until the product's own answer comes. */
   row?: FocusRow | null;
-  knobs: FocusKnobs;
+  /** The opener's thresholds: the drawer sends the same `sent` as the list, so the group matches (CONTRACT A2). */
+  state: FocusKnobsState;
   lotsOn: boolean;
   onClose: () => void;
   /** Opens the stock drawer of Stock levels for this SKU. */
   onStock?: (variationId: string) => void;
-}> = ({ sku, row, knobs, lotsOn, onClose, onStock }) => {
+}> = ({ sku, row, state, lotsOn, onClose, onStock }) => {
+  const { knobs, sent, noteKnobs, rev } = state;
+  const sentKey = JSON.stringify(sent);
   const { hasPerm, canAccess } = useAuth();
   const [data, setData] = useState<FocusSkuAnswer | null>(null);
   const [error, setError] = useState('');
@@ -37,15 +40,16 @@ const FocusDrawer: React.FC<{
     if (!sku) { setData(null); setError(''); return undefined; }
     let live = true;
     setLoading(true); setError(''); setData(null);
-    readFocusSku(sku, knobs.window_days)
-      .then((d) => { if (live) setData(d); })
+    readFocusSku(sku, sent)
+      .then((d) => { if (live) { setData(d); noteKnobs(d.knobs); } })
       .catch((e) => { if (live) setError(errorText(e, 'Could not read this product.')); })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [sku, knobs.window_days]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sku, sentKey, rev]);
 
-  // The list's own row wins: it was worked out with the store's thresholds (the product route uses the defaults).
-  const p: FocusRow | null = row ?? data?.product ?? null;
+  // The product's own answer, worked out with the same thresholds; the opener's row until it comes.
+  const p: FocusRow | null = data?.product ?? row ?? null;
   const g = p ? GROUP_INFO[p.group] : null;
   const editHref = p?.product_id ? `/products/${p.product_id}/edit` : null;
   const canEdit = !!editHref && canOpenPath(editHref, hasPerm, canAccess);

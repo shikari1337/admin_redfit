@@ -22,7 +22,8 @@ const ActOnLines: React.FC = () => {
   const { canAccess, hasPerm } = useAuth();
   const lotsOn = canAccess('batches');
   const allowed = canOpenPath(FOCUS_ROUTE, hasPerm, canAccess);
-  const { knobs, ready } = useFocusKnobs();
+  // Nothing is changed on this screen, so nothing is sent: the server uses the store's saved thresholds and says which.
+  const { knobs, noteKnobs } = useFocusKnobs();
   const lock = useInventoryLock();
   const fromErp = lock.locked && String(lock.state?.source ?? '').startsWith('erp:');
   const [focus, setFocus] = useState<FocusAnswer | null>(null);
@@ -30,17 +31,17 @@ const ActOnLines: React.FC = () => {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!ready || !allowed) return undefined;
+    if (!allowed) return undefined;
     let live = true;
     setError('');
-    readFocus({ ...knobs, limit: 1 })
-      .then((a) => { if (live) setFocus(a); })
+    readFocus({ limit: 1 })
+      .then((a) => { if (live) { noteKnobs(a.knobs); setFocus(a); } })
       .catch((e) => { if (live) setError(errorText(e, 'Could not read what to act on.')); });
-    readSearchDemand({ window_days: knobs.window_days, open_below_pct: knobs.open_below_pct, limit: 1 })
-      .then((a) => { if (live) setSearch(a); })
+    readSearchDemand({ limit: 1 })
+      .then((a) => { if (live) { noteKnobs(a.knobs); setSearch(a); } })
       .catch(() => { /* the search line is left out */ });
     return () => { live = false; };
-  }, [ready, allowed, knobs]);
+  }, [allowed, noteKnobs]);
 
   if (!allowed) return null;
 

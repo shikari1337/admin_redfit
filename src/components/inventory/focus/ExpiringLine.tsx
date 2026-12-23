@@ -13,22 +13,24 @@ const ExpiringLine: React.FC = () => {
   const { canAccess, hasPerm } = useAuth();
   const lotsOn = canAccess('batches');
   const allowed = lotsOn && canOpenPath(FOCUS_ROUTE, hasPerm, canAccess);
-  const { knobs, ready } = useFocusKnobs();
+  // Nothing is sent: the server uses the store's saved thresholds and says which.
+  const { knobs, noteKnobs } = useFocusKnobs();
   const [n, setN] = useState(0);
   const [w, setW] = useState<FocusWindow | null>(null);
 
   useEffect(() => {
-    if (!ready || !allowed) return undefined;
+    if (!allowed) return undefined;
     let live = true;
-    readFocus({ ...knobs, limit: 1 })
+    readFocus({ limit: 1 })
       .then((a) => {
         if (!live) return;
+        noteKnobs(a.knobs);
         setN(Number(a.groups.find((g) => g.group === 'expiring')?.skus) || 0);
         setW(a.window ?? null);
       })
       .catch(() => { /* the line is left out */ });
     return () => { live = false; };
-  }, [ready, allowed, knobs]);
+  }, [allowed, noteKnobs]);
 
   if (!allowed || n <= 0) return null;
   return (

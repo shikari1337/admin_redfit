@@ -6,7 +6,7 @@ import { brandsAPI, categoriesAPI } from '@/services/api';
 import {
   CSV_LIMIT, EMPTY_FILTERS, FOCUS_GROUPS, FOCUS_SORTS, GROUP_INFO, SORT_LABEL,
   count, errorText, focusParams, isFocusGroup, isFocusSort, readFocus, signalsText, windowText,
-  type FocusAnswer, type FocusFilters, type FocusKnobs, type FocusRow, type FocusSort,
+  type FocusAnswer, type FocusFilters, type FocusKnobsState, type FocusRow, type FocusSort,
 } from '@/lib/inventoryFocus';
 import { FocusTable, ChipRow } from './FocusTable';
 import { FOCUS_CSV, csvName } from './focusCsv';
@@ -48,12 +48,12 @@ const dirLabel = (s: FocusSort | '', d: 'asc' | 'desc'): string => {
 const byLabel = (a: ChipOption, b: ChipOption) => a.label.localeCompare(b.label);
 
 const FocusList: React.FC<{
-  knobs: FocusKnobs;
-  /** The saved thresholds are read: the first question may go. */
-  ready: boolean;
+  /** The page's thresholds: reads send `sent` only, words use `knobs`, answers go back through `noteKnobs`. */
+  state: FocusKnobsState;
   lotsOn: boolean;
   onOpen: (row: FocusRow) => void;
-}> = ({ knobs, ready, lotsOn, onOpen }) => {
+}> = ({ state, lotsOn, onOpen }) => {
+  const { knobs, sent, noteKnobs, rev } = state;
   const [sp, setSp] = useSearchParams();
   const [f, setF] = useState<FocusFilters>(() => filtersFromUrl(sp));
   const [page, setPage] = useState(() => Math.max(1, Math.floor(Number(sp.get('page'))) || 1));
@@ -90,14 +90,11 @@ const FocusList: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f, page]);
 
-  // New thresholds (another window, saved numbers) start again at the first page.
-  const knobKey = JSON.stringify(knobs);
-  const seenKnobs = useRef<string | null>(null);
-  useEffect(() => {
-    if (!ready) return;
-    if (seenKnobs.current !== null && seenKnobs.current !== knobKey) setPage(1);
-    seenKnobs.current = knobKey;
-  }, [ready, knobKey]);
+  // New thresholds (another window, saved numbers) start again at the first page, in the same render, so the list
+  // is asked once.
+  const knobKey = `${JSON.stringify(sent)}:${rev}`;
+  const [seenKnobs, setSeenKnobs] = useState(knobKey);
+  if (seenKnobs !== knobKey) { setSeenKnobs(knobKey); if (page !== 1) setPage(1); }
 
   // What the Brand and Category chips offer, once. A list that comes back empty removes its chip.
   useEffect(() => {
@@ -117,19 +114,18 @@ const FocusList: React.FC<{
     }).catch(() => { /* no Category chip */ });
   }, []);
 
-  const params = useMemo(() => focusParams(knobs, f, PAGE_SIZE, (page - 1) * PAGE_SIZE), [knobs, f, page]);
-  const key = JSON.stringify(params);
+  const params = useMemo(() => focusParams(sent, f, PAGE_SIZE, (page - 1) * PAGE_SIZE), [sent, f, page]);
+  const key = `${JSON.stringify(params)}:${rev}`;
   const seq = useRef(0);
   useEffect(() => {
-    if (!ready) return;
     const mine = ++seq.current;
     setLoading(true); setError('');
     readFocus(params)
-      .then((a) => { if (mine === seq.current) setData(a); })
+      .then((a) => { if (mine === seq.current) { setData(a); noteKnobs(a.knobs); } })
       .catch((e) => { if (mine === seq.current) setError(errorText(e, 'Could not read Product focus.')); })
       .finally(() => { if (mine === seq.current) setLoading(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, ready]);
+  }, [key]);
 
   const counts = new Map((data?.groups ?? []).map((g) => [g.group, g]));
   const showLots = lotsOn || !!data?.lots;
@@ -180,7 +176,7 @@ const FocusList: React.FC<{
   const exportCsv = async () => {
     setCsvBusy(true); setCsvNote('');
     try {
-      const a = await readFocus(focusParams(knobs, f, CSV_LIMIT, 0));
+      const a = await readFocus(focusParams(sent, f, CSV_LIMIT, 0));
       downloadCsv(csvName(`product-focus${f.group ? `-${f.group}` : ''}`), FOCUS_CSV, a.rows);
       if (a.total > a.rows.length) {
         setCsvNote(`The file holds the first ${count(a.rows.length)} of ${count(a.total)} products. Narrow the filters for the rest.`);
@@ -231,7 +227,7 @@ const FocusList: React.FC<{
       )}
 
       <div className="rounded-xl border border-gray-200 bg-white">
-        <FocusTable rows={data?.rows ?? []} loading={loading || !ready} empty={emptyText}
+        <FocusTable rows={data?.rows ?? []} loading={loading} empty={emptyText}
           sort={f.sort} dir={f.dir} onSort={onSort} onOpen={onOpen} testId="focus-table" />
       </div>
       <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} jump />

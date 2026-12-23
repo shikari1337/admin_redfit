@@ -4,13 +4,15 @@ import { Btn, TextInput } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  DEFAULT_KNOBS, KNOBS, cleanKnobs, count, errorText,
+  DEFAULT_KNOBS, KNOBS, changedKnobs, cleanKnobs, count, errorText,
   type FocusKnobs, type FocusKnobsState, type KnobKey,
 } from '@/lib/inventoryFocus';
 
 /**
- * The thresholds that sort products into groups (the store setting `inventoryFocus`). Saved for the whole store by a
- * person who may change inventory settings; anyone may try other numbers on this visit without saving.
+ * The thresholds that sort products into groups (the store setting `inventoryFocus`). The form starts from the
+ * numbers in use (what the server said it used, with this visit's changes). Saved for the whole store by a person who
+ * may change the store's settings (`settings.manage`, which the settings write needs); anyone may try other numbers
+ * on this visit without saving. Only the numbers changed are sent, either way.
  */
 const KnobsDialog: React.FC<{
   open: boolean;
@@ -18,23 +20,26 @@ const KnobsDialog: React.FC<{
   state: FocusKnobsState;
 }> = ({ open, onClose, state }) => {
   const { hasPerm } = useAuth();
-  const canSave = hasPerm('inventory.manage') || hasPerm('settings.manage');
+  const canSave = hasPerm('settings.manage');
   const [form, setForm] = useState<Record<KnobKey, string>>(() => asText(state.knobs));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
-  useEffect(() => { if (open) { setForm(asText(state.knobs)); setMessage(''); } }, [open, state.knobs]);
+  // The form starts again from the numbers in use each time it opens (not while it is open, so typing stays).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setForm(asText(state.knobs)); setMessage(''); } }, [open]);
 
   const outOfRange = KNOBS.filter((s) => {
     const n = Number(form[s.key]);
     return form[s.key].trim() === '' || !Number.isFinite(n) || n < s.min || n > s.max;
   });
-  const next = (): FocusKnobs => cleanKnobs(form);
+  const changed = changedKnobs(state.knobs, cleanKnobs(form));
+  const anyChange = Object.keys(changed).length > 0;
 
   const save = async () => {
     setBusy(true); setMessage('');
     try {
-      await state.save(next());
+      await state.save(changed);
       onClose();
     } catch (e) {
       setMessage(errorText(e, 'The thresholds were not saved.'));
@@ -47,7 +52,7 @@ const KnobsDialog: React.FC<{
         <DialogHeader>
           <DialogTitle>Thresholds</DialogTitle>
           <DialogDescription>
-            How products are sorted into groups. {state.stored ? 'Your store saved these.' : 'These are the starting numbers; your store has not saved its own yet.'}
+            How products are sorted into groups. These are the numbers in use now{state.local ? ', some of them tried on this visit only' : ''}.
           </DialogDescription>
         </DialogHeader>
 
@@ -74,18 +79,20 @@ const KnobsDialog: React.FC<{
         </div>
 
         {message && <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{message}</div>}
-        {!canSave && (
-          <div className="text-xs text-gray-500">Saving for the store needs the manage inventory permission. You can still try other numbers on this visit.</div>
-        )}
 
         <DialogFooter className="gap-2 sm:gap-0">
           <Btn variant="ghost" onClick={() => setForm(asText(DEFAULT_KNOBS))} disabled={busy}>Starting numbers</Btn>
           <Btn variant="outline" onClick={onClose} disabled={busy}>Cancel</Btn>
           <Btn variant="outline" disabled={busy || outOfRange.length > 0}
-            onClick={() => { state.tryForVisit(next()); onClose(); }}>Use on this visit</Btn>
-          {canSave && (
-            <Btn onClick={save} disabled={busy || outOfRange.length > 0}>{busy ? 'Saving' : 'Save for the store'}</Btn>
-          )}
+            onClick={() => { state.tryForVisit(changed); onClose(); }}>Use on this visit</Btn>
+          <span className="flex items-center gap-1">
+            <Btn onClick={save} disabled={!canSave || busy || outOfRange.length > 0 || (!anyChange && !state.local)}>
+              {busy ? 'Saving' : 'Save for the store'}
+            </Btn>
+            {!canSave && (
+              <InfoTip text="Only staff who may change the store's settings (the manage settings permission) can save these for everyone. You can still use other numbers on this visit." />
+            )}
+          </span>
         </DialogFooter>
       </DialogContent>
     </Dialog>

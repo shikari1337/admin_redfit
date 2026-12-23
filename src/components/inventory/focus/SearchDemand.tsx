@@ -5,7 +5,7 @@ import InfoTip from '@/components/common/InfoTip';
 import {
   SEARCH_CSV_LIMIT, SEARCH_GROUPS, SEARCH_GROUP_INFO,
   count, errorText, isSearchGroup, pctText, readSearchDemand, searchParams, signalsText, windowText,
-  type FocusKnobs, type SearchDemandAnswer, type SearchDemandRow, type SearchFilters,
+  type FocusKnobsState, type SearchDemandAnswer, type SearchDemandRow, type SearchFilters,
 } from '@/lib/inventoryFocus';
 import { ChipRow } from './FocusTable';
 import { SEARCH_CSV, csvName } from './focusCsv';
@@ -17,10 +17,11 @@ import { SEARCH_CSV, csvName } from './focusCsv';
 const PAGE_SIZE = 50;
 
 const SearchDemand: React.FC<{
-  knobs: FocusKnobs;
-  ready: boolean;
+  /** The page's thresholds: reads send `sent` only, words use `knobs`, answers go back through `noteKnobs`. */
+  state: FocusKnobsState;
   onOpenSku: (sku: string) => void;
-}> = ({ knobs, ready, onOpenSku }) => {
+}> = ({ state, onOpenSku }) => {
+  const { knobs, sent, noteKnobs, rev } = state;
   const [sp, setSp] = useSearchParams();
   const [f, setF] = useState<SearchFilters>(() => {
     const g = sp.get('group');
@@ -52,28 +53,24 @@ const SearchDemand: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f]);
 
-  // New thresholds start again at the first page.
-  const knobKey = JSON.stringify(knobs);
-  const seenKnobs = useRef<string | null>(null);
-  useEffect(() => {
-    if (!ready) return;
-    if (seenKnobs.current !== null && seenKnobs.current !== knobKey) setPage(1);
-    seenKnobs.current = knobKey;
-  }, [ready, knobKey]);
+  // New thresholds of this tab (days counted, rarely opened share) start again at the first page, in the same
+  // render, so the list is asked once.
+  const knobKey = `${sent.window_days ?? ''}:${sent.open_below_pct ?? ''}:${rev}`;
+  const [seenKnobs, setSeenKnobs] = useState(knobKey);
+  if (seenKnobs !== knobKey) { setSeenKnobs(knobKey); if (page !== 1) setPage(1); }
 
-  const params = useMemo(() => searchParams(knobs, f, PAGE_SIZE, (page - 1) * PAGE_SIZE), [knobs, f, page]);
-  const key = JSON.stringify(params);
+  const params = useMemo(() => searchParams(sent, f, PAGE_SIZE, (page - 1) * PAGE_SIZE), [sent, f, page]);
+  const key = `${JSON.stringify(params)}:${rev}`;
   const seq = useRef(0);
   useEffect(() => {
-    if (!ready) return;
     const mine = ++seq.current;
     setLoading(true); setError('');
     readSearchDemand(params)
-      .then((a) => { if (mine === seq.current) setData(a); })
+      .then((a) => { if (mine === seq.current) { setData(a); noteKnobs(a.knobs); } })
       .catch((e) => { if (mine === seq.current) setError(errorText(e, 'Could not read search demand.')); })
       .finally(() => { if (mine === seq.current) setLoading(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, ready]);
+  }, [key]);
 
   const counts = new Map((data?.groups ?? []).map((g) => [g.group, g]));
   const all = (data?.groups ?? []).reduce((n, g) => n + (Number(g.queries) || 0), 0);
@@ -88,7 +85,7 @@ const SearchDemand: React.FC<{
   const exportCsv = async () => {
     setCsvBusy(true); setCsvNote('');
     try {
-      const a = await readSearchDemand(searchParams(knobs, f, SEARCH_CSV_LIMIT, 0));
+      const a = await readSearchDemand(searchParams(sent, f, SEARCH_CSV_LIMIT, 0));
       downloadCsv(csvName(`search-demand${f.group ? `-${f.group}` : ''}`), SEARCH_CSV, a.rows);
       if (a.total > a.rows.length) setCsvNote(`The file holds the top ${count(a.rows.length)} of ${count(a.total)} search words.`);
     } catch (e) {
@@ -168,7 +165,7 @@ const SearchDemand: React.FC<{
               <Th num>Opened a result</Th>
               <Th>Products opened <InfoTip text="The products opened most for these words, with how many visits opened each." className="ml-1" /></Th>
             </THead>
-            {(loading || !ready) && rows.length === 0 ? <TableSkeleton rows={8} cols={6} /> : (
+            {loading && rows.length === 0 ? <TableSkeleton rows={8} cols={6} /> : (
               <TBody className={loading ? 'opacity-60' : undefined}>
                 {rows.length === 0 && <EmptyRow colSpan={6}>No search words match.</EmptyRow>}
                 {rows.map((r) => (
@@ -186,7 +183,7 @@ const SearchDemand: React.FC<{
           </table>
         </div>
         <ul className={`divide-y divide-gray-100 md:hidden ${loading ? 'opacity-60' : ''}`}>
-          {rows.length === 0 && <li className="px-4 py-8 text-center text-sm text-gray-500">{loading || !ready ? 'Loading' : 'No search words match.'}</li>}
+          {rows.length === 0 && <li className="px-4 py-8 text-center text-sm text-gray-500">{loading ? 'Loading' : 'No search words match.'}</li>}
           {rows.map((r) => (
             <li key={r.query} className="space-y-1.5 px-4 py-3">
               <div className="flex items-start justify-between gap-2">

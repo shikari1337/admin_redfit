@@ -13,9 +13,8 @@
  *   GET /analytics/panels/inventory/focus/:sku      one product: daily figures, the search words, its lots
  *   GET /analytics/panels/inventory/search-demand   search words with visits, nothing found, opened
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { api } from '../services/api';
-import { useAuth } from '../contexts/AuthContext';
 import { payload } from './unwrap';
 import { fmtRupees } from './money';
 import { fmtBucket } from '../components/panelAnalytics/vizTheme';
@@ -101,87 +100,121 @@ export function cleanKnobs(k: Partial<Record<KnobKey, unknown>>): FocusKnobs {
   return Object.fromEntries(KNOBS.map((s) => [s.key, clampKnob(s, k[s.key])])) as unknown as FocusKnobs;
 }
 
-/** The store setting (`{windowDays, coverDays, ...}`) as knobs; a field never saved is its default. */
-export function knobsFromSetting(raw: unknown): FocusKnobs {
+/**
+ * Only the knobs that can be read and sit in range (an answer's `knobs`, a form). A knob left out stays out, so the
+ * server goes on using the store's saved value for it.
+ */
+export function partialKnobs(raw: unknown): Partial<FocusKnobs> {
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  return Object.fromEntries(KNOBS.map((s) => [s.key, clampKnob(s, o[s.setting] ?? o[s.key])])) as unknown as FocusKnobs;
+  const out: Partial<FocusKnobs> = {};
+  for (const s of KNOBS) {
+    const v = o[s.key];
+    if (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) continue;
+    out[s.key] = clampKnob(s, v);
+  }
+  return out;
 }
 
-export function knobsToSetting(k: FocusKnobs): Record<string, number> {
-  return Object.fromEntries(KNOBS.map((s) => [s.setting, k[s.key]]));
+/** The knobs as fields of the store setting `inventoryFocus` (`{windowDays, coverDays, ...}`), only those given. */
+export function knobsToSetting(k: Partial<FocusKnobs>): Record<string, number> {
+  return Object.fromEntries(KNOBS.filter((s) => k[s.key] !== undefined).map((s) => [s.setting, k[s.key] as number]));
 }
+
+/** The knobs in `next` that differ from `base`. */
+export function changedKnobs(base: FocusKnobs, next: FocusKnobs): Partial<FocusKnobs> {
+  const out: Partial<FocusKnobs> = {};
+  for (const s of KNOBS) if (next[s.key] !== base[s.key]) out[s.key] = next[s.key];
+  return out;
+}
+
+const sameKnobs = (a: Partial<FocusKnobs>, b: Partial<FocusKnobs>): boolean =>
+  KNOBS.every((s) => a[s.key] === b[s.key]);
 
 const NOT_SAVED = 'This server has no Product focus setting yet, so the thresholds were not saved. They apply on this visit only.';
 
-let savedRead: Promise<{ knobs: FocusKnobs; stored: boolean }> | null = null;
-
-/**
- * The saved setting, read once per tab (`GET /settings/admin`, which needs `settings.read`). A refusal answers the
- * defaults and is kept for the tab; a read that never reached the server is asked again by the next screen.
- */
-function readSavedKnobs(): Promise<{ knobs: FocusKnobs; stored: boolean }> {
-  if (!savedRead) {
-    savedRead = api.get('/settings/admin')
-      .then((res) => {
-        const raw = (payload<Record<string, unknown>>(res) ?? {}).inventoryFocus;
-        return { knobs: knobsFromSetting(raw), stored: !!raw && typeof raw === 'object' };
-      })
-      .catch((e: { response?: unknown }) => {
-        if (!e?.response) savedRead = null;
-        return { knobs: { ...DEFAULT_KNOBS }, stored: false };
-      });
-  }
-  return savedRead;
-}
-
 export interface FocusKnobsState {
+  /** The thresholds in use: the store's (as answers echo them), with this visit's changes over them. For words and the form. */
   knobs: FocusKnobs;
-  /** The saved setting has been read (or refused): the first figures may be asked for. */
-  ready: boolean;
-  /** The store has saved its own thresholds. */
-  stored: boolean;
-  /** The thresholds on screen are tried on this visit and not saved. */
+  /**
+   * Only the thresholds changed on this visit: what every read sends. Empty means the server uses the store's saved
+   * thresholds (CONTRACT A1), so nobody needs to read the store's settings first.
+   */
+  sent: Partial<FocusKnobs>;
+  /** An answer has said which thresholds the store uses, so `knobs` is no longer only the starting numbers. */
+  known: boolean;
+  /** Some thresholds are tried on this visit and not saved. */
   local: boolean;
-  /** Saves for the whole store (`PUT /settings`, the registry write). Throws with the reason. */
-  save: (next: FocusKnobs) => Promise<void>;
-  /** Uses these thresholds on this visit only. */
-  tryForVisit: (next: FocusKnobs) => void;
+  /** Keeps what an answer says it used (its `knobs`); the ones this visit sent are not the store's and are skipped. */
+  noteKnobs: (used: unknown) => void;
+  /** Uses these thresholds on this visit only; one equal to the store's is simply not sent. */
+  tryForVisit: (changed: Partial<FocusKnobs>) => void;
+  /** Drops this visit's changes: the store's saved thresholds again. */
+  dropVisit: () => void;
+  /** Saves this visit's changes and these for the whole store (`PUT /settings`, the registry write). Throws with the reason. */
+  save: (changed: Partial<FocusKnobs>) => Promise<void>;
+  /** Counts saves, so a screen asks again after one even when nothing it sends changed. */
+  rev: number;
 }
 
 /**
- * The store's thresholds. Every screen that asks for focus figures sends them, so the Stock desk, Product focus,
- * Reorder and Batches count the same way. Falls back to the contract's defaults, also for a person who may not read
- * the store's settings (asking would only raise the access notice on an inventory screen).
+ * The thresholds on a screen. Reads send only what the person changed on this visit; the server fills in the store's
+ * saved setting, then the defaults, and echoes what it used. So the Stock desk, Product focus, Reorder and Batches
+ * count the same way without reading the store's settings (which needs `settings.read`).
  */
 export function useFocusKnobs(): FocusKnobsState {
-  const { hasPerm } = useAuth();
-  const canRead = hasPerm('settings.read');
-  const [state, setState] = useState({ knobs: DEFAULT_KNOBS, ready: false, stored: false, local: false });
+  const [sent, setSent] = useState<Partial<FocusKnobs>>({});
+  /** The store's thresholds, as answers echo them for the knobs this visit did not send. */
+  const [store, setStore] = useState<Partial<FocusKnobs>>({});
+  const [rev, setRev] = useState(0);
+  const sentRef = useRef(sent);
+  sentRef.current = sent;
+  const storeRef = useRef(store);
+  storeRef.current = store;
 
-  useEffect(() => {
-    if (!canRead) { setState((s) => ({ ...s, ready: true })); return undefined; }
-    let live = true;
-    void readSavedKnobs().then((r) => { if (live) setState((s) => (s.local ? { ...s, ready: true, stored: r.stored } : { ...r, ready: true, local: false })); });
-    return () => { live = false; };
-  }, [canRead]);
+  const knobs = useMemo(() => cleanKnobs({ ...DEFAULT_KNOBS, ...store, ...sent }), [store, sent]);
 
-  const save = useCallback(async (next: FocusKnobs) => {
-    const clean = cleanKnobs(next);
-    const res = await api.put('/settings', { inventoryFocus: knobsToSetting(clean) });
+  const noteKnobs = useCallback((raw: unknown) => {
+    const echo = partialKnobs(raw);
+    for (const k of Object.keys(sentRef.current) as KnobKey[]) delete echo[k];
+    if (Object.keys(echo).length === 0) return;
+    setStore((u) => {
+      const merged = { ...u, ...echo };
+      return sameKnobs(u, merged) ? u : merged;
+    });
+  }, []);
+
+  const tryForVisit = useCallback((changed: Partial<FocusKnobs>) => {
+    const clean = partialKnobs(changed);
+    if (Object.keys(clean).length === 0) return;
+    setSent((s) => {
+      const next = { ...s };
+      for (const [k, v] of Object.entries(clean) as Array<[KnobKey, number]>) {
+        if (storeRef.current[k] === v) delete next[k]; else next[k] = v;
+      }
+      return sameKnobs(s, next) ? s : next;
+    });
+  }, []);
+
+  const dropVisit = useCallback(() => setSent({}), []);
+
+  const save = useCallback(async (changed: Partial<FocusKnobs>) => {
+    const next = { ...sentRef.current, ...partialKnobs(changed) };
+    if (Object.keys(next).length === 0) return;
+    const res = await api.put('/settings', { inventoryFocus: knobsToSetting(next) });
     const saved = (payload<{ saved?: unknown }>(res) ?? {}).saved;
     if (Array.isArray(saved) && saved.length === 0) {
-      setState((s) => ({ ...s, knobs: clean, local: true }));
+      setSent(next);
       throw new Error(NOT_SAVED);
     }
-    savedRead = Promise.resolve({ knobs: clean, stored: true });
-    setState({ knobs: clean, ready: true, stored: true, local: false });
+    setStore((u) => ({ ...u, ...next }));
+    setSent({});
+    setRev((r) => r + 1);
   }, []);
 
-  const tryForVisit = useCallback((next: FocusKnobs) => {
-    setState((s) => ({ ...s, knobs: cleanKnobs(next), local: true }));
-  }, []);
-
-  return { ...state, save, tryForVisit };
+  return {
+    knobs, sent, known: Object.keys(store).length > 0, local: Object.keys(sent).length > 0,
+    noteKnobs, tryForVisit, dropVisit, save, rev,
+  };
 }
 
 /* ── Answers ────────────────────────────────────────────────────────────── */
@@ -275,7 +308,8 @@ export interface FocusLot {
 
 export interface FocusSkuAnswer {
   window: FocusWindow;
-  /** Worked out with the default thresholds (the route takes `window_days` only). */
+  knobs?: Partial<FocusKnobs>;
+  /** Worked out with the same thresholds as the list. */
   product: FocusRow | null;
   days: FocusDay[];
   searches: Array<{ query: string; visits: number }>;
@@ -350,11 +384,12 @@ export function countParam(text: string, max = 100000): number | undefined {
 }
 
 /**
- * The list's query: the knobs, the filters that carry a value, the page. The route row (dashboard.ts) keeps only
- * the keys the route declares, so the search demand knob in `knobs` is left out there.
+ * The list's query: the knobs changed on this visit (none means the store's saved ones), the filters that carry a
+ * value, the page. The route row (dashboard.ts) keeps only the keys the route declares, so the search demand knob
+ * is left out there.
  */
-export function focusParams(knobs: FocusKnobs, f: FocusFilters, limit: number, offset: number): Record<string, string | number> {
-  const p: Record<string, string | number> = { ...knobs, limit, offset };
+export function focusParams(sent: Partial<FocusKnobs>, f: FocusFilters, limit: number, offset: number): Record<string, string | number> {
+  const p: Record<string, string | number> = { ...partialKnobs(sent), limit, offset };
   if (f.group) p.group = f.group;
   if (f.brand_id) p.brand_id = f.brand_id;
   if (f.category_id) p.category_id = f.category_id;
@@ -371,8 +406,10 @@ export function focusParams(knobs: FocusKnobs, f: FocusFilters, limit: number, o
 
 export interface SearchFilters { group: SearchGroup | ''; q: string; min_visits: string }
 
-export function searchParams(knobs: FocusKnobs, f: SearchFilters, limit: number, offset: number): Record<string, string | number> {
-  const p: Record<string, string | number> = { window_days: knobs.window_days, open_below_pct: knobs.open_below_pct, limit, offset };
+export function searchParams(sent: Partial<FocusKnobs>, f: SearchFilters, limit: number, offset: number): Record<string, string | number> {
+  const p: Record<string, string | number> = { limit, offset };
+  if (sent.window_days !== undefined) p.window_days = sent.window_days;
+  if (sent.open_below_pct !== undefined) p.open_below_pct = sent.open_below_pct;
   if (f.group) p.group = f.group;
   const q = f.q.trim().slice(0, 80);
   if (q) p.q = q;
@@ -396,8 +433,9 @@ export async function readFocus(params: Record<string, unknown>): Promise<FocusA
   return { ...d, groups: list<FocusGroupCount>(d.groups), rows: list<FocusRow>(d.rows), total: Number(d.total) || 0, lots: d.lots === true };
 }
 
-export async function readFocusSku(sku: string, windowDays: number): Promise<FocusSkuAnswer> {
-  const d = payload<any>(await api.get(`${FOCUS_PATH}/${encodeURIComponent(sku)}`, { params: { window_days: windowDays } })) ?? {};
+/** One product, with the same knobs the list sends (CONTRACT A2), so its group matches the list's. */
+export async function readFocusSku(sku: string, sent: Partial<FocusKnobs>): Promise<FocusSkuAnswer> {
+  const d = payload<any>(await api.get(`${FOCUS_PATH}/${encodeURIComponent(sku)}`, { params: partialKnobs(sent) })) ?? {};
   return { ...d, product: d.product ?? null, days: list<FocusDay>(d.days), searches: list(d.searches), lots: list<FocusLot>(d.lots) };
 }
 
