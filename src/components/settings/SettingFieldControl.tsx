@@ -139,11 +139,14 @@ const SettingFieldControl: React.FC<Props> = ({ field, value, onChange, options,
       );
 
     case 'number':
+      // SHIP-THRESHOLD-1: an empty number box is saved as "not set" (the registry write removes the key), so
+      // the code that reads it applies its own default. Said where the registry declares no default of its own.
       return (
         <div className="flex items-center gap-2">
           <Input id={id} type="number" inputMode="decimal" className="h-9 max-w-[220px] tabular-nums"
             value={value ?? ''} min={field.min} max={field.max} step={field.step ?? 'any'}
-            placeholder={field.placeholder} disabled={isDisabled}
+            placeholder={field.placeholder ?? (field.default == null ? 'Empty: the default applies' : undefined)}
+            disabled={isDisabled}
             onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />
           {field.unit && <span className="text-xs text-muted-foreground">{field.unit}</span>}
           {(field.min != null || field.max != null) && (
