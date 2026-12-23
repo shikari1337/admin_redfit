@@ -668,6 +668,11 @@ export const metaApi = {
     () => channelsAPI.updateConnection(id, { config }),
     (m) => m.saveChannelConfig(id, config),
   ),
+  /** The channel's existing PATCH with only the switch: a paused channel sends nothing to Meta (engine push_connection). */
+  setChannelActive: (id: string, on: boolean) => via<unknown>(
+    () => channelsAPI.updateConnection(id, { is_active: on }),
+    (m) => m.setChannelActive(id, on),
+  ),
   syncChannel: (id: string) => via<SyncResult | null>(async () => (await channelsAPI.syncNow(id)) ?? null, (m) => m.syncChannel(id)),
   catalogSummary: (channelId: string) => via<CatalogSummary>(() => call('GET', META_PATHS.catalogSummary(channelId)), (m) => m.catalogSummary()),
   catalogItems: (channelId: string, q: { status?: string; q?: string; page?: number }) => via<CatalogPage>(

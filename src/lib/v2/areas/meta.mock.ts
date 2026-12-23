@@ -1121,6 +1121,10 @@ export const metaMock = {
     CHANNELS = CHANNELS.map((c) => (c.id === id ? { ...c, config } : c));
     return wait({ ok: true });
   },
+  setChannelActive: (id: string, on: boolean) => {
+    CHANNELS = CHANNELS.map((c) => (c.id === id ? { ...c, is_active: on } : c));
+    return wait({ ok: true });
+  },
   syncChannel: (id: string) => wait<SyncResult | null>(id === 'ch_fb' ? { ok: 2341, total: 2379, error: 38 } : { ok: 2341, total: 2341, error: 0 }, 900),
   catalogSummary: () => {
     const fb = CHANNELS.find((c) => c.platform_code === 'facebook_catalog');
