@@ -943,7 +943,9 @@ export function errorProblems(err: unknown): string[] {
  */
 export function errorField(err: unknown): string {
   const details = errBody(err).details;
-  if (details && 'field' in details) return typeof details.field === 'string' ? details.field : '';
+  // A string or number in `details` names no field ('' as before); `in` is only asked of an object.
+  if (!details || typeof details !== 'object') return '';
+  if ('field' in details) return typeof details.field === 'string' ? details.field : '';
   const first: unknown = Array.isArray(details?.errors) ? details.errors[0] : undefined;
   const f = first && typeof first === 'object' ? (first as { field?: unknown }).field : undefined;
   return typeof f === 'string' ? f : '';
