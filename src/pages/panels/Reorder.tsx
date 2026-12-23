@@ -8,9 +8,15 @@ import {
   FilterChips, downloadCsv, type ChipGroup,
 } from '../../components/erp';
 import { PackageSearch, ChevronDown, ChevronRight } from 'lucide-react';
+import FromSales from '../../components/inventory/focus/FromSales';
+import { useAuth } from '../../contexts/AuthContext';
+import { canOpenPath } from '../../lib/routePermissions';
+import { FOCUS_ROUTE } from '../../lib/inventoryFocus';
 
 const TABS = [
   { key: 'report', label: 'Reorder report' },
+  // INV-FOCUS-1: what to buy from what sold, for a store with no reorder points (asks only when chosen).
+  { key: 'sales', label: 'From sales' },
   { key: 'setup', label: 'Thresholds & vendors' },
 ] as const;
 
@@ -37,7 +43,14 @@ function asList(value: any): any[] {
 }
 
 const Reorder: React.FC = () => {
-  const [tab, setTab] = useState<string>('report');
+  const [tab, setTab] = useState<string>(() => {
+    try { return new URLSearchParams(window.location.search).get('tab') === 'sales' ? 'sales' : 'report'; } catch { return 'report'; }
+  });
+  // From sales reads Product focus figures, so it shows for whoever may open Product focus.
+  const { hasPerm, canAccess } = useAuth();
+  const salesOn = canOpenPath(FOCUS_ROUTE, hasPerm, canAccess);
+  const tabs = salesOn ? TABS : TABS.filter((t) => t.key !== 'sales');
+  const view = tab === 'sales' && !salesOn ? 'report' : tab;
 
   // ── Reorder report ──
   const [report, setReport] = useState<any>(null);
@@ -214,9 +227,9 @@ const Reorder: React.FC = () => {
         title="Reorder"
         description="Which products are running low, how many to buy, and one click to draft purchase orders to your preferred vendors."
       />
-      <TabBar tabs={TABS} active={tab} onChange={setTab} />
+      <TabBar tabs={tabs} active={view} onChange={setTab} />
 
-      {tab === 'report' && (
+      {view === 'report' && (
         <>
           {report && (
             <StatGrid cols={4}>
@@ -351,7 +364,9 @@ const Reorder: React.FC = () => {
               <TBody>
                 {loading && <EmptyRow colSpan={14}>Loading…</EmptyRow>}
                 {!loading && sourceRows.length === 0 && (
-                  <EmptyRow colSpan={14}>Nothing to reorder: every managed SKU is above its reorder point. Set thresholds under "Thresholds &amp; vendors".</EmptyRow>
+                  <EmptyRow colSpan={14}>Nothing to reorder: every managed SKU is above its reorder point. Set thresholds under "Thresholds &amp; vendors".
+                    {salesOn && <>{' '}<button type="button" className="font-medium text-gray-800 underline" onClick={() => setTab('sales')}>See what to buy from sales</button></>}
+                  </EmptyRow>
                 )}
                 {!loading && sourceRows.length > 0 && reportRows.length === 0 && (
                   <EmptyRow colSpan={14}>No row matches this search and this vendor.</EmptyRow>
@@ -423,7 +438,9 @@ const Reorder: React.FC = () => {
         </>
       )}
 
-      {tab === 'setup' && (
+      {view === 'sales' && <FromSales />}
+
+      {view === 'setup' && (
         <SectionCard
           title="Set reorder thresholds & preferred vendors"
           description="Search a product, set when to reorder and how many, and pick which vendor to buy from."

@@ -12,6 +12,9 @@ import { Warehouse, PackageSearch, AlertTriangle, ShoppingBag, Layers } from 'lu
 import { useAuth } from '../../contexts/AuthContext';
 import FetchFromErpButton from '../../components/inventory/FetchFromErpButton';
 import InventoryLockBanner from '../../components/inventory/InventoryLockBanner';
+import ActOnLines from '../../components/inventory/focus/ActOnLines';
+import { FOCUS_ROUTE, focusLink } from '../../lib/inventoryFocus';
+import { canOpenPath } from '../../lib/routePermissions';
 
 /**
  * Inventory panel home. Stock truth = stock_balances/stock_ledger_entries;
@@ -20,8 +23,10 @@ import InventoryLockBanner from '../../components/inventory/InventoryLockBanner'
 const InventoryPanelDashboard: React.FC = () => {
   // Expiry is a lot's fact. A store on simple SKU stock (the `batches` module
   // off) has no expiry to report, so that card and its link are left out.
-  const { canAccess } = useAuth();
+  const { canAccess, hasPerm } = useAuth();
   const lotsOn = canAccess('batches');
+  // The reorder and dead stock cards link to their full list in Product focus, for whoever may open it.
+  const focusOpen = canOpenPath(FOCUS_ROUTE, hasPerm, canAccess);
   const { range, preset, setPreset, custom, setCustom } = useDateRange('30d');
   const { data, error } = usePanelStats<any>('inventory', range);
   const [low, setLow] = useState<any[]>([]);
@@ -60,6 +65,9 @@ const InventoryPanelDashboard: React.FC = () => {
       />
 
       <InventoryLockBanner />
+
+      {/* INV-FOCUS-1: what to act on comes first, each line opening Product focus already filtered. */}
+      <ActOnLines />
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
@@ -156,7 +164,8 @@ const InventoryPanelDashboard: React.FC = () => {
       {intel && (
         <div className="grid gap-6 lg:grid-cols-2">
           <SectionCard title="Reorder suggestions"
-            description={`Sales velocity (last ${intel.window_days}d) vs current stock: movers with under ${intel.cover_days} days of cover`} flush>
+            description={`Sales velocity (last ${intel.window_days}d) vs current stock: movers with under ${intel.cover_days} days of cover`}
+            action={focusOpen ? <Link to={focusLink('reorder')} className="text-sm font-medium text-gray-700 hover:underline">See the full list</Link> : undefined} flush>
             {(intel.reorder ?? []).length > 0 ? (
               <table className="w-full text-sm">
                 <THead sticky={false}>
@@ -188,7 +197,8 @@ const InventoryPanelDashboard: React.FC = () => {
           </SectionCard>
 
           <SectionCard title="Dead stock"
-            description={`On-hand with zero sales in ${intel.dead_days} days, capital locked on the shelf`} flush>
+            description={`On-hand with zero sales in ${intel.dead_days} days, capital locked on the shelf`}
+            action={focusOpen ? <Link to={focusLink('dead')} className="text-sm font-medium text-gray-700 hover:underline">See the full list</Link> : undefined} flush>
             <div className="grid grid-cols-3 divide-x divide-gray-100 border-b border-gray-100 text-center">
               {[
                 ['SKUs', Number(intel.dead_stock?.skus ?? 0).toLocaleString('en-IN')],

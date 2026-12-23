@@ -171,6 +171,7 @@ const Einvoicing = lazyRetry(() => import('./pages/panels/Einvoicing'));
 const AuditTrail = lazyRetry(() => import('./pages/panels/AuditTrail'));
 const AccountingSettings = lazyRetry(() => import('./pages/panels/AccountingSettings'));
 const InventoryPanelDashboard = lazyRetry(() => import('./pages/panels/InventoryPanelDashboard'));
+const InventoryFocus = lazyRetry(() => import('./pages/panels/InventoryFocus'));
 const Purchasing = lazyRetry(() => import('./pages/panels/Purchasing'));
 const VendorScorecard = lazyRetry(() => import('./pages/panels/VendorScorecard'));
 const OrdersPanelDashboard = lazyRetry(() => import('./pages/panels/OrdersPanelDashboard'));
@@ -425,6 +426,8 @@ function App() {
           <Route path="panel/accounting/documents" element={<DocumentLibrary />} />
           <Route path="panel/accounting/itc" element={<Itc2b />} />
           <Route path="panel/inventory" element={<InventoryPanelDashboard />} />
+          <Route path="panel/inventory/focus" element={<InventoryFocus />} />
+          <Route path="panel/inventory/focus/:tab" element={<InventoryFocus />} />
           <Route path="panel/inventory/purchasing" element={<Purchasing />} />
           <Route path="panel/inventory/batches" element={<Batches />} />
           <Route path="panel/inventory/wms" element={<WarehouseLayout />} />

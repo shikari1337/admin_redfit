@@ -48,6 +48,19 @@ const outcomesQuery = (ctx: V2Ctx) => pick(ctx, OUTCOME_KEYS);
 /** The overview (`OverviewQuery`): the same filters and knobs, no group-by. */
 const outcomesOverviewQuery = (ctx: V2Ctx) => pick(ctx, OUTCOME_FILTERS);
 
+/**
+ * INV-FOCUS-1 (owner 23 Dec 2026): Product focus, one product and search demand (insights api/panels.rs,
+ * contract .runs/INV-FOCUS-1/CONTRACT.md). Each query struct refuses unknown fields, so each route gets only the
+ * keys it declares: the list and one product take the eight knobs the list uses (not `open_below_pct`, a search
+ * demand knob; CONTRACT A2). A knob left out is the store's saved one on the server (A1).
+ */
+const FOCUS_KNOBS = ['window_days', 'cover_days', 'target_days', 'slow_days', 'dead_days', 'expiry_days', 'seen_min_visits', 'fast_top'] as const;
+const FOCUS_KEYS = [...FOCUS_KNOBS, 'group', 'brand_id', 'category_id', 'stock', 'sold', 'seen', 'q', 'min_visits', 'sort', 'dir', 'limit', 'offset'] as const;
+const SEARCH_DEMAND_KEYS = ['window_days', 'open_below_pct', 'group', 'q', 'min_visits', 'limit', 'offset'] as const;
+const focusQuery = (ctx: V2Ctx) => pick(ctx, FOCUS_KEYS);
+const focusSkuQuery = (ctx: V2Ctx) => pick(ctx, FOCUS_KNOBS);
+const searchDemandQuery = (ctx: V2Ctx) => pick(ctx, SEARCH_DEMAND_KEYS);
+
 /** A saved report as `POST /reports` declares it (`SaveIn`, deny_unknown_fields): blanks left out. */
 function savedReportBody(b: any): Record<string, unknown> {
   const c = b?.config ?? {};
@@ -93,6 +106,20 @@ export const DASHBOARD_ROUTES: V2Route[] = [
   {
     m: 'GET', from: '/analytics/panels/inventory/intelligence', row: 'insights 31',
     to: '/api/v2/insights/panels/inventory/intelligence', query: (c) => panelQuery(c, 'inventory/intelligence'), reply: lift,
+  },
+  // INV-FOCUS-1: answered as PanelView (`figures` lifted). Raw: the screens read the contract's own snake_case
+  // keys, and a CSV read carries up to 5,000 rows, so no legacy aliases are added.
+  {
+    m: 'GET', from: '/analytics/panels/inventory/focus', row: 'insights panels.rs: GET /api/v2/insights/panels/inventory/focus (INV-FOCUS-1)',
+    to: '/api/v2/insights/panels/inventory/focus', query: focusQuery, reply: lift, raw: true,
+  },
+  {
+    m: 'GET', from: '/analytics/panels/inventory/focus/:sku', row: 'insights panels.rs: GET /api/v2/insights/panels/inventory/focus/{sku} (INV-FOCUS-1)',
+    to: '/api/v2/insights/panels/inventory/focus/{sku}', query: focusSkuQuery, reply: lift, raw: true,
+  },
+  {
+    m: 'GET', from: '/analytics/panels/inventory/search-demand', row: 'insights panels.rs: GET /api/v2/insights/panels/inventory/search-demand (INV-FOCUS-1)',
+    to: '/api/v2/insights/panels/inventory/search-demand', query: searchDemandQuery, reply: lift, raw: true,
   },
   {
     // FeedView {items, total, limit, offset} (insights views.rs:593) arrives as a Page (→ an array); SalesTeam reads `.items`.
