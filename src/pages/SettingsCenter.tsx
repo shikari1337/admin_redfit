@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, Save, ExternalLink, Loader2, Lock, Globe, KeyRound, Puzzle, Building2, Code2, RefreshCw, AlertTriangle, Info, ChevronDown, ChevronUp, Eye } from 'lucide-react';
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
+import { Search, Save, ExternalLink, Loader2, Lock, Globe, KeyRound, Puzzle, Building2, Code2, RefreshCw, AlertTriangle, Info, ChevronDown, ChevronUp, Eye, Circle } from 'lucide-react';
 import { settingsRegistryAPI, productsAPI } from '../services/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +16,10 @@ import {
   type VariationNameParts,
 } from '@/lib/variationName';
 import { SETTINGS_AREA_LIST } from '@/lib/menu';
+import { KpiTile } from '../components/panelAnalytics/Kit';
+import InfoTip from '../components/common/InfoTip';
+import { CARD } from '../components/erp/Card';
+import { cn } from '@/lib/utils';
 
 /* ────────────────────────── types (mirror the backend registry) ────────────────────────── */
 
@@ -29,6 +33,8 @@ interface RegistryDef {
   module?: string; isPublic?: boolean; secret?: boolean; plainSecret?: boolean; readonly?: boolean; note?: string;
   fields: CenterField[]; consumers: string[]; page?: { path: string; label: string }; keywords?: string[]; related?: string[];
   value: any; canWrite: boolean; updatedAt: string | null; options: Record<string, FieldOption[]>; secretsStored: string[]; exists: boolean;
+  /** Set when the server could not read this setting just now (another service not reachable). */
+  unavailable?: { code: string; message: string };
 }
 interface CenterView {
   groups: RegistryGroup[]; definitions: RegistryDef[]; pages: RegistryPage[];
@@ -57,6 +63,39 @@ function openPage(path: string, navigate: (to: string) => void) {
 
 const PAGES_GROUP = '__pages';
 const UNREGISTERED_GROUP = '__unregistered';
+/** Every store setting the store has not saved yet, across all areas (the set up figure opens it). */
+const UNSAVED_GROUP = '__unsaved';
+
+/** The first numbered group that holds a setting: where the page opens when nothing else is asked. */
+const firstGroupOf = (v: CenterView) =>
+  [...v.groups].sort((a, b) => a.no - b.no).find((grp) => v.definitions.some((d) => d.group === grp.id))?.id || '';
+
+/**
+ * The set up figure (SETTINGS-1), read from the registry this page already loads; nothing is counted that the
+ * server did not answer. A setting counts when the store keeps it (scope store: not a platform value, a fixed
+ * limit or a value worked out from other records), its area is a numbered group, the server could read it, and
+ * this person can change it here (`canWrite`, and not a setting edited on its own page, `readonly`), so changing
+ * and saving it is what raises the figure. It is saved when the store holds its own value (`exists`); until then
+ * its default value applies. An area is set up when every setting in it that counts is saved.
+ */
+interface SetupArea { id: string; no: number; label: string; total: number; saved: number }
+interface Setup { areas: SetupArea[]; total: number; saved: number; unsaved: RegistryDef[] }
+
+function setupOf(v: CenterView): Setup {
+  const groups = [...v.groups].sort((a, b) => a.no - b.no);
+  const order = new Map(groups.map((g, i) => [g.id, i] as const));
+  const counted = v.definitions.filter((d) => d.scope === 'store' && !d.unavailable && order.has(d.group)
+    && d.canWrite && !d.readonly && d.fields.some((f) => !f.readonly));
+  const areas = groups.map((g) => {
+    const mine = counted.filter((d) => d.group === g.id);
+    return { id: g.id, no: g.no, label: g.label, total: mine.length, saved: mine.filter((d) => d.exists).length };
+  }).filter((a) => a.total > 0);
+  const unsaved = counted.filter((d) => !d.exists)
+    .sort((a, b) => (order.get(a.group) ?? 0) - (order.get(b.group) ?? 0) || a.no - b.no);
+  return { areas, total: counted.length, saved: counted.length - unsaved.length, unsaved };
+}
+
+const areaLink = (id: string) => `/settings?group=${encodeURIComponent(id)}&unsaved=1`;
 
 const getPath = (obj: any, path: string): any => (!path ? obj : path.split('.').reduce((a, k) => (a == null ? undefined : a[k]), obj));
 
@@ -136,8 +175,12 @@ const SettingsCenter: React.FC = () => {
   const [query, setQuery] = useState(params.get('q') ?? '');
   const [groupId, setGroupId] = useState<string>(params.get('group') ?? '');
   const [selectedKey, setSelectedKey] = useState<string | null>(params.get('key'));
+  /** Only the settings of the open area that the store has not saved yet (the set up figure's area links). */
+  const [onlyUnsaved, setOnlyUnsaved] = useState(params.get('unsaved') === '1');
   const [groupHelpOpen, setGroupHelpOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const location = useLocation();
+  const navigationType = useNavigationType();
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -145,7 +188,7 @@ const SettingsCenter: React.FC = () => {
       const data: CenterView = await settingsRegistryAPI.get();
       setView(data);
       const linked = params.get('key') ? data.definitions.find((d) => d.key === params.get('key')) : null;
-      setGroupId((g) => g || linked?.group || [...data.groups].sort((a, b) => a.no - b.no).find((grp) => data.definitions.some((d) => d.group === grp.id))?.id || '');
+      setGroupId((g) => g || linked?.group || firstGroupOf(data));
     } catch (e: any) {
       setError(e?.response?.data?.message || e?.message || 'Failed to load settings');
     } finally { setLoading(false); }
@@ -153,14 +196,31 @@ const SettingsCenter: React.FC = () => {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  // SETTINGS-1: an address opened while this page is already open takes over (the set up figure's links, the shell
+  // search's /settings?group=..., another page's /settings?key=..., Back and Forward). Before, the page read the
+  // address once and the mirror below wrote its old state over the new address. The mirror itself only REPLACES,
+  // so a replace is the page's own write (or a link to the address already shown, which is the same state).
+  useEffect(() => {
+    if (navigationType === 'REPLACE') return;
+    const p = new URLSearchParams(location.search);
+    const key = p.get('key');
+    const linked = key && view ? view.definitions.find((d) => d.key === key) : undefined;
+    setQuery(p.get('q') ?? '');
+    setGroupId(p.get('group') || linked?.group || (view ? firstGroupOf(view) : ''));
+    setSelectedKey(key);
+    setOnlyUnsaved(p.get('unsaved') === '1');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+
   // The URL mirrors the state so any setting is linkable (/settings?key=cod) and survives a reload.
   useEffect(() => {
     const next = new URLSearchParams();
     if (query) next.set('q', query);
     if (groupId) next.set('group', groupId);
     if (selectedKey) next.set('key', selectedKey);
+    if (onlyUnsaved) next.set('unsaved', '1');
     setParams(next, { replace: true });
-  }, [query, groupId, selectedKey, setParams]);
+  }, [query, groupId, selectedKey, onlyUnsaved, setParams]);
 
   // "/" focuses search from anywhere on the page; Esc clears it.
   useEffect(() => {
@@ -203,6 +263,10 @@ const SettingsCenter: React.FC = () => {
     return out;
   }, [view]);
 
+  const setup = useMemo(() => (view ? setupOf(view) : null), [view]);
+  const unsavedKeys = useMemo(() => new Set((setup?.unsaved ?? []).map((d) => d.key)), [setup]);
+  const currentArea = setup?.areas.find((a) => a.id === groupId);
+
   const listDefs = useMemo(() => {
     if (!view) return [];
     if (searching) {
@@ -210,8 +274,10 @@ const SettingsCenter: React.FC = () => {
         .sort((a, b) => b.s - a.s || a.d.code.localeCompare(b.d.code, undefined, { numeric: true })).map((x) => x.d);
     }
     if (groupId === PAGES_GROUP || groupId === UNREGISTERED_GROUP) return [];
-    return view.definitions.filter((d) => d.group === groupId).sort((a, b) => a.no - b.no);
-  }, [view, searching, query, groupId]);
+    if (groupId === UNSAVED_GROUP) return setup?.unsaved ?? [];
+    const inGroup = view.definitions.filter((d) => d.group === groupId).sort((a, b) => a.no - b.no);
+    return onlyUnsaved ? inGroup.filter((d) => unsavedKeys.has(d.key)) : inGroup;
+  }, [view, searching, query, groupId, setup, onlyUnsaved, unsavedKeys]);
 
   const listPages = useMemo(() => {
     if (!view) return [];
@@ -241,7 +307,9 @@ const SettingsCenter: React.FC = () => {
   };
 
   const replaceDef = (next: RegistryDef) => setView((v) => v ? { ...v, definitions: v.definitions.map((d) => (d.key === next.key ? next : d)) } : v);
-  const jumpTo = (key: string) => { const t = view?.definitions.find((d) => d.key === key); if (t) { setQuery(''); setGroupId(t.group); setSelectedKey(key); } };
+  const jumpTo = (key: string) => { const t = view?.definitions.find((d) => d.key === key); if (t) { setQuery(''); setGroupId(t.group); setOnlyUnsaved(false); setSelectedKey(key); } };
+  /** Open an area (or one of the page's own lists) with every setting in it shown. */
+  const openGroup = (id: string) => { setQuery(''); setGroupId(id); setOnlyUnsaved(false); };
 
   if (loading && !view) {
     return <div className="flex h-64 items-center justify-center text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Loading settings…</div>;
@@ -285,11 +353,14 @@ const SettingsCenter: React.FC = () => {
         </div>
       </div>
 
+      {/* ── How much of the store is set up (SETTINGS-1) ── */}
+      {setup && <SetupStrip setup={setup} />}
+
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[250px_minmax(340px,400px)_1fr]">
         {/* ── Groups ── */}
         <nav className="hidden lg:block min-h-0 overflow-auto border-r border-gray-200 py-2" aria-label="Setting groups">
           {groups.map((g) => (
-            <button key={g.id} onClick={() => { setQuery(''); setGroupId(g.id); setGroupHelpOpen(false); }}
+            <button key={g.id} onClick={() => { openGroup(g.id); setGroupHelpOpen(false); }}
               className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 ${!searching && groupId === g.id ? 'bg-gray-100 font-semibold' : ''}`}>
               <span className="w-6 shrink-0 text-right font-mono text-xs text-muted-foreground tabular-nums">{g.no}</span>
               <span className="flex-1">{g.label}</span>
@@ -297,13 +368,20 @@ const SettingsCenter: React.FC = () => {
             </button>
           ))}
           <div className="my-2 border-t border-gray-200" />
-          <button onClick={() => { setQuery(''); setGroupId(PAGES_GROUP); setSelectedKey(null); }}
+          <button onClick={() => { openGroup(PAGES_GROUP); setSelectedKey(null); }}
             className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 ${!searching && groupId === PAGES_GROUP ? 'bg-gray-100 font-semibold' : ''}`}>
             <span className="w-6 shrink-0 text-right font-mono text-xs text-muted-foreground">P</span>
             <span className="flex-1">Pages &amp; tools</span><span className="text-xs text-muted-foreground tabular-nums">{view.pages.length}</span>
           </button>
+          {setup && setup.unsaved.length > 0 && (
+            <button onClick={() => openGroup(UNSAVED_GROUP)}
+              className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-primary/5 ${!searching && groupId === UNSAVED_GROUP ? 'bg-primary/10 font-semibold' : ''}`}>
+              <span className="w-6 shrink-0 text-right"><Circle className="ml-auto h-3 w-3 text-amber-600" /></span>
+              <span className="flex-1">Not saved yet</span><span className="text-xs text-muted-foreground tabular-nums">{setup.unsaved.length}</span>
+            </button>
+          )}
           {view.unregistered.length > 0 && (
-            <button onClick={() => { setQuery(''); setGroupId(UNREGISTERED_GROUP); setSelectedKey(null); }}
+            <button onClick={() => { openGroup(UNREGISTERED_GROUP); setSelectedKey(null); }}
               className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50 ${!searching && groupId === UNREGISTERED_GROUP ? 'bg-gray-100 font-semibold' : ''}`}>
               <span className="w-6 shrink-0 text-right"><AlertTriangle className="ml-auto h-3.5 w-3.5 text-amber-600" /></span>
               <span className="flex-1">Unlisted keys</span><span className="text-xs text-muted-foreground tabular-nums">{view.unregistered.length}</span>
@@ -317,9 +395,10 @@ const SettingsCenter: React.FC = () => {
         {/* ── List ── */}
         <div className="min-h-0 overflow-auto border-r border-gray-200" onKeyDown={onListKey} tabIndex={0} aria-label="Settings list">
           <div className="lg:hidden border-b border-gray-200 p-2">
-            <select className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={searching ? '' : groupId} onChange={(e) => { setQuery(''); setGroupId(e.target.value); }}>
+            <select className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={searching ? '' : groupId} onChange={(e) => openGroup(e.target.value)}>
               {groups.map((g) => <option key={g.id} value={g.id}>{g.no} {g.label} ({g.count})</option>)}
               <option value={PAGES_GROUP}>P Pages &amp; tools ({view.pages.length})</option>
+              {setup && setup.unsaved.length > 0 && <option value={UNSAVED_GROUP}>Not saved yet ({setup.unsaved.length})</option>}
               {view.unregistered.length > 0 && <option value={UNREGISTERED_GROUP}>Unlisted keys ({view.unregistered.length})</option>}
             </select>
           </div>
@@ -337,10 +416,35 @@ const SettingsCenter: React.FC = () => {
               </div>
               <div className="text-xs text-muted-foreground">{currentGroup.description}</div>
               {groupHelpOpen && currentGroup.help && <HelpPanel>{currentGroup.help}</HelpPanel>}
+              {currentArea && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  <span className="text-gray-700">Saved by your store: {currentArea.saved} of {currentArea.total}</span>
+                  {(currentArea.saved < currentArea.total || onlyUnsaved) && (
+                    <button type="button" aria-pressed={onlyUnsaved} onClick={() => setOnlyUnsaved((o) => !o)}
+                      className="text-primary underline underline-offset-2 hover:text-primary/80">
+                      {onlyUnsaved ? 'Show every setting' : `Show only the ${currentArea.total - currentArea.saved} not saved yet`}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           )}
+          {!searching && groupId === UNSAVED_GROUP && (
+            <div className="border-b border-gray-100 px-4 py-2.5">
+              <div className="text-sm font-semibold">Not saved yet</div>
+              <div className="text-xs text-muted-foreground">
+                Settings your store has not saved. Each works with its default value, as shown. Change and save any you
+                want different.
+              </div>
+            </div>
+          )}
+          {!searching && onlyUnsaved && currentArea && !listDefs.length && (
+            <div className="p-4 text-sm text-muted-foreground">Every setting in this area is saved.</div>
+          )}
 
-          {listDefs.map((d) => <ListRow key={d.key} def={d} active={d.key === selectedKey} onSelect={() => setSelectedKey(d.key)} />)}
+          {listDefs.map((d) => (
+            <ListRow key={d.key} def={d} unsaved={(searching || groupId !== UNSAVED_GROUP) && unsavedKeys.has(d.key)} active={d.key === selectedKey} onSelect={() => setSelectedKey(d.key)} />
+          ))}
 
           {listPages.length > 0 && (
             <div className="px-2 py-2">
@@ -379,7 +483,9 @@ const SettingsCenter: React.FC = () => {
           {selected
             ? <Editor key={selected.key} def={selected} all={view.definitions} onSaved={replaceDef} onJump={jumpTo} />
             : <div className="flex h-full items-center justify-center p-8 text-center text-sm text-muted-foreground">
-                {groupId === PAGES_GROUP ? 'Choose a page on the left to open it.' : 'Choose a setting on the left to view or change it.'}
+                {groupId === PAGES_GROUP ? 'Choose a page on the left to open it.'
+                  : groupId === UNSAVED_GROUP && !listDefs.length ? 'Every store setting has a value your store saved.'
+                    : 'Choose a setting on the left to view or change it.'}
               </div>}
         </div>
       </div>
@@ -387,9 +493,59 @@ const SettingsCenter: React.FC = () => {
   );
 };
 
+/* ────────────────────────── set up figure (SETTINGS-1) ────────────────────────── */
+
+const SETUP_TIP = 'Counts the settings you can change on this page. Settings still on their default work as shown. '
+  + 'Change and save any you want different, and it counts as saved. An area is set up when your store has saved '
+  + 'every setting in it. Settings changed on their own page, values the platform sets, fixed limits and settings '
+  + 'your role cannot change are not counted.';
+
+/** The figure (areas set up, settings saved) and the areas still to finish, each opening its unsaved settings. */
+const SetupStrip: React.FC<{ setup: Setup }> = ({ setup }) => {
+  const { areas, total, saved } = setup;
+  if (!areas.length) return null;
+  const done = areas.filter((a) => a.saved === a.total).length;
+  const open = areas.filter((a) => a.saved < a.total);
+  const left = total - saved;
+  return (
+    <section aria-label="How much of the store is set up" className="shrink-0 border-b border-gray-200 px-4 py-3">
+      <div className="grid gap-3 md:grid-cols-[minmax(200px,240px)_1fr]">
+        <KpiTile
+          label={<span className="inline-flex items-center gap-1">Areas set up <InfoTip text={SETUP_TIP} /></span>}
+          value={`${done} of ${areas.length}`}
+          sub={`${saved} of ${total} settings saved${left ? `, ${left} on default values` : ''}`}
+          to={left ? `/settings?group=${UNSAVED_GROUP}` : undefined}
+          linkLabel="Areas set up: open the settings not saved yet"
+          testId="settings-setup-figure"
+        />
+        <div className={cn(CARD, 'hidden min-w-0 p-3 md:block')}>
+          <div className="text-xs font-medium text-gray-600">{open.length ? 'Areas with settings on their default' : 'Every area is set up'}</div>
+          {open.length > 0 && (
+            <ul className="mt-2 flex max-h-[4.75rem] flex-wrap gap-1.5 overflow-auto" aria-label="Areas with settings on their default">
+              {open.map((a) => (
+                <li key={a.id}>
+                  <Link to={areaLink(a.id)} aria-label={`${a.label}: ${a.saved} of ${a.total} saved, open the ones not saved yet`}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs hover:border-gray-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                    <span className="font-mono text-muted-foreground tabular-nums">{a.no}</span>
+                    <span className="text-gray-900">{a.label}</span>
+                    <span className="tabular-nums text-muted-foreground">{a.saved} of {a.total}</span>
+                    <span aria-hidden className="h-1 w-10 overflow-hidden rounded-full bg-primary/15">
+                      <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.round((a.saved / a.total) * 100)}%` }} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+};
+
 /* ────────────────────────── list row ────────────────────────── */
 
-const ListRow: React.FC<{ def: RegistryDef; active: boolean; onSelect: () => void }> = ({ def, active, onSelect }) => {
+const ListRow: React.FC<{ def: RegistryDef; active: boolean; unsaved?: boolean; onSelect: () => void }> = ({ def, active, unsaved, onSelect }) => {
   const sb = scopeBadge(def);
   const summary = def.fields.filter((f) => f.type !== 'json' && !f.readonly).slice(0, 3)
     .map((f) => `${f.label}: ${summarizeField(f, getPath(def.value, f.path), def.secretsStored.includes(f.path))}`);
@@ -403,6 +559,11 @@ const ListRow: React.FC<{ def: RegistryDef; active: boolean; onSelect: () => voi
         {def.module && <Badge variant="outline" className="h-4 px-1 text-[10px]"><Puzzle className="mr-0.5 h-2.5 w-2.5" />{def.module}</Badge>}
         {sb && <Badge variant="outline" className={`h-4 px-1 text-[10px] ${sb.cls}`}>{sb.text}</Badge>}
         {!def.canWrite && !sb && <Lock className="h-3 w-3 text-muted-foreground" aria-label="Read-only for you" />}
+        {unsaved && (
+          <Badge variant="outline" className="h-4 border-amber-300 px-1 text-[10px] text-amber-800" title="Your store has not saved this setting, so its default value applies.">
+            Not saved yet
+          </Badge>
+        )}
       </div>
       <div className="mt-0.5 line-clamp-1 pl-11 text-xs text-muted-foreground">{def.description}</div>
       {summary.length > 0 && <div className="mt-1 line-clamp-1 pl-11 text-[11px] text-gray-600">{summary.join('; ')}</div>}

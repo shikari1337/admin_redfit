@@ -236,13 +236,16 @@ export function loadStoreConfig(settings: Record<string, any> | null | undefined
     mapUrl: s(sc.address?.mapUrl),
   };
 
+  // The single value `currency` key (registry 6) is the last fallback: saving writes it back from this value
+  // (storeConfigToLegacy), so a store that only ever set that key keeps its currency instead of getting INR.
+  const legacyCurrency = typeof raw.currency === 'string' ? raw.currency : undefined;
   const regional: StoreRegional = {
     baseCountry: s(sc.regional?.baseCountry) || 'IN',
     operatingCountries: arr(sc.regional?.operatingCountries).length ? arr(sc.regional?.operatingCountries) : ['IN'],
-    currency: s(sc.regional?.currency ?? legacyGeneral.currency) || 'INR',
+    currency: s(sc.regional?.currency ?? legacyGeneral.currency ?? legacyCurrency) || 'INR',
     supportedCurrencies: arr(sc.regional?.supportedCurrencies).length
       ? arr(sc.regional?.supportedCurrencies)
-      : [s(sc.regional?.currency ?? legacyGeneral.currency) || 'INR'],
+      : [s(sc.regional?.currency ?? legacyGeneral.currency ?? legacyCurrency) || 'INR'],
     language: s(sc.regional?.language ?? legacyGeneral.language) || 'en',
     weightUnit: (sc.regional?.weightUnit as StoreRegional['weightUnit']) || 'kg',
     dimensionUnit: (sc.regional?.dimensionUnit as StoreRegional['dimensionUnit']) || 'cm',
@@ -280,6 +283,12 @@ export function loadStoreConfig(settings: Record<string, any> | null | undefined
  * Legacy mirror: the flat settings keys that other screens/consumers still read.
  * Persist these alongside `storeConfig` so nothing that reads
  * general/contact/logo drifts out of sync.
+ *
+ * SETTINGS-1: `general` carries only the fields its registry setting declares (siteName, siteDescription,
+ * legalName, tagline, websiteUrl). Currency and language were copied into it too, but the registry never kept
+ * them there, so every save named them as not saved. The store's currency now goes to the registry's own single
+ * value `currency` setting (6, "keep the two equal"), which older website code reads; language has no key
+ * besides storeConfig.regional.language, so it is not mirrored.
  */
 export function storeConfigToLegacy(cfg: StoreConfig): Array<{ key: string; value: any; grp: string; is_public: boolean }> {
   return [
@@ -293,8 +302,6 @@ export function storeConfigToLegacy(cfg: StoreConfig): Array<{ key: string; valu
         legalName: cfg.business.legalName,
         tagline: cfg.business.tagline,
         websiteUrl: cfg.business.websiteUrl,
-        currency: cfg.regional.currency,
-        language: cfg.regional.language,
       },
     },
     {
@@ -316,6 +323,8 @@ export function storeConfigToLegacy(cfg: StoreConfig): Array<{ key: string; valu
       is_public: true,
       value: { logoUrl: cfg.business.logoUrl, faviconUrl: cfg.business.faviconUrl },
     },
+    // Last, so the rows above are written first; it holds the same value storeConfig.regional.currency just took.
+    { key: 'currency', grp: 'general', is_public: true, value: cfg.regional.currency },
   ];
 }
 

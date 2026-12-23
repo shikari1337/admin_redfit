@@ -40,9 +40,10 @@ const SOCIAL_FIELDS: Array<{ key: keyof StoreConfig['social']; label: string }> 
 /**
  * Store Configuration: who the store is, as the website footer, the contact page, invoices and e-mails show it.
  *
- * Saved as the `storeConfig` setting (Settings Center 1.1) plus the older `general`, `contact` and `logo`
- * mirrors some readers still use (`storeConfigSavePayload`). On v2 the bulk save goes through the registry's
- * own write, one setting at a time (`lib/v2/areas/settings.ts`, `settingsRegistryWrite.ts`). Pickers read
+ * Saved as the `storeConfig` setting (Settings Center 1.1) plus the older `general`, `contact`, `logo` and
+ * single value `currency` mirrors some readers still use (`storeConfigSavePayload`). On v2 the bulk save goes
+ * through the registry's own write, one setting at a time (`lib/v2/areas/settings.ts`, `settingsRegistryWrite.ts`).
+ * Pickers read
  * the backend reference registry (every country, currency, language and state); the timezone is the
  * platform's, shown read-only.
  */

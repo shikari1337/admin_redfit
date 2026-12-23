@@ -15,6 +15,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useSettingsSection } from '../hooks/useSettingsSection';
+import { useAuth } from '../contexts/AuthContext';
+
+/** The two settings of the B2B module (registry module `b2b`): while it is off the server keeps no such setting. */
+const B2B_KEYS = ['b2bGatewayDiscountMode', 'b2bRazorpayDiscountPercent'];
 
 interface QuantityDiscount {
   minQuantity: number;
@@ -654,6 +658,9 @@ const CodAdvanceCard: React.FC = () => {
 
 const PaymentDiscountSettings: React.FC = () => {
   const navigate = useNavigate();
+  const { canAccess, modulesLoaded } = useAuth();
+  // canAccess passes every module until the store's modules are read, so "off" waits for that read.
+  const b2bOff = modulesLoaded && !canAccess('b2b');
 
   // ── Payment method rules (restrict a method under given conditions) ────────
   const [rules, setRules] = useState<PaymentRule[]>([]);
@@ -761,6 +768,12 @@ const PaymentDiscountSettings: React.FC = () => {
       b2bGatewayDiscountMode: settings.b2bGatewayDiscountMode || 'inherit',
       b2bRazorpayDiscountPercent: Number(settings.b2bRazorpayDiscountPercent) || 0,
     }),
+    // SETTINGS-1: the whole form as before, without the B2B settings while the B2B module is off (the server has
+    // no such setting then, so they would be named as not saved on every save).
+    submitter: async (f) => {
+      const body = b2bOff ? Object.fromEntries(Object.entries(f).filter(([k]) => !B2B_KEYS.includes(k))) : f;
+      await api.put('/settings', body);
+    },
     onLoadError: (e) => setDiscountNote({ ok: false, text: errorOf(e, 'The discount settings could not be read. What is shown below is not what checkout applies.') }),
     onLoaded: (settings) => setSavedDiscount(inForce(settings?.razorpayDiscountPercent, settings?.quantityDiscounts)),
     onSuccess: (f) => {
@@ -876,12 +889,19 @@ const PaymentDiscountSettings: React.FC = () => {
                   What gateway discount approved B2B accounts get. Applies only while the B2B
                   module is enabled; otherwise every customer gets the general settings above.
                 </p>
+                {b2bOff && (
+                  <p className="mt-1 text-xs text-amber-800" role="note">
+                    The B2B module is off, so these two are not saved. Turn it on in{' '}
+                    <Link to="/settings/modules" className="underline underline-offset-2">Modules</Link> to set them.
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap items-end gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-xs">B2B gateway discount</Label>
                   <select
                     value={formData.b2bGatewayDiscountMode}
+                    disabled={b2bOff}
                     onChange={(e) => setFormData(prev => ({ ...prev, b2bGatewayDiscountMode: e.target.value as any }))}
                     className="h-9 w-56 px-3 border border-input rounded-md bg-background text-sm"
                   >
@@ -896,6 +916,7 @@ const PaymentDiscountSettings: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <Input
                         type="number" min="0" max="100" step="0.1" className="w-28 h-9"
+                        disabled={b2bOff}
                         value={formData.b2bRazorpayDiscountPercent}
                         onChange={(e) => setFormData(prev => ({ ...prev, b2bRazorpayDiscountPercent: parseFloat(e.target.value) || 0 }))}
                       />
@@ -996,8 +1017,9 @@ const PaymentDiscountSettings: React.FC = () => {
                 <span className="text-sm font-medium">Exclude bundled products from quantity discounts</span>
               </label>
               <p className="text-[10px] text-muted-foreground pl-6">
-                When enabled, products purchased with quantity-based bundles will not count toward quantity discount thresholds. 
-                This prevents double discounting since bundled products are already discounted.
+                Meant for products bought at a quantity bundle price: those pieces would not count toward the tiers, so they
+                are not discounted twice. Checkout does not apply this switch yet, so today every piece counts toward the
+                tiers, bundled or not. Your choice is saved.
               </p>
             </div>
 
@@ -1007,7 +1029,8 @@ const PaymentDiscountSettings: React.FC = () => {
                 reaches applies. Give larger tiers larger discounts.
                 {formData.excludeBundledProductsFromQuantityDiscount && (
                   <span className="block mt-1">
-                    <strong>Bundled products excluded:</strong> Only non-bundled items will count toward quantity discount thresholds.
+                    <strong>Bundled products:</strong> this switch is on, but checkout does not apply it yet, so bundled
+                    pieces still count toward the tiers.
                   </span>
                 )}
               </p>

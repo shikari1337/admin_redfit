@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { Button } from '@/components/ui/button';
@@ -87,17 +87,27 @@ const SetupWizard: React.FC = () => {
   // ── Step 6: Shipping ──
   const [freeShippingAmount, setFreeShippingAmount] = useState('');
   const [defaultShippingFee, setDefaultShippingFee] = useState('');
-  // The store's current shippingConfig as loaded — every save MERGES into it,
-  // because `/settings/bulk` replaces a key's whole value and this wizard only
-  // edits four of its fields (deliveryEnabled, slaHours, … must survive).
-  const loadedShippingConfigRef = useRef<Record<string, any>>({});
-  const mergedShippingConfig = () => ({
-    ...loadedShippingConfigRef.current,
-    codEnabled,
-    codFee: parseFloat(codFee) || 0,
-    shippingFee: parseFloat(defaultShippingFee) || 0,
-    freeShippingThreshold: parseFloat(freeShippingAmount) || 0,
-  });
+  // SETTINGS-1: on v2 `/settings/bulk` writes each row through the registry (settingsRegistryWrite.ts), which
+  // sends only the fields a setting declares and merges them into the stored value, so the rest of
+  // shippingConfig (deliveryEnabled, slaHours, ...) stays without being sent back. The COD switch and fee are
+  // the registry's own `cod` setting (kept inside shippingConfig, where checkout reads them): sent inside
+  // shippingConfig, which does not declare them, they were dropped without a word.
+  // An empty box writes nothing, so the amount in force stays. It never saves as 0: checkout ships every order free
+  // when the free shipping amount is 0 (domain/orders/shipping.rs shipping_fee_for, subtotal at or above it), and
+  // a fee of 0 charges no shipping at all; with nothing saved checkout uses 500 and 49 (resolve_shipping_config).
+  const amountOrNothing = (text: string): number | undefined => {
+    const n = parseFloat(text);
+    return text.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : undefined;
+  };
+  const shippingFees = () => {
+    const fees: { shippingFee?: number; freeShippingThreshold?: number } = {};
+    const fee = amountOrNothing(defaultShippingFee);
+    const freeFrom = amountOrNothing(freeShippingAmount);
+    if (fee !== undefined) fees.shippingFee = fee;
+    if (freeFrom !== undefined) fees.freeShippingThreshold = freeFrom;
+    return fees;
+  };
+  const codSetting = () => ({ codEnabled, codFee: parseFloat(codFee) || 0 });
 
   // ─── Load existing settings so the wizard pre-fills ─────────────────────────
   useEffect(() => {
@@ -126,7 +136,6 @@ const SetupWizard: React.FC = () => {
         // Payment + Shipping — all four fields come from the ONE key the
         // checkout reads (`shippingConfig`, resolved with defaults server-side).
         const sc = s.shippingConfig ?? {};
-        loadedShippingConfigRef.current = sc;
         if (sc.codEnabled != null)             setCodEnabled(sc.codEnabled !== false);
         if (sc.codFee != null)                 setCodFee(String(sc.codFee));
         if (sc.freeShippingThreshold != null)  setFreeShippingAmount(String(sc.freeShippingThreshold));
@@ -173,9 +182,8 @@ const SetupWizard: React.FC = () => {
       if (stepId === 'payment') {
         await api.post('/settings/bulk', {
           settings: [
-            // COD on/off + fee → the SAME `shippingConfig` the checkout reads
-            // (merged, so the fields this step doesn't edit survive).
-            { key: 'shippingConfig', value: mergedShippingConfig(), grp: 'shipping', is_public: true },
+            // COD on/off and fee: the registry's `cod` setting, written into the `shippingConfig` the checkout reads.
+            { key: 'cod', value: codSetting(), grp: 'shipping', is_public: true },
             // Keys/webhook are entered on API & Integrations — this step only
             // ever toggles isEnabled. normalizeSecretSections (routes/settings.ts)
             // merges rather than overwrites, so omitting keyId/keySecret here
@@ -184,16 +192,17 @@ const SetupWizard: React.FC = () => {
             { key: 'upi',      value: { isEnabled: upiEnabled, upiId, payeeName: upiPayeeName }, grp: 'payment', is_public: false },
           ],
         });
-        loadedShippingConfigRef.current = mergedShippingConfig();
       }
 
       if (stepId === 'shipping') {
-        await api.post('/settings/bulk', {
-          settings: [
-            { key: 'shippingConfig', value: mergedShippingConfig(), grp: 'shipping', is_public: true },
-          ],
-        });
-        loadedShippingConfigRef.current = mergedShippingConfig();
+        const fees = shippingFees();
+        if (Object.keys(fees).length) {
+          await api.post('/settings/bulk', {
+            settings: [
+              { key: 'shippingConfig', value: fees, grp: 'shipping', is_public: true },
+            ],
+          });
+        }
       }
 
       return true;
@@ -661,12 +670,12 @@ const SetupWizard: React.FC = () => {
                   <div className="space-y-2">
                     <Label htmlFor="w-freeShipping">Free Shipping Threshold (₹)</Label>
                     <Input id="w-freeShipping" type="number" min={0} value={freeShippingAmount} onChange={e => setFreeShippingAmount(e.target.value)} placeholder="500" />
-                    <p className="text-xs text-muted-foreground">Orders above this amount get free shipping. Set 0 to disable.</p>
+                    <p className="text-xs text-muted-foreground">Orders at or above this amount ship free. 0 makes every order ship free. Leave it empty to keep the amount in force now.</p>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="w-defaultFee">Default Shipping Fee (₹)</Label>
-                    <Input id="w-defaultFee" type="number" min={0} value={defaultShippingFee} onChange={e => setDefaultShippingFee(e.target.value)} placeholder="99" />
-                    <p className="text-xs text-muted-foreground">Applied when the order doesn't qualify for free shipping.</p>
+                    <Input id="w-defaultFee" type="number" min={0} value={defaultShippingFee} onChange={e => setDefaultShippingFee(e.target.value)} placeholder="49" />
+                    <p className="text-xs text-muted-foreground">Charged when the order does not ship free. Leave it empty to keep the fee in force now.</p>
                   </div>
                   <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
                     The COD switch and COD charge are on the <strong>Payment</strong> step (one setting, not two). You can set up advanced
