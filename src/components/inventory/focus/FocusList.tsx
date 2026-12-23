@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Btn, FilterChips, Pagination, SearchInput, TextInput, downloadCsv, type ChipGroup, type ChipOption } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
+import { toast } from '@/hooks/use-toast';
 import { brandsAPI, categoriesAPI } from '@/services/api';
 import {
-  CSV_LIMIT, EMPTY_FILTERS, FOCUS_GROUPS, FOCUS_SORTS, GROUP_INFO, SORT_LABEL,
+  CSV_LIMIT, EMPTY_FILTERS, FOCUS_GROUPS, FOCUS_SORTS, GROUP_INFO, SORT_LABEL, cutText, readAllRows,
   count, errorText, focusParams, isFocusGroup, isFocusSort, readFocus, signalsText, windowText,
   type FocusAnswer, type FocusFilters, type FocusKnobsState, type FocusRow, type FocusSort,
 } from '@/lib/inventoryFocus';
@@ -176,11 +177,9 @@ const FocusList: React.FC<{
   const exportCsv = async () => {
     setCsvBusy(true); setCsvNote('');
     try {
-      const a = await readFocus(focusParams(sent, f, CSV_LIMIT, 0));
+      const a = await readAllRows((limit, offset) => readFocus(focusParams(sent, f, limit, offset)), CSV_LIMIT);
       downloadCsv(csvName(`product-focus${f.group ? `-${f.group}` : ''}`), FOCUS_CSV, a.rows);
-      if (a.total > a.rows.length) {
-        setCsvNote(`The file holds the first ${count(a.rows.length)} of ${count(a.total)} products. Narrow the filters for the rest.`);
-      }
+      if (a.cut) toast({ title: 'File cut at its limit', description: cutText(a.rows.length, a.total, 'products', CSV_LIMIT) });
     } catch (e) {
       setCsvNote(errorText(e, 'Could not build the file.'));
     } finally { setCsvBusy(false); }
@@ -211,7 +210,7 @@ const FocusList: React.FC<{
           )}
         </FilterChips>
         <Btn variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={csvBusy || !data || total === 0}>
-          {csvBusy ? 'Building the file' : 'Download CSV'}
+          {csvBusy ? 'Preparing file' : 'Download CSV'}
         </Btn>
       </div>
       {csvNote && <div className="text-xs text-amber-800">{csvNote}</div>}

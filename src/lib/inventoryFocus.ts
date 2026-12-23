@@ -448,9 +448,43 @@ export function searchParams(sent: Partial<FocusKnobs>, f: SearchFilters, limit:
 
 export const FOCUS_PATH = '/analytics/panels/inventory/focus';
 export const SEARCH_DEMAND_PATH = '/analytics/panels/inventory/search-demand';
-/** The most rows one list read may ask for (the CSV). */
+/** The most rows one read may ask for: the kernel refuses `limit` above 200 on every query (DEC-028, CONTRACT 4.3). */
+export const PAGE_MAX = 200;
+/** The most rows a file holds: the focus list and From sales, and search demand. */
 export const CSV_LIMIT = 5000;
 export const SEARCH_CSV_LIMIT = 500;
+
+export interface AllRows<T> {
+  rows: T[];
+  /** How many rows the question has in all. */
+  total: number;
+  /** The cap cut the file: `total` is more than the rows read. */
+  cut: boolean;
+}
+
+/**
+ * Every row of one question, for a file: pages of at most 200 (`limit`, `offset`), one request after another, until
+ * `total` or `cap` rows. `read` asks one page (readFocus or readSearchDemand with that page's params).
+ */
+export async function readAllRows<T>(
+  read: (limit: number, offset: number) => Promise<{ rows: T[]; total: number }>,
+  cap: number,
+): Promise<AllRows<T>> {
+  const rows: T[] = [];
+  let total = 0;
+  while (rows.length < cap) {
+    const limit = Math.min(PAGE_MAX, cap - rows.length);
+    const a = await read(limit, rows.length);
+    total = a.total;
+    rows.push(...a.rows.slice(0, limit));
+    if (a.rows.length < limit || rows.length >= total) break;
+  }
+  return { rows, total, cut: total > rows.length };
+}
+
+/** The toast words when the cap cut a file. */
+export const cutText = (rows: number, total: number, what: string, cap: number, scope = 'one file'): string =>
+  `The file holds the first ${count(rows)} of ${count(total)} ${what}: ${scope} takes at most ${count(cap)}. Narrow the filters for the rest.`;
 
 const list = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 

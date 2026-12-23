@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Btn, Pagination, SectionCard, downloadCsv } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
+import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useInventoryLock } from '@/hooks/useInventoryLock';
 import StockDetailDrawer from '@/components/inventory/StockDetailDrawer';
 import {
-  CSV_LIMIT, EMPTY_FILTERS, GROUP_INFO, count, errorText, focusLink, focusParams, readFocus, signalsText,
+  CSV_LIMIT, EMPTY_FILTERS, GROUP_INFO, count, cutText, errorText, focusLink, focusParams, readAllRows, readFocus, signalsText,
   useFocusKnobs, windowText, type FocusAnswer, type FocusRow, type FocusSort, type SortDir,
 } from '@/lib/inventoryFocus';
 import { FocusTable, ChipRow } from './FocusTable';
@@ -70,11 +71,18 @@ const FromSales: React.FC = () => {
   const exportCsv = async () => {
     setCsvBusy(true); setCsvNote('');
     try {
-      const [a, b] = await Promise.all((['reorder', 'wanted_out'] as const).map((g) =>
-        readFocus(focusParams(sent, { ...EMPTY_FILTERS, group: g }, CSV_LIMIT, 0))));
+      // One group after the other, each in pages of 200.
+      const pages = (g: BuyGroup) => readAllRows((limit, offset) =>
+        readFocus(focusParams(sent, { ...EMPTY_FILTERS, group: g }, limit, offset)), CSV_LIMIT);
+      const a = await pages('reorder');
+      const b = await pages('wanted_out');
       downloadCsv(csvName('reorder-from-sales'), BUY_CSV, [...a.rows, ...b.rows]);
-      const cut = (a.total - a.rows.length) + (b.total - b.rows.length);
-      if (cut > 0) setCsvNote(`${count(cut)} products did not fit in the file. Each group holds at most ${count(CSV_LIMIT)}.`);
+      if (a.cut || b.cut) {
+        toast({
+          title: 'File cut at its limit',
+          description: cutText(a.rows.length + b.rows.length, a.total + b.total, 'products', CSV_LIMIT, 'each group'),
+        });
+      }
     } catch (e) {
       setCsvNote(errorText(e, 'Could not build the file.'));
     } finally { setCsvBusy(false); }
@@ -93,7 +101,7 @@ const FromSales: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <Btn variant="ghost" size="sm" asChild><Link to={focusLink(group)}>Open in Product focus</Link></Btn>
           <Btn variant="success" size="sm" onClick={exportCsv} disabled={csvBusy || !data}>
-            {csvBusy ? 'Building the file' : 'Download for your distributor (CSV)'}
+            {csvBusy ? 'Preparing file' : 'Download for your distributor (CSV)'}
           </Btn>
         </div>
       )}

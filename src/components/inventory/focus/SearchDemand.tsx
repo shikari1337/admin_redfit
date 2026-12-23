@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Btn, Pagination, SearchInput, TextInput, THead, Th, TBody, Tr, Td, EmptyRow, StatusChip, TableSkeleton, downloadCsv } from '@/components/erp';
 import InfoTip from '@/components/common/InfoTip';
+import { toast } from '@/hooks/use-toast';
 import {
-  SEARCH_CSV_LIMIT, SEARCH_GROUPS, SEARCH_GROUP_INFO,
+  SEARCH_CSV_LIMIT, SEARCH_GROUPS, SEARCH_GROUP_INFO, cutText, readAllRows,
   count, errorText, isSearchGroup, pctText, readSearchDemand, searchParams, signalsText, windowText,
   type FocusKnobsState, type SearchDemandAnswer, type SearchDemandRow, type SearchFilters,
 } from '@/lib/inventoryFocus';
@@ -86,9 +87,9 @@ const SearchDemand: React.FC<{
   const exportCsv = async () => {
     setCsvBusy(true); setCsvNote('');
     try {
-      const a = await readSearchDemand(searchParams(sent, f, SEARCH_CSV_LIMIT, 0));
+      const a = await readAllRows((limit, offset) => readSearchDemand(searchParams(sent, f, limit, offset)), SEARCH_CSV_LIMIT);
       downloadCsv(csvName(`search-demand${f.group ? `-${f.group}` : ''}`), SEARCH_CSV, a.rows);
-      if (a.total > a.rows.length) setCsvNote(`The file holds the top ${count(a.rows.length)} of ${count(a.total)} search words.`);
+      if (a.cut) toast({ title: 'File cut at its limit', description: cutText(a.rows.length, a.total, 'search words', SEARCH_CSV_LIMIT) });
     } catch (e) {
       setCsvNote(errorText(e, 'Could not build the file.'));
     } finally { setCsvBusy(false); }
@@ -141,7 +142,7 @@ const SearchDemand: React.FC<{
           visits
         </label>
         <Btn variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={csvBusy || !data || total === 0}>
-          {csvBusy ? 'Building the file' : 'Download CSV'}
+          {csvBusy ? 'Preparing file' : 'Download CSV'}
         </Btn>
       </div>
       {csvNote && <div className="text-xs text-amber-800">{csvNote}</div>}
