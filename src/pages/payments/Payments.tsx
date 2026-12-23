@@ -169,8 +169,9 @@ const MoneyIn: React.FC<{ from: string; to: string }> = ({ from, to }) => {
       key: 'cod_outstanding',
       label: <>COD outstanding <InfoTip text={`Cash still to come at the door on COD orders placed${inDays} that are not delivered, cancelled or returned yet. The orders list cannot show only COD orders yet, so this figure opens no list.`} /></>,
       value: os?.cod_value_pending, kind: 'money',
-      sub: Number.isFinite(codOrders) ? plural(codOrders, 'undelivered COD order', 'undelivered COD orders')
-        : orders.error ? 'Could not be read just now' : undefined,
+      sub: Number.isFinite(codOrders) ? plural(codOrders, 'undelivered COD order', 'undelivered COD orders') : undefined,
+      // Its own read (the orders panel) failed: say so, never a tile that looks like nothing is due.
+      unavailable: orders.error ? 'Could not be read just now' : undefined,
     },
     ...(codOn ? [{
       key: 'cod_couriers',
@@ -179,8 +180,9 @@ const MoneyIn: React.FC<{ from: string; to: string }> = ({ from, to }) => {
       value: codPending === null || codPending === undefined || !cod.data ? null : minorToMajor(codPending, cod.data.currency),
       kind: 'money' as const,
       to: `${LINK.cod}?${new URLSearchParams({ from, to }).toString()}`,
-      sub: cod.fail ? 'Could not be read just now'
-        : cod.data ? `on ${plural(cod.data.delivered_cod_count, 'delivered COD order', 'delivered COD orders')}` : undefined,
+      sub: cod.data ? `on ${plural(cod.data.delivered_cod_count, 'delivered COD order', 'delivered COD orders')}` : undefined,
+      // Ship answered with a failure (a 500, or 422 when the payouts hold more than one currency).
+      unavailable: cod.fail ? 'Could not be read' : undefined,
     }] : []),
   ];
 
@@ -212,7 +214,8 @@ const MoneyIn: React.FC<{ from: string; to: string }> = ({ from, to }) => {
       <AreaFigures testId="payments-figures" range={range} figures={figures}
         loading={panel.loading || orders.loading || cod.loading} error={panel.error} status={panel.status} />
       {!panel.error && methodRows.length > 0 && (
-        <div className={`${CARD} p-4`} data-testid="payments-by-method">
+        <div className={`${CARD} p-4 transition-opacity duration-200 ${panel.loading ? 'opacity-50' : ''}`} data-testid="payments-by-method"
+          aria-busy={panel.loading || undefined}>
           <h2 className="mb-3 flex items-center gap-1 text-sm font-semibold text-gray-700">
             Paid online, by method
             <InfoTip text={`What customers paid online${inDays}, by how they paid, failed payments left out. Each count opens those payments.`} />
@@ -240,19 +243,24 @@ const Payments: React.FC = () => {
   // The figures read the insights panels (orders.read, the analytics module), as the dashboard's Headline does.
   const figuresOn = hasPerm('orders.read') && modulesLoaded && canAccess('analytics');
 
+  const [rows, setRows] = useState<Transaction[] | null>(null);
+
   // The Method chip offers the methods the ledger holds for these dates (never a typed list; for a range longer than
-  // the summary takes, or no limit, the last year of it), and always the one picked, so a method a figure opened
-  // shows by name.
+  // the summary takes, or no limit, the last year of it), the methods of the payments on screen (the summary leaves
+  // failed ones out and adds up one currency, and it may be loading or have failed), and always the one picked, so a
+  // method a figure opened shows by name.
   const methodTo = f.to || todayIso();
   const methodFrom = !f.from || daysBetween(f.from, methodTo) > SUMMARY_DAYS ? addDays(methodTo, -SUMMARY_DAYS) : f.from;
   const byMethod = useLedgerSummary(methodFrom, methodTo, 'method', methodFrom <= methodTo);
   const methodOptions = useMemo(() => {
-    const keys = (byMethod.data?.rows ?? []).map((r) => r.key).filter((k) => k && k !== 'unknown');
-    if (f.method && !keys.includes(f.method)) keys.push(f.method);
+    const keys: string[] = [];
+    const add = (k: string | null | undefined) => { if (k && k !== 'unknown' && !keys.includes(k)) keys.push(k); };
+    (byMethod.data?.rows ?? []).forEach((r) => add(r.key));
+    (rows ?? []).forEach((t) => add(t.method));
+    add(f.method);
     return keys.map((k) => ({ value: k, label: label(METHOD_LABEL, k) }));
-  }, [byMethod.data, f.method]);
+  }, [byMethod.data, rows, f.method]);
 
-  const [rows, setRows] = useState<Transaction[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [fail, setFail] = useState<LoadFailure | null>(null);
