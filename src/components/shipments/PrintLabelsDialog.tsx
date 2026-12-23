@@ -39,6 +39,8 @@ interface Props {
   /** How many of them were booked through Growcord Ship (they start on Growcord's own label). */
   growcordShipCount?: number;
   onClose: () => void;
+  /** Called once the labels went out: after Growcord's label is sent to print, or a courier download that returned a file. */
+  onPrinted?: () => void;
 }
 
 /**
@@ -48,7 +50,7 @@ interface Props {
  * label, downloaded as one PDF for all of them. The window starts from the store's label setting (Growcord Ship,
  * Settings) and a change here is for this print only. A shipment with no label is listed with the reason.
  */
-const PrintLabelsDialog: React.FC<Props> = ({ open, shipmentIds, names, growcordShipCount = 0, onClose }) => {
+const PrintLabelsDialog: React.FC<Props> = ({ open, shipmentIds, names, growcordShipCount = 0, onClose, onPrinted }) => {
   const { hasPerm } = useAuth();
   const [prefs, setPrefs] = useState<Prefs>(() => fromSetting(LABEL_PRINT_DEFAULTS, growcordShipCount > 0));
   // Where this print's starting choices came from: the store setting in the registry, else the copy the label read
@@ -125,6 +127,7 @@ const PrintLabelsDialog: React.FC<Props> = ({ open, shipmentIds, names, growcord
   const printGrowcord = () => {
     if (!data?.labels.length) return;
     printHtml(labelsHtml(data.labels, prefs.size, options));
+    onPrinted?.();
   };
 
   /** The courier's own label for all of them, as one PDF (the server merges them), with those it could not add. */
@@ -137,6 +140,7 @@ const PrintLabelsDialog: React.FC<Props> = ({ open, shipmentIds, names, growcord
         ? `${r.documents.length === 1 ? 'One PDF' : `${r.documents.length} PDFs`} downloaded for ${parcels || shipmentIds.length - r.failed.length} shipment(s).`
         : 'No label file came back.');
       setCourierFailed(r.failed);
+      if (r.documents.length > 0) onPrinted?.();
     } catch (e) {
       setCourierNote(errorText(e, 'The courier\'s label could not be downloaded.'));
     } finally {

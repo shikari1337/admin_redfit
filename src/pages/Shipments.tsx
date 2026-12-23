@@ -4,8 +4,13 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { AreaFigures, useAreaPanel, type AreaFigure, type DateRangeState } from '../components/panelAnalytics/AreaFigures';
+import { useDateRange, type PanelRange } from '../components/panelAnalytics/DateRangeBar';
+import InfoTip from '../components/common/InfoTip';
+import { ordersAt } from './panels/OrdersPanelDashboard';
+import { doneTask, startTask } from '@/lib/usage';
 import { api, shipmentsAPI, warehousesAPI, shippingAPI, errorText } from '../services/api';
 import { isOnFloor, ON_FLOOR_WORDS, remainingByLineKey } from '../lib/bulkShip';
 import { FaSync, FaSpinner, FaLink, FaFileUpload } from 'react-icons/fa';
@@ -33,6 +38,111 @@ import { PeriodSortBar, usePeriodFilter } from '../hooks/usePeriodFilter';
 // outside the period.
 import { WAITING_TABS } from '../components/shipments/ActNow';
 
+/** A day as the board's Booked from and to fields take it (YYYY-MM-DD, a store day); anything else is no day. */
+const dayOf = (v: string | null): string => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+
+/**
+ * The board (every carrier) on one tab for the days of `range`: `from` and `to` are the days booked, the column and the
+ * day bounds the shipping panel counts by (insights shipping_by_bucket and Ship board_page both read s.created_at, a
+ * store day). No days for all time.
+ */
+function boardAt(tab: TabType, range: PanelRange): string {
+  const qs = new URLSearchParams({ tab });
+  if (range.from) qs.set('from', range.from);
+  if (range.to) qs.set('to', range.to);
+  return `/shipments?${qs.toString()}`;
+}
+
+const num = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
+/** "12.5% of booked": a share the screen works out from two of the server's counts. */
+const shareOf = (part: unknown, whole: unknown, of: string): string | undefined => {
+  const p = num(part);
+  const w = num(whole);
+  return p !== null && w !== null && w > 0 ? `${((p / w) * 100).toFixed(1)}% of ${of}` : undefined;
+};
+
+/**
+ * The shipping area's figures (ADMIN-BUILD-1 L7, PLAN 3.1) on the board of every carrier: the insights shipping panel
+ * (parcels booked in the days, by where they are now, their courier cost, and the delivered and RTO rates of the
+ * orders whose outcome is decided, the Delivery and RTO page's own reading) and the fulfilment panel (days from order
+ * to delivery), each against the period of the same length before it. Counts of parcels open the board's tab at the
+ * same days. Money is the server's; the screen works out only the shares and the change.
+ */
+const ShipmentFigures: React.FC<{ dates: DateRangeState; readOrders: boolean }> = ({ dates, readOrders }) => {
+  const ship = useAreaPanel<any>('shipping', dates.range);
+  const speed = useAreaPanel<any>('fulfilment', dates.range);
+  const r = dates.range;
+  const s = ship.now;
+  const b = ship.before;
+  const sc = s?.status_counts;
+  const bc = b?.status_counts;
+  const inDays = r.from || r.to ? ' in these days' : '';
+  const decided = num(s?.orders?.resolved);
+  const rtoRate = num(s?.rto_rate);
+  const backSoon = num(sc?.rto_in_transit);
+  const unpriced = num(s?.unpriced_shipments);
+  const rtoCost = num(s?.rto_cost);
+  const d = speed.now?.order_to_delivery;
+  const db = speed.before?.order_to_delivery;
+  const deliveredOrders = num(d?.delivered_orders);
+
+  const figures: AreaFigure[] = [
+    {
+      key: 'booked',
+      label: <>Booked <InfoTip text={`Parcels booked${inDays} with any carrier, counted by where they are now: waiting for pickup, on the way, failed delivery, delivered or sent back. Cancelled parcels are left out here. Opens every parcel booked${inDays}, so the list also shows the ones left out here, such as cancelled ones.`} /></>,
+      linkLabel: 'Booked: open the list',
+      value: s?.total_shipments, previous: b?.total_shipments,
+      to: boardAt('all_booked', r),
+    },
+    {
+      key: 'delivered',
+      label: 'Delivered',
+      value: sc?.delivered, previous: bc?.delivered,
+      to: boardAt('delivered', r),
+      sub: shareOf(sc?.delivered, s?.total_shipments, 'booked'),
+    },
+    {
+      key: 'failed',
+      label: <>Failed delivery <InfoTip text={`Parcels booked${inDays} that wait after a failed delivery attempt right now. Opens the Failed Delivery tab: its table holds exactly these parcels, and the queue above the table covers every date.`} /></>,
+      linkLabel: 'Failed delivery: open the list',
+      value: sc?.ndr_failed_delivery, previous: bc?.ndr_failed_delivery, goodWhen: 'down',
+      to: boardAt('ndr_failed_delivery', r),
+      sub: num(s?.ndr_rate) !== null && num(s?.total_shipments) ? `${Number(s.ndr_rate).toFixed(1)}% of booked` : undefined,
+    },
+    {
+      key: 'returned',
+      label: <>Returned (RTO) <InfoTip text={`Parcels booked${inDays} that the courier brought back to you. Opens exactly these parcels.${backSoon ? ` ${plural(backSoon, 'more parcel is', 'more parcels are')} on the way back, on the Coming back tab.` : ''} The RTO rate is a share of orders, not parcels: of the orders placed${inDays} whose outcome is known (delivered, returned, sent back, lost or damaged), the share sent back. Orders still on their way and cancelled ones are not in it. It is the reading of Analytics, Delivery and RTO.`} /></>,
+      linkLabel: 'Returned (RTO): open the list',
+      value: sc?.rto_delivered, previous: bc?.rto_delivered, goodWhen: 'down',
+      to: boardAt('rto_delivered', r),
+      sub: decided && rtoRate !== null ? `RTO rate ${rtoRate.toFixed(1)}% of ${plural(decided, 'decided order', 'decided orders')}` : undefined,
+    },
+    {
+      key: 'cost',
+      label: <>Shipping cost <InfoTip text={`What the parcels booked${inDays} cost to send: the charge Growcord Ship billed, else the courier quote saved at booking, else the amount entered for a parcel sent by hand. Cancelled parcels, return pickups and return charges are left out.${rtoCost ? ` The parcels sent back cost ${fmtRupees(rtoCost)} more to return, charged or estimated.` : ''} Opens every parcel booked${inDays}; the charge line above that list counts return charges too, so it can read higher.`} /></>,
+      linkLabel: 'Shipping cost: open the list',
+      value: s?.forward_cost, previous: b?.forward_cost, kind: 'money', goodWhen: 'neutral',
+      to: boardAt('all_booked', r),
+      sub: unpriced ? `${plural(unpriced, 'parcel', 'parcels')} with no charge recorded` : undefined,
+    },
+    {
+      key: 'days',
+      label: <>Days to deliver <InfoTip text={`Half of the orders placed${inDays} and delivered reached the buyer within this many days, counted from the order to its delivery. Orders brought in from another system are left out.${readOrders ? ` Opens the delivered orders placed${inDays}; an order delivered and later returned counts here but is listed under its new status.` : ' Opening the orders behind it needs the orders.read permission.'}`} /></>,
+      linkLabel: 'Days to deliver: open the orders',
+      value: d?.median_days, previous: db?.median_days, goodWhen: 'down',
+      format: (n) => `${n.toFixed(1)} days`,
+      to: readOrders ? ordersAt(r, 'delivered') : undefined,
+      sub: deliveredOrders !== null ? `over ${plural(deliveredOrders, 'delivered order', 'delivered orders')}` : undefined,
+      unavailable: speed.error ? (speed.status === 403 ? 'Your role cannot see this' : 'Could not be read just now') : undefined,
+    },
+  ];
+  return (
+    <AreaFigures title="Shipping figures" dates={dates} figures={figures} loading={ship.loading || speed.loading}
+      error={ship.error} status={ship.status} testId="shipments-figures" className="mb-4" />
+  );
+};
+
 interface ShipmentsProps {
   /**
    * One carrier's board (the Growcord Ship menu, owner 26 Nov 2026): the list, the charge totals, the tab counts and
@@ -50,8 +160,14 @@ interface ShipmentsProps {
 }
 
 const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) => {
-  const { hasPerm } = useAuth();
+  const { hasPerm, canAccess, modulesLoaded } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  // The figures read the insights shipping and fulfilment panels: shipments.read with the Analytics and Shipping
+  // products (the panels' own gate). They count every carrier, so a carrier's own board (fixedProvider) shows none.
+  const showFigures = !fixedProvider && hasPerm('shipments.read') && modulesLoaded && canAccess('analytics') && canAccess('shipping');
+  // The strip's days live here, so they stay while the board shows its loading spinner in place of the page.
+  const figureDates = useDateRange('30d');
   const [shipments, setShipments] = useState<any[]>([]);
   const [pendingOrders, setPendingOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,9 +192,29 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   // Growcord Ship's board: bookings no courier took (refunded at once) read as such, never as live parcels.
   const [notTaken, setNotTaken] = useState<GsConsignment[]>([]);
   const notTakenAt = useRef(0);
-  // The Orders panel's board: its Booked from and Booked to fields, empty by default.
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  // The Orders panel's board: its Booked from and Booked to fields, empty by default. They are kept in the address
+  // (`from`, `to`), so a figure's link opens the board at its days and Back gives the same list (ADMIN-BUILD-1 L7).
+  // A carrier's board keeps its period there instead (usePeriodFilter below), so it reads none of these.
+  const [startDate, setStartDate] = useState(() => (fixedProvider ? '' : dayOf(searchParams.get('from'))));
+  const [endDate, setEndDate] = useState(() => (fixedProvider ? '' : dayOf(searchParams.get('to'))));
+  /**
+   * Every address write of this board (the tab, the Booked days, Reset) is marked as its own, so the link intake below
+   * leaves the filters alone for it. One write per turn.
+   */
+  const ownWrite = useRef(false);
+  const writeAddress = (next: URLSearchParams) => {
+    ownWrite.current = true;
+    setSearchParams(next, { replace: true });
+  };
+  /** The Booked days, in state and in the address together (the board of every carrier only). */
+  const setBookedDays = (from: string, to: string) => {
+    setStartDate(from);
+    setEndDate(to);
+    const next = new URLSearchParams(searchParams);
+    if (from) next.set('from', from); else next.delete('from');
+    if (to) next.set('to', to); else next.delete('to');
+    writeAddress(next);
+  };
   // GS-DATES-1 (owner 6 Dec 2026): a carrier's board reads one period and a date sort instead, kept in the address; it
   // opens on This month, newest first. The list, its charge total and the tab counts follow the period; To book never.
   const period = usePeriodFilter();
@@ -222,11 +358,34 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
     next.set('tab', tab);
     if (narrowed) next.set('shipment_status', narrowed);
     else next.delete('shipment_status');
-    setSearchParams(next, { replace: true });
+    writeAddress(next);
     setSelectedShipments([]);
     setSelectedOrders([]);
     setPagination(prev => ({ ...prev, page: 1 }));
   };
+
+  /**
+   * Every arrival at the board of every carrier that is not its own address write (a figure on this page or another,
+   * the menu, Back) gives the list exactly the address's words: the tab and status (read from the address directly)
+   * and the Booked days; the search, courier, warehouse and carrier filters are cleared and the list starts at its
+   * first page. A figure clicked again therefore resets the list to its rows (each navigation has its own location
+   * key). The first arrival already read the days when the state began. A carrier's board keeps its period in the
+   * address through usePeriodFilter, so this leaves it alone.
+   */
+  const intakeReady = useRef(false);
+  useEffect(() => {
+    if (!intakeReady.current) { intakeReady.current = true; return; }
+    if (ownWrite.current) { ownWrite.current = false; return; }
+    if (fixedProvider) return;
+    setStartDate(dayOf(searchParams.get('from')));
+    setEndDate(dayOf(searchParams.get('to')));
+    setSearchText(''); setQuery(''); setCourierText(''); setCourierName('');
+    setWarehouseFilter(''); setProviderFilter('');
+    setSelectedShipments([]);
+    setSelectedOrders([]);
+    setPagination((p) => (p.page === 1 ? p : { ...p, page: 1 }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
 
   useEffect(() => {
     fetchShipments();
@@ -404,6 +563,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   };
 
   const handleSchedulePickup = async (shipment: any) => {
+    startTask('ship.pickup_book');
     setSelectedShipment(shipment);
     setPickupMove(false);
     setShowPickupModal(true);
@@ -452,6 +612,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
       alert(before + (pk.source === 'carrier' || res?.meta?.alreadyScheduled
         ? `A pickup was already booked with the courier for ${when}${tokenBits ? ` (${tokenBits})` : ''}. Recorded on the shipment.`
         : `Pickup ${pickupMove ? 'moved to' : 'scheduled for'} ${when}${tokenBits ? ` (${tokenBits})` : ''}.`));
+      if (!pickupMove) doneTask('ship.pickup_book');
       setShowPickupModal(false);
       setPickupMove(false);
       setPickupDate('');
@@ -507,6 +668,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           .join('\n'));
       }
       alert(lines.join('\n\n') || 'No shipments were scheduled.');
+      if (scheduled.length) doneTask('ship.pickup_book');
 
       setShowBulkPickupModal(false);
       setPickupDate('');
@@ -545,7 +707,10 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   // Labels open the Print labels window: Growcord's own label in any size, or the courier's PDF as before
   // (handleBulkDocuments('labels') is that window's courier path, shipmentsAPI.downloadDocumentsBulk).
   const [labelIds, setLabelIds] = useState<string[] | null>(null);
-  const handleBulkDownloadLabel = useCallback(() => setLabelIds([...selectedShipments]), [selectedShipments]);
+  const handleBulkDownloadLabel = useCallback(() => {
+    startTask('ship.label_print');
+    setLabelIds([...selectedShipments]);
+  }, [selectedShipments]);
   const shipmentNames = useMemo(
     () => Object.fromEntries(shipments.map((s) => [s._id, String(s.shipmentNumber ?? s._id)])),
     [shipments],
@@ -839,6 +1004,8 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         </div>
       )}
 
+      {showFigures && <ShipmentFigures dates={figureDates} readOrders={hasPerm('orders.read')} />}
+
       <ActNow
         counts={statusCounts}
         onOpen={setActiveTab}
@@ -864,7 +1031,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           const next = new URLSearchParams(searchParams);
           for (const key of ['shipment_status', 'period', 'sort', 'from', 'to']) next.delete(key);
           // The tab stays (Ready to Pick stays Ready to Pick); only the filters are cleared.
-          setSearchParams(next, { replace: true });
+          writeAddress(next);
         }}
         warehouseFilter={warehouseFilter}
         providerFilter={providerFilter}
@@ -883,11 +1050,11 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         }}
         providerLocked={!!fixedProvider}
         onStartDateChange={(date) => {
-          setStartDate(date);
+          setBookedDays(date, endDate);
           setPagination(prev => ({ ...prev, page: 1 }));
         }}
         onEndDateChange={(date) => {
-          setEndDate(date);
+          setBookedDays(startDate, date);
           setPagination(prev => ({ ...prev, page: 1 }));
         }}
         search={searchText}
@@ -1048,7 +1215,9 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           {/* Bulk actions: booked parcels waiting for their pickup (pickup itself only while none is booked). */}
           <BulkActionsBar
             selectedCount={documentTab ? checked.length : 0}
-            onBulkPickup={activeTab === 'ready_to_pick' && !pickupAllRunning ? () => setShowBulkPickupModal(true) : undefined}
+            onBulkPickup={activeTab === 'ready_to_pick' && !pickupAllRunning
+              ? () => { startTask('ship.pickup_book'); setShowBulkPickupModal(true); }
+              : undefined}
             onBulkDownloadLabel={handleBulkDownloadLabel}
             onBulkDownloadManifest={handleBulkDownloadManifest}
           />
@@ -1069,10 +1238,12 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
             onSchedulePickup={handleSchedulePickup}
             onUpdateStatus={handleUpdateStatus}
             canManage={hasPerm('shipments.manage')}
-            onPrintLabels={(shipmentId) => setLabelIds([shipmentId])}
+            onPrintLabels={(shipmentId) => { startTask('ship.label_print'); setLabelIds([shipmentId]); }}
             onDownloadLabel={async (shipmentId, size) => {
+              startTask('ship.label_print');
               try {
                 await shipmentsAPI.downloadLabel(shipmentId, size || '4R');
+                doneTask('ship.label_print');
               } catch (error: any) {
                 console.error('Failed to download label:', error);
                 alert(error.response?.data?.message || 'Failed to download label');
@@ -1217,6 +1388,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         names={shipmentNames}
         growcordShipCount={(labelIds ?? []).filter((id) => providerOf(shipments.find((s) => s._id === id)) === 'growcord_ship').length}
         onClose={() => setLabelIds(null)}
+        onPrinted={() => doneTask('ship.label_print')}
       />
 
       <ShipmentDetailDrawer

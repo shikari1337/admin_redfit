@@ -18,7 +18,7 @@
  * asks for a withdrawal from its wallet to its bank account (CodWithdrawSection).
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Banknote, Scale } from 'lucide-react';
 import { errorText } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -40,7 +40,7 @@ import {
 import { ErrorNotice, Row, useDrawerParam } from '../payments/common';
 import { money } from '../payments/data';
 import { CodParcelsDrawer, KEPT_OUT_TIP } from './CodParcelsDrawer';
-import { CodWithdrawSection } from './CodWithdrawSection';
+import { CodWithdrawSection, WITHDRAW_ANCHOR } from './CodWithdrawSection';
 
 const PAGE_SIZE = 25;
 /** The shared COD reconciliation page, on Growcord Ship's own payouts (kept as it is; linked from here). */
@@ -454,6 +454,15 @@ const GrowshipCodRemittance: React.FC = () => {
 
   const open = (id: string) => setOpenId(id);
   const loading = page === null && !error;
+
+  // A "Withdraw to bank" link (the Wallet pages) opens this page at the withdrawal section: when the page opens, and
+  // once more when the remittance read has answered, as the table above the section then takes its full height.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== `#${WITHDRAW_ANCHOR}`) return undefined;
+    const frame = window.requestAnimationFrame(() => document.getElementById(WITHDRAW_ANCHOR)?.scrollIntoView({ block: 'start' }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [hash, loading]);
 
   return (
     <Page>

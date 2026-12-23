@@ -12,6 +12,7 @@ import {
 } from '../../components/erp';
 import { PeriodSortBar, usePeriodFilter } from '../../hooks/usePeriodFilter';
 import { WalletCard, useStoreWallet } from '../../components/growship/WalletCard';
+import { WithdrawToBankLink } from './CodWithdrawSection';
 import {
   parcelOfOrder, readConsignments, readWalletLegs, type GsConsignment, type GsWalletLeg,
 } from '@/lib/v2/growship';
@@ -321,10 +322,17 @@ const GrowshipWallet: React.FC = () => {
         icon={WalletIcon}
         title="Wallet"
         description="Your organisation's one wallet: every store of it spends from here. Growcord Ship freight is taken from it when a parcel is booked."
-        actions={<Link to="/settings/wallet" className="text-sm text-blue-700 hover:underline">Whole wallet and service prices</Link>}
+        actions={
+          <div className="flex flex-wrap items-center gap-4">
+            <WithdrawToBankLink className="inline-flex items-center gap-1.5 text-sm text-blue-700 hover:underline [&_svg]:h-4 [&_svg]:w-4" />
+            <Link to="/settings/wallet" className="text-sm text-blue-700 hover:underline">Whole wallet and service prices</Link>
+          </div>
+        }
       />
 
-      <WalletCard wallet={wallet} error={walletError} onChanged={() => { reloadWallet(); if (page === 1) load(); else setPage(1); }} />
+      {/* This page is the wallet history, so the card leaves out its link here. */}
+      <WalletCard wallet={wallet} error={walletError} historyLink={false}
+        onChanged={() => { reloadWallet(); if (page === 1) load(); else setPage(1); }} />
 
       {/* overflow-visible: the period menu opens below the card, not clipped by it (as panelAnalytics/Kit.tsx). */}
       <SectionCard title="Statement" description="Every movement between two dates, as a CSV file. It uses the filters below." className="overflow-visible">

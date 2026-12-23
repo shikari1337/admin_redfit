@@ -10,6 +10,7 @@
  * wallet's Add money uses; without it the section says so and reads nothing. Money as on the wire, `{minor, currency}`.
  */
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Landmark } from 'lucide-react';
 import InfoTip from '@/components/common/InfoTip';
 import { useInView } from '@/components/panelAnalytics/useInView';
@@ -25,6 +26,9 @@ import { RemittanceBankForm } from '@/components/growship/RemittanceBankForm';
 import { growshipAPI, isNotEnabled, type GsCodWithdrawal, type GsCodWithdrawals } from '@/lib/v2/growship';
 import { ErrorNotice, Row } from '../payments/common';
 import { money } from '../payments/data';
+import { GROWSHIP_COD_REMITTANCE } from '../../lib/menu';
+import { moduleOn, permitted } from '../../components/menu/menuAccess';
+import { canOpenPath } from '../../lib/routePermissions';
 
 const amount = (m: Money | null | undefined): string => (m ? money(m.minor, m.currency) : '');
 
@@ -41,6 +45,37 @@ const STATUS: Record<string, { text: string; tone: Tone }> = {
 const codeOf = (e: any): string => String(e?.response?.data?.code ?? e?.response?.data?.error?.code ?? '');
 const detailsOf = (e: any): Record<string, unknown> =>
   (e?.response?.data?.details ?? e?.response?.data?.error?.details ?? {}) as Record<string, unknown>;
+
+/** The section's place on the COD remittance page: a link to it opens the page there (CodRemittance scrolls to it). */
+export const WITHDRAW_ANCHOR = 'withdraw';
+
+/**
+ * "Withdraw to bank" (WALLET-WITHDRAW-LINK): a link to this section on the COD remittance page, shown only where the
+ * section takes a request: the person may open that page and has billing.manage, and the store pays its shipping from
+ * the wallet (the withdrawals read's `available`, one row asked). Nothing shows while that read runs or when it fails.
+ */
+export const WithdrawToBankLink: React.FC<{ className?: string }> = ({ className }) => {
+  const { hasPerm, canAccess } = useAuth();
+  const access = { hasPerm, canAccess };
+  const may = permitted(GROWSHIP_COD_REMITTANCE, access) && moduleOn(GROWSHIP_COD_REMITTANCE, access)
+    && canOpenPath(GROWSHIP_COD_REMITTANCE.to, hasPerm, canAccess) && hasPerm('billing.manage');
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    if (!may) { setAvailable(false); return undefined; }
+    let live = true;
+    growshipAPI.withdrawals({ limit: 1 })
+      .then((d) => { if (live) setAvailable(!!d?.available); })
+      .catch(() => { if (live) setAvailable(false); });
+    return () => { live = false; };
+  }, [may]);
+  if (!available) return null;
+  return (
+    <Link to={`${GROWSHIP_COD_REMITTANCE.to}#${WITHDRAW_ANCHOR}`} className={className} data-testid="withdraw-to-bank-link"
+      title="Ask Growcord Ship to pay money from your wallet to your bank account. Opens the request on COD remittance.">
+      <Landmark aria-hidden /> Withdraw to bank
+    </Link>
+  );
+};
 
 export const CodWithdrawSection: React.FC = () => {
   const { hasPerm } = useAuth();
@@ -119,7 +154,7 @@ export const CodWithdrawSection: React.FC = () => {
 
   const items = data?.items ?? [];
   return (
-    <div ref={ref}>
+    <div ref={ref} id={WITHDRAW_ANCHOR} className="scroll-mt-4">
       <SectionCard
         title={<span className="inline-flex items-center gap-2"><Landmark className="h-4 w-4" aria-hidden />Withdraw to bank</span>}
         description="Ask Growcord Ship to pay money from your wallet to your bank account on file."
