@@ -1,0 +1,122 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { BlockSkeleton, Card } from '@/components/erp';
+import { fmtRupees } from '@/lib/money';
+import { useAuth } from '@/contexts/AuthContext';
+import { useInventoryLock } from '@/hooks/useInventoryLock';
+import { canOpenPath } from '@/lib/routePermissions';
+import { cn } from '@/lib/utils';
+import {
+  FOCUS_ROUTE, count, errorText, focusLink, plural, readFocus, readSearchDemand, searchDemandLink, signalsText,
+  useFocusKnobs, windowText, type FocusAnswer, type FocusGroup, type SearchDemandAnswer,
+} from '@/lib/inventoryFocus';
+
+/**
+ * What to act on, at the top of the Stock desk: one sentence each, with its count, opening Product focus already
+ * filtered. Two questions to the server: one focus read (one row, for the group counts) and one search demand read.
+ * A store that cannot open Product focus sees nothing here.
+ */
+interface Line { key: string; tone: 'bad' | 'warn'; text: string; to: string }
+
+const ActOnLines: React.FC = () => {
+  const { canAccess, hasPerm } = useAuth();
+  const lotsOn = canAccess('batches');
+  const allowed = canOpenPath(FOCUS_ROUTE, hasPerm, canAccess);
+  const { knobs, ready } = useFocusKnobs();
+  const lock = useInventoryLock();
+  const fromErp = lock.locked && String(lock.state?.source ?? '').startsWith('erp:');
+  const [focus, setFocus] = useState<FocusAnswer | null>(null);
+  const [search, setSearch] = useState<SearchDemandAnswer | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!ready || !allowed) return undefined;
+    let live = true;
+    setError('');
+    readFocus({ ...knobs, limit: 1 })
+      .then((a) => { if (live) setFocus(a); })
+      .catch((e) => { if (live) setError(errorText(e, 'Could not read what to act on.')); });
+    readSearchDemand({ window_days: knobs.window_days, open_below_pct: knobs.open_below_pct, limit: 1 })
+      .then((a) => { if (live) setSearch(a); })
+      .catch(() => { /* the search line is left out */ });
+    return () => { live = false; };
+  }, [ready, allowed, knobs]);
+
+  if (!allowed) return null;
+
+  const g = (name: FocusGroup) => focus?.groups.find((x) => x.group === name);
+  const lines: Line[] = [];
+  const wanted = g('wanted_out');
+  if (wanted && wanted.skus > 0) {
+    lines.push({
+      key: 'wanted', tone: 'bad', to: focusLink('wanted_out'),
+      text: `${plural(wanted.skus, 'product is', 'products are')} out of stock and shoppers asked for ${wanted.skus === 1 ? 'it' : 'them'} (${plural(wanted.visits, 'visit', 'visits')})`,
+    });
+  }
+  const reorder = g('reorder');
+  if (reorder && reorder.skus > 0) {
+    lines.push({
+      key: 'reorder', tone: 'warn', to: focusLink('reorder'),
+      text: `${plural(reorder.skus, 'product sells', 'products sell')} out within ${knobs.cover_days} days`,
+    });
+  }
+  const expiring = g('expiring');
+  if ((lotsOn || focus?.lots) && expiring && expiring.skus > 0) {
+    lines.push({
+      key: 'expiring', tone: 'warn', to: focusLink('expiring'),
+      text: `${plural(expiring.skus, 'product has', 'products have')} lots that expire before they sell`,
+    });
+  }
+  const dead = g('dead');
+  if (dead && dead.skus > 0) {
+    lines.push({
+      key: 'dead', tone: 'warn', to: focusLink('dead'),
+      text: `${plural(dead.skus, 'product', 'products')} in stock ${dead.skus === 1 ? 'has' : 'have'} not sold in ${knobs.dead_days} days, ${fmtRupees(dead.retail_value)} at selling price`,
+    });
+  }
+  const nothing = search?.groups.find((x) => x.group === 'nothing_found');
+  if (nothing && nothing.queries > 0) {
+    lines.push({
+      key: 'nothing', tone: 'warn', to: searchDemandLink('nothing_found'),
+      text: `${plural(nothing.queries, 'search word', 'search words')} found nothing (${plural(nothing.visits, 'visit', 'visits')})`,
+    });
+  }
+
+  const w = focus?.window;
+  return (
+    <Card className="p-4" data-testid="stock-act-on">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="font-display font-bold text-gray-900">What to act on</div>
+        <div className="text-xs text-gray-500">
+          {windowText(w, knobs.window_days)}.{fromErp ? ' Stock comes from your ERP every hour.' : ''}
+        </div>
+      </div>
+      {error && <div className="mt-2 text-sm text-red-700">{error}</div>}
+      {!focus && !error && <BlockSkeleton lines={3} className="mt-3" />}
+      {focus && (
+        <ul className="mt-2 divide-y divide-gray-100">
+          {lines.length === 0 && (
+            <li className="py-2 text-sm text-gray-600">Nothing to act on in these days: no product is wanted while out of stock, about to sell out, expiring unsold or sitting unsold.</li>
+          )}
+          {lines.map((l) => (
+            <li key={l.key}>
+              <Link to={l.to} className="flex items-start gap-2.5 py-2 text-sm text-gray-800 hover:text-gray-950 hover:underline">
+                <span aria-hidden className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-sm', l.tone === 'bad' ? 'bg-bad' : 'bg-warn')} />
+                <span className="tabular-nums">{l.text}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {w && !w.signals_ready && <div className="mt-2 text-xs text-amber-800">{signalsText(w)}</div>}
+      {focus && (
+        <div className="mt-2 text-xs text-gray-500">
+          <Link to={FOCUS_ROUTE} className="font-medium text-gray-700 hover:underline">Open Product focus</Link>
+          {' '}for every group, with {count(focus.groups.reduce((n, x) => n + (Number(x.skus) || 0), 0))} active products.
+        </div>
+      )}
+    </Card>
+  );
+};
+
+export default ActOnLines;
