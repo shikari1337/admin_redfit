@@ -15,7 +15,10 @@ export const REFERENCE_PATHS = {
   ifsc: (code: string) => `/api/v2/books/public/ifsc/${encodeURIComponent(code)}`,
 } as const;
 
-interface WireCountry { iso2?: string; name?: string; flag?: string | null; dial_code?: string | null; currency?: string | null }
+interface WireCountry {
+  iso2?: string; name?: string; flag?: string | null; dial_code?: string | null; currency?: string | null;
+  national_prefix?: string | null; international_prefix?: string | null; mobile_lengths?: number[] | null;
+}
 
 /* ── currencies, languages, subdivisions (MENU-1 settings-core) ─────────────────────────────────────────
  * The same registry, the same rule as the countries below: one read per table for the page's life, the
@@ -123,13 +126,19 @@ export function loadCountries(): Promise<CountryRef[]> {
   if (cached) return Promise.resolve(cached);
   if (!V2_ENABLED) return Promise.resolve(COUNTRIES_FALLBACK);
   if (!inflight) {
-    inflight = v2call<WireCountry[]>('GET', REFERENCE_PATHS.countries, { params: { fields: 'name,flag,dial_code,currency' } })
+    inflight = v2call<WireCountry[]>('GET', REFERENCE_PATHS.countries, { params: { fields: 'name,flag,dial_code,currency,national_prefix,international_prefix,mobile_lengths' } })
       .then((rows) => {
         const list = (Array.isArray(rows) ? rows : [])
           .filter((r) => r.iso2 && r.name)
-          .map((r) => ({
+          .map((r): CountryRef => ({
             code: String(r.iso2), name: String(r.name), currency: r.currency ?? '', dial: r.dial_code ?? '',
             ...(r.flag ? { flag: String(r.flag) } : {}),
+            // The phone rules (lib/countries.ts CountryRef): kept only when the record has them.
+            ...(typeof r.national_prefix === 'string' && r.national_prefix ? { nationalPrefix: r.national_prefix } : {}),
+            ...(typeof r.international_prefix === 'string' && r.international_prefix ? { internationalPrefix: r.international_prefix } : {}),
+            ...(Array.isArray(r.mobile_lengths) && r.mobile_lengths.length
+              ? { mobileLengths: r.mobile_lengths.map(Number).filter((n) => Number.isInteger(n) && n > 0) }
+              : {}),
           }));
         if (list.length === 0) return COUNTRIES_FALLBACK;
         cached = list;

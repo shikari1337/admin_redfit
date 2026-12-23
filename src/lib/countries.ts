@@ -8,8 +8,14 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** `flag` is the registry's own value (`useCountries()`); the fallback below carries none, so no flag shows
- *  until the registry answers. */
-export interface CountryRef { code: string; name: string; currency: string; dial: string; flag?: string; }
+ *  until the registry answers. The three phone rules (ADMIN-BUILD-1 L7, lead 13:13 IST 23 Dec 2026) are the registry's
+ *  too and absent in the fallback: `nationalPrefix` the trunk prefix ("0"), `internationalPrefix` the prefix dialled
+ *  before a country code ("00"), `mobileLengths` the national mobile number lengths ([10]). A reader with none of them
+ *  applies no prefix rule. */
+export interface CountryRef {
+  code: string; name: string; currency: string; dial: string; flag?: string;
+  nationalPrefix?: string; internationalPrefix?: string; mobileLengths?: number[];
+}
 
 /** FALLBACK ONLY (REUSE-14): the full list comes from the backend reference registry through
  *  `useCountries()` in `lib/v2/reference.ts`; this small list shows until that read answers, or if it fails.

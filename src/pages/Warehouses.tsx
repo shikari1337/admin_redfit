@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { FaPlus, FaEdit, FaTrash, FaWarehouse, FaStore, FaTruck, FaSave, FaTimes, FaSync } from 'react-icons/fa';
 import { api, warehousesAPI } from '../services/api';
-import { countriesNow } from '../lib/v2/reference';
+import { loadCountries } from '../lib/v2/reference';
+import type { CountryRef } from '../lib/countries';
 import { countryName, loadStoreConfig } from '../lib/storeConfig';
 import { payload } from '@/lib/unwrap';
 import PhoneInput, { DEFAULT_DIAL } from '../components/PhoneInput';
@@ -64,23 +65,44 @@ type Notice = { tone: 'good' | 'bad'; text: string } | null;
 
 const KIND_LABEL: Record<string, string> = { warehouse: 'Warehouse', outlet: 'Shop outlet' };
 /**
- * The store's phone as Settings, Store details keeps it (free text such as "+91 98765 43210") in the form's two parts:
- * a leading plus is matched against the dial codes of the shared country list, the longest that fits; without one, the
- * digits are the number and the dial code is the store country's. Null when there are no digits.
+ * The store's phone as Settings, Store details keeps it (free text such as "+91 98765 43210") in the form's two parts,
+ * by the reference registry's rules for the store's country (lib/countries.ts CountryRef; lead 13:13 IST 23 Dec 2026):
+ * - a plus, or the country's international prefix ("0091 98765 43210"), starts a country code, matched against the
+ *   dial codes of the country list, the longest that fits;
+ * - the country's trunk prefix ("09876543210") is dropped when what follows is a mobile number length of the country;
+ * - the country's own code written without a plus ("91 98765 43210") is dropped only when the whole is not a mobile
+ *   number length and what follows is (a 10 digit Indian number starting 91 stays whole).
+ * Without the registry's rules (the read failed, or the record has none) no prefix rule applies. Anything else lands
+ * whole in the number box, with the store country's dial code, for the person to check. Null when there are no digits.
  */
-function phoneParts(text: string, countryCode: string): { dialCode: string; number: string } | null {
+function phoneParts(text: string, countryCode: string, list: CountryRef[]): { dialCode: string; number: string } | null {
   const t = text.trim();
-  const digits = t.replace(/\D/g, '');
-  if (!digits) return null;
-  const dials = countriesNow().map((c) => c.dial).filter(Boolean);
-  if (t.startsWith('+')) {
-    const hit = dials
-      .filter((d) => digits.startsWith(d.replace(/\D/g, '')))
-      .sort((x, y) => y.replace(/\D/g, '').length - x.replace(/\D/g, '').length)[0];
-    if (hit) return { dialCode: hit, number: digits.slice(hit.replace(/\D/g, '').length) };
+  const all = t.replace(/\D/g, '');
+  if (!all) return null;
+  const dialDigits = (d: string) => d.replace(/\D/g, '');
+  const own = list.find((c) => c.code === countryCode) ?? null;
+  const ownDial = own?.dial || DEFAULT_DIAL;
+  const whole = { dialCode: ownDial, number: all };
+  const ip = own?.internationalPrefix;
+  const viaPrefix = !t.startsWith('+') && !!ip && all.startsWith(ip);
+  if (t.startsWith('+') || viaPrefix) {
+    const rest = viaPrefix && ip ? all.slice(ip.length) : all;
+    const hit = list.map((c) => c.dial)
+      .filter((d) => !!dialDigits(d) && rest.startsWith(dialDigits(d)))
+      .sort((x, y) => dialDigits(y).length - dialDigits(x).length)[0];
+    return hit ? { dialCode: hit, number: rest.slice(dialDigits(hit).length) } : whole;
   }
-  const own = countriesNow().find((c) => c.code === countryCode)?.dial;
-  return { dialCode: own || DEFAULT_DIAL, number: digits };
+  const lengths = own?.mobileLengths ?? [];
+  if (!lengths.length) return whole;
+  const np = own?.nationalPrefix;
+  if (np && all.startsWith(np) && lengths.includes(all.length - np.length)) {
+    return { dialCode: ownDial, number: all.slice(np.length) };
+  }
+  const cc = dialDigits(ownDial);
+  if (cc && all.startsWith(cc) && !lengths.includes(all.length) && lengths.includes(all.length - cc.length)) {
+    return { dialCode: ownDial, number: all.slice(cc.length) };
+  }
+  return whole;
 }
 const kindOf = (w: Warehouse) => (w.kind === 'outlet' ? 'outlet' : 'warehouse');
 const errText = (e: any, fallback: string) => e?.response?.data?.message || e?.message || fallback;
@@ -116,6 +138,11 @@ const Warehouses: React.FC = () => {
   // "Sync with store" reads the store's own details (GET /settings/admin, settings.read) into the form.
   const canFillFromStore = canManageWarehouses && hasPerm('settings.read');
   const [filling, setFilling] = useState(false);
+  // What the last "Sync with store" did, said in the form beside its button (the page notice sits far above the form).
+  const [fillNote, setFillNote] = useState<Notice>(null);
+  const formRef = React.useRef<HTMLDivElement>(null);
+  /** Brings the add and edit form into view (it opens above the cards, so a card far down would not show it). */
+  const scrollToForm = () => window.requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   // ERP-WH-1: ERP branches mapped to a warehouse show what the ERP holds there (read-only).
   const erpByFacility = useErpFacilityBranches();
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
@@ -231,6 +258,7 @@ const Warehouses: React.FC = () => {
    */
   const handleEdit = async (row: Warehouse): Promise<boolean> => {
     setNotice(null);
+    setFillNote(null);
     let warehouse = row;
     const id = toIdString(row._id) || toIdString(row.id);
     if (id) {
@@ -295,6 +323,7 @@ const Warehouses: React.FC = () => {
    * fills the open form's address and contact from the store's own details (Settings, Store details, read through
    * loadStoreConfig), for the person to check and save. It saves nothing. A detail the store has not filled leaves the
    * field as it was; the contact name fills only an empty field, with the store's name (the store keeps no person's name).
+   * Every other field of the open form, typed or not, stays as it is (review 1 S1).
    */
   const fillFromStore = async () => {
     if (filling) return;
@@ -305,10 +334,11 @@ const Warehouses: React.FC = () => {
       const a = cfg.address;
       const c = cfg.contact;
       if (![a.line1, a.city, a.postalCode, c.phone, c.email].some((v) => v.trim())) {
-        setNotice({ tone: 'bad', text: "The store's details have no address or contact yet. Fill them in Settings, Store details, then try again." });
+        setFillNote({ tone: 'bad', text: "The store's details have no address or contact yet. Fill them in Settings, Store details, then try again." });
         return;
       }
-      const phone = phoneParts(c.phone, a.country);
+      // The registry's country list with its phone rules (one shared read for the page's life; the fallback without).
+      const phone = phoneParts(c.phone, a.country, await loadCountries());
       setFormData((prev) => ({
         ...prev,
         address: {
@@ -327,15 +357,16 @@ const Warehouses: React.FC = () => {
           ...(phone ? { phone: phone.number, dialCode: phone.dialCode } : {}),
         } as typeof prev.contact,
       }));
-      setNotice({ tone: 'good', text: "The store's address and contact are filled in below. Check them and save." });
+      setFillNote({ tone: 'good', text: "The store's address and contact are filled in. Check them and save." });
     } catch (error: any) {
-      setNotice({ tone: 'bad', text: errText(error, "The store's details could not be read.") });
+      setFillNote({ tone: 'bad', text: errText(error, "The store's details could not be read.") });
     } finally {
       setFilling(false);
     }
   };
 
   const resetForm = () => {
+    setFillNote(null);
     setFormData({
       name: '',
       code: '',
@@ -563,7 +594,7 @@ const Warehouses: React.FC = () => {
       </div>
 
       {showForm && (
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 sm:p-6 mb-6">
+        <div ref={formRef} className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 sm:p-6 mb-6 scroll-mt-4">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl font-semibold text-gray-900">
               {editingWarehouse ? `Edit ${KIND_LABEL[formData.kind] ?? 'warehouse'}` : 'Add a warehouse or shop'}
@@ -630,7 +661,13 @@ const Warehouses: React.FC = () => {
                     <FaSync className={`h-3.5 w-3.5 ${filling ? 'animate-spin' : ''}`} />
                     {filling ? 'Reading the store...' : "Use the store's address and contact"}
                   </button>
-                  <span className="text-xs text-gray-500">From Settings, Store details. Nothing is saved until you save.</span>
+                  {fillNote ? (
+                    <span role={fillNote.tone === 'bad' ? 'alert' : 'status'} className={`text-xs ${fillNote.tone === 'bad' ? 'text-red-700' : 'text-emerald-700'}`}>
+                      {fillNote.text}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-gray-500">From Settings, Store details. Nothing is saved until you save.</span>
+                  )}
                 </div>
               )}
               <div className="md:col-span-2">
@@ -1001,17 +1038,36 @@ const Warehouses: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 sm:ml-4 sm:justify-end">
-                {canFillFromStore && (
-                  <button
-                    onClick={async () => { if (await handleEdit(warehouse)) await fillFromStore(); }}
-                    disabled={filling}
-                    className="p-2 text-green-600 hover:bg-green-50 rounded disabled:opacity-50"
-                    title="Sync with store: opens this location with the store's address and contact filled in, to check and save"
-                    aria-label={`Sync ${warehouse.name} with the store's address and contact`}
-                  >
-                    <FaSync className="w-5 h-5" />
-                  </button>
-                )}
+                {canFillFromStore && (() => {
+                  // Review 1 S1: never replace a form the person is typing in. This location's open form is filled in
+                  // place; while another form is open (Add, or another location) the button waits; with none open it
+                  // opens this location's form, filled. Nothing is saved by it.
+                  const id = toIdString(warehouse._id) || toIdString(warehouse.id);
+                  const openId = editingWarehouse ? toIdString(editingWarehouse._id) || toIdString(editingWarehouse.id) : '';
+                  const sameOpen = showForm && !!editingWarehouse && !!id && openId === id;
+                  const otherOpen = showForm && !sameOpen;
+                  const why = otherOpen
+                    ? 'Save or close the open form first'
+                    : sameOpen
+                      ? "Sync with store: fills this location's open form with the store's address and contact, to check and save"
+                      : "Sync with store: opens this location with the store's address and contact filled in, to check and save";
+                  return (
+                    <span title={why} className="inline-flex">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (sameOpen) { scrollToForm(); await fillFromStore(); return; }
+                          if (await handleEdit(warehouse)) { scrollToForm(); await fillFromStore(); }
+                        }}
+                        disabled={filling || otherOpen}
+                        className="p-2 text-green-600 hover:bg-green-50 rounded disabled:opacity-50 disabled:hover:bg-transparent"
+                        aria-label={otherOpen ? `Sync ${warehouse.name} with the store: ${why}` : `Sync ${warehouse.name} with the store's address and contact`}
+                      >
+                        <FaSync className="w-5 h-5" />
+                      </button>
+                    </span>
+                  );
+                })()}
                 {canManageWarehouses && (
                   <button
                     onClick={() => handleEdit(warehouse)}

@@ -266,7 +266,8 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   });
   // GS-DATES-1: on a carrier's board, the same counts over its period (the reply's periodCounts, absent with All
   // time). The tab badges show these; the Act now tiles keep statusCounts, every date, and a waiting tab's line is the
-  // difference of the two.
+  // difference of the two. The board of every carrier does the same while its Booked days are set (ADMIN-BUILD-1 L7
+  // review 1 S2: a figure for some days opens a tab whose number counts those days, as its rows do).
   const [periodCounts, setPeriodCounts] = useState<StatusCounts | null>(null);
   // PICKUP-ALL-1: true once a board read brought the server's counts, so every tab shows its number (a 0 too).
   const [countsLoaded, setCountsLoaded] = useState(false);
@@ -459,11 +460,12 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         try {
           const countsResp = await shipmentsAPI.getAll(fixedProvider
             ? { page: 1, limit: 1, shippingProvider: fixedProvider, ...(courierName ? { courierName } : {}), ...(boardStart ? { startDate: boardStart } : {}), ...(boardEnd ? { endDate: boardEnd } : {}) }
-            : { page: 1, limit: 1 });
+            : { page: 1, limit: 1, ...(boardStart ? { startDate: boardStart } : {}), ...(boardEnd ? { endDate: boardEnd } : {}) });
           const counts = countsResp?.statusCounts || countsResp?.data?.statusCounts;
           if (counts && !stale()) {
             setStatusCounts(prev => ({ ...prev, ...counts }));
-            setPeriodCounts(fixedProvider ? (countsResp?.periodCounts || countsResp?.data?.periodCounts || null) : null);
+            // The reply counts the days apart only when a day was asked (null otherwise), on either board.
+            setPeriodCounts(countsResp?.periodCounts || countsResp?.data?.periodCounts || null);
             setCountsLoaded(true);
           }
         } catch {}
@@ -510,7 +512,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         const counts = response?.statusCounts || response?.data?.statusCounts;
         if (counts) {
           setStatusCounts(prev => ({ ...prev, ...counts }));
-          setPeriodCounts(fixedProvider ? (response?.periodCounts || response?.data?.periodCounts || null) : null);
+          setPeriodCounts(response?.periodCounts || response?.data?.periodCounts || null);
           setCountsLoaded(true);
         }
         const ct = response?.chargeTotals;
@@ -910,8 +912,9 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
 
   // GS-DATES-1: work that waits is never hidden by the period. On a waiting tab (WAITING_TABS) of a carrier's board,
   // the parcels of that tab outside the period are its every-date count less its period count, from the same read
-  // (no extra read); the line shows when that is above 0. Like the tab counts, it follows the carrier only.
-  const waitingOutside = fixedProvider && periodCounts && (WAITING_TABS as readonly TabType[]).includes(activeTab)
+  // (no extra read); the line shows when that is above 0. Like the tab counts, it follows the carrier only. The board of
+  // every carrier shows it too while its Booked days are set (review 1 S2), as its tabs then count those days.
+  const waitingOutside = periodCounts && (WAITING_TABS as readonly TabType[]).includes(activeTab)
     ? (Number(statusCounts[activeTab]) || 0) - (Number(periodCounts[activeTab]) || 0)
     : 0;
   /** A period or sort change goes back to the first page with nothing ticked (the list is then read once). */
@@ -1085,12 +1088,21 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         ) : undefined}
       />
 
+      {/* Review 1 S2: with Booked days set, the board of every carrier numbers its tabs over those days; it says so. */}
+      {!fixedProvider && periodCounts && (
+        <p className="mb-1 flex items-center gap-1 text-xs text-gray-600" data-testid="tab-numbers-dated">
+          Tab numbers count the parcels booked in these dates
+          <InfoTip text="Booked from and Booked to set the list below and the numbers on the tabs. Pending Orders still counts every order to book. The Act now tiles above count every parcel still waiting, whatever its date, and a waiting tab says how many more wait outside these dates." />
+        </p>
+      )}
+
       {/* Delivery Status Tabs - BELOW the filters */}
       <ShipmentTabs
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        // GS-DATES-1: a carrier's board numbers its tabs over the period; with All time, or elsewhere, every date.
-        statusCounts={fixedProvider && periodCounts ? periodCounts : statusCounts}
+        // GS-DATES-1: a carrier's board numbers its tabs over the period; the board of every carrier over its Booked
+        // days when set (review 1 S2); with All time, or no days, every date.
+        statusCounts={periodCounts ?? statusCounts}
         countsLoaded={countsLoaded}
         hints={carrierName ? {
           pending_orders: `Orders with nothing booked yet. An order has no carrier until it is booked, so this number counts every order waiting, not only ${carrierName} ones. ${canBulkShip ? 'Tick several to book them together, or create a shipment for each.' : 'Create a shipment for each.'}`,
@@ -1152,7 +1164,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
               <span>{`${waitingOutside.toLocaleString('en-IN')} more waiting outside this range`}</span>
               <button
                 type="button"
-                onClick={() => { periodChanging(); period.setPeriod('all'); }}
+                onClick={() => { periodChanging(); if (fixedProvider) period.setPeriod('all'); else setBookedDays('', ''); }}
                 className="rounded-md border border-amber-300 bg-white px-3 py-1 text-xs font-medium hover:bg-amber-100"
               >
                 Show all time
