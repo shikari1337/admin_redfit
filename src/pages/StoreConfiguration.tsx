@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { useSettingsSection } from '../hooks/useSettingsSection';
-import { savedSomeBeforeError } from '../lib/v2/areas/settingsRegistryWrite';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -75,11 +74,7 @@ const StoreConfiguration: React.FC = () => {
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     },
-    // A partly saved answer wrote the rest: read again so the page shows what the store holds now.
-    onError: (err: any) => {
-      setError(err?.response?.data?.message || err?.message || 'The configuration was not saved.');
-      if (savedSomeBeforeError(err)) void reload();
-    },
+    onError: (err: any) => setError(err?.response?.data?.message || err?.message || 'The configuration was not saved.'),
   });
 
   const states = useSubdivisions(cfg.address.country, cfg.address.country === 'IN' ? INDIAN_STATE_OPTIONS : []);

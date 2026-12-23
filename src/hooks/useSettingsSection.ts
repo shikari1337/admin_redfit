@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../services/api';
+import { savedSomeBeforeError } from '../lib/v2/areas/settingsRegistryWrite';
 
 /**
  * Shared load/mask/submit lifecycle for an admin Settings page.
@@ -127,10 +128,13 @@ export function useSettingsSection<T>(options: UseSettingsSectionOptions<T>): Us
       console.error('Failed to save settings:', error);
       if (optsRef.current.onError) optsRef.current.onError(error);
       else alert(error?.response?.data?.message || 'Failed to save settings');
+      // SETTINGS-1: a partly saved answer, or a refusal after earlier settings were written, changed what is in
+      // force: read the settings again so the page shows it (the message above stays).
+      if (savedSomeBeforeError(error)) void reload();
     } finally {
       setSaving(false);
     }
-  }, [formData]);
+  }, [formData, reload]);
 
   return { formData, setFormData, loading, saving, reload, handleSubmit };
 }
