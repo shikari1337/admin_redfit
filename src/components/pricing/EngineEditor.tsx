@@ -72,7 +72,7 @@ function Confirmation({ issues, sampled, target, proposal, config, onSaved }: Pr
   const name = targetName(target);
   return <div className="space-y-3">
     <Notice tone="warn" title={issues ? issues + ' affected SKUs on this page need attention' : 'Check the full scope before applying'}>
-      {sampled && <p>This preview shows a sample. Your filters, tier and PIN only affect the preview.</p>}
+      {sampled && <p>This preview shows a sample. Your filters, buyer and PIN only affect the preview.</p>}
       <p>The change applies to {name}, including items outside this page. An unknown unit cost or a minimum price above MRP stops that item from being sold.</p>
     </Notice>
     {error ? <ErrorNote error={error} what="Saving price rules"/> : null}
@@ -133,7 +133,7 @@ export default function EngineEditor(props: Props) {
         </div>
         <p className="mt-3 text-sm text-gray-600">The cap includes Google discounts. Enter 0 to prevent discounting. The margin floor can reduce a requested discount.</p>
       </SectionCard>
-      <SectionCard title="Costs per unit" description="The unit cost comes from your pricing policy (Google and discovery tab: a % of MRP for the whole website, a brand or one SKU). Enter a delivery fallback for when the destination is not known yet.">
+      <SectionCard title="Costs per unit" description="The unit cost comes from your pricing policy (Google and discovery tab: a % of MRP for the whole website, a brand or one SKU, or the stock ledger's average cost). Enter a delivery fallback for when the destination is not known yet.">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Amount label="Shipping fallback (₹)" name="shipping" value={original?.shipping_minor} placeholder="Required" required/>
           <Rate label="Growcord fee (%)" name="fee" value={original?.fee_pct} placeholder="Automatic"/>

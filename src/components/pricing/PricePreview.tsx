@@ -70,7 +70,7 @@ function PriceDetails({ row }: {row: EngineRow}) {
   return <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
     <div className="space-y-3">
       <p className="text-sm">Unit cost {inrMinor(row.cost_minor)}: {costWords(row)}.
-        {row.cost_basis !== 'ledger' && <> Change it in <Link className="font-medium underline" to={policyUrl({ scope:'variation', ids:[row.id], names:[skuLabel(row)] })} state={{ label:skuLabel(row) }}>Google &amp; discovery</Link>.</>}
+        {row.cost_basis !== 'ledger' && <> Change it in Google &amp; discovery, linked below.</>}
       </p>
       <p className="text-sm">B2B price {inrMinor(row.b2b_minor)}: {wordsOf(row.b2b_source ?? 'retail', B2B_SOURCE_WORDS)}.</p>
       {row.scope ? <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -81,6 +81,7 @@ function PriceDetails({ row }: {row: EngineRow}) {
       </dl> : <p className="text-sm text-gray-600">No rule applies to this item, so its fees, delivery and minimum price are not worked out. Set a rule to see them.</p>}
       <div className="flex flex-wrap gap-x-5 text-sm font-medium text-gray-700 underline">
         <Link to={'/pricing/changes?variation=' + encodeURIComponent(row.id)}>Full price history</Link>
+        <Link to={policyUrl({ scope:'variation', ids:[row.id], names:[skuLabel(row)] })} state={{ label:skuLabel(row) }}>Google &amp; discovery</Link>
         {row.sku && <Link to={'/pricing/discounts?sku=' + encodeURIComponent(row.sku)}>ERP and tier discounts</Link>}
       </div>
     </div>
@@ -127,7 +128,7 @@ function PreviewTable({ rows, selection }: { rows: EngineRow[]; selection?: Sele
     selection.change(next);
   };
   const check = 'h-4 w-4 accent-brand-700';
-  const columns = selection ? 10 : 9;
+  const columns = selection ? 11 : 10;
   return <TableShell maxHeight="34rem">
     <table className="w-full text-sm">
       <caption className="sr-only">Today's prices, B2B prices, unit cost, the engine's price, sales and the last price change. Open a product for its cost breakdown and price history.</caption>
@@ -136,7 +137,7 @@ function PreviewTable({ rows, selection }: { rows: EngineRow[]; selection?: Sele
           <input type="checkbox" className={check} checked={all} aria-label="Select this page" onChange={e => toggle(rows, e.target.checked)}/>
         </label></Th>}
         <Th>Product or SKU</Th><Th num>MRP</Th><Th num>Today</Th><Th num>B2B price</Th><Th num>Unit cost</Th>
-        <Th num>Engine price</Th><Th num>Sold, 90 days</Th><Th>Last change</Th><Th>Rule or issue</Th>
+        <Th num>Engine price</Th><Th num>Margin</Th><Th num>Sold, 90 days</Th><Th>Last change</Th><Th>Rule or issue</Th>
       </THead>
       <TBody>
         {!rows.length && <EmptyRow colSpan={columns}>No matching SKUs. Try another search or brand.</EmptyRow>}
@@ -160,8 +161,8 @@ function PreviewTable({ rows, selection }: { rows: EngineRow[]; selection?: Sele
             <Td num>{row.b2b_source === 'retail' ? <span className="text-gray-600">Retail</span> : inrMinor(row.b2b_minor)}
               {row.b2b_source !== 'retail' && <PriceNote row={row} price={row.b2b_minor} margin={row.b2b_margin_pct}/>}</Td>
             <Td num>{inrMinor(row.cost_minor)}{row.cost_pct_of_mrp != null && row.cost_basis !== 'ledger' && <span className={small}>{row.cost_pct_of_mrp}% of MRP</span>}</Td>
-            <Td num className="font-semibold">{inrMinor(row.price_minor)}
-              {row.scope ? row.margin_pct != null && <span className={small}>margin {row.margin_pct}%</span> : <span className={small}>no rule</span>}</Td>
+            <Td num className="font-semibold">{inrMinor(row.price_minor)}{!row.scope && <span className={small}>no rule</span>}</Td>
+            <Td num>{row.margin_pct != null ? row.margin_pct + '%' : num(null)}</Td>
             <Td num>{num(row.sold_90_days ?? 0)}</Td>
             <Td className="min-w-32">{row.last_change ? <>
               {formatDay(row.last_change.at, '')}
@@ -235,7 +236,7 @@ export default function PricePreview({rules, tiers, brands, filter, selection, r
       result.loading || !page ? <Loading label="Checking prices"/> : <>
         <PageFigures rows={page.rows}/>
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
-          <p>Open a product for its cost breakdown and price history.</p>
+          <p>Open a product for its cost breakdown and price history. A dash means unavailable.</p>
           <label className="inline-flex min-h-11 items-center gap-2">
             <input type="checkbox" checked={issuesOnly} onChange={e => setIssuesOnly(e.target.checked)}/>
             Issues on this page ({flagged.length})
