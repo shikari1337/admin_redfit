@@ -66,6 +66,11 @@ interface ListRoute {
    * filter does not set one, the link writes it empty, which the screen reads as no limit. Only for such a screen.
    */
   blankWhenAbsent?: string[];
+  /**
+   * Address words the screen needs whatever the figure says (a tab that holds the list), written first, so the
+   * screen stays on that list when its filters are cleared there. Only for such a screen.
+   */
+  fixed?: Record<string, string>;
 }
 
 const same = (name: string) => (value: string): [string, string] => [name, value];
@@ -112,6 +117,7 @@ export const AREA_LIST_ROUTES: Record<string, ListRoute> = {
   '/api/v2/comms/dispatches': {
     to: '/messaging/notifications',
     words: { status: same('status'), channel: same('channel'), from: same('from'), to: same('to') },
+    fixed: { tab: 'log' },
   },
 };
 
@@ -144,7 +150,7 @@ export function areaLink(opens: AreaOpens | null | undefined): string | undefine
   if (!opens) return undefined;
   const route = AREA_LIST_ROUTES[opens.list];
   if (!route) return undefined;
-  const qs = new URLSearchParams();
+  const qs = new URLSearchParams(route.fixed ?? {});
   for (const w of asList<AreaFilterWord>(opens.filter)) {
     const say = route.words[w?.name]?.(String(w?.value ?? ''));
     if (!say) return undefined;

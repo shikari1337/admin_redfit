@@ -118,9 +118,9 @@ const MarketingFigures: React.FC<{ readOrders: boolean; coupons: boolean }> = ({
         : 'Coupons are not open to you here, so this figure opens no list.',
       { to: coupons ? '/coupons' : undefined, sub: discount === null ? undefined : `${fmtRupees(discount)} given in discounts` }),
     fig('abandoned_carts', 'Abandoned carts',
-      'Carts started in these days that were left without an order and are marked abandoned now.',
+      'Carts started in these days that were left without an order and are marked abandoned now, guest carts and carts with nothing in them included.',
       readOrders
-        ? 'Opens Abandoned carts, every abandoned cart from any day. That list cannot narrow to these days.'
+        ? 'Opens Abandoned carts, which shows carts from any day. It never shows carts with nothing in them, and shows guest carts only once Include guest carts is on, so it can hold fewer of these carts than this figure counts.'
         : 'Your role cannot open Abandoned carts, so this figure opens no list.',
       { to: readOrders ? '/orders/abandoned-carts' : undefined, goodWhen: 'down' }),
   ];

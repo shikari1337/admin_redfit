@@ -53,7 +53,7 @@ const TABS = [
   { key: 'branding', label: 'Branding' },
 ] as const;
 
-/** The Sent log's address words (SentLog `addressed`): a link that names any of them opens the Sent log tab. */
+/** The Sent log's address words (SentLog `addressed`); with no tab named, an address holding any of them opens the log. */
 const LOG_WORDS = ['status', 'channel', 'from', 'to'];
 
 /** A figure with its name and (i): what it counts, then what its link opens. */
@@ -119,10 +119,27 @@ const Notifications: React.FC = () => {
   const canWrite = hasPerm('marketing.manage');
   // Taking the DLT registered words is the DLT mapping's own permission (comms sms_config.rs, notifications.rs).
   const canMap = hasPerm('settings.manage');
-  // A figure's link names the Sent log's words and no tab: it opens the Sent log.
-  const [params] = useSearchParams();
-  const logLinked = LOG_WORDS.some((w) => params.has(w));
-  const [tab, setTab] = useTabParam(TABS.map((t) => t.key), logLinked ? 'log' : 'messages');
+  // The Sent log keeps tab=log in the address (a figure's link writes it: the row's fixed word in areaPanel.ts), so
+  // clearing its filters keeps the person on it. An address with the log's words and no tab (an older link) opens the
+  // log and is given the word on arrival.
+  const [params, setParams] = useSearchParams();
+  const hasLogWords = LOG_WORDS.some((w) => params.has(w));
+  const logLinked = hasLogWords && !params.has('tab');
+  const [picked, pick] = useTabParam(TABS.map((t) => t.key), 'messages');
+  const tab = logLinked ? 'log' : picked;
+  useEffect(() => {
+    if (!logLinked) return;
+    const next = new URLSearchParams(params);
+    next.set('tab', 'log');
+    setParams(next, { replace: true });
+  }, [logLinked, params, setParams]);
+  // Messages, the default tab, is named in the address while the log's words are there, so they do not reopen the log.
+  const setTab = useCallback((t: typeof picked) => {
+    if (t !== 'messages' || !hasLogWords) { pick(t); return; }
+    const next = new URLSearchParams(params);
+    next.set('tab', 'messages');
+    setParams(next, { replace: true });
+  }, [hasLogWords, params, setParams, pick]);
   // The messaging panel's own gate (insights panels.rs: marketing.read, the analytics module).
   const figuresOn = hasPerm('marketing.read') && modulesLoaded && canAccess('analytics');
 
