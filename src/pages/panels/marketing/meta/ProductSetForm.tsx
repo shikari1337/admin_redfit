@@ -22,11 +22,19 @@ export const filterOf = (d: SetDraft): ProductSetFilter => ({
   in_stock_only: d.in_stock_only,
 });
 
-/** "Mother Tinctures, Drops; 100 to 500 rupees; in stock only" for a saved set. */
-export function filterText(f: ProductSet['filter'], categories: StoreCategory[]): string {
+/**
+ * "Mother Tinctures, Drops; 100 to 500 rupees; in stock only" for a saved set. The list is read from Meta, which answers
+ * `filter: null` for a set with no filter (its own "All products" set) and its own rule shape, or plain text, for the
+ * rest; only our own filter shape is spelled out.
+ */
+export function filterText(f: ProductSet['filter'] | null | undefined, categories: StoreCategory[]): string {
+  if (f == null || typeof f !== 'object' || Array.isArray(f)) return f == null || f === '' ? 'All products' : 'Filtered products';
   const x = f as ProductSetFilter;
+  const cats = Array.isArray(x.category_ids) ? x.category_ids : [];
+  const ours = cats.length > 0 || x.price_min_minor != null || x.price_max_minor != null || x.in_stock_only != null;
+  if (!ours) return Object.keys(f).length ? 'Filtered products' : 'All products';
   const parts: string[] = [];
-  if (x.category_ids?.length) parts.push(x.category_ids.map((id) => categories.find((c) => c.id === id)?.name ?? id).join(', '));
+  if (cats.length) parts.push(cats.map((id) => categories.find((c) => c.id === id)?.name ?? id).join(', '));
   const lo = x.price_min_minor, hi = x.price_max_minor;
   if (lo != null && hi != null) parts.push(`${money(lo)} to ${money(hi)}`);
   else if (lo != null) parts.push(`from ${money(lo)}`);

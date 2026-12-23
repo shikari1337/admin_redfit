@@ -420,7 +420,7 @@ export interface ProductSetFilter {
   price_max_minor?: number | null;
   in_stock_only?: boolean;
 }
-export interface ProductSet { id: string; name: string; filter: ProductSetFilter | Record<string, unknown>; product_count?: number | null }
+export interface ProductSet { id: string; name: string; filter: ProductSetFilter | Record<string, unknown> | string | null; product_count?: number | null }
 
 export interface StoreChannel {
   id: string;
