@@ -47,6 +47,11 @@ export interface AreaFigure {
   linkLabel?: string;
   sub?: React.ReactNode;
   spark?: Array<number | null> | null;
+  /**
+   * The words the tile shows in place of a figure when this figure's own source could not be read (a figure the page
+   * reads apart from the strip's panel), so a failed read never looks like nothing to count. Unset: the strip's own.
+   */
+  unavailable?: string;
 }
 
 /** A figure as a finite number, or null when there is none (never a 0 that looks real). */
@@ -162,7 +167,7 @@ export const AreaFigures: React.FC<{
           return (
             <KpiTile key={f.key} testId={`figure-${f.key}`} label={f.label} to={f.to} linkLabel={f.linkLabel} sub={f.sub}
               spark={failed ? null : f.spark} value={cur === null ? undefined : figureText(f, cur)}
-              unavailable={cur === null ? missing : undefined} delta={delta} />
+              unavailable={cur === null ? (f.unavailable ?? missing) : undefined} delta={delta} />
           );
         })}
       </div>
