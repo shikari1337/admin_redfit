@@ -69,30 +69,52 @@ const METHOD_TERM_KEYS: Array<keyof MethodTerms> = ['shippingFee', 'freeShipping
 const emptyTerms = (): MethodTerms => ({ shippingFee: '', freeShippingThreshold: '', rateAdjustment: '' });
 const METHOD_LABEL: Record<MethodKey, string> = { prepaid: 'Paid online', cod: 'Cash on delivery' };
 
+/** A stored amount as a text box: a missing, null or non numeric value is a blank box. */
+const amountText = (v: unknown): string =>
+  (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)) ? String(v) : '');
+
+/** A text box as an amount: what was typed, 0 included; a blank box (or one that is not a number) is nothing. */
+const typedAmount = (text: unknown): number | undefined => {
+  const t = String(text ?? '').trim();
+  const n = Number(t);
+  return t !== '' && Number.isFinite(n) ? n : undefined;
+};
+
 /** The stored object as the form's text boxes (a missing or null value is a blank box). */
 const termsOf = (raw: any): MethodTerms => {
   const t = emptyTerms();
-  for (const k of METHOD_TERM_KEYS) {
-    const v = raw?.[k];
-    if (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) t[k] = String(v);
-  }
+  for (const k of METHOD_TERM_KEYS) t[k] = amountText(raw?.[k]);
   return t;
 };
 
 /** The form's boxes as the stored object: a blank box is null (follow the store's value). */
 const storedTerms = (t: MethodTerms): Record<keyof MethodTerms, number | null> => {
   const out = {} as Record<keyof MethodTerms, number | null>;
-  for (const k of METHOD_TERM_KEYS) {
-    const v = t[k].trim();
-    out[k] = v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
-  }
+  for (const k of METHOD_TERM_KEYS) out[k] = typedAmount(t[k]) ?? null;
   return out;
+};
+
+// SHIP-THRESHOLD-1: checkout ships an order free when its items total is at or above the free shipping amount
+// (growcord-rs domain/orders/shipping.rs shipping_fee_for), so 0 ships EVERY order free, and below it charges the
+// flat fee. With nothing saved it uses 500 and 49 (resolve_shipping_config). Both boxes save exactly what was
+// typed; an empty box sends no key, so the amount in force stays. Never null or "": a server without this lane's
+// registry change stores either as 0.
+const DEFAULT_FREE_SHIPPING_FROM = 500;
+const DEFAULT_SHIPPING_FEE = 49;
+
+/** An amount checkout applies for a stored value, read as resolve_shipping_config reads it: nothing saved is the
+ *  default; anything else is read as a number, and what is not one counts as 0. */
+const inForceOf = (stored: unknown, fallback: number): { amount: number; isDefault: boolean } => {
+  if (stored === undefined || stored === null) return { amount: fallback, isDefault: true };
+  const n = parseFloat(String(stored));
+  return { amount: Number.isFinite(n) ? n : 0, isDefault: false };
 };
 
 const DEFAULT_FORM_DATA = {
   shippingConfig: {
-    freeShippingThreshold: 500,
-    shippingFee: 49,
+    // Blank until the store saves them: the placeholders show the amounts in force (SHIP-THRESHOLD-1).
+    freeShippingThreshold: '',
+    shippingFee: '',
     codFee: 0,
     codEnabled: true,
     deliveryEnabled: true,
@@ -138,6 +160,9 @@ const ShippingSettings: React.FC = () => {
   const canManage = hasPerm('settings.manage');
   // The zone whose rates are open under its row.
   const [ratesZoneId, setRatesZoneId] = useState<string | null>(null);
+  // The free shipping amount and the flat fee in force (the stored ones, else the defaults): what an empty box keeps.
+  const [freeFromInForce, setFreeFromInForce] = useState(() => inForceOf(undefined, DEFAULT_FREE_SHIPPING_FROM));
+  const [feeInForce, setFeeInForce] = useState(() => inForceOf(undefined, DEFAULT_SHIPPING_FEE));
 
   // ── Shipping zones ──────────────────────────────────────────────────────
   const [zones, setZones] = useState<ShippingZone[]>([]);
@@ -369,8 +394,8 @@ const ShippingSettings: React.FC = () => {
       };
       if (settings?.shippingConfig) {
         next.shippingConfig = {
-          freeShippingThreshold: settings.shippingConfig.freeShippingThreshold ?? 500,
-          shippingFee: settings.shippingConfig.shippingFee ?? 49,
+          freeShippingThreshold: amountText(settings.shippingConfig.freeShippingThreshold),
+          shippingFee: amountText(settings.shippingConfig.shippingFee),
           codFee: settings.shippingConfig.codFee ?? 0,
           codEnabled: settings.shippingConfig.codEnabled !== false,
           deliveryEnabled: settings.shippingConfig.deliveryEnabled !== false,
@@ -402,7 +427,9 @@ const ShippingSettings: React.FC = () => {
       }
       return next;
     },
-    onLoaded: ({ creds }) => {
+    onLoaded: ({ settings, creds }) => {
+      setFreeFromInForce(inForceOf(settings?.shippingConfig?.freeShippingThreshold, DEFAULT_FREE_SHIPPING_FROM));
+      setFeeInForce(inForceOf(settings?.shippingConfig?.shippingFee, DEFAULT_SHIPPING_FEE));
       setWebhookTokenSet(!!creds?.shiprocket.webhookTokenSet);
       setStoreSlug(creds?.slug ?? null);
       setGrowcordShip(creds?.growcordShip ?? null);
@@ -413,10 +440,15 @@ const ShippingSettings: React.FC = () => {
       // The COD switch and the COD convenience fee are the registry's `cod` setting (they live inside
       // shippingConfig, but the shippingConfig definition does not declare them, so sent there they were
       // dropped without a word).
+      // The free shipping amount and the flat fee are sent only when typed, exactly as typed (0 ships every order
+      // free, a fee of 0 charges no shipping); an empty box sends nothing, so the amount in force stays
+      // (SHIP-THRESHOLD-1).
+      const freeFrom = typedAmount(data.shippingConfig.freeShippingThreshold);
+      const fee = typedAmount(data.shippingConfig.shippingFee);
       await api.put('/settings', {
         shippingConfig: {
-          freeShippingThreshold: Number(data.shippingConfig.freeShippingThreshold) || 500,
-          shippingFee: Number(data.shippingConfig.shippingFee) || 0,
+          ...(freeFrom !== undefined ? { freeShippingThreshold: freeFrom } : {}),
+          ...(fee !== undefined ? { shippingFee: fee } : {}),
           deliveryEnabled: data.shippingConfig.deliveryEnabled,
           slaHours: Math.max(0, Number(data.shippingConfig.slaHours) || 0),
         },
@@ -499,6 +531,11 @@ const ShippingSettings: React.FC = () => {
       },
     }));
   };
+
+  // The free shipping amount and the flat fee checkout will apply after Save: what the box holds, else the amount
+  // in force.
+  const freeFromAfterSave = typedAmount(formData.shippingConfig.freeShippingThreshold) ?? freeFromInForce.amount;
+  const feeAfterSave = typedAmount(formData.shippingConfig.shippingFee) ?? feeInForce.amount;
 
   // ── Webhook security helpers ────────────────────────────────────────────
   const webhookUrl = storeSlug
@@ -609,9 +646,15 @@ const ShippingSettings: React.FC = () => {
                   min="0"
                   value={formData.shippingConfig.freeShippingThreshold}
                   onChange={(e) => handleChange('shippingConfig', 'freeShippingThreshold', e.target.value)}
-                  placeholder="500"
+                  placeholder={String(freeFromInForce.amount)}
                 />
-                <p className="text-[11px] text-muted-foreground">Orders above this amount get free shipping</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Orders at or above this amount ship free. Left empty, nothing is saved and checkout keeps
+                  ₹{freeFromInForce.amount}{freeFromInForce.isDefault ? ', the default' : ''}.
+                </p>
+                {freeFromAfterSave === 0 && (
+                  <p className="text-[11px] text-amber-700">0 means every order ships free.</p>
+                )}
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground">Flat Shipping Fee (₹)</label>
@@ -620,9 +663,12 @@ const ShippingSettings: React.FC = () => {
                   min="0"
                   value={formData.shippingConfig.shippingFee}
                   onChange={(e) => handleChange('shippingConfig', 'shippingFee', e.target.value)}
-                  placeholder="49"
+                  placeholder={String(feeInForce.amount)}
                 />
-                <p className="text-[11px] text-muted-foreground">Charged when order is below the threshold</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Charged when the order is below the threshold. Left empty, nothing is saved and checkout keeps
+                  ₹{feeInForce.amount}{feeInForce.isDefault ? ', the default' : ''}.
+                </p>
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground">Dispatch SLA (hours)</label>
@@ -713,7 +759,7 @@ const ShippingSettings: React.FC = () => {
                       min="0"
                       value={formData.shippingConfig.byPaymentMethod[m].shippingFee}
                       onChange={(e) => setMethodTerm(m, 'shippingFee', e.target.value)}
-                      placeholder={`Same as above (${formData.shippingConfig.shippingFee})`}
+                      placeholder={`Same as above (${feeAfterSave})`}
                     />
                   </div>
                   <div className="space-y-1">
@@ -723,7 +769,7 @@ const ShippingSettings: React.FC = () => {
                       min="0"
                       value={formData.shippingConfig.byPaymentMethod[m].freeShippingThreshold}
                       onChange={(e) => setMethodTerm(m, 'freeShippingThreshold', e.target.value)}
-                      placeholder={`Same as above (${formData.shippingConfig.freeShippingThreshold})`}
+                      placeholder={`Same as above (${freeFromAfterSave})`}
                     />
                   </div>
                   <div className="space-y-1">
