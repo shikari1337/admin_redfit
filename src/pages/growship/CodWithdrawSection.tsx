@@ -18,7 +18,7 @@ import {
   Btn, Chip, EmptyRow, Field, SectionCard, TableShell, TableSkeleton, TBody, Td, TextInput, Th, THead, Tr, type Tone,
 } from '../../components/erp';
 import { useAuth } from '../../contexts/AuthContext';
-import { errorText, shippingAPI } from '../../services/api';
+import { errorText } from '../../services/api';
 import { formatDateTime } from '../../utils/date';
 import { dayText } from '@/lib/v2/erp';
 import { majorToMinor, type Money } from '@/lib/v2/money';
@@ -52,9 +52,7 @@ export const WITHDRAW_ANCHOR = 'withdraw';
 /**
  * "Withdraw to bank" (WALLET-WITHDRAW-LINK): a link to this section on the COD remittance page, shown only where the
  * section takes a request: the person may open that page and has billing.manage, and the store pays its shipping from
- * the wallet (the withdrawals read's `available`, one row asked). Nothing shows while the reads run or when one fails.
- * Withdrawals are asked only once the store's carriers list Growcord Ship (GET /shipping/providers, the signal the
- * returns panel uses), so a store without it gets no refused read on every wallet page open (review 1 N6).
+ * the wallet (the withdrawals read's `available`, one row asked). Nothing shows while that read runs or when it fails.
  */
 export const WithdrawToBankLink: React.FC<{ className?: string }> = ({ className }) => {
   const { hasPerm, canAccess } = useAuth();
@@ -65,13 +63,8 @@ export const WithdrawToBankLink: React.FC<{ className?: string }> = ({ className
   useEffect(() => {
     if (!may) { setAvailable(false); return undefined; }
     let live = true;
-    shippingAPI.getProviders()
-      .then((r: any) => {
-        const list: any[] = Array.isArray(r) ? r : Array.isArray(r?.data) ? r.data : Array.isArray(r?.data?.data) ? r.data.data : [];
-        if (!list.some((p) => p?.id === 'growcord_ship')) return false;
-        return growshipAPI.withdrawals({ limit: 1 }).then((d) => !!d?.available);
-      })
-      .then((ok) => { if (live) setAvailable(ok); })
+    growshipAPI.withdrawals({ limit: 1 })
+      .then((d) => { if (live) setAvailable(!!d?.available); })
       .catch(() => { if (live) setAvailable(false); });
     return () => { live = false; };
   }, [may]);
