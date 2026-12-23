@@ -3,7 +3,8 @@
  * messages: rejected ads and the other Meta alerts (spend without sales, return below target, cost spikes, fatigue),
  * products Meta refused, chats waiting for a reply, comments waiting for an answer, a Meta login about to end, posts
  * that failed to publish, failing setup checks and templates waiting for approval. Then the KPI tiles for the last 30
- * days, then one table of every channel with its state and numbers.
+ * days, then one table of every channel with its state and numbers. Lane L10 MARKETING-1 added the store's own figures
+ * for any days (MarketingFigures: the insights marketing panel, change and trend, each figure opening its rows).
  *
  * Every figure comes from a route the admin already calls (marketing hub overview, doctor and channels; Meta alerts,
  * insights, setup, catalog summary; social posts and comments; the inbox; lead ads). A read that is not served on
@@ -27,6 +28,11 @@ import { alertLink, dayIso, roasText, toneOfAlert } from './meta/ads/shared';
 import { tokenEndsSoon, useTokenWarnDays } from './meta/SetupTab';
 import { useInboxSummary } from './meta/inbox/InboxPage';
 import { paceState, pctOf } from './budgetPace';
+import InfoTip from '@/components/common/InfoTip';
+import { useDateRange, type PanelRange } from '@/components/panelAnalytics/DateRangeBar';
+import { AreaFigures, useAreaPanel, type AreaFigure } from '@/components/panelAnalytics/AreaFigures';
+import { areaLink } from '@/components/panelAnalytics/areaPanel';
+import { fmtRupees } from '@/lib/money';
 
 /** The KPI tiles and the channel table cover the last 30 store days (yesterday back). */
 const PERIOD_DAYS = 30;
@@ -35,11 +41,102 @@ interface Act { key: string; tone: Tone; text: React.ReactNode; to: string; labe
 
 const hubGet = (path: string) => api.get(path).then((r) => payload(r));
 
+/** A figure of the marketing panel's summary as a number; null when the answer has none. */
+const summaryOf = (answer: any, key: string): number | null => {
+  const v = answer?.summary?.[key];
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+/** The panel's buckets of `key` for the tile's trend line; null when there are none. */
+const seriesOf = (answer: any, key: string): number[] | null => {
+  const rows = answer?.timeseries;
+  if (!Array.isArray(rows) || !rows.length) return null;
+  return rows.map((r: any) => (Number.isFinite(Number(r?.[key])) ? Number(r[key]) : 0));
+};
+
+/** The day words of a range (none for all time). */
+const dayWords = (range: PanelRange) => [
+  ...(range.from ? [{ name: 'from', value: range.from }] : []),
+  ...(range.to ? [{ name: 'to', value: range.to }] : []),
+];
+
+/**
+ * The store's own marketing figures (ADMIN-BUILD-1 L10, insights GET /panels/marketing): sales, orders, visits,
+ * conversion, coupon orders and abandoned carts for the strip's days, each against the previous period of the same
+ * length, with the panel's own buckets as the trend line. The panel names no list, so each figure opens the list
+ * or page that holds its rows, and its (i) says where that holds more. Money is the server's sum; the screen works
+ * out only the change. The orders links show only to a role that reads orders.
+ */
+const MarketingFigures: React.FC<{ readOrders: boolean; coupons: boolean }> = ({ readOrders, coupons }) => {
+  const dates = useDateRange('30d');
+  const panel = useAreaPanel<any>('marketing', dates.range);
+  const now = panel.now;
+  const before = panel.before;
+  const r = dates.range;
+  // Every order placed in these days (status all names every status, so the list clears one chosen there).
+  const orders = readOrders
+    ? areaLink({ list: '/api/v2/commerce/orders', filter: [{ name: 'status', value: 'all' }, ...dayWords(r)], exact: false })
+    : undefined;
+  const ordersWhere = readOrders
+    ? 'Opens every order placed in these days: cancelled orders and replacements are in that list too.'
+    : 'Your role cannot open the orders list, so this figure opens no list.';
+  const growthQs = new URLSearchParams({ from: r.from ?? '', to: r.to ?? '' }).toString();
+  const growth = `/panel/marketing/growth?${growthQs}`;
+  const growthWhere = 'Opens Growth and funnel for the same days, with each step from visit to order. There is no list of single visits.';
+  const fig = (key: string, name: string, text: string, where: string, rest: Partial<AreaFigure>): AreaFigure => ({
+    key,
+    label: <>{name} <InfoTip text={text} where={where} /></>,
+    linkLabel: rest.to ? `${name}: open what is behind it` : undefined,
+    value: summaryOf(now, key),
+    previous: summaryOf(before, key),
+    ...rest,
+  });
+  const aov = summaryOf(now, 'aov');
+  const discount = summaryOf(now, 'discount_total');
+  const figures: AreaFigure[] = [
+    fig('gross_sales', 'Sales',
+      'The order totals of the orders placed in these days, cancelled orders and replacements left out.',
+      ordersWhere, { kind: 'money', to: orders, spark: seriesOf(now, 'gross_sales') }),
+    fig('orders', 'Orders',
+      'Orders placed in these days, cancelled orders and replacements left out.',
+      ordersWhere, {
+        to: orders, spark: seriesOf(now, 'orders'),
+        sub: aov === null ? undefined : `Average order ${fmtRupees(aov)}`,
+      }),
+    fig('sessions', 'Visits',
+      'Browsing sessions on the store in these days, from the store\'s own visit log. Each session counts once, however many pages it opened.',
+      growthWhere, { to: growth, spark: seriesOf(now, 'sessions') }),
+    fig('conversion_rate', 'Conversion',
+      'Orders placed in these days as a share of the visits in the same days. The change is in points.',
+      growthWhere, { kind: 'percent', to: growth }),
+    fig('coupon_orders', 'Coupon orders',
+      'Orders placed in these days with a coupon code on them, cancelled orders and replacements left out. Below it, the discounts given on the orders of these days, with a coupon or without.',
+      coupons
+        ? 'Opens Coupons, each code with its uses. The orders list cannot show only the orders with a coupon.'
+        : 'Coupons are not open to you here, so this figure opens no list.',
+      { to: coupons ? '/coupons' : undefined, sub: discount === null ? undefined : `${fmtRupees(discount)} given in discounts` }),
+    fig('abandoned_carts', 'Abandoned carts',
+      'Carts started in these days that were left without an order and are marked abandoned now, guest carts and carts with nothing in them included.',
+      readOrders
+        ? 'Opens Abandoned carts, which shows carts from any day. It never shows carts with nothing in them, and shows guest carts only once Include guest carts is on, so it can hold fewer of these carts than this figure counts.'
+        : 'Your role cannot open Abandoned carts, so this figure opens no list.',
+      { to: readOrders ? '/orders/abandoned-carts' : undefined, goodWhen: 'down' }),
+  ];
+  return (
+    <AreaFigures title="Store figures" testId="marketing-figures" dates={dates} figures={figures}
+      loading={panel.loading} error={panel.error} status={panel.status} />
+  );
+};
+
 const MarketingDashboard: React.FC = () => {
-  const { hasPerm, canAccess } = useAuth();
+  const { hasPerm, canAccess, modulesLoaded } = useAuth();
   const mayAds = hasPerm('ads.read') && canAccess('ads_management') && canAccess('marketing');
   const mayMeta = hasPerm('marketing.read') && canAccess('connectors');
   const mayMarketing = hasPerm('marketing.read') && canAccess('marketing');
+  // The marketing panel's own gate (insights panels.rs: marketing.read, the analytics and marketing modules).
+  const figuresOn = mayMarketing && modulesLoaded && canAccess('analytics');
   const from = dayIso(-PERIOD_DAYS);
   const to = dayIso(-1);
 
@@ -209,6 +306,8 @@ const MarketingDashboard: React.FC = () => {
           </ul>
         )}
       </section>
+
+      {figuresOn && <MarketingFigures readOrders={hasPerm('orders.read')} coupons={canAccess('coupons')} />}
 
       <div>
         <h2 className="mb-2 text-sm font-semibold text-gray-700">Last {PERIOD_DAYS} days</h2>

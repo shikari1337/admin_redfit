@@ -1,5 +1,5 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import DateRangeBar, { useDateRange } from '../../../components/panelAnalytics/DateRangeBar';
 import { usePanelStats } from '../../../components/panelAnalytics/usePanelStats';
 import { StatTile, ChartCard, TimeSeries, CategoryBars, Donut } from '../../../components/panelAnalytics/Kit';
@@ -26,9 +26,38 @@ const FUNNEL_STEPS: Array<[key: string, label: string]> = [
 const SEQ = ['var(--i-50)', 'var(--i-100)', 'var(--i-300)', 'var(--i-400)', 'var(--i-500)', 'var(--i-600)', 'var(--i-700)'];
 const seqFor = (pct: number) => SEQ[Math.min(SEQ.length - 1, Math.ceil((pct / 100) * (SEQ.length - 1)))];
 
+const isDay = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/**
+ * The days a link names (lane L10 MARKETING-1: Marketing home's Visits and Conversion figures): `from` and `to` as
+ * store days, both empty for all time. Null when the address names no days, or names them in a way this page cannot
+ * read (then the page keeps its own default).
+ */
+function linkedDays(search: string): { preset: 'all' } | { preset: 'custom'; from: string; to: string } | null {
+  const p = new URLSearchParams(search);
+  if (!p.has('from') && !p.has('to')) return null;
+  const from = p.get('from') ?? '';
+  const to = p.get('to') ?? '';
+  if (!from && !to) return { preset: 'all' };
+  return isDay(from) && isDay(to) && from <= to ? { preset: 'custom', from, to } : null;
+}
+
 const GrowthAnalytics: React.FC = () => {
   const { range, preset, setPreset, custom, setCustom } = useDateRange('90d');
-  const { data, loading, error } = usePanelStats<any>('marketing', range);
+  // A link's days are taken on arrival and on each later link; the panel waits for them, so the page's own default
+  // period is never asked for first.
+  const location = useLocation();
+  const taken = useRef<string | null>(null);
+  const [ready, setReady] = useState(() => linkedDays(location.search) === null);
+  useEffect(() => {
+    if (taken.current === location.key) return;
+    taken.current = location.key;
+    const days = linkedDays(location.search);
+    if (days?.preset === 'all') setPreset('all');
+    else if (days) { setCustom({ from: days.from, to: days.to }); setPreset('custom'); }
+    setReady(true);
+  }, [location.key, location.search, setPreset, setCustom]);
+  const { data, loading, error } = usePanelStats<any>('marketing', range, ready);
 
   const s = data?.summary;
   const f = data?.funnel;

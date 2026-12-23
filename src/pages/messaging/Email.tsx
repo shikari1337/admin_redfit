@@ -56,7 +56,7 @@ const Email: React.FC = () => {
         : <SettingsPermNotice what="the email sender and SMTP account" />)}
       {tab === 'branding' && <BrandingPanel messages={messages} previewChannel="email" />}
       {tab === 'templates' && <ChannelTemplates channel="email" catalogue={catalogue} canWrite={canWrite} />}
-      {tab === 'log' && <SentLog channel="email" messages={messages} />}
+      {tab === 'log' && <SentLog channel="email" messages={messages} addressed />}
       {tab === 'unsubscribed' && <Suppressions channel="email" messages={messages} canWrite={canWrite} />}
     </div>
   );

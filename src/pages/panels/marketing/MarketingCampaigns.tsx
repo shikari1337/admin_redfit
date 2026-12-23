@@ -18,6 +18,7 @@ import { SendCheck, estimateOf, sendBlockers, type CampaignEstimate } from './ca
 import { moneyMajor, num } from './meta/common';
 import { errText } from '@/lib/v2/messaging';
 import { localeDate, localeDateTime, localeTime } from '../../../utils/date';
+import { doneTask, startTask } from '@/lib/usage';
 
 /**
  * CAMPAIGNS — a hub plus one dedicated panel per channel.
@@ -65,6 +66,9 @@ const MarketingCampaigns: React.FC = () => {
   // `?new=1` (Quick send's "more options" link) opens the composer on arrival.
   const [searchParams] = useSearchParams();
   useEffect(() => { if (searchParams.get('new') === '1') setShowNew(true); }, [searchParams]);
+  // Staff use (ADMIN-BUILD-1 L10, lib/usage.ts): sending a campaign starts when the composer opens, or when a
+  // campaign is opened from the list, and is done when the server takes the send.
+  useEffect(() => { if (showNew) startTask('marketing.campaign_send'); }, [showNew]);
 
   // The composer always builds for the panel you are standing in; on the hub
   // it keeps the old free choice so nothing is lost when no channel is picked.
@@ -170,6 +174,7 @@ const MarketingCampaigns: React.FC = () => {
     const cost = estimate ? ` It costs about ${moneyMajor(estimate.estimated_cost, estimate.unit_price?.currency || 'INR')} from the wallet.` : '';
     if (!window.confirm(`Send this campaign now?${cost}`)) return;
     await api.post(`/marketing-hub/campaigns/${id}/send`);
+    doneTask('marketing.campaign_send');
     await openDetail(id);
   });
   const sendBlocked = !!estimate && sendBlockers(estimate).length > 0;
@@ -428,7 +433,7 @@ const MarketingCampaigns: React.FC = () => {
             const cm = CHANNEL_META[ch];
             const Icon = cm?.icon;
             return (
-              <Tr key={c.id} onClick={() => openDetail(c.id)} className="cursor-pointer">
+              <Tr key={c.id} onClick={() => { startTask('marketing.campaign_send'); openDetail(c.id); }} className="cursor-pointer">
                 <Td>
                   <div className="font-medium text-gray-900">{c.name}</div>
                   {c.template_name_resolved && (

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { Inbox, Loader2, RefreshCw } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,32 @@ const toneOf = (st: string | null): Tone => (st && STATUS_TONE[st.toLowerCase()]
 /** The statuses a dispatch row can carry (comms dispatch states). */
 const STATUS_OPTIONS = ['queued', 'sent', 'delivered', 'read', 'failed', 'skipped', 'deferred'];
 
+/**
+ * The address words of a Sent log with `addressed` on (lane L10 MARKETING-1): the message log's own ListQuery words
+ * (comms api/dispatches.rs), the ones a figure's link names (components/panelAnalytics/areaPanel.ts).
+ */
+type LogWord = 'status' | 'channel' | 'from' | 'to';
+const isDay = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isStatusWord = (v: string | null): v is string => !!v && /^[a-z_]{1,24}$/.test(v);
+const isChannelWord = (v: string | null): v is MsgCh => !!v && (MSG_CHANNELS as readonly string[]).includes(v);
+
+/** The mark in the history state of an address the log wrote itself (not a link to read again). */
+const OWN_WRITE = 'filters';
+
+/** The four words as the address says them; a word that is missing or not well formed is off (''). */
+function wordsOf(params: URLSearchParams): Record<LogWord, string> {
+  const status = params.get('status');
+  const channel = params.get('channel');
+  const from = params.get('from');
+  const to = params.get('to');
+  return {
+    status: isStatusWord(status) ? status : '',
+    channel: isChannelWord(channel) ? channel : '',
+    from: isDay(from) ? from : '',
+    to: isDay(to) ? to : '',
+  };
+}
+
 const SentLog: React.FC<{
   /** Fixed channel; omit to let the reader pick. */
   channel?: MsgCh;
@@ -37,15 +63,58 @@ const SentLog: React.FC<{
   messages?: Array<{ key: string; label: string }>;
   /** Only this message (e.g. `cart_recovery`); the message filter is then hidden. */
   fixedKey?: string;
-}> = ({ channel, messages = [], fixedKey }) => {
-  const [status, setStatus] = useState('');
+  /**
+   * Off by default. On: the status, channel (when not fixed), from and to filters are read from the page address on
+   * arrival and whenever a link opens the page (a figure that opens these rows), and each change of them is written
+   * back with replace, so Back returns to the same rows. A link clears the message filter and the search, so the list
+   * holds exactly what the link names; a second click on the same link does the same.
+   */
+  addressed?: boolean;
+}> = ({ channel, messages = [], fixedKey, addressed = false }) => {
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const start = addressed ? wordsOf(params) : null;
+  const [status, setStatus] = useState(start?.status ?? '');
   const [key, setKey] = useState('');
-  const [chan, setChan] = useState<string>('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [chan, setChan] = useState<string>(channel ? '' : start?.channel ?? '');
+  const [from, setFrom] = useState(start?.from ?? '');
+  const [to, setTo] = useState(start?.to ?? '');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => { const t = setTimeout(() => setQ(search.trim()), 350); return () => clearTimeout(t); }, [search]);
+
+  // Addressed: the arrival is read above; a later address this log has just written itself carries OWN_WRITE in its
+  // state, and any other one (a link, even to the address already shown, or Back and Forward) is read again.
+  const navigation = useNavigationType();
+  const seen = useRef(location.key);
+  useEffect(() => {
+    if (!addressed || seen.current === location.key) return;
+    seen.current = location.key;
+    if (navigation !== 'POP' && (location.state as { sentLog?: unknown } | null)?.sentLog === OWN_WRITE) return;
+    const w = wordsOf(new URLSearchParams(location.search));
+    setStatus(w.status);
+    if (!channel) setChan(w.channel);
+    setFrom(w.from);
+    setTo(w.to);
+    setKey('');
+    setSearch('');
+    setQ('');
+  }, [addressed, location.key, location.search, location.state, navigation, channel]);
+
+  /** Writes the changed words into the address (addressed only), keeping every other word of the page. */
+  const writeWords = (changes: Partial<Record<LogWord, string>>) => {
+    if (!addressed) return;
+    const next = new URLSearchParams(params);
+    for (const [name, value] of Object.entries(changes)) {
+      if (name === 'channel' && channel) continue;
+      if (value) next.set(name, value); else next.delete(name);
+    }
+    setParams(next, { replace: true, state: { sentLog: OWN_WRITE } });
+  };
+  const pickStatus = (v: string) => { setStatus(v); writeWords({ status: v }); };
+  const pickChan = (v: string) => { setChan(v); writeWords({ channel: v }); };
+  const pickFrom = (v: string) => { setFrom(v); writeWords({ from: v }); };
+  const pickTo = (v: string) => { setTo(v); writeWords({ to: v }); };
 
   const filter: DispatchFilter = useMemo(() => ({
     channel: channel ?? (chan || undefined), status: status || undefined, key: fixedKey ?? (key || undefined),
@@ -95,13 +164,15 @@ const SentLog: React.FC<{
 
   const groups: ChipGroup[] = [
     ...(!channel ? [{
-      key: 'channel', label: 'Channel', value: chan, onChange: setChan,
+      key: 'channel', label: 'Channel', value: chan, onChange: pickChan,
       options: MSG_CHANNELS.map((c) => ({ value: c, label: MSG_CHANNEL_LABEL[c] })),
     }] : []),
     {
-      key: 'status', label: 'Status', value: status, onChange: setStatus,
+      key: 'status', label: 'Status', value: status, onChange: pickStatus,
       help: 'What the provider last said about the message.',
-      options: STATUS_OPTIONS.map((s) => ({ value: s, label: dispatchStatusLabel(s) })),
+      // A status a link named that the usual set does not hold (bounced, unsubscribed, replied) is offered too.
+      options: [...STATUS_OPTIONS, ...(status && !STATUS_OPTIONS.includes(status) ? [status] : [])]
+        .map((s) => ({ value: s, label: dispatchStatusLabel(s) })),
     },
     ...(!fixedKey ? [{
       key: 'key', label: 'Message', value: key, onChange: setKey,
@@ -109,7 +180,10 @@ const SentLog: React.FC<{
     }] : []),
   ];
   const filtered = !!(status || key || chan || from || to || q);
-  const clearAll = () => { setStatus(''); setKey(''); setChan(''); setFrom(''); setTo(''); setSearch(''); };
+  const clearAll = () => {
+    setStatus(''); setKey(''); setChan(''); setFrom(''); setTo(''); setSearch('');
+    writeWords({ status: '', channel: '', from: '', to: '' });
+  };
 
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -124,11 +198,11 @@ const SentLog: React.FC<{
         <FilterChips groups={groups} onClearAll={clearAll} />
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-soft">
           <label className="flex items-center gap-1">From
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From day"
+            <input type="date" value={from} onChange={(e) => pickFrom(e.target.value)} aria-label="From day"
               className="h-8 rounded-md border border-input bg-surface px-2 text-xs text-ink" />
           </label>
           <label className="flex items-center gap-1">to
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To day"
+            <input type="date" value={to} onChange={(e) => pickTo(e.target.value)} aria-label="To day"
               className="h-8 rounded-md border border-input bg-surface px-2 text-xs text-ink" />
           </label>
         </div>

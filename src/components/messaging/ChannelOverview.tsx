@@ -1,10 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Inbox } from 'lucide-react';
-import { StatGrid, StatCard, EmptyState, BlockSkeleton } from '@/components/erp';
+import { EmptyState, BlockSkeleton } from '@/components/erp';
 import { ChartCard, TimeSeries, TwinTable } from '@/components/panelAnalytics/Kit';
 import { SERIES, STATUS } from '@/components/panelAnalytics/vizTheme';
-import DateRangeBar, { useDateRange } from '@/components/panelAnalytics/DateRangeBar';
+import DateRangeBar, { previousRange, useDateRange, type PanelRange } from '@/components/panelAnalytics/DateRangeBar';
+import { AreaFigures, type AreaFigure } from '@/components/panelAnalytics/AreaFigures';
+import InfoTip from '@/components/common/InfoTip';
 import { fmtRupeesOrDash } from '@/lib/money';
+import { formatDayShort } from '@/utils/date';
 import {
   messagingAPI, fmtCount, fmtShare, MSG_CHANNEL_LABEL,
   type MessagingAnalytics, type MsgCh,
@@ -25,23 +28,56 @@ import { ErrorNotice, GapNotice, failureOf, type LoadFailure } from './common';
  * estimated. WhatsApp delivered/read come from the receipts the WhatsApp
  * Platform reports back (MSG-5/MSG-7): while sends exist but no receipt has
  * arrived, a hint says so instead of the zero reading as "nothing delivered".
+ *
+ * Lane L10 MARKETING-1: the four tiles are the figure strip. Each keeps its meaning and gets its change against the
+ * previous period of the same length (the same read asked for those days) and opens this channel's Sent log at the
+ * rows behind it, for the days the counts really cover; an (i) says where the log holds more rows than the figure.
  */
 const READ_WORD: Partial<Record<MsgCh, string>> = { whatsapp: 'Read', email: 'Opened' };
+
+/** This channel page's Sent log tab at `status` (none: every message) for the days `from` to `to`. */
+function logLink(channel: MsgCh, status: string, from: string | null, to: string | null): string {
+  const q = new URLSearchParams({ tab: 'log' });
+  if (status) q.set('status', status);
+  if (from) q.set('from', from);
+  if (to) q.set('to', to);
+  return `/messaging/${channel}?${q.toString()}`;
+}
+
+/** The figure's name with its (i); the link's spoken name follows the name. */
+const named = (name: string, tip: string, where: string): Pick<AreaFigure, 'label' | 'linkLabel'> => ({
+  label: <>{name} <InfoTip text={tip} where={where} /></>,
+  linkLabel: `${name}: open the sent log`,
+});
 
 const ChannelOverview: React.FC<{ channel: MsgCh }> = ({ channel }) => {
   const { range, preset, setPreset, custom, setCustom } = useDateRange('30d');
   const [data, setData] = useState<MessagingAnalytics | null>(null);
+  /** The same read for the previous period of the same length; null for all time, while in flight, or when it failed. */
+  const [before, setBefore] = useState<MessagingAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<LoadFailure | null>(null);
   const readWord = READ_WORD[channel];
+  const seq = useRef(0);
 
   const load = useCallback(async () => {
-    setLoading(true); setFailure(null);
+    const mine = ++seq.current;
+    setLoading(true); setFailure(null); setBefore(null);
+    const prev: PanelRange | null = range.from && range.to && range.from <= range.to ? previousRange(range) : null;
+    const earlier = prev
+      ? messagingAPI.analytics({ channel, from: prev.from, to: prev.to }).catch(() => null)
+      : Promise.resolve(null);
     try {
-      setData(await messagingAPI.analytics({ channel, from: range.from, to: range.to }));
+      const now = await messagingAPI.analytics({ channel, from: range.from, to: range.to });
+      const then = await earlier;
+      if (mine !== seq.current) return;
+      setData(now); setBefore(then);
     } catch (e: any) {
+      if (mine !== seq.current) return;
       setFailure(failureOf(e, `Could not load the ${MSG_CHANNEL_LABEL[channel]} numbers.`));
-    } finally { setLoading(false); }
+    } finally { if (mine === seq.current) setLoading(false); }
+    // `range` is compared by its two days.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channel, range.from, range.to]);
   useEffect(() => { load(); }, [load]);
 
@@ -58,6 +94,57 @@ const ChannelOverview: React.FC<{ channel: MsgCh }> = ({ channel }) => {
   const topKeys = useMemo(() => [...(data?.by_key ?? [])].sort((a, b) => b.sent - a.sent).slice(0, 10), [data]);
   const t = data?.totals;
 
+  // The strip: the four tiles as they were, each with its change and the Sent log rows behind it.
+  const figures: AreaFigure[] = [];
+  if (t && data) {
+    const name = MSG_CHANNEL_LABEL[channel];
+    const b = before?.totals;
+    const days = (st: string) => logLink(channel, st, data.from ?? range.from ?? null, data.to ?? range.to ?? null);
+    const spark = (k: 'sent' | 'delivered' | 'read' | 'failed') => data.series.map((p) => p[k]);
+    figures.push({
+      key: 'sent', value: t.sent, previous: b?.sent, to: days(''), spark: spark('sent'),
+      ...named('Sent',
+        readWord
+          ? `${name} messages a provider took in these days: the ones only sent, the delivered and the ${readWord.toLowerCase()} ones.`
+          : `${name} messages a provider took in these days: the ones only sent and the delivered ones.`,
+        `Opens every ${name} message of these days, so failed, not sent and held back ones show there too.`),
+      sub: t.cost !== null ? `Cost ${fmtRupeesOrDash(t.cost)}` : undefined,
+    });
+    figures.push({
+      key: 'delivered', value: t.delivered, previous: b?.delivered, to: days('delivered'), spark: spark('delivered'),
+      ...named('Delivered',
+        readWord
+          ? `Messages that reached the phone or inbox in these days, ${readWord.toLowerCase()} ones included.`
+          : 'Messages that reached the phone in these days.',
+        readWord
+          ? `Opens the messages marked Delivered; the ${readWord.toLowerCase()} ones are counted here too and show under ${readWord === 'Opened' ? 'Read' : 'Read and Replied'}.`
+          : 'Opens exactly these messages.'),
+      sub: `${fmtShare(t.delivered, t.sent)} of sent`,
+    });
+    if (readWord) {
+      figures.push({
+        key: 'read', value: t.read, previous: b?.read, to: days('read'), spark: spark('read'),
+        ...named(readWord,
+          channel === 'whatsapp' ? 'WhatsApp messages read or answered in these days.' : 'Emails opened in these days.',
+          channel === 'whatsapp'
+            ? 'Opens the messages marked Read; answered ones are counted here too and show under Replied.'
+            : 'Opens the messages marked Read.'),
+        sub: `${fmtShare(t.read, t.delivered)} of delivered`,
+      });
+    }
+    figures.push({
+      key: 'failed', value: t.failed, previous: b?.failed, to: days('failed'), spark: spark('failed'), goodWhen: 'down',
+      ...named('Failed',
+        `${name} messages the provider refused in these days, bounced ones and the ones the person unsubscribed from included.`,
+        'Opens the messages marked Failed; bounced and unsubscribed ones are counted here too and show under their own status.'),
+      sub: `${fmtShare(t.failed, t.sent)} of sent`,
+    });
+  }
+  // All time is the message log's own window: say which days the figures cover.
+  const shownDays = !range.from && !range.to && data?.from && data?.to
+    ? `These figures cover ${formatDayShort(data.from)} to ${formatDayShort(data.to)}, the message log's own window when no days are picked.`
+    : null;
+
   return (
     <div className="space-y-4">
       <div className="overflow-x-auto pb-1">
@@ -72,12 +159,8 @@ const ChannelOverview: React.FC<{ channel: MsgCh }> = ({ channel }) => {
         <div className="space-y-4" aria-busy="true"><BlockSkeleton lines={2} /><BlockSkeleton lines={6} /></div>
       ) : t && (
         <>
-          <StatGrid cols={readWord ? 4 : 3}>
-            <StatCard label="Sent" value={fmtCount(t.sent)} sub={t.cost !== null ? `Cost ${fmtRupeesOrDash(t.cost)}` : undefined} />
-            <StatCard label="Delivered" value={fmtCount(t.delivered)} sub={`${fmtShare(t.delivered, t.sent)} of sent`} />
-            {readWord && <StatCard label={readWord} value={fmtCount(t.read)} sub={`${fmtShare(t.read, t.delivered)} of delivered`} />}
-            <StatCard label="Failed" value={fmtCount(t.failed)} tone={t.failed > 0 ? 'bad' : 'default'} sub={`${fmtShare(t.failed, t.sent)} of sent`} />
-          </StatGrid>
+          <AreaFigures testId={`${channel}-figures`} range={range} figures={figures} loading={loading} />
+          {shownDays && <p className="text-[11px] text-ink-soft">{shownDays}</p>}
           {channel === 'whatsapp' && t.sent > 0 && t.delivered === 0 && (
             <p role="note" data-testid="wa-receipts-hint" className="rounded-md border border-info bg-info-bg px-3 py-2 text-xs text-info-ink">
               Receipts appear once the WhatsApp Platform reports them.
