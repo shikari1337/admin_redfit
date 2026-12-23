@@ -133,7 +133,7 @@ export default function EngineEditor(props: Props) {
         </div>
         <p className="mt-3 text-sm text-gray-600">The cap includes Google discounts. Enter 0 to prevent discounting. The margin floor can reduce a requested discount.</p>
       </SectionCard>
-      <SectionCard title="Costs per unit" description="The unit cost comes from your pricing policy (Google and discovery tab: a % of MRP for the whole website, a brand or one SKU, or the stock ledger's average cost). Enter a delivery fallback for when the destination is not known yet.">
+      <SectionCard title="Costs per unit" description="The unit cost comes from your pricing policy on the Google and discovery tab: the ERP's price to stockist (PTS) of the batch sold next, a % of MRP for the whole website, a brand or one SKU, or the stock ledger's average cost. Enter a delivery fallback for when the destination is not known yet.">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Amount label="Shipping fallback (₹)" name="shipping" value={original?.shipping_minor} placeholder="Required" required/>
           <Rate label="Growcord fee (%)" name="fee" value={original?.fee_pct} placeholder="Automatic"/>
