@@ -94,10 +94,11 @@ export interface MenuGroup {
 
 /* sibling products (link targets) */
 
-/** Dev ports: `suite/scripts/scaffold.mjs` APPS, the one list of them. */
+/** Dev ports: `suite/scripts/scaffold.mjs` APPS, the one list of them; seo from its own `suite/apps/seo/vite.config.ts`. */
 const DEV_PORTS: Record<string, number> = {
   hub: 5200, books: 5201, ship: 5202, comms: 5203, insights: 5204, make: 5205, wms: 5206,
   trade: 5207, retail: 5208, reach: 5209, people: 5210, links: 5211, crm: 5212, finance: 5213,
+  seo: 5214,
 };
 
 /** This console's own label, the one swapped out to address a sibling. */
@@ -204,7 +205,7 @@ export const GROWSHIP_TABS: MenuItem[] = [
 export const GROWSHIP_MORE_GROUPS: MenuSubGroup[] = [
   { label: 'Money', items: [
     { label: 'COD payouts', to: GROWSHIP_COD_REMITTANCE.to, perm: GROWSHIP_COD_REMITTANCE.perm, modules: ['shipping'], tip: 'Cash Growcord Ship collected on delivery: when it is due, where it goes, and each payout it made to you.' },
-    { label: 'Weight disputes', to: '/growship/weight-disputes', perm: 'shipments.read', modules: ['shipping'], tip: 'Weight charges Growcord Ship made after a courier reweighed a parcel: fight one with a reason and a photo link, or accept it.' },
+    { label: 'Weight disputes', to: '/growship/weight-disputes', perm: 'shipments.read', modules: ['shipping'], tip: "Weight charges Growcord Ship made on the courier's final weight. Where the courier takes a claim, raise one with the weight, the box size, a photo and your reason, or accept the charge." },
   ] },
   { label: 'Tools', items: [
     { label: 'Rate calculator', to: '/growship/rates', perm: 'shipments.read', modules: ['shipping'], tip: 'Price a parcel between two pincodes, courier by courier.' },

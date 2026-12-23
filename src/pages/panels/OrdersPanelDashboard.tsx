@@ -3,17 +3,39 @@ import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
 import { payload } from '../../lib/unwrap';
 import { fmtRupees } from '../../lib/money';
-import DateRangeBar, { useDateRange } from '../../components/panelAnalytics/DateRangeBar';
-import { usePanelStats } from '../../components/panelAnalytics/usePanelStats';
-import { StatTile, ChartCard, TimeSeries, CategoryBars, Donut } from '../../components/panelAnalytics/Kit';
-import { SERIES, STATUS } from '../../components/panelAnalytics/vizTheme';
+import DateRangeBar, { useDateRange, type PanelRange } from '../../components/panelAnalytics/DateRangeBar';
+import { AreaFigures, useAreaPanel, type AreaFigure } from '../../components/panelAnalytics/AreaFigures';
+import { areaLink } from '../../components/panelAnalytics/areaPanel';
+import { ChartCard, TimeSeries, CategoryBars, Donut } from '../../components/panelAnalytics/Kit';
+import { SERIES } from '../../components/panelAnalytics/vizTheme';
+import InfoTip from '../../components/common/InfoTip';
 import { Page, PageHeader, StatusChip } from '../../components/erp';
-import { ShoppingCart, Truck, RotateCcw, AlertTriangle } from 'lucide-react';
+import { ShoppingCart, Truck, RotateCcw } from 'lucide-react';
 
-/** Orders & Fulfilment panel home — range-aware ops analytics + manual fulfilment tools. */
+/**
+ * The orders list at one status (none: every status) for the days of `range`, through the one link rule of the area
+ * figures (areaPanel.ts areaLink): the list then holds exactly the orders the figure counts (same days placed, same
+ * store days as the panel, commerce order_desk push_list_filter and insights where_range). The All Orders strip
+ * (pages/Orders.tsx) uses this one too.
+ */
+export const ordersAt = (range: PanelRange, status?: string) => areaLink({
+  list: '/api/v2/commerce/orders',
+  filter: [
+    ...(status ? [{ name: 'status', value: status }] : []),
+    ...(range.from ? [{ name: 'from', value: range.from }] : []),
+    ...(range.to ? [{ name: 'to', value: range.to }] : []),
+  ],
+  exact: true,
+});
+
+const num = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+
+/** Orders & Fulfilment panel home: range aware ops analytics, each figure against the period before, and manual fulfilment tools. */
 const OrdersPanelDashboard: React.FC = () => {
   const { range, preset, setPreset, custom, setCustom } = useDateRange('30d');
-  const { data, loading, error } = usePanelStats<any>('orders', range);
+  const panel = useAreaPanel<any>('orders', range);
+  const data = panel.now;
+  const loading = panel.loading;
 
   const [recent, setRecent] = useState<any[]>([]);
   const [channels, setChannels] = useState<any[] | null>(null);
@@ -35,11 +57,41 @@ const OrdersPanelDashboard: React.FC = () => {
   }, []);
 
   const s = data?.summary;
+  const b = panel.before?.summary;
   const by = data?.by_status ?? {};
   const bucket = data?.bucket ?? 'day';
   const statusRows = Object.entries(by)
     .map(([label, v]: [string, any]) => ({ label, value: v.orders }))
     .sort((a, b) => b.value - a.value);
+
+  // ADMIN-BUILD-1 L4: each figure against the period of the same length before it, each opening the orders behind it.
+  // COD outstanding is how things stand now for the orders of these days, so it has no change line.
+  const codOrders = num(s?.cod_orders_pending);
+  const rate = num(s?.cancellation_rate);
+  const figures: AreaFigure[] = [
+    {
+      key: 'orders',
+      label: <>Orders in range <InfoTip text="Every order placed in these days, in any status, cancelled ones included. The amount under it is their order total." /></>,
+      linkLabel: 'Orders in range: open the list',
+      value: s?.total_orders, previous: b?.total_orders, to: ordersAt(range),
+      sub: num(s?.total_value) !== null ? fmtRupees(Number(s.total_value)) : undefined,
+    },
+    {
+      key: 'cancelled', label: 'Cancelled', value: s?.cancelled, previous: b?.cancelled, goodWhen: 'down',
+      to: ordersAt(range, 'cancelled'), sub: rate !== null ? `${rate.toFixed(1)}% of orders` : undefined,
+    },
+    {
+      key: 'cod_outstanding',
+      label: <>COD outstanding <InfoTip text="Cash still to come on COD orders placed in these days that are not delivered, cancelled or returned yet. The orders list cannot show only these orders yet, so this figure opens no list." /></>,
+      value: s?.cod_value_pending, kind: 'money',
+      sub: codOrders !== null ? `${codOrders.toLocaleString('en-IN')} undelivered COD orders` : undefined,
+    },
+    {
+      key: 'returns',
+      label: <>Returns <InfoTip text="Return requests raised in these days. The returns list cannot show a range of days yet, so this figure opens no list." /></>,
+      value: s?.returns, previous: b?.returns, goodWhen: 'down',
+    },
+  ];
 
   return (
     <Page>
@@ -49,28 +101,19 @@ const OrdersPanelDashboard: React.FC = () => {
         actions={<DateRangeBar preset={preset} onPreset={setPreset} custom={custom} onCustom={setCustom} />}
       />
 
-      {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+      <AreaFigures range={range} figures={figures} loading={loading} error={panel.error} status={panel.status}
+        testId="order-desk-figures" />
 
       {s && (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StatTile label="Orders in range" value={s.total_orders.toLocaleString('en-IN')}
-              sub={fmtRupees(s.total_value)} />
-            <StatTile label="Cancelled" value={s.cancelled.toLocaleString('en-IN')}
-              sub={`${s.cancellation_rate.toFixed(1)}% of orders`} accent={STATUS.critical} />
-            <StatTile label="COD outstanding" value={fmtRupees(s.cod_value_pending)}
-              sub={`${s.cod_orders_pending} undelivered COD orders`} accent={STATUS.warning} />
-            <StatTile label="Returns" value={s.returns.toLocaleString('en-IN')} />
-          </div>
-
           <div className="grid gap-4 sm:grid-cols-3">
             {([
-              ['Pending', by.pending?.orders ?? 0, '/orders?status=pending'],
-              ['Processing', by.processing?.orders ?? 0, '/orders?status=processing'],
-              ['Shipped', by.shipped?.orders ?? 0, '/shipments'],
-            ] as const).map(([label, n, to]) => (
-              <Link key={label} to={to} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md">
-                <div className="text-2xl font-bold tabular-nums text-gray-900">{loading ? '…' : Number(n).toLocaleString('en-IN')}</div>
+              ['Pending', by.pending?.orders ?? 0, 'pending'],
+              ['Processing', by.processing?.orders ?? 0, 'processing'],
+              ['Shipped', by.shipped?.orders ?? 0, 'shipped'],
+            ] as const).map(([label, n, status]) => (
+              <Link key={label} to={ordersAt(range, status) ?? '/orders'} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md">
+                <div className="text-2xl font-bold tabular-nums text-gray-900">{loading ? 'Loading' : Number(n).toLocaleString('en-IN')}</div>
                 <div className="text-sm text-gray-500">{label} (in range)</div>
               </Link>
             ))}
@@ -161,7 +204,8 @@ const OrdersPanelDashboard: React.FC = () => {
         <div className="divide-y divide-gray-100 text-sm">
           {recent.length === 0 && <div className="p-4 text-gray-500">No orders yet.</div>}
           {recent.map((o: any) => (
-            <Link key={o.id ?? o._id} to={`/orders/${o.order_id ?? o.orderId ?? o.id}`}
+            // By the order's id, as the orders list opens it: OrderDetail sends this id on with every status and payment change.
+            <Link key={o.id ?? o._id} to={`/orders/${o._id ?? o.id}`}
               className="flex items-center justify-between px-4 py-2.5 hover:bg-gray-50/70">
               <div>
                 <span className="font-mono font-medium">{o.order_id ?? o.orderId}</span>
@@ -175,12 +219,6 @@ const OrdersPanelDashboard: React.FC = () => {
           ))}
         </div>
       </div>
-
-      {!s && !error && (
-        <div className="flex items-center gap-2 text-sm text-gray-500">
-          <AlertTriangle className="h-4 w-4" /> Loading analytics…
-        </div>
-      )}
     </Page>
   );
 };

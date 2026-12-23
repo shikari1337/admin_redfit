@@ -4729,8 +4729,16 @@ export const modulesAPI = {
 
 // ─── BILLING API ─────────────────────────────────────────────────────────────
 export const billingAPI = {
-  getInvoices: async (params?: { page?: number; limit?: number; status?: string; kind?: 'ship' | 'platform'; billing_month?: string } | { review_month: string }) => {
+  getInvoices: async (params?: { page?: number; limit?: number; status?: string; kind?: 'ship' | 'platform' | 'instalment'; billing_month?: string } | { review_month: string }) => {
     const response = await api.get('/billing/invoices', { params });
+    return response.data;
+  },
+  /** What is due and paid to Growcord; WALLET-PAY-1: `wallet_pay` says whether due invoices are paid from the wallet. */
+  getOverview: async (): Promise<{
+    total_due?: number; total_paid?: number; invoice_count?: number;
+    wallet_pay?: { on: boolean; when: 'due_date' | 'on_issue'; kinds: string[] } | null;
+  }> => {
+    const response = await api.get('/billing/overview');
     return response.data;
   },
   getInvoiceById: async (id: string) => {
