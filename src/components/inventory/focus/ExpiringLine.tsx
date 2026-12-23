@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CalendarClock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { canOpenPath } from '@/lib/routePermissions';
-import { FOCUS_ROUTE, focusLink, plural, readFocus, useFocusKnobs, windowText, type FocusWindow } from '@/lib/inventoryFocus';
+import { FOCUS_ROUTE, count, focusLink, plural, readFocus, useFocusKnobs, windowText, type FocusWindow } from '@/lib/inventoryFocus';
 
 /**
  * Batches & expiry: one line, "N products have lots that expire before they sell", opening Product focus on the
@@ -39,7 +39,8 @@ const ExpiringLine: React.FC = () => {
       <CalendarClock className="h-4 w-4 shrink-0" aria-hidden />
       <span className="font-medium">{plural(n, 'product has', 'products have')} lots that expire before they sell</span>
       <span className="text-xs text-amber-800">
-        Lots expiring within {knobs.expiry_days} days, against sales in the {windowText(w, knobs.window_days).toLowerCase()}.
+        {knobs.expiry_days === undefined ? 'Lots that stop selling soon' : `Lots that stop selling within ${count(knobs.expiry_days)} days`}
+        {w ? `, against sales in the ${windowText(w, knobs.window_days).replace(/^Last/, 'last')}.` : '.'}
       </span>
     </Link>
   );

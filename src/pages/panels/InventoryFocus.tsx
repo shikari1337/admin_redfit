@@ -27,7 +27,7 @@ const InventoryFocus: React.FC = () => {
   const lotsOn = canAccess('batches');
   // One set of thresholds for both tabs and the drawer: reads send only what was changed on this visit.
   const knobState = useFocusKnobs();
-  const { knobs, known } = knobState;
+  const { knobs, answered } = knobState;
   const navigate = useNavigate();
   const params = useParams();
   const [sp] = useSearchParams();
@@ -39,7 +39,9 @@ const InventoryFocus: React.FC = () => {
   const fromErp = lock.locked && String(lock.state?.source ?? '').startsWith('erp:');
   const erpName = lock.label === 'the ERP' ? 'your ERP' : lock.label;
 
-  const windows = Array.from(new Set<number>([...WINDOW_CHOICES, knobs.window_days])).sort((a, b) => a - b);
+  // The days counted, once an answer has said them; any other saved number is offered too.
+  const days = knobs.window_days;
+  const windows = Array.from(new Set<number>(days === undefined ? WINDOW_CHOICES : [...WINDOW_CHOICES, days])).sort((a, b) => a - b);
 
   return (
     <Page>
@@ -52,11 +54,12 @@ const InventoryFocus: React.FC = () => {
         </>}
         actions={(
           <>
-            <SelectInput aria-label="Days counted" value={knobs.window_days} disabled={!known}
+            <SelectInput aria-label="Days counted" value={days ?? ''} disabled={days === undefined}
               onChange={(e) => knobState.tryForVisit({ window_days: Number(e.target.value) })}>
+              {days === undefined && <option value="">Days counted</option>}
               {windows.map((d) => <option key={d} value={d}>Last {d} days</option>)}
             </SelectInput>
-            <Btn variant="outline" onClick={() => setKnobsOpen(true)} disabled={!known}>
+            <Btn variant="outline" onClick={() => setKnobsOpen(true)} disabled={!answered}>
               <SlidersHorizontal /> Thresholds
             </Btn>
           </>

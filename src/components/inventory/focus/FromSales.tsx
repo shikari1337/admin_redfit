@@ -86,7 +86,7 @@ const FromSales: React.FC = () => {
     <SectionCard
       title="From sales"
       description={<>
-        What to buy from what sold, without reorder points. Suggested units buy {knobs.target_days} days of sales, less the stock you have.
+        What to buy from what sold, without reorder points. Suggested units buy {knobs.target_days === undefined ? 'the days of sales set in the thresholds' : `${count(knobs.target_days)} days of sales`}, less the stock you have.
         {fromErp ? ' Stock comes from your ERP every hour.' : ''}
       </>}
       action={(
@@ -102,7 +102,7 @@ const FromSales: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ChipRow label="What to buy" chips={chips} value={group} onChange={(k) => { setGroup(k as BuyGroup); setPage(1); }} />
           <span className="flex items-center gap-1 text-xs text-gray-500">
-            {windowText(data?.window, knobs.window_days)}
+            {data ? windowText(data.window, knobs.window_days) : ''}
             <InfoTip text={`${GROUP_INFO[group].help(knobs)} The file holds both groups. Thresholds are set on Product focus.`} />
           </span>
         </div>
@@ -113,7 +113,9 @@ const FromSales: React.FC = () => {
         )}
         <div className="rounded-xl border border-gray-200 bg-white">
           <FocusTable rows={data?.rows ?? []} variant="buy" loading={loading}
-            empty={group === 'reorder' ? `Nothing sells out within ${knobs.cover_days} days.` : 'No product shoppers asked for is out of stock.'}
+            empty={group === 'reorder'
+              ? (knobs.cover_days === undefined ? 'Nothing to reorder.' : `Nothing is out of stock or sells out within ${count(knobs.cover_days)} days.`)
+              : 'No product shoppers asked for is out of stock.'}
             sort={sort} dir={dir} onSort={onSort} onOpen={setOpen} testId="reorder-from-sales-table" />
         </div>
         <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />

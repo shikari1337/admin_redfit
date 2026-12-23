@@ -43,7 +43,6 @@ function asList(value: any): any[] {
 }
 
 const Reorder: React.FC = () => {
-  // `?tab=sales` opens From sales (the Stock desk and Product focus link here that way).
   const [tab, setTab] = useState<string>(() => {
     try { return new URLSearchParams(window.location.search).get('tab') === 'sales' ? 'sales' : 'report'; } catch { return 'report'; }
   });

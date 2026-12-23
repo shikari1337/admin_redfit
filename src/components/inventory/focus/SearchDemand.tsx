@@ -48,7 +48,8 @@ const SearchDemand: React.FC<{
     n.set('tab', sp.get('tab') ?? 'search');
     if (f.group) n.set('group', f.group);
     if (f.q.trim()) n.set('q', f.q.trim());
-    if (f.min_visits.trim() && f.min_visits.trim() !== '2') n.set('min_visits', f.min_visits.trim());
+    // An empty box is kept as `min_visits=` (every word), so a reload does not put the starting 2 back.
+    if (f.min_visits.trim() !== '2') n.set('min_visits', f.min_visits.trim());
     if (n.toString() !== sp.toString()) setSp(n, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f]);
@@ -148,7 +149,7 @@ const SearchDemand: React.FC<{
 
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-gray-500">
         <span className="tabular-nums">{data ? `${count(total)} search ${total === 1 ? 'word' : 'words'}` : ''}</span>
-        <span>{windowText(data?.window, knobs.window_days)}.{data?.window?.signals_ready ? ` ${signalsText(data.window)}` : ''}</span>
+        <span>{data ? `${windowText(data.window, knobs.window_days)}.` : ''}{data?.window?.signals_ready ? ` ${signalsText(data.window)}` : ''}</span>
       </div>
       {data && !data.window?.signals_ready && (
         <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{signalsText(data.window)}</div>

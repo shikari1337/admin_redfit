@@ -220,7 +220,7 @@ const FocusList: React.FC<{
 
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-gray-500">
         <span className="tabular-nums">{data ? `${count(total)} ${total === 1 ? 'product' : 'products'}` : ''}</span>
-        <span>{windowText(data?.window, knobs.window_days)}.{data?.window?.signals_ready ? ` ${signalsText(data.window)}` : ''}</span>
+        <span>{data ? `${windowText(data.window, knobs.window_days)}.` : ''}{data?.window?.signals_ready ? ` ${signalsText(data.window)}` : ''}</span>
       </div>
       {data && !data.window?.signals_ready && (
         <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{signalsText(data.window)}</div>

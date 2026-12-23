@@ -6,9 +6,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useInventoryLock } from '@/hooks/useInventoryLock';
 import { canOpenPath } from '@/lib/routePermissions';
 import { cn } from '@/lib/utils';
+import InfoTip from '@/components/common/InfoTip';
+import type { Tone } from '@/components/erp/StatusChip';
 import {
-  FOCUS_ROUTE, count, errorText, focusLink, plural, readFocus, readSearchDemand, searchDemandLink, signalsText,
-  useFocusKnobs, windowText, type FocusAnswer, type FocusGroup, type SearchDemandAnswer,
+  FOCUS_ROUTE, GROUP_INFO, SEARCH_GROUP_INFO, TONE_MARK, count, errorText, focusLink, plural, readFocus,
+  readSearchDemand, searchDemandLink, signalsText, useFocusKnobs, windowText,
+  type FocusAnswer, type FocusGroup, type SearchDemandAnswer,
 } from '@/lib/inventoryFocus';
 
 /**
@@ -16,7 +19,8 @@ import {
  * filtered. Two questions to the server: one focus read (one row, for the group counts) and one search demand read.
  * A store that cannot open Product focus sees nothing here.
  */
-interface Line { key: string; tone: 'bad' | 'warn'; text: string; to: string }
+/** Each line takes its group's colour, the same as on Product focus. */
+interface Line { key: string; tone: Tone; text: string; to: string }
 
 const ActOnLines: React.FC = () => {
   const { canAccess, hasPerm } = useAuth();
@@ -50,35 +54,35 @@ const ActOnLines: React.FC = () => {
   const wanted = g('wanted_out');
   if (wanted && wanted.skus > 0) {
     lines.push({
-      key: 'wanted', tone: 'bad', to: focusLink('wanted_out'),
+      key: 'wanted', tone: GROUP_INFO.wanted_out.tone, to: focusLink('wanted_out'),
       text: `${plural(wanted.skus, 'product is', 'products are')} out of stock and shoppers asked for ${wanted.skus === 1 ? 'it' : 'them'} (${plural(wanted.visits, 'visit', 'visits')})`,
     });
   }
   const reorder = g('reorder');
   if (reorder && reorder.skus > 0) {
     lines.push({
-      key: 'reorder', tone: 'warn', to: focusLink('reorder'),
-      text: `${plural(reorder.skus, 'product sells', 'products sell')} out within ${knobs.cover_days} days`,
+      key: 'reorder', tone: GROUP_INFO.reorder.tone, to: focusLink('reorder'),
+      text: `${plural(reorder.skus, 'product needs', 'products need')} reordering: out of stock or ${knobs.cover_days === undefined ? 'selling out soon' : `selling out within ${count(knobs.cover_days)} days`}`,
     });
   }
   const expiring = g('expiring');
   if ((lotsOn || focus?.lots) && expiring && expiring.skus > 0) {
     lines.push({
-      key: 'expiring', tone: 'warn', to: focusLink('expiring'),
+      key: 'expiring', tone: GROUP_INFO.expiring.tone, to: focusLink('expiring'),
       text: `${plural(expiring.skus, 'product has', 'products have')} lots that expire before they sell`,
     });
   }
   const dead = g('dead');
   if (dead && dead.skus > 0) {
     lines.push({
-      key: 'dead', tone: 'warn', to: focusLink('dead'),
-      text: `${plural(dead.skus, 'product', 'products')} in stock ${dead.skus === 1 ? 'has' : 'have'} not sold in ${knobs.dead_days} days, ${fmtRupees(dead.retail_value)} at selling price`,
+      key: 'dead', tone: GROUP_INFO.dead.tone, to: focusLink('dead'),
+      text: `${plural(dead.skus, 'product', 'products')} in stock ${dead.skus === 1 ? 'has' : 'have'} not sold ${knobs.dead_days === undefined ? 'for a long time' : `in ${count(knobs.dead_days)} days`}, ${fmtRupees(dead.retail_value)} at selling price`,
     });
   }
   const nothing = search?.groups.find((x) => x.group === 'nothing_found');
   if (nothing && nothing.queries > 0) {
     lines.push({
-      key: 'nothing', tone: 'warn', to: searchDemandLink('nothing_found'),
+      key: 'nothing', tone: SEARCH_GROUP_INFO.nothing_found.tone, to: searchDemandLink('nothing_found'),
       text: `${plural(nothing.queries, 'search word', 'search words')} found nothing (${plural(nothing.visits, 'visit', 'visits')})`,
     });
   }
@@ -87,9 +91,12 @@ const ActOnLines: React.FC = () => {
   return (
     <Card className="p-4" data-testid="stock-act-on">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="font-display font-bold text-gray-900">What to act on</div>
+        <div className="flex items-center gap-1 font-display font-bold text-gray-900">
+          What to act on
+          <InfoTip text="Each product sits in one group only, the first that fits, so these counts can differ from the Reorder suggestions and Dead stock cards below, which count by their own rules." />
+        </div>
         <div className="text-xs text-gray-500">
-          {windowText(w, knobs.window_days)}.{fromErp ? ' Stock comes from your ERP every hour.' : ''}
+          {w ? `${windowText(w, knobs.window_days)}.` : ''}{fromErp ? ' Stock comes from your ERP every hour.' : ''}
         </div>
       </div>
       {error && <div className="mt-2 text-sm text-red-700">{error}</div>}
@@ -102,7 +109,7 @@ const ActOnLines: React.FC = () => {
           {lines.map((l) => (
             <li key={l.key}>
               <Link to={l.to} className="flex items-start gap-2.5 py-2 text-sm text-gray-800 hover:text-gray-950 hover:underline">
-                <span aria-hidden className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-sm', l.tone === 'bad' ? 'bg-bad' : 'bg-warn')} />
+                <span aria-hidden className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-sm', TONE_MARK[l.tone])} />
                 <span className="tabular-nums">{l.text}</span>
               </Link>
             </li>

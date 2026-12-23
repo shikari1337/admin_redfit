@@ -14,7 +14,7 @@
  *   GET /analytics/panels/inventory/search-demand   search words with visits, nothing found, opened
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { api } from '../services/api';
+import { api, settingsRegistryAPI } from '../services/api';
 import { payload } from './unwrap';
 import { fmtRupees } from './money';
 import { fmtBucket } from '../components/panelAnalytics/vizTheme';
@@ -120,37 +120,61 @@ export function knobsToSetting(k: Partial<FocusKnobs>): Record<string, number> {
   return Object.fromEntries(KNOBS.filter((s) => k[s.key] !== undefined).map((s) => [s.setting, k[s.key] as number]));
 }
 
-/** The knobs in `next` that differ from `base`. */
-export function changedKnobs(base: FocusKnobs, next: FocusKnobs): Partial<FocusKnobs> {
+/**
+ * The knobs of `next` to send: those that differ from what was read, and every one given that was never read (its
+ * store value is unknown, so an edit or a reset to the starting number must reach the server).
+ */
+export function changedKnobs(base: Partial<FocusKnobs>, next: Partial<FocusKnobs>): Partial<FocusKnobs> {
   const out: Partial<FocusKnobs> = {};
-  for (const s of KNOBS) if (next[s.key] !== base[s.key]) out[s.key] = next[s.key];
+  for (const s of KNOBS) {
+    const v = next[s.key];
+    if (v !== undefined && v !== base[s.key]) out[s.key] = v;
+  }
   return out;
 }
 
 const sameKnobs = (a: Partial<FocusKnobs>, b: Partial<FocusKnobs>): boolean =>
   KNOBS.every((s) => a[s.key] === b[s.key]);
 
-const NOT_SAVED = 'This server has no Product focus setting yet, so the thresholds were not saved. They apply on this visit only.';
+/** The registry definition the thresholds are saved in (written by `inventory.manage`, CONTRACT A3). */
+export const SETTING_KEY = 'inventoryFocus';
+
+/**
+ * Who may save the thresholds for the store: the definition's write permission (`inventory.manage`), and, because the
+ * registry write route lets in only Settings staff (commerce settings.rs, `any_of(settings.read, settings.manage)`),
+ * one of those two as well. Admin `hasPerm` matches exactly, so both are asked.
+ */
+export const canSaveKnobs = (hasPerm: (p: string) => boolean): boolean =>
+  hasPerm('inventory.manage') && (hasPerm('settings.read') || hasPerm('settings.manage'));
+
+export const SAVE_WHO = 'Saving for everyone needs the manage inventory permission and access to the store settings (view or manage). You can still use other numbers on this visit.';
 
 export interface FocusKnobsState {
-  /** The thresholds in use: the store's (as answers echo them), with this visit's changes over them. For words and the form. */
-  knobs: FocusKnobs;
+  /**
+   * The thresholds read so far: what answers said the store uses (CONTRACT A3: every answer echoes all nine), with this
+   * visit's changes over them. A knob no answer has given yet is absent: never shown as a starting number.
+   */
+  knobs: Partial<FocusKnobs>;
   /**
    * Only the thresholds changed on this visit: what every read sends. Empty means the server uses the store's saved
    * thresholds (CONTRACT A1), so nobody needs to read the store's settings first.
    */
   sent: Partial<FocusKnobs>;
-  /** An answer has said which thresholds the store uses, so `knobs` is no longer only the starting numbers. */
-  known: boolean;
+  /** An answer has come, so the thresholds it gave can be shown and changed. */
+  answered: boolean;
   /** Some thresholds are tried on this visit and not saved. */
   local: boolean;
-  /** Keeps what an answer says it used (its `knobs`); the ones this visit sent are not the store's and are skipped. */
+  /** Keeps what an answer says it used (its `knobs`); the echo of a knob this visit sent is not the store's, so it is skipped. */
   noteKnobs: (used: unknown) => void;
   /** Uses these thresholds on this visit only; one equal to the store's is simply not sent. */
   tryForVisit: (changed: Partial<FocusKnobs>) => void;
   /** Drops this visit's changes: the store's saved thresholds again. */
   dropVisit: () => void;
-  /** Saves this visit's changes and these for the whole store (`PUT /settings`, the registry write). Throws with the reason. */
+  /**
+   * Saves this visit's changes and these for the whole store, through the registry's own write for this one key
+   * (`PUT /settings/registry/inventoryFocus`, only the fields given; the server merges them into the saved value).
+   * Throws with the reason; the numbers then stay for this visit.
+   */
   save: (changed: Partial<FocusKnobs>) => Promise<void>;
   /** Counts saves, so a screen asks again after one even when nothing it sends changed. */
   rev: number;
@@ -171,7 +195,7 @@ export function useFocusKnobs(): FocusKnobsState {
   const storeRef = useRef(store);
   storeRef.current = store;
 
-  const knobs = useMemo(() => cleanKnobs({ ...DEFAULT_KNOBS, ...store, ...sent }), [store, sent]);
+  const knobs = useMemo(() => ({ ...store, ...sent }), [store, sent]);
 
   const noteKnobs = useCallback((raw: unknown) => {
     const echo = partialKnobs(raw);
@@ -200,11 +224,11 @@ export function useFocusKnobs(): FocusKnobsState {
   const save = useCallback(async (changed: Partial<FocusKnobs>) => {
     const next = { ...sentRef.current, ...partialKnobs(changed) };
     if (Object.keys(next).length === 0) return;
-    const res = await api.put('/settings', { inventoryFocus: knobsToSetting(next) });
-    const saved = (payload<{ saved?: unknown }>(res) ?? {}).saved;
-    if (Array.isArray(saved) && saved.length === 0) {
+    try {
+      await settingsRegistryAPI.update(SETTING_KEY, knobsToSetting(next));
+    } catch (e) {
       setSent(next);
-      throw new Error(NOT_SAVED);
+      throw new Error(`${errorText(e, 'The thresholds were not saved.')} They apply on this visit only.`);
     }
     setStore((u) => ({ ...u, ...next }));
     setSent({});
@@ -212,7 +236,7 @@ export function useFocusKnobs(): FocusKnobsState {
   }, []);
 
   return {
-    knobs, sent, known: Object.keys(store).length > 0, local: Object.keys(sent).length > 0,
+    knobs, sent, answered: Object.keys(store).length > 0, local: Object.keys(sent).length > 0,
     noteKnobs, tryForVisit, dropVisit, save, rev,
   };
 }
@@ -238,6 +262,8 @@ export interface FocusGroupCount {
 
 export interface FocusExpiry {
   nearest: string | null;
+  /** The nearest day a lot stops selling (its expiry less its own sell stop days; CONTRACT B3). */
+  sell_by?: string | null;
   units: number;
   unsold_units: number;
 }
@@ -413,8 +439,8 @@ export function searchParams(sent: Partial<FocusKnobs>, f: SearchFilters, limit:
   if (f.group) p.group = f.group;
   const q = f.q.trim().slice(0, 80);
   if (q) p.q = q;
-  const mv = countParam(f.min_visits);
-  if (mv !== undefined) p.min_visits = mv;
+  // An empty box means every search word (0); left out, the server would apply its own 2 while the box shows nothing.
+  p.min_visits = countParam(f.min_visits) ?? 0;
   return p;
 }
 
@@ -485,9 +511,9 @@ export function coverText(r: Pick<FocusRow, 'stock' | 'cover_days'>): string {
   return `${count(d)} ${d === 1 ? 'day' : 'days'}`;
 }
 
-/** "Last 30 days, to yesterday" (or to the last day the summary holds). */
-export function windowText(w: FocusWindow | null | undefined, days: number): string {
-  if (!w) return `Last ${days} days, to yesterday`;
+/** "Last 30 days, to yesterday" (or to the last day the summary holds); empty before anything says how many days. */
+export function windowText(w: FocusWindow | null | undefined, days?: number): string {
+  if (!w) return days ? `Last ${days} days, to yesterday` : '';
   const to = w.to === isoDaysFromToday(-1) ? 'to yesterday' : `to ${dayText(w.to)}`;
   return `Last ${w.days || days} days, ${to}`;
 }
@@ -506,27 +532,36 @@ export interface GroupInfo {
   short: string;
   /** One meaning per colour: red act now, amber act soon, blue look into it, green doing well, grey calm. */
   tone: Tone;
-  /** The rule, in one sentence, with the store's thresholds. */
-  help: (k: FocusKnobs) => string;
+  /** The rule, in one sentence, with the store's thresholds as read (a number not read yet is not printed). */
+  help: (k: Partial<FocusKnobs>) => string;
 }
+
+/** "fewer than 14 days" when the number was read, else the words alone. */
+const knobWords = (v: number | undefined, known: (x: string) => string, unknown: string): string =>
+  (v === undefined ? unknown : known(count(v)));
+
+/** One colour per meaning, as a small mark beside a group's name (the chips' own tones have no blue). */
+export const TONE_MARK: Record<Tone, string> = {
+  red: 'bg-bad', amber: 'bg-warn', blue: 'bg-info', green: 'bg-good', neutral: 'bg-gray-400',
+};
 
 export const GROUP_INFO: Record<FocusGroup, GroupInfo> = {
   wanted_out: { label: 'Wanted, out of stock', short: 'Wanted', tone: 'red',
     help: () => 'No stock, and shoppers visited it, added it to a cart or were shown it in search.' },
   reorder: { label: 'Reorder now', short: 'Reorder', tone: 'amber',
-    help: (k) => `It sells, and its stock lasts fewer than ${k.cover_days} days.` },
+    help: (k) => `It sold in these days, and it is out of stock or its stock lasts ${knobWords(k.cover_days, (x) => `fewer than ${x} days`, 'only a short time')}.` },
   expiring: { label: 'Expires before it sells', short: 'Expiring', tone: 'amber',
-    help: (k) => `Lots expiring within ${k.expiry_days} days hold more units than will sell before they expire.` },
+    help: (k) => `Lots that stop selling ${knobWords(k.expiry_days, (x) => `within ${x} days`, 'soon')} hold more units than will sell by then.` },
   seen_not_bought: { label: 'Seen, not bought', short: 'Seen, not bought', tone: 'blue',
-    help: (k) => `In stock, at least ${k.seen_min_visits} visits, and nothing sold.` },
+    help: (k) => `In stock, ${knobWords(k.seen_min_visits, (x) => `at least ${x} visits`, 'many visits')}, and nothing sold.` },
   dead: { label: 'Dead stock', short: 'Dead', tone: 'neutral',
-    help: (k) => `In stock, and no sale in ${k.dead_days} days, counting every order ever placed.` },
+    help: (k) => `In stock, and no sale ${knobWords(k.dead_days, (x) => `in ${x} days`, 'for a long time')}, counting every order ever placed.` },
   slow: { label: 'Slow', short: 'Slow', tone: 'neutral',
-    help: (k) => `It sells, but its stock lasts more than ${k.slow_days} days.` },
+    help: (k) => `It sells, but its stock lasts ${knobWords(k.slow_days, (x) => `more than ${x} days`, 'a long time')}.` },
   not_seen: { label: 'Not seen', short: 'Not seen', tone: 'neutral',
     help: () => 'In stock, no visit, and never shown in search.' },
   fast: { label: 'Fast sellers', short: 'Fast', tone: 'green',
-    help: (k) => `Among the top ${k.fast_top} sellers by units, and none of the groups before applies.` },
+    help: (k) => `Among the ${knobWords(k.fast_top, (x) => `top ${x} sellers`, 'best sellers')} by units, and none of the groups before applies.` },
   steady: { label: 'Steady', short: 'Steady', tone: 'neutral',
     help: () => 'Everything else.' },
 };
@@ -535,7 +570,7 @@ export const SEARCH_GROUP_INFO: Record<SearchGroup, Omit<GroupInfo, 'short'>> = 
   nothing_found: { label: 'Found nothing', tone: 'red',
     help: () => 'At least half the visits that searched these words were shown no result.' },
   not_opened: { label: 'Shown, rarely opened', tone: 'amber',
-    help: (k) => `Results were shown, but fewer than ${k.open_below_pct}% of the visits opened one.` },
+    help: (k) => `Results were shown, but ${knobWords(k.open_below_pct, (x) => `fewer than ${x}%`, 'few')} of the visits opened one.` },
   works: { label: 'Works', tone: 'green',
     help: () => 'Shoppers were shown results and opened them.' },
 };
@@ -546,7 +581,7 @@ export function nextStep(r: FocusRow): string {
     case 'wanted_out': return r.suggest_units ? `Restock, buy ${count(r.suggest_units)}` : 'Restock, no sales yet to size it';
     case 'reorder': return r.suggest_units !== null && r.suggest_units !== undefined ? `Buy ${count(r.suggest_units)}` : 'Buy more';
     case 'expiring': return r.expiry
-      ? `${count(r.expiry.unsold_units)} may not sell by ${dayText(r.expiry.nearest)}`
+      ? `${count(r.expiry.unsold_units)} may not sell by ${dayText(r.expiry.sell_by ?? r.expiry.nearest)}`
       : 'Check its lots';
     case 'seen_not_bought': return 'Check its price, photos and text';
     case 'dead': return `${fmtRupees(r.retail_value)} on the shelf`;

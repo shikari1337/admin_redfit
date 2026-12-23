@@ -6,7 +6,7 @@ import InfoTip from '@/components/common/InfoTip';
 import { fmtRupees } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import {
-  GROUP_INFO, count, coverText, dayText, nextStep,
+  GROUP_INFO, TONE_MARK, count, coverText, dayText, nextStep,
   type FocusRow, type FocusSort, type SortDir,
 } from '@/lib/inventoryFocus';
 import type { Tone } from '@/components/erp/StatusChip';
@@ -19,7 +19,10 @@ import type { Tone } from '@/components/erp/StatusChip';
 
 export type FocusTableVariant = 'focus' | 'buy';
 
-/** The chip tone of a group's colour (kit tokens: bad, warn, good; the rest calm). */
+/**
+ * The chip tone of a group's colour (kit tokens: bad, warn, good; the rest calm). The chip kit has no blue, so every
+ * group chip also carries its colour mark (`TONE_MARK`), the same mark the Stock desk lines use.
+ */
 export const chipTone = (t: Tone): 'bad' | 'warn' | 'good' | undefined =>
   (t === 'red' ? 'bad' : t === 'amber' ? 'warn' : t === 'green' ? 'good' : undefined);
 
@@ -36,7 +39,10 @@ export const ChipRow: React.FC<{
     {chips.map((c) => (
       <span key={c.key} title={c.title} className="shrink-0">
         <FilterChip on={value === c.key} tone={c.tone ? chipTone(c.tone) : undefined} count={c.count} onClick={() => onChange(c.key)}>
-          <span className="whitespace-nowrap">{c.label}</span>
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            {c.tone && <span aria-hidden className={`h-2 w-2 shrink-0 rounded-sm ${TONE_MARK[c.tone]}`} />}
+            {c.label}
+          </span>
         </FilterChip>
       </span>
     ))}
