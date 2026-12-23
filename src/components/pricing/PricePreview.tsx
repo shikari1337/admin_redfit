@@ -27,12 +27,32 @@ const issues: Record<string, string> = {
 const small = 'block text-xs font-normal text-gray-600';
 const negative = (pct?: string | null) => pct != null && Number(pct) < 0;
 
+/** The ERP's batch PTS behind an item's unit cost, in short ("PTS, batch X"), else null (COST-1). */
+function ptsShort(row: EngineRow): string | null {
+  if (row.cost_from === 'pts_lot') return row.cost_batch ? 'PTS, batch ' + row.cost_batch : 'PTS, batch sold next';
+  if (row.cost_from === 'pts_newest') return 'PTS, newest batch';
+  return null;
+}
+
+/** The short words under the Unit cost cell. */
+function costShort(row: EngineRow): string | null {
+  const pts = ptsShort(row);
+  if (pts) return pts;
+  if (row.cost_pct_of_mrp == null || row.cost_basis === 'ledger') return null;
+  return row.cost_pct_of_mrp + '% of MRP' + (row.cost_basis === 'pts' ? ' (no PTS)' : '');
+}
+
 /** Where an item's unit cost comes from, in words. */
 function costWords(row: EngineRow): string {
+  if (row.cost_from === 'pts_lot') return ptsShort(row) + ": the ERP's price to stockist of the batch sold next";
+  if (row.cost_from === 'pts_newest') {
+    return ptsShort(row) + (row.cost_batch ? ' (' + row.cost_batch + ')' : '') + ': the batch sold next has no PTS, or no batch is on sale';
+  }
   if (row.cost_basis === 'ledger') return "the stock ledger's average cost";
   if (row.cost_pct_of_mrp == null) return 'not known';
   const from = row.cost_pct_from ? ORIGIN_WORDS[row.cost_pct_from] : ORIGIN_WORDS.store;
-  return row.cost_pct_of_mrp + '% of MRP, set for ' + from;
+  const pct = row.cost_pct_of_mrp + '% of MRP, set for ' + from;
+  return row.cost_basis === 'pts' ? pct + ' (no PTS: no ERP batch of this item has one)' : pct;
 }
 
 /** "5% off MRP, margin 12.4%" under a price. */
@@ -70,7 +90,8 @@ function PriceDetails({ row }: {row: EngineRow}) {
   return <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
     <div className="space-y-3">
       <p className="text-sm">Unit cost {inrMinor(row.cost_minor)}: {costWords(row)}.
-        {row.cost_basis !== 'ledger' && <> Change it in Google &amp; discovery, linked below.</>}
+        {ptsShort(row) ? <> The PTS comes from the ERP; the cost setting is in Google &amp; discovery, linked below.</> :
+          row.cost_basis !== 'ledger' && <> Change it in Google &amp; discovery, linked below.</>}
       </p>
       <p className="text-sm">B2B price {inrMinor(row.b2b_minor)}: {wordsOf(row.b2b_source ?? 'retail', B2B_SOURCE_WORDS)}.</p>
       {row.scope ? <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -131,7 +152,7 @@ function PreviewTable({ rows, selection }: { rows: EngineRow[]; selection?: Sele
   const columns = selection ? 11 : 10;
   return <TableShell maxHeight="34rem">
     <table className="w-full text-sm">
-      <caption className="sr-only">Today's prices, B2B prices, unit cost, the engine's price, sales and the last price change. Open a product for its cost breakdown and price history.</caption>
+      <caption className="sr-only">Today's prices, B2B prices, unit cost, the engine's price and margin, sales and the last price change. Open a product for its cost breakdown and price history.</caption>
       <THead>
         {selection && <Th className="px-2"><label className="flex min-h-11 w-11 items-center justify-center">
           <input type="checkbox" className={check} checked={all} aria-label="Select this page" onChange={e => toggle(rows, e.target.checked)}/>
@@ -160,7 +181,7 @@ function PreviewTable({ rows, selection }: { rows: EngineRow[]; selection?: Sele
             <Td num>{inrMinor(row.retail_minor ?? row.current_minor)}<PriceNote row={row} price={row.retail_minor} margin={row.retail_margin_pct}/></Td>
             <Td num>{row.b2b_source === 'retail' ? <span className="text-gray-600">Retail</span> : inrMinor(row.b2b_minor)}
               {row.b2b_source !== 'retail' && <PriceNote row={row} price={row.b2b_minor} margin={row.b2b_margin_pct}/>}</Td>
-            <Td num>{inrMinor(row.cost_minor)}{row.cost_pct_of_mrp != null && row.cost_basis !== 'ledger' && <span className={small}>{row.cost_pct_of_mrp}% of MRP</span>}</Td>
+            <Td num>{inrMinor(row.cost_minor)}{costShort(row) && <span className={small}>{costShort(row)}</span>}</Td>
             <Td num className="font-semibold">{inrMinor(row.price_minor)}{!row.scope && <span className={small}>no rule</span>}</Td>
             <Td num>{row.margin_pct != null ? row.margin_pct + '%' : num(null)}</Td>
             <Td num>{num(row.sold_90_days ?? 0)}</Td>

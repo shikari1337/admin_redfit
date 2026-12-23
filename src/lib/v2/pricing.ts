@@ -454,6 +454,9 @@ export interface LastChange {
   source: string;
 }
 
+/** What gave an item's unit cost (growcord-rs `domain/pricing/policy.rs` `CostFrom`, COST-1). */
+export type CostFrom = 'pts_lot' | 'pts_newest' | 'percent_of_mrp' | 'ledger';
+
 export interface EngineRow {
   id: string;
   sku: string | null;
@@ -485,11 +488,15 @@ export interface EngineRow {
   b2b_margin_pct?: string | null;
   /** One unit's cost under the store's pricing policy. */
   cost_minor?: number | null;
-  /** `percent_of_mrp` or `ledger`. */
+  /** `percent_of_mrp`, `ledger` or `pts` (the ERP's price to stockist). */
   cost_basis?: string | null;
   cost_pct_of_mrp?: string | null;
   /** Where the cost % is set (ORIGIN_WORDS). */
   cost_pct_from?: Origin | null;
+  /** What gave the unit cost: the PTS of the batch sold next, of the newest batch with one, the % of MRP or the ledger. */
+  cost_from?: CostFrom | null;
+  /** The batch whose PTS is the unit cost (`pts_lot`, `pts_newest`). */
+  cost_batch?: string | null;
   included_tax_pct?: string | null;
   last_change?: LastChange | null;
   changes_30_days?: number;

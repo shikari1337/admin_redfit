@@ -42,7 +42,8 @@ interface FieldDef {
   /** Shown after a percent box. */
   unit?: string;
   range?: Range;
-  options?: Array<{ value: string; label: string }>;
+  /** `note`: one line shown under the choice while it is chosen. */
+  options?: Array<{ value: string; label: string; note?: string }>;
   /** The whole website's only (the cost basis). */
   storeOnly?: boolean;
 }
@@ -90,15 +91,20 @@ const FIELDS: Record<PolicyKey, FieldDef> = {
   },
   cost_basis: {
     key: 'cost_basis', kind: 'word', label: 'Cost of an item comes from', storeOnly: true,
-    help: "Where the cost every limit is measured from comes from. The whole website's setting only.",
+    help: "Where the cost every limit is measured from comes from. The whole website's setting only. ERP price to stockist (PTS): the PTS of the batch sold next, else of the newest batch that has one, else the percent of MRP below.",
     options: [
       { value: 'percent_of_mrp', label: 'A percent of its MRP' },
       { value: 'ledger', label: "The stock ledger's average cost" },
+      {
+        value: 'pts',
+        label: 'ERP price to stockist (PTS)',
+        note: 'The PTS of the batch sold next, else of the newest batch that has one; an item no ERP batch prices uses the percent of MRP below.',
+      },
     ],
   },
   cost_pct_of_mrp: {
     key: 'cost_pct_of_mrp', kind: 'pct', label: 'Cost as a percent of MRP', unit: 'percent of MRP',
-    help: 'Used when cost comes from the MRP. 60 means an item with an MRP of Rs 100 costs Rs 60.',
+    help: 'Used when cost comes from the MRP, and for an item no ERP batch gives a PTS. 60 means an item with an MRP of Rs 100 costs Rs 60.',
     range: { min: 0, minOpen: true, max: 100, maxOpen: false, words: 'Above 0 and at most 100.' },
   },
   min_margin_pct: {
@@ -456,6 +462,7 @@ const PolicyRow: React.FC<{
 }> = ({ field, scope, draft, problem, inherited, disabled, narrow, onChange }) => {
   const label = labelOf(field, scope);
   const inputId = `pricing-${scope}-${field.key}`;
+  const note = field.options?.find((o) => o.value === draft.text)?.note;
   return (
     <div className={cn('grid gap-2 px-3 py-3', !narrow && 'md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.2fr)] md:items-center md:gap-4')}>
       <div className="min-w-0">
@@ -491,6 +498,7 @@ const PolicyRow: React.FC<{
                 {field.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </SelectInput>
             )}
+            {field.kind === 'word' && note && <p className="text-xs text-gray-600">{note}</p>}
             {field.kind === 'pct' && (
               <span className="inline-flex items-center gap-1.5">
                 <TextInput id={inputId} inputMode="decimal" value={draft.text} disabled={disabled}
