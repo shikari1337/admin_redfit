@@ -29,3 +29,18 @@ export function targetFilter(target: Target): PriceScenario {
 
 export const policyUrl = ({ scope, ids }: Target) =>
   scope === 'store' ? '/pricing/discovery' : '/pricing/discovery?' + new URLSearchParams({ [scope]: ids[0] });
+
+/** The preview's "Buyer" choice for a business buyer with no tier (every business buyer of a store without tiers). */
+export const BUSINESS = '__business';
+
+/** The buyer a preview prices: '' retail, BUSINESS a business buyer with no tier, else a configured tier. */
+export function buyerScenario(choice?: string): Pick<PriceScenario, 'tier' | 'business'> {
+  if (!choice) return {};
+  return choice === BUSINESS ? { business: true } : { tier: choice };
+}
+
+/** Percent off MRP with one decimal, or null when either is unknown. */
+export function offMrp(mrp?: number | null, price?: number | null): string | null {
+  if (!mrp || mrp <= 0 || price == null) return null;
+  return String(Math.round(((mrp - price) * 1000) / mrp) / 10);
+}
