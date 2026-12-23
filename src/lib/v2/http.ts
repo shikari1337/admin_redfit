@@ -8,6 +8,7 @@ import { V2_API_URL } from './config';
 import { moneyToMajorDeep } from './money';
 import { accessToken, isSigningOut } from './session';
 import { storeKeyNow } from './tenant';
+import { noteRefusal } from '../usage';
 
 export const v2http: AxiosInstance = axios.create({ baseURL: V2_API_URL, timeout: 120000 });
 
@@ -38,6 +39,8 @@ v2http.interceptors.request.use((cfg) => {
 });
 
 v2http.interceptors.response.use(undefined, (error: AxiosError) => {
+  // USAGE-1: a refusal on this screen, as its code only (lib/usage.ts); the call's own handling below is unchanged.
+  noteRefusal(error.response?.status, codeOf(error));
   if (error.response?.status === 403 && STAFF_REFUSALS.has(codeOf(error)) && !refusedHere && !confirming
     && !String(error.config?.url ?? '').includes('/identity/')) {
     confirming = v2http.get('/api/v2/identity/staff/me').then(() => undefined, (e: AxiosError) => {
@@ -147,6 +150,7 @@ export function backendGap(what: string): never {
   err.code = 'V2_BACKEND_GAP';
   err.isAxiosError = true;
   err.response = { status: 501, statusText: 'Backend Gap', headers: {}, data: { success: false, code: 'v2.backend_gap', message: err.message } };
+  noteRefusal(501, 'v2.backend_gap'); // USAGE-1: the local refusal on this screen (lib/usage.ts)
   throw err;
 }
 

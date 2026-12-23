@@ -60,6 +60,11 @@ const FALLBACK: ProductTab[] = [
   { code: 'people', name: 'People', tagline: 'HR & payroll', modules: [], areas: ['hr', 'payroll'], sortOrder: 19, status: 'live' },
   { code: 'crm', name: 'CRM', tagline: 'Contacts, deals and follow-ups', modules: ['crm'], areas: ['marketing', 'customers'], sortOrder: 20, status: 'live' },
   { code: 'finance', name: 'Finance', tagline: 'Bank statements, expenses, personal and business', modules: ['accounting'], areas: ['accounting'], sortOrder: 21, status: 'beta' },
+  // SEO-HM-LINK-1 (owner, 23 Dec 2026: "link to header so admin can see and do things needed"): SEO Insights is a
+  // federated product in the registry, served as the suite panel apps/seo on seo.gc.mw and seo-<store>.gc.mw. The
+  // registry gives it no module key and no staff area, so no gate here; the SEO API answers any member of the
+  // organisation who holds a permission (growcord-rs apps/seo/core/src/access.rs).
+  { code: 'seo', name: 'SEO Insights', tagline: 'Audits, keywords and backlinks', modules: [], areas: [], sortOrder: 33, status: 'beta' },
 ];
 
 interface PublicProduct {

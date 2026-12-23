@@ -12,6 +12,10 @@ import {
   Page, PageHeader, Btn, FilterBar, Field, TextInput, SelectInput,
   StatCard, StatGrid, TableShell, THead, Th, TBody, Tr, Td, EmptyRow, EmptyState, Chip,
 } from '../../components/erp';
+import {
+  ClaimFields, FieldError, blankClaim, claimBody, claimByText, claimMissing, claimNeedsOf, claimOf, claimRefusal,
+  evidencePhotoCount, needsText, noClaimText, openShipmentPhoto, type ClaimBlock, type ClaimDraft, type ClaimErrors,
+} from './WeightClaimForm';
 
 /**
  * Courier weight disputes (migration 078). Plain-language screen:
@@ -48,6 +52,12 @@ interface Dispute {
   billed_on: string | null; courier_ref: string | null; source: string;
   evidence: any[]; timeline: any[]; note: string | null; resolution_note: string | null;
   declared_dims: any; created_at: string;
+  shipment_id?: string | null;
+  /** WEIGHT-CLAIM-1: whether Growcord Ship can claim this charge from the courier, and by when (Growcord Ship rows). */
+  claim?: ClaimBlock | null;
+  /** The claim the store sent, when the server returns it. */
+  claimed_weight_g?: number | null;
+  claimed_dims_cm?: { length?: number | string | null; breadth?: number | string | null; height?: number | string | null } | null;
 }
 
 interface CourierStats {
@@ -100,6 +110,57 @@ const Countdown: React.FC<{ d: Dispute }> = ({ d }) => {
   );
 };
 
+/**
+ * The deadline cell of a row. A charge the server marks with a claim block (WEIGHT-CLAIM-1) shows its
+ * claim date, or why it cannot be claimed; every other row keeps its countdown.
+ */
+const RowDeadline: React.FC<{ d: Dispute }> = ({ d }) => {
+  const c = claimOf(d);
+  if (!c || d.status !== 'open') return <Countdown d={d} />;
+  if (c.can_claim) return <span className="text-xs font-medium text-gray-700">{claimByText(c) || 'Open for a claim'}</span>;
+  return <span className="block max-w-[14rem] text-xs text-gray-500">{noClaimText(c)}</span>;
+};
+
+/**
+ * Each row of an uploaded courier file (WEIGHT-CLAIM-1 CONTRACT 6): whether the courier called the weight final, and
+ * why a row was not charged, in the server's words.
+ */
+const ImportRows: React.FC<{ rows: any }> = ({ rows }) => {
+  const list: any[] = Array.isArray(rows) ? rows : [];
+  if (list.length === 0) return null;
+  const finalOf = (r: any) => (r?.final === true ? 'Final' : r?.final === false ? 'Not final yet' : '');
+  const said = (r: any) => String(r?.notChargedReason ?? r?.not_charged_reason ?? r?.reason ?? '').trim();
+  const statusOf = (r: any) => String(r?.courierStatus ?? r?.courier_status ?? '').trim();
+  const showFinal = list.some((r) => typeof r?.final === 'boolean');
+  const showStatus = list.some((r) => statusOf(r) !== '');
+  return (
+    <div className="mt-2 max-h-72 overflow-auto rounded-lg border border-gray-200 bg-white">
+      <table className="w-full text-xs">
+        <thead className="sticky top-0 bg-white text-left text-gray-500">
+          <tr>
+            <th className="px-2 py-1.5 font-medium">Parcel</th>
+            {showStatus && <th className="px-2 py-1.5 font-medium">Courier says</th>}
+            {showFinal && <th className="px-2 py-1.5 font-medium">Weight</th>}
+            <th className="px-2 py-1.5 text-right font-medium">Courier weight</th>
+            <th className="px-2 py-1.5 font-medium">What happened</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((r, i) => (
+            <tr key={`${r?.awb ?? r?.orderNumber ?? ''}-${i}`} className="border-t border-gray-100 align-top">
+              <td className="px-2 py-1.5 font-mono">{r?.awb || r?.orderNumber || ''}</td>
+              {showStatus && <td className="px-2 py-1.5">{statusOf(r)}</td>}
+              {showFinal && <td className={`px-2 py-1.5 ${r?.final === true ? 'text-emerald-700' : 'text-gray-500'}`}>{finalOf(r)}</td>}
+              <td className="px-2 py-1.5 text-right tabular-nums">{grams(r?.billedWeightG ?? r?.billed_weight_g)}</td>
+              <td className="px-2 py-1.5 text-gray-600">{said(r) || (r?.opened ? 'Flagged' : r?.refreshed ? 'Updated' : 'Nothing to charge')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
 const blankManual = () => ({
   awb: '', orderNumber: '', courier: '', billedWeight: '', declaredWeight: '',
   billedCost: '', declaredCost: '', lengthCm: '', breadthCm: '', heightCm: '',
@@ -114,9 +175,18 @@ const isGsDispute = (d: { courier?: string | null } | null | undefined) => !!d &
  * Never the courier's own cost: Growcord Ship sends only its charge.
  */
 const ourCharge = (d: Dispute) => (isGsDispute(d) ? d.billed_cost_minor : d.excess_minor);
-/** The window rule of a Growcord Ship weight charge, for its (i). */
+/** The short rule of a Growcord Ship weight charge, one sentence each (WEIGHT-CLAIM-1); the detail is in its (i). */
+const GS_RULE_SHORT = "Charged only on the courier's final weight. A claim only where the courier takes one. A claim needs the weight, the box size, a photo and your reason.";
+/** The window rule of a Growcord Ship weight charge, for its (i) (WEIGHT-CLAIM-1 R1 to R5). */
 const gsWindowRule = (windowDays: number | undefined) =>
-  `Growcord Ship charges the difference when the courier weighs a parcel heavier than it was booked, by the courier's own reading. You have ${windowDays ?? 7} days to dispute it with your reason and a photo; a Growcord Ship person reads every dispute and refunds the charge to your wallet or keeps it. With no dispute in that time the charge stands and closes as accepted. A later, heavier reading charges only the further difference and gives you the days again.`;
+  `Growcord Ship charges a parcel only on the courier's final weight, read once the parcel is delivered or returned, and only when that weight puts it in a higher weight band than you booked. A weight the courier reads on the way is never charged. You can raise a claim only where the courier takes one: some couriers take weight claims on delivered parcels only, and a charge that cannot be claimed says why. A claim needs the parcel's weight in grams, its length, width and height in cm, at least one photo of the packed parcel and your reason. You have ${windowDays ?? 7} days to claim, or less when the courier's own claim time ends sooner; each charge shows its date. Growcord Ship files your claim with the courier: when the courier accepts it, the whole charge comes back to your wallet; when it refuses, the charge stays, with the courier's remark. With no claim in that time the charge stands and closes as accepted. A later, heavier final weight charges only the further difference and gives you the days again.`;
+/** Says "450 g, 20 x 15 x 10 cm" for a claim the server returned; '' when it returned none. */
+const claimedText = (d: Dispute) => {
+  const w = Number(d.claimed_weight_g);
+  const c = d.claimed_dims_cm;
+  const dims = c && [c.length, c.breadth, c.height].every((x) => Number(x) > 0) ? `${c.length} x ${c.breadth} x ${c.height} cm` : '';
+  return [Number.isFinite(w) && w > 0 ? `${w} g` : '', dims].filter(Boolean).join(', ');
+};
 
 const WeightDisputes: React.FC = () => {
   // `?courier=<carrier>` shows one courier's disputes (Growcord Ship's menu opens ?courier=growcord_ship).
@@ -138,16 +208,30 @@ const WeightDisputes: React.FC = () => {
   const [form, setForm] = useState(blankManual());
   const fileRef = useRef<HTMLInputElement>(null);
   const [importCourier, setImportCourier] = useState('');
+  // The weight unit of the file, only when the person picks one: the server reads a file it knows by its own layout.
+  const [importUnit, setImportUnit] = useState('');
   const [importResult, setImportResult] = useState<any>(null);
 
   // drawer actions
   const [actionNote, setActionNote] = useState('');
   const [photoUrl, setPhotoUrl] = useState('');
   /*
-   * No photo upload here (review of GS-FEAT-1 F5): the store's media files are public, and a dispute's evidence item
-   * (ship weight_disputes.rs EvidenceItemIn: kind, url, text) holds no private attachment id yet, so a photo is given
-   * as a link the store already holds.
+   * A Growcord Ship claim (WEIGHT-CLAIM-1 CONTRACT 7) carries private photos of the shipment, uploaded through the
+   * shared AttachmentPanel and sent by id; a pasted photo link stays allowed, here and for every other courier.
    */
+  const [claimDraft, setClaimDraft] = useState<ClaimDraft>(blankClaim());
+  const [claimPhotos, setClaimPhotos] = useState<string[]>([]);
+  const [claimErrors, setClaimErrors] = useState<ClaimErrors>({});
+  /*
+   * WEIGHT-CLAIM-1: the claim rule applies wherever the server puts a claim block on the dispute, which is exactly
+   * where it enforces a claim (by AWB, whatever the row's courier name says).
+   */
+  const dClaim = detail ? claimOf(detail) : null;
+  const claimMode = !!dClaim;
+  const canClaimNow = claimMode && detail?.status === 'open' && !!dClaim?.can_claim;
+  const needs = claimNeedsOf(dClaim);
+  const oldPhotos = evidencePhotoCount(detail?.evidence);
+  const claimNeeds = canClaimNow ? claimMissing(needs, claimDraft, actionNote, oldPhotos + claimPhotos.length, photoUrl) : null;
 
   const reload = async (nextStatus = status) => {
     try {
@@ -168,6 +252,8 @@ const WeightDisputes: React.FC = () => {
 
   const openDetail = async (id: string) => {
     setMsg(''); setOkMsg(''); setActionNote(''); setPhotoUrl('');
+    if (id !== detail?.id) { setClaimDraft(blankClaim()); setClaimPhotos([]); }
+    setClaimErrors({});
     try { setDetail(payload<Dispute>(await api.get(`/weight-disputes/${id}`))); setCreating(false); }
     catch (e: any) { setMsg(e?.response?.data?.message ?? e.message); }
   };
@@ -205,7 +291,7 @@ const WeightDisputes: React.FC = () => {
       const fd = new FormData();
       fd.append('file', file);
       if (importCourier.trim()) fd.append('courier', importCourier.trim());
-      fd.append('weightUnit', 'kg');
+      if (importUnit) fd.append('weightUnit', importUnit);
       const res = await api.post('/weight-disputes/import', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
       const out = payload<any>(res);
       setImportResult(out);
@@ -218,26 +304,40 @@ const WeightDisputes: React.FC = () => {
 
   const transition = async (to: string) => {
     if (!detail) return;
+    // WEIGHT-CLAIM-1: a charge the server marks with a claim block is claimed with what the courier asks, and only
+    // through the claim form; a refusal shows under a claim field only while that form is on screen.
+    const asClaim = to === 'disputing' && canClaimNow;
+    if (to === 'disputing' && claimMode && !canClaimNow) { setMsg(noClaimText(dClaim)); return; }
+    if (asClaim && claimNeeds) { setClaimErrors({ [claimNeeds.field]: claimNeeds.message }); return; }
     // Growcord Ship reads the reason: a dispute of its charge says why (GS-FEAT-1 F5).
     if (to === 'disputing' && isGsDispute(detail) && actionNote.trim().length < 4) {
       setMsg('Say why the weight Growcord Ship charged is wrong (for example what your scale read at dispatch), then fight it.');
       return;
     }
-    setBusy(true); setMsg(''); setOkMsg('');
+    setBusy(true); setMsg(''); setOkMsg(''); setClaimErrors({});
     try {
-      await api.post(`/weight-disputes/${detail.id}/transition`, {
-        to, note: actionNote.trim() || null,
-        evidence: photoUrl.trim() ? [{ kind: 'photo', url: photoUrl.trim() }] : undefined,
-      });
+      await api.post(`/weight-disputes/${detail.id}/transition`, asClaim
+        ? claimBody(claimDraft, actionNote, claimPhotos, photoUrl)
+        : {
+          to, note: actionNote.trim() || null,
+          evidence: photoUrl.trim() ? [{ kind: 'photo', url: photoUrl.trim() }] : undefined,
+        });
       setOkMsg(
-        to === 'disputing' && isGsDispute(detail) ? 'Dispute sent to Growcord Ship with your reason and evidence. Its answer and any refund show here.'
+        asClaim ? 'Claim sent to Growcord Ship. Growcord Ship files it with the courier; the answer and any refund show here.'
+        : to === 'disputing' && isGsDispute(detail) ? 'Dispute sent to Growcord Ship with your reason and evidence. Its answer and any refund show here.'
         : to === 'disputing' ? 'Dispute filed. Keep the courier reference handy and record their answer here.'
         : to === 'accepted' ? 'Charge accepted. This one is closed.'
         : to === 'won' ? 'Recorded. The refund you expect is shown on the dispute.'
         : 'Recorded.');
       setActionNote(''); setPhotoUrl('');
       await openDetail(detail.id); await reload();
-    } catch (e: any) { setMsg(e?.response?.data?.message ?? e.message); }
+    } catch (e: any) {
+      // A refused claim shows under the field it names while the claim form is on screen; any other refusal, in the
+      // server's words at the top, so it is never hidden.
+      const refused = asClaim ? claimRefusal(e) : null;
+      if (refused) setClaimErrors({ [refused.field]: refused.message });
+      else setMsg(e?.response?.data?.message ?? e.message);
+    }
     finally { setBusy(false); }
   };
 
@@ -317,6 +417,13 @@ const WeightDisputes: React.FC = () => {
           <Field label="Courier (used when the file has no courier column)">
             <TextInput value={importCourier} onChange={(e) => setImportCourier(e.target.value)} placeholder="e.g. Delhivery" />
           </Field>
+          <Field label={<>Weights in the file <InfoTip text="A courier file we know is read as it comes, in its own unit. Pick a unit only when the file's weight column does not say whether it is grams or kilograms." /></>}>
+            <SelectInput value={importUnit} onChange={(e) => setImportUnit(e.target.value)}>
+              <option value="">As the file says</option>
+              <option value="g">Grams</option>
+              <option value="kg">Kilograms</option>
+            </SelectInput>
+          </Field>
           <Field label="Report file">
             <input
               ref={fileRef} type="file" accept=".csv,.xlsx,.xls"
@@ -340,6 +447,7 @@ const WeightDisputes: React.FC = () => {
             {(importResult.problems ?? []).map((p: any, i: number) => (
               <div key={i} className="text-amber-700">Row {p.row}: {p.message}</div>
             ))}
+            <ImportRows rows={importResult.disputes} />
           </div>
         )}
       </div>
@@ -384,8 +492,8 @@ const WeightDisputes: React.FC = () => {
               <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">
                 <span className="font-mono">{detail.awb || detail.order_number || '—'}</span>
                 <Chip tone={STATUS_TONE[detail.status] ?? 'neutral'}>{STATUS_LABEL[detail.status] ?? detail.status}</Chip>
-                <Countdown d={detail} />
-                {isGsDispute(detail) && <InfoTip text={gsWindowRule(config?.windowDays)} side="bottom" />}
+                {!claimMode && <Countdown d={detail} />}
+                {(isGsDispute(detail) || claimMode) && <InfoTip text={gsWindowRule(config?.windowDays)} side="bottom" />}
               </div>
               <div className="mt-0.5 text-xs text-gray-500">
                 {detail.courier ? `${detail.courier}, ` : ''}
@@ -419,9 +527,36 @@ const WeightDisputes: React.FC = () => {
 
           {['open', 'disputing'].includes(detail.status) && (
             <div className="space-y-3">
+              {/* WEIGHT-CLAIM-1 R4: a claim only where Growcord Ship can claim it from the courier; else the reason why. */}
+              {claimMode && detail.status === 'open' && (dClaim?.can_claim ? (
+                <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+                  <strong>You can raise a claim.</strong>{claimByText(dClaim) ? ` ${claimByText(dClaim)}.` : ''}{' '}
+                  Growcord Ship files it with the courier{needsText(needs) ? `, with what the courier asks for: ${needsText(needs)}.` : '.'}
+                  <span className="block"><FieldError text={claimErrors.status} /></span>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                  <strong>No claim on this charge.</strong> {noClaimText(dClaim)}
+                </div>
+              ))}
+              {claimMode && detail.status === 'disputing' && claimedText(detail) && (
+                <div className="text-sm text-gray-700">Your claim: <strong>{claimedText(detail)}</strong></div>
+              )}
+              {canClaimNow && (
+                <ClaimFields
+                  needs={needs}
+                  evidencePhotos={oldPhotos}
+                  draft={claimDraft}
+                  onDraft={(patch) => { setClaimDraft((d) => ({ ...d, ...patch })); setClaimErrors({}); }}
+                  shipmentId={detail.shipment_id}
+                  errors={claimErrors}
+                  onPhotos={setClaimPhotos}
+                />
+              )}
               <FilterBar>
-                <Field label="Note / what you told the courier">
+                <Field label={canClaimNow ? 'Your reason' : 'Note / what you told the courier'}>
                   <TextInput value={actionNote} onChange={(e) => setActionNote(e.target.value)} placeholder="e.g. Weighed 205 g on our scale at dispatch" />
+                  {canClaimNow && <FieldError text={claimErrors.reason} />}
                 </Field>
                 <Field label="Photo link (weighing slip, packed parcel)">
                   <TextInput value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} placeholder="https://…" />
@@ -431,22 +566,33 @@ const WeightDisputes: React.FC = () => {
                 <Btn variant="outline" disabled={busy} onClick={addEvidence}><Camera className="h-4 w-4" />Add to evidence</Btn>
                 {detail.status === 'open' && (
                   <>
-                    <Btn variant="primary" disabled={busy} onClick={() => transition('disputing')}><ShieldAlert className="h-4 w-4" />Fight it</Btn>
+                    {!claimMode ? (
+                      <Btn variant="primary" disabled={busy} onClick={() => transition('disputing')}><ShieldAlert className="h-4 w-4" />Fight it</Btn>
+                    ) : dClaim?.can_claim ? (
+                      <Btn variant="primary" disabled={busy || !!claimNeeds} onClick={() => transition('disputing')}><ShieldAlert className="h-4 w-4" />Send the claim</Btn>
+                    ) : null}
                     <Btn variant="outline" disabled={busy} onClick={() => transition('accepted')}>Accept the charge</Btn>
                   </>
                 )}
-                {detail.status === 'disputing' && !isGsDispute(detail) && (
+                {detail.status === 'disputing' && !isGsDispute(detail) && !claimMode && (
                   <>
                     <Btn variant="success" disabled={busy} onClick={() => transition('won')}><CheckCircle2 className="h-4 w-4" />Courier refunded it</Btn>
                     <Btn variant="danger" disabled={busy} onClick={() => transition('lost')}>Courier said no</Btn>
                   </>
                 )}
+                {canClaimNow && claimNeeds && <span className="text-xs text-gray-500">Still needed: {claimNeeds.message}</span>}
               </div>
-              {isGsDispute(detail) ? (
+              {isGsDispute(detail) || claimMode ? (
                 <p className="text-xs text-gray-500">
-                  {detail.status === 'disputing'
-                    ? 'Growcord Ship decides this dispute: you will see the outcome here. A refund goes back to your wallet. You can still add evidence.'
-                    : 'Fight it sends your reason and evidence to Growcord Ship, which refunds the charge to your wallet or keeps it, with its note. Accept it if the weight is right.'}
+                  {claimMode
+                    ? (detail.status === 'disputing'
+                      ? 'Growcord Ship files your claim with the courier and you will see the outcome here. If the courier accepts it, the whole charge comes back to your wallet. You can still add evidence.'
+                      : dClaim?.can_claim
+                        ? `Send the claim gives Growcord Ship your reason${needsText(needs) ? `, ${needsText(needs)}` : ''} to file with the courier. Accept it if the weight is right.`
+                        : 'This charge cannot be claimed from the courier, so it stands. Accept it to close it now.')
+                    : detail.status === 'disputing'
+                      ? 'Growcord Ship decides this dispute: you will see the outcome here. A refund goes back to your wallet. You can still add evidence.'
+                      : 'Fight it sends your reason and evidence to Growcord Ship, which refunds the charge to your wallet or keeps it, with its note. Accept it if the weight is right.'}
                 </p>
               ) : (
               <p className="text-xs text-gray-500">
@@ -477,7 +623,11 @@ const WeightDisputes: React.FC = () => {
                 {(detail.evidence ?? []).map((e: any, i: number) => (
                   <li key={i} className="flex items-start gap-2">
                     <Chip tone="neutral">{e.kind ?? 'note'}</Chip>
-                    {e.url ? <a href={e.url} target="_blank" rel="noreferrer" className="text-blue-600 underline break-all">{e.url}</a> : <span>{e.text}</span>}
+                    {e.attachment_id ? (
+                      <button type="button" className="text-blue-600 underline" onClick={() => openShipmentPhoto(String(e.attachment_id)).catch((err: any) => setMsg(err?.response?.data?.message ?? err.message))}>
+                        Open the photo
+                      </button>
+                    ) : e.url ? <a href={e.url} target="_blank" rel="noreferrer" className="text-blue-600 underline break-all">{e.url}</a> : <span>{e.text}</span>}
                   </li>
                 ))}
               </ul>
@@ -501,7 +651,7 @@ const WeightDisputes: React.FC = () => {
       {only && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
           <span className="min-w-0 flex-1">
-            {providerLabel(only)} only{gsOnly ? ': the weight charges Growcord Ship made after a courier reweighed a parcel. Fight one with a reason and a photo link, and Growcord Ship answers here.' : '.'}
+            {providerLabel(only)} only.{gsOnly ? ` ${GS_RULE_SHORT}` : ''}
             {gsOnly && <InfoTip className="ml-1" text={gsWindowRule(config?.windowDays)} />}
           </span>
           <button type="button" className="font-medium underline" onClick={() => { const next = new URLSearchParams(params); next.delete('courier'); setParams(next, { replace: true }); }}>Show every courier</button>
@@ -521,7 +671,7 @@ const WeightDisputes: React.FC = () => {
             <Th>Parcel</Th><Th>Courier</Th>
             <Th num>{gsOnly ? 'Charged at before' : 'You declared'}</Th><Th num>By volume</Th><Th num>{gsOnly ? 'Courier weight' : 'They billed'}</Th>
             <Th num>Over by</Th><Th num>{gsOnly ? 'Our charge' : 'Extra charge'}</Th>
-            <Th>{gsOnly ? 'Days left to dispute' : 'Deadline'}</Th><Th>Status</Th><Th><span className="sr-only">Action</span></Th>
+            <Th>{gsOnly ? 'Claim by' : 'Deadline'}</Th><Th>Status</Th><Th><span className="sr-only">Action</span></Th>
           </THead>
           <TBody>
             {list == null ? (
@@ -545,12 +695,12 @@ const WeightDisputes: React.FC = () => {
                 <Td num>{grams(d.billed_weight_g)}</Td>
                 <Td num className={Number(d.excess_pct_milli) >= 50000 ? 'text-red-600 font-semibold' : ''}>{pct(d.excess_pct_milli)}</Td>
                 <Td num className="font-semibold">{inr(ourCharge(d))}</Td>
-                <Td><Countdown d={d} /></Td>
+                <Td><RowDeadline d={d} /></Td>
                 <Td><Chip tone={STATUS_TONE[d.status] ?? 'neutral'}>{STATUS_LABEL[d.status] ?? d.status}</Chip></Td>
                 <Td>
-                  {isGsDispute(d) && d.status === 'open' && (
+                  {d.status === 'open' && (claimOf(d) ? !!claimOf(d)?.can_claim : isGsDispute(d)) && (
                     <Btn size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); openDetail(d.id); }}>
-                      <ShieldAlert className="h-4 w-4" />Dispute
+                      <ShieldAlert className="h-4 w-4" />{claimOf(d) ? 'Raise a claim' : 'Dispute'}
                     </Btn>
                   )}
                 </Td>
