@@ -23,7 +23,6 @@ import { DASHBOARD_PRESETS, useDateRange } from '../components/panelAnalytics/Da
 import { AreaFigures, useAreaPanel, type AreaFigure } from '../components/panelAnalytics/AreaFigures';
 import { rangeLabel } from '../components/dashboard/periods';
 import InfoTip from '../components/common/InfoTip';
-import { ordersAt } from './panels/OrdersPanelDashboard';
 import { AREA_ORDERS_LIST as ORDERS_LIST, AREA_RETURNS_LIST, areaListAt } from '../components/panelAnalytics/areaPanel';
 import { paymentLabel } from '../components/dashboard/shared';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -35,7 +34,7 @@ import { FaCheckCircle } from 'react-icons/fa';
 import OrderBulkBar from '../components/order/OrderBulkBar';
 import { Pagination } from '@/components/erp';
 import { confirmWaitsForPayment, isOnApprovedCredit } from '@/lib/orderPayment';
-import { channelWords } from '../lib/marketFiles';
+import { channelWords, isDay } from '../lib/marketFiles';
 
 /**
  * THE OPTIONAL COLUMNS.
@@ -196,9 +195,6 @@ const PAGE_SIZE_KEY = 'admin_orders_page_size';
 /** The price books an order is taken at (`order_type`): the Retail and B2B tabs, and the chip when B2B is off. */
 const PRICE_BOOK = [['retail', 'Retail'], ['b2b', 'B2B']] as const;
 
-/** A day as the list's `from` and `to` take it (YYYY-MM-DD, a store day); anything else is no day. */
-const isDay = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
-
 /** A list word as the server takes it (a status, a payment state or method): lower case letters and underscores. */
 const isWord = (v: string | null): v is string => !!v && /^[a-z_]+$/.test(v);
 /** A person's id as `assigned_to` takes it. */
@@ -260,7 +256,7 @@ const OrderFigures: React.FC = () => {
     const v = Number(part);
     return x && part !== undefined && part !== null && Number.isFinite(n) && Number.isFinite(v) && n > 0 ? (v / n) * scale : null;
   };
-  const every = ordersAt(dates.range, 'all');
+  const every = areaListAt(ORDERS_LIST, dates.range, [{ name: 'status', value: 'all' }]);
   const sales = 'Orders placed in these days that were not cancelled and are not replacements.';
   const listAlso = 'The list also shows the cancelled orders and replacements of these days, which this figure leaves out.';
   const rate = Number(s?.cancellation_rate);
@@ -285,7 +281,7 @@ const OrderFigures: React.FC = () => {
     },
     {
       key: 'cancelled', label: 'Cancellations', value: s?.cancelled, previous: b?.cancelled, goodWhen: 'down',
-      to: ordersAt(dates.range, 'cancelled'), sub: s && Number.isFinite(rate) ? `${rate.toFixed(1)}% of orders` : undefined,
+      to: areaListAt(ORDERS_LIST, dates.range, [{ name: 'status', value: 'cancelled' }]), sub: s && Number.isFinite(rate) ? `${rate.toFixed(1)}% of orders` : undefined,
     },
     {
       key: 'returns',

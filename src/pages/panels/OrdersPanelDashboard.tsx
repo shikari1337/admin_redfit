@@ -5,7 +5,7 @@ import { payload } from '../../lib/unwrap';
 import { fmtRupees } from '../../lib/money';
 import DateRangeBar, { useDateRange, type PanelRange } from '../../components/panelAnalytics/DateRangeBar';
 import { AreaFigures, useAreaPanel, type AreaFigure } from '../../components/panelAnalytics/AreaFigures';
-import { areaLink } from '../../components/panelAnalytics/areaPanel';
+import { AREA_ORDERS_LIST, AREA_RETURNS_LIST, areaListAt, type AreaFilterWord } from '../../components/panelAnalytics/areaPanel';
 import { ChartCard, TimeSeries, CategoryBars, Donut } from '../../components/panelAnalytics/Kit';
 import { SERIES } from '../../components/panelAnalytics/vizTheme';
 import InfoTip from '../../components/common/InfoTip';
@@ -13,20 +13,17 @@ import { Page, PageHeader, StatusChip } from '../../components/erp';
 import { ShoppingCart, Truck, RotateCcw } from 'lucide-react';
 
 /**
- * The orders list at one status (none: every status) for the days of `range`, through the one link rule of the area
- * figures (areaPanel.ts areaLink): the list then holds exactly the orders the figure counts (same days placed, same
- * store days as the panel, commerce order_desk push_list_filter and insights where_range). The All Orders strip
- * (pages/Orders.tsx) uses this one too.
+ * The orders list at one status (none: every status) for the days of `range`: areaListAt (areaPanel.ts), the one link
+ * rule of the area figures, so the list holds exactly the orders the figure counts (same days placed, same store days
+ * as the panel, commerce order_desk push_list_filter and insights where_range). Only a name for pages/Shipments.tsx,
+ * which still imports it; every other caller calls areaListAt itself.
  */
-export const ordersAt = (range: PanelRange, status?: string) => areaLink({
-  list: '/api/v2/commerce/orders',
-  filter: [
-    ...(status ? [{ name: 'status', value: status }] : []),
-    ...(range.from ? [{ name: 'from', value: range.from }] : []),
-    ...(range.to ? [{ name: 'to', value: range.to }] : []),
-  ],
-  exact: true,
-});
+export const ordersAt = (range: PanelRange, status?: string) => areaListAt(AREA_ORDERS_LIST, range, statusIs(status));
+
+/** The status word of the orders list, as areaListAt takes it (none: every status). */
+function statusIs(status?: string): AreaFilterWord[] {
+  return status ? [{ name: 'status', value: status }] : [];
+}
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
@@ -73,12 +70,12 @@ const OrdersPanelDashboard: React.FC = () => {
       key: 'orders',
       label: <>Orders in range <InfoTip text="Every order placed in these days, in any status, cancelled ones included. The amount under it is their order total." /></>,
       linkLabel: 'Orders in range: open the list',
-      value: s?.total_orders, previous: b?.total_orders, to: ordersAt(range),
+      value: s?.total_orders, previous: b?.total_orders, to: areaListAt(AREA_ORDERS_LIST, range, []),
       sub: num(s?.total_value) !== null ? fmtRupees(Number(s.total_value)) : undefined,
     },
     {
       key: 'cancelled', label: 'Cancelled', value: s?.cancelled, previous: b?.cancelled, goodWhen: 'down',
-      to: ordersAt(range, 'cancelled'), sub: rate !== null ? `${rate.toFixed(1)}% of orders` : undefined,
+      to: areaListAt(AREA_ORDERS_LIST, range, statusIs('cancelled')), sub: rate !== null ? `${rate.toFixed(1)}% of orders` : undefined,
     },
     {
       key: 'cod_outstanding',
@@ -88,8 +85,9 @@ const OrdersPanelDashboard: React.FC = () => {
     },
     {
       key: 'returns',
-      label: <>Returns <InfoTip text="Return requests raised in these days. The returns list cannot show a range of days yet, so this figure opens no list." /></>,
-      value: s?.returns, previous: b?.returns, goodWhen: 'down',
+      label: <>Returns <InfoTip text="Return requests raised in these days, whatever their status. Opens those returns." /></>,
+      linkLabel: 'Returns: open the returns raised in these days',
+      value: s?.returns, previous: b?.returns, goodWhen: 'down', to: areaListAt(AREA_RETURNS_LIST, range, []),
     },
   ];
 
@@ -112,7 +110,7 @@ const OrdersPanelDashboard: React.FC = () => {
               ['Processing', by.processing?.orders ?? 0, 'processing'],
               ['Shipped', by.shipped?.orders ?? 0, 'shipped'],
             ] as const).map(([label, n, status]) => (
-              <Link key={label} to={ordersAt(range, status) ?? '/orders'} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md">
+              <Link key={label} to={areaListAt(AREA_ORDERS_LIST, range, statusIs(status)) ?? '/orders'} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-gray-300 hover:shadow-md">
                 <div className="text-2xl font-bold tabular-nums text-gray-900">{loading ? 'Loading' : Number(n).toLocaleString('en-IN')}</div>
                 <div className="text-sm text-gray-500">{label} (in range)</div>
               </Link>

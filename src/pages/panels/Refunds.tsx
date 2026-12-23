@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Undo2, Loader2, CheckCircle2, XCircle, Send, RotateCw, X, Plus, ShieldCheck, AlertTriangle,
   ShieldAlert, KeyRound, Link2, HandCoins,
@@ -14,6 +14,8 @@ import {
 import InfoTip from '../../components/common/InfoTip';
 import RefundDossier from '../../components/refunds/RefundDossier';
 import { exportsAPI } from '../../services/api';
+import { RangeFields, useUrlFilters } from '../payments/common';
+import { isDay } from '@/lib/marketFiles';
 
 /**
  * REFUND AUTOMATION (migration 081). The plain-language screen for "a prepaid
@@ -152,20 +154,12 @@ const METHOD_SHORT: Record<string, string> = {
 
 const STATUS_FILTERS = ['', 'requested', 'approved', 'executing', 'failed', 'completed', 'rejected'];
 
-/** A day as the queue's `from` and `to` take it (YYYY-MM-DD, the day a refund was raised); anything else is no day. */
-const isDay = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
-
 /**
- * The queue's filters an address carries (REFUNDS-LINK-1): `status` (a word of the queue), `from` and `to`, the
- * queue's own words (commerce api/refunds ListQuery). A figure that counts refunds (Payments' Refunded, the home
- * board) links here with exactly its filters, so the queue then holds exactly its refunds. A word missing is any.
+ * The queue's filters an address carries (REFUNDS-LINK-1): `status` (a word of the queue), `from` and `to` (the days a
+ * refund was raised), the queue's own words (commerce api/refunds ListQuery). A figure that counts refunds (Payments'
+ * Refunded, the home board) links here with exactly its filters, so the queue then holds exactly its refunds.
  */
-function addressFilters(params: URLSearchParams): { status: string; from: string; to: string } {
-  const status = params.get('status') ?? '';
-  const from = params.get('from');
-  const to = params.get('to');
-  return { status: /^[a-z_]+$/.test(status) ? status : '', from: isDay(from) ? from : '', to: isDay(to) ? to : '' };
-}
+const QUEUE_KEYS = ['status', 'from', 'to'] as const;
 
 /** One way the money can go back for an order, and why not (`RefundableView.rails`). */
 interface Rail { method: string; available: boolean; reason?: string | null }
@@ -187,11 +181,14 @@ interface OwedOrder {
 interface Owed { orders: OwedOrder[]; total_owed: number; more: boolean }
 
 const Refunds: React.FC = () => {
-  // Deep links: `?status=failed&from=YYYY-MM-DD&to=YYYY-MM-DD` opens the queue filtered (the home board's links, Payments' Refunded),
-  // read on every arrival (REFUNDS-LINK-1); `?refund=<id>` opens one refund.
-  const [params, setParams] = useSearchParams();
-  const location = useLocation();
-  const [linked] = useState(() => addressFilters(params));
+  // Deep links: `?status=failed&from=YYYY-MM-DD&to=YYYY-MM-DD` opens the queue filtered (the home board's links, Payments' Refunded);
+  // the address is the queue's filters, read on every change and written back (useUrlFilters). `?refund=<id>` opens one refund.
+  const [params] = useSearchParams();
+  const [address, setAddress] = useUrlFilters(QUEUE_KEYS);
+  // A status that is not a word, or a day that is not a calendar day, is no filter (a word missing is any).
+  const status = /^[a-z_]+$/.test(address.status) ? address.status : '';
+  const from = isDay(address.from) ? address.from : '';
+  const to = isDay(address.to) ? address.to : '';
   const linkedRefund = params.get('refund') ?? '';
   const [list, setList] = useState<Refund[] | null>(null);
   const [listTotal, setListTotal] = useState(0);
@@ -199,9 +196,6 @@ const Refunds: React.FC = () => {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [owed, setOwed] = useState<Owed | null>(null);
   const [owedErr, setOwedErr] = useState('');
-  const [status, setStatus] = useState(linked.status);
-  const [from, setFrom] = useState(linked.from);
-  const [to, setTo] = useState(linked.to);
   const [find, setFind] = useState(params.get('order') ?? '');
   const [detail, setDetail] = useState<Refund | null>(null);
   const [msg, setMsg] = useState('');
@@ -257,7 +251,18 @@ const Refunds: React.FC = () => {
       .catch((e) => { setList([]); setListTotal(0); err(e); });
     api.get('/refunds/summary').then((r) => setSummary(payload<Summary>(r))).catch(() => {});
   };
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [status, from, to, page]);
+  // A new filter (the page's own or a link's) starts from the first page and asks ONCE: from a later page the page
+  // change runs this again.
+  const filterKey = `${status}|${from}|${to}`;
+  const shownKey = useRef(filterKey);
+  useEffect(() => {
+    if (shownKey.current !== filterKey) {
+      shownKey.current = filterKey;
+      if (page !== 1) { setPage(1); return; }
+    }
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterKey, page]);
   /**
    * Money owed with no refund raised: advice for the desk, never a blocker for the queue. Read on
    * arrival and after a refund is raised or decided (each order is priced on the server), not on
@@ -269,29 +274,8 @@ const Refunds: React.FC = () => {
       .catch((e) => { setOwed(null); setOwedErr(e?.response?.data?.message ?? e?.message ?? 'Could not check for money owed.'); });
   };
   useEffect(() => { loadOwed(); }, []);
-  /**
-   * Every arrival at the queue (a figure's link, the menu, Back) gives it exactly the address's status, from and to,
-   * the ones it does not name cleared (REFUNDS-LINK-1). The page's own writes below say what the queue already shows,
-   * so for them this changes nothing.
-   */
-  useEffect(() => {
-    const l = addressFilters(params);
-    setStatus(l.status); setFrom(l.from); setTo(l.to); setPage(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.key]);
-  /** The queue's filters stay in the address (replace), so Back and a reload give the same queue. */
-  const keepInAddress = (w: { status?: string; from?: string; to?: string }) => {
-    const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(w)) {
-      if (v === undefined) continue;
-      if (v) next.set(k, v); else next.delete(k);
-    }
-    setParams(next, { replace: true });
-  };
-  /** Change what the queue shows; a new filter starts from its first page (one render, one fetch). */
-  const showStatus = (s: string) => { setStatus(s); setPage(1); keepInAddress({ status: s }); };
-  const showFrom = (d: string) => { setFrom(d); setPage(1); keepInAddress({ from: d }); };
-  const showTo = (d: string) => { setTo(d); setPage(1); keepInAddress({ to: d }); };
+  /** Change what the queue shows: the address (replace), so Back and a reload give the same queue. */
+  const showStatus = (s: string) => setAddress({ status: s });
   // `?refund=<id>`: open that refund once.
   useEffect(() => { if (linkedRefund) openDetail(linkedRefund); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [linkedRefund]);
 
@@ -838,14 +822,12 @@ const Refunds: React.FC = () => {
             ))}
           </SelectInput>
         </Field>
-        <Field label={<span className="inline-flex items-center gap-1">Opened from <InfoTip text="When the refund was RAISED, not when the money went out. A request with no paid-out date is money you still owe." /></span>}>
-          <TextInput type="date" value={from} onChange={(e) => showFrom(e.target.value)} />
-        </Field>
-        <Field label="to"><TextInput type="date" value={to} onChange={(e) => showTo(e.target.value)} /></Field>
+        <span className="inline-flex h-9 items-center gap-1 text-xs font-medium text-gray-600">
+          Opened <InfoTip text="When the refund was RAISED, not when the money went out. A request with no paid-out date is money you still owe." />
+        </span>
+        <RangeFields from={from} to={to} onChange={(r) => setAddress(r)} />
         {(find || status || from || to) && (
-          <Btn variant="ghost" onClick={() => {
-            setFind(''); setStatus(''); setFrom(''); setTo(''); setPage(1); keepInAddress({ status: '', from: '', to: '' });
-          }}>Clear</Btn>
+          <Btn variant="ghost" onClick={() => { setFind(''); setAddress({ status: '', from: '', to: '' }); }}>Clear</Btn>
         )}
         <div className="ml-auto flex items-end gap-2">
           <ExportMenu filename="refunds" columns={REFUND_CSV_COLUMNS} rows={shown} canExport={shown.length > 0} />

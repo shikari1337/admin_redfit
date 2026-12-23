@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   RotateCcw, RefreshCw, Camera, Plus,
   AlertTriangle, ExternalLink, Loader2, Store,
@@ -14,6 +14,8 @@ import RaiseReturnModal from '../components/returns/RaiseReturnModal';
 import { MARKETPLACE_REFUND, RESOLUTION_META, STATUS_LABEL, STATUS_TONE, refundedByMarketplace } from '../components/returns/returnWords';
 import { FilterChip, SearchBox } from '../components/sales/ListChrome';
 import { ExportMenu, type CsvColumn } from '@/components/erp';
+import { RangeFields, useUrlFilters } from './payments/common';
+import { isDay } from '@/lib/marketFiles';
 
 /**
  * THE RETURNS DESK.
@@ -53,16 +55,8 @@ const RETURN_CSV_COLUMNS: CsvColumn<any>[] = [
 
 const PAGE_SIZE = 50;
 
-/**
- * A day the address names as the list's `from` or `to` take it (YYYY-MM-DD, the store day a return was raised,
- * commerce api/returns ListQuery); anything else is no day (ORDERS-PANEL-2).
- */
-const dayIn = (params: URLSearchParams, name: 'from' | 'to'): string => {
-  const v = params.get(name);
-  return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
-};
-
-const DAY_INPUT = 'h-8 rounded-md border border-input bg-surface px-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-ring';
+/** The days a return was raised, store days, as the list's own `from` and `to` (commerce api/returns ListQuery). */
+const DAY_KEYS = ['from', 'to'] as const;
 
 const Returns: React.FC = () => {
   const { hasPerm } = useAuth();
@@ -72,10 +66,6 @@ const Returns: React.FC = () => {
   const canSettle = canManage && hasPerm('orders.manage');
   const canShip = hasPerm('shipments.manage');
 
-  // The address: `?open=<id>` (one return, below), and `?from=YYYY-MM-DD&to=YYYY-MM-DD`, the days raised (the
-  // orders strip's Returns figure links here with its days).
-  const [searchParams, setSearchParams] = useSearchParams();
-  const location = useLocation();
   const [rows, setRows] = useState<any[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [total, setTotal] = useState(0);
@@ -89,26 +79,12 @@ const Returns: React.FC = () => {
     return () => clearTimeout(t);
   }, [search]);
   const [resolution, setResolution] = useState('all');
-  // The days raised, read from the address on every arrival and written back on every change.
-  const [from, setFrom] = useState(() => dayIn(searchParams, 'from'));
-  const [to, setTo] = useState(() => dayIn(searchParams, 'to'));
-  useEffect(() => {
-    // Every arrival (a figure's link, the menu, Back) gives the list exactly the address's days, a missing one
-    // cleared. The page's own writes (showDays) say what the list already shows, so for them this changes nothing.
-    setFrom(dayIn(searchParams, 'from')); setTo(dayIn(searchParams, 'to'));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.key]);
-  /** Change the days shown and keep them in the address (replace), so Back and a reload give the same list. */
-  const showDays = (d: { from?: string; to?: string }) => {
-    if (d.from !== undefined) setFrom(d.from);
-    if (d.to !== undefined) setTo(d.to);
-    const next = new URLSearchParams(searchParams);
-    for (const [k, v] of Object.entries(d)) {
-      if (v === undefined) continue;
-      if (v) next.set(k, v); else next.delete(k);
-    }
-    setSearchParams(next, { replace: true });
-  };
+  // The days raised (ORDERS-PANEL-2: the Returns figure on Orders and on the Orders panel links here with its days):
+  // the address is the filter, read on every change and written back (useUrlFilters). A day that is not a calendar
+  // day is no filter.
+  const [days, setDays] = useUrlFilters(DAY_KEYS);
+  const from = isDay(days.from) ? days.from : '';
+  const to = isDay(days.to) ? days.to : '';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [meta, setMeta] = useState<any>(null);
@@ -159,6 +135,7 @@ const Returns: React.FC = () => {
   };
 
   // `/returns?open=<id>`: the order page's returns link straight to one return (RET-PICKUP-2 §3).
+  const [searchParams, setSearchParams] = useSearchParams();
   const openId = searchParams.get('open');
   useEffect(() => {
     if (!openId) return;
@@ -250,14 +227,9 @@ const Returns: React.FC = () => {
           <FilterChip on={resolution === 'store_credit'} onClick={() => setResolution(resolution === 'store_credit' ? 'all' : 'store_credit')}>Store credit</FilterChip>
           <FilterChip on={resolution === 'undecided'} tone="warn" onClick={() => setResolution(resolution === 'undecided' ? 'all' : 'undecided')}>Not decided</FilterChip>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-soft">
-          <FilterChip on={!from && !to} onClick={() => showDays({ from: '', to: '' })}>Any day</FilterChip>
-          <span>Raised</span>
-          <input type="date" aria-label="Raised on or after" value={from} max={to || undefined}
-            onChange={(e) => showDays({ from: e.target.value })} className={DAY_INPUT} />
-          <span>to</span>
-          <input type="date" aria-label="Raised on or before" value={to} min={from || undefined}
-            onChange={(e) => showDays({ to: e.target.value })} className={DAY_INPUT} />
+        <div className="flex flex-wrap items-end gap-2">
+          <span className="inline-flex h-9 items-center text-xs font-medium text-ink-soft">Raised</span>
+          <RangeFields from={from} to={to} onChange={(r) => setDays(r)} />
         </div>
         <span className="ml-auto flex items-center gap-2">
           <span className="text-sm tabular-nums text-ink-soft">{total} return{total === 1 ? '' : 's'}</span>

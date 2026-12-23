@@ -170,7 +170,7 @@ const MoneyIn: React.FC<{ from: string; to: string }> = ({ from, to }) => {
       + (refunded.to ? ' Opens those refunds.' : '')),
     {
       key: 'cod_outstanding',
-      label: <>COD outstanding <InfoTip text={`Cash still to come at the door on COD orders placed${inDays} that are not delivered, cancelled or returned yet. Opens the cash on delivery orders${inDays} still unpaid. The list also shows the cancelled, completed and returned ones among them and orders brought in from an earlier system, which this figure leaves out.`} /></>,
+      label: <>COD outstanding <InfoTip text={`Cash still to come at the door on COD orders placed${inDays} that are not delivered, cancelled or returned yet. Opens the cash on delivery orders${inDays} still unpaid. The list also shows the delivered, cancelled, completed and returned ones among them and orders brought in from an earlier system, which this figure leaves out.`} /></>,
       linkLabel: 'COD outstanding: open the unpaid cash on delivery orders',
       // ORDERS-PANEL-2: the orders list's own words, cod and payment pending, for the same days placed.
       to: areaListAt(AREA_ORDERS_LIST, range, [
