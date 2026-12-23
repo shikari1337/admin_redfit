@@ -274,6 +274,14 @@ const Purchasing: React.FC = () => {
     setReceiveQty({});
   };
 
+  // RESTOCK-PO-1: `?po=<id>` (a draft made on Reorder, From sales) opens that order once, on arrival. An id that is not
+  // an order of this store leaves the list as it is.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('po') ?? '';
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) openDetail(id).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const receive = async () => {
     setError('');
     const lines = Object.entries(receiveQty)

@@ -15,7 +15,8 @@ import {
 } from '@/lib/inventoryFocus';
 
 /**
- * RESTOCK-PO-1, Reorder, From sales: tick products, set the units, and make one DRAFT purchase order per brand
+ * RESTOCK-PO-1, Reorder, From sales: tick products (a tick on each row of the list, FocusTable `pick`; "Tick every
+ * product in this list" as the shortcut), set the units, and make one DRAFT purchase order per brand
  * (`POST /reorder/draft-pos` with `lines`, make api/reorder.rs DraftBody). A product with no supplier is linked to its
  * brand from the ERP at its PTS by the server. Drafts only: nothing is sent to a supplier. Nothing here asks the
  * server until a person presses a button.
@@ -276,7 +277,7 @@ const DraftFromSales: React.FC<{
                   <li key={p.poId} className="flex flex-wrap items-baseline gap-x-2">
                     <span className="min-w-0 truncate font-medium" title={p.vendorName}>{p.vendorName || 'Supplier'}</span>
                     <span>{plural(p.lineCount, 'product', 'products')}, {plural(p.units, 'unit', 'units')}</span>
-                    {poLink && <Link to={PO_ROUTE} className="font-medium underline">Open in Purchase orders</Link>}
+                    {poLink && p.poId && <Link to={`${PO_ROUTE}?po=${encodeURIComponent(p.poId)}`} className="font-medium underline">Open this order</Link>}
                   </li>
                 ))}
               </ul>
@@ -335,7 +336,7 @@ const DraftFromSales: React.FC<{
         </ul>
       ) : (
         <div className="text-xs text-gray-500">
-          No product is ticked. Tick every product in this list, then untick what you do not want and change the units.
+          No product is ticked. Tick products in the list below, or tick every product in this list at once, then change the units here.
         </div>
       )}
 

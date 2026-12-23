@@ -128,7 +128,7 @@ const FromSales: React.FC = () => {
             empty={group === 'reorder'
               ? (knobs.cover_days === undefined ? 'Nothing to reorder.' : `Nothing is out of stock or sells out within ${count(knobs.cover_days)} days.`)
               : 'No product shoppers asked for is out of stock.'}
-            sort={sort} dir={dir} onSort={onSort} onOpen={setOpen} testId="reorder-from-sales-table" />
+            sort={sort} dir={dir} onSort={onSort} onOpen={setOpen} testId="reorder-from-sales-table" pick={picks} />
         </div>
         <Pagination page={page} pageSize={PAGE_SIZE} total={total} onPage={setPage} />
       </div>
