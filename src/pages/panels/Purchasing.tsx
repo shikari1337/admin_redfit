@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useInventoryLock } from '../../hooks/useInventoryLock';
 import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
@@ -273,6 +274,21 @@ const Purchasing: React.FC = () => {
     setDetail(payload(res));
     setReceiveQty({});
   };
+
+  // RESTOCK-PO-1: `?po=<id>` (a draft made on Reorder, From sales) opens that order once, on arrival. `po` leaves the
+  // address at once (replace, the other keys kept), before the read, so a reload shows the list and nothing navigates
+  // after the person may have left. An id that is not an order of this store leaves the list as it is.
+  const navigate = useNavigate();
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get('po');
+    if (id === null) return;
+    q.delete('po');
+    const rest = q.toString();
+    navigate({ search: rest ? `?${rest}` : '' }, { replace: true });
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) openDetail(id).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const receive = async () => {
     setError('');

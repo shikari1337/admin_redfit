@@ -937,9 +937,17 @@ export function errorProblems(err: unknown): string[] {
   return out;
 }
 
-/** The field a refusal named (`details.field`), or ''. */
+/**
+ * The field a refusal named (`details.field`), or ''. When `details.field` is absent, the first field of the kernel's
+ * validation shape (`details.errors[0].field`, e.g. make `invalid()` and `line_not_found`; RESTOCK-PO-1).
+ */
 export function errorField(err: unknown): string {
-  const f = errBody(err).details?.field;
+  const details = errBody(err).details;
+  // A string or number in `details` names no field ('' as before); `in` is only asked of an object.
+  if (!details || typeof details !== 'object') return '';
+  if ('field' in details) return typeof details.field === 'string' ? details.field : '';
+  const first: unknown = Array.isArray(details?.errors) ? details.errors[0] : undefined;
+  const f = first && typeof first === 'object' ? (first as { field?: unknown }).field : undefined;
   return typeof f === 'string' ? f : '';
 }
 

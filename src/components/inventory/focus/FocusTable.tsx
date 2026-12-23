@@ -10,11 +10,13 @@ import {
   type FocusRow, type FocusSort, type SortDir,
 } from '@/lib/inventoryFocus';
 import type { Tone } from '@/components/erp/StatusChip';
+import { DRAFT_LINES_MAX, type DraftPicks } from './draftPicks';
 
 /**
  * The Product focus list, as a table on a desk and as cards on a phone. Two shapes of columns: `focus` (what the
  * product does on the website and what to do about it) and `buy` (Reorder, From sales: how many to buy).
- * Nothing here fetches; a row opens the product drawer through `onOpen`.
+ * Nothing here fetches; a row opens the product drawer through `onOpen`. With `pick` (RESTOCK-PO-1, Reorder, From
+ * sales) each row also carries a tick box for the draft orders; without it the table renders exactly as before.
  */
 
 export type FocusTableVariant = 'focus' | 'buy';
@@ -151,14 +153,30 @@ export const FocusTable: React.FC<{
   onSort?: (sort: FocusSort) => void;
   onOpen: (row: FocusRow) => void;
   testId?: string;
-}> = ({ rows, variant = 'focus', loading, empty, sort, dir, onSort, onOpen, testId }) => {
+  /** The ticked products of the draft orders: a tick column on a desk and a tick on each phone card. */
+  pick?: DraftPicks<FocusRow>;
+}> = ({ rows, variant = 'focus', loading, empty, sort, dir, onSort, onOpen, testId, pick }) => {
   const cols = COLUMNS[variant];
+  // The table's width in columns: the tick column counts only when there is one.
+  const span = cols.length + (pick ? 1 : 0);
+  /** One row's tick box: it never opens the drawer, and it is off past the server's cap unless already ticked. */
+  const tick = (r: FocusRow, p: DraftPicks<FocusRow>) => {
+    const on = p.isPicked(r);
+    const full = !on && p.size >= DRAFT_LINES_MAX;
+    return (
+      <input type="checkbox" checked={on} disabled={full} onChange={(e) => p.toggle(r, e.target.checked)}
+        onClick={(e) => e.stopPropagation()} aria-label={`Tick ${r.name}`}
+        title={full ? `At most ${count(DRAFT_LINES_MAX)} ticked products in one draft` : undefined}
+        className="h-4 w-4 cursor-pointer disabled:cursor-not-allowed" />
+    );
+  };
   return (
     <div data-testid={testId}>
       {/* Desk: one table, at most nine columns. */}
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full text-sm">
           <THead sticky={false}>
+            {pick && <Th className="w-10 px-3"><span className="sr-only">Ticked for the draft orders</span></Th>}
             {cols.map((c) => {
               const on = !!c.sort && sort === c.sort;
               return (
@@ -175,11 +193,12 @@ export const FocusTable: React.FC<{
               );
             })}
           </THead>
-          {loading && rows.length === 0 ? <TableSkeleton rows={8} cols={cols.length} /> : (
+          {loading && rows.length === 0 ? <TableSkeleton rows={8} cols={span} /> : (
             <TBody className={cn(loading && 'opacity-60 transition-opacity')}>
-              {rows.length === 0 && <EmptyRow colSpan={cols.length}>{empty}</EmptyRow>}
+              {rows.length === 0 && <EmptyRow colSpan={span}>{empty}</EmptyRow>}
               {rows.map((r) => (
                 <Tr key={r.variation_id || r.sku} className="cursor-pointer" onClick={() => onOpen(r)}>
+                  {pick && <Td className="w-10 px-3" onClick={(e) => e.stopPropagation()}>{tick(r, pick)}</Td>}
                   {cols.map((c) => (
                     <Td key={c.key} num={c.num} className={c.key === 'product' ? 'max-w-[20rem]' : undefined}>
                       {c.key === 'product'
@@ -199,9 +218,8 @@ export const FocusTable: React.FC<{
         {rows.length === 0 && <li className="px-4 py-8 text-center text-sm text-gray-500">{loading ? 'Loading' : empty}</li>}
         {rows.map((r) => {
           const g = GROUP_INFO[r.group];
-          return (
-            <li key={r.variation_id || r.sku}>
-              <button type="button" onClick={() => onOpen(r)} className="block w-full px-4 py-3 text-left">
+          const card = (
+              <button type="button" onClick={() => onOpen(r)} className={pick ? 'block w-full min-w-0 py-3 pl-2 pr-4 text-left' : 'block w-full px-4 py-3 text-left'}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="line-clamp-2 font-medium text-gray-900">{r.name}</div>
@@ -224,6 +242,15 @@ export const FocusTable: React.FC<{
                 </dl>
                 {variant === 'focus' && nextStep(r) && <div className="mt-1.5 text-xs text-gray-700">{nextStep(r)}</div>}
               </button>
+          );
+          return pick ? (
+            <li key={r.variation_id || r.sku} className="flex items-start">
+              <label className="flex shrink-0 cursor-pointer items-center py-3.5 pl-4 pr-2">{tick(r, pick)}</label>
+              {card}
+            </li>
+          ) : (
+            <li key={r.variation_id || r.sku}>
+              {card}
             </li>
           );
         })}

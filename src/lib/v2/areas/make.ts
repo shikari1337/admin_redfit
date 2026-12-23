@@ -182,7 +182,7 @@ export const MAKE_ROUTES: V2Route[] = [
   { m: 'GET', from: '/reorder/config', row: 'make ', to: '/api/v2/make/reorder/config', reply: paise('ordering_cost') }, // Reorder.tsx:66 reads orderingCostMinor (also defaults.*)
   rupeesBody({ m: 'PUT', from: '/reorder/config', row: 'make ', to: '/api/v2/make/reorder/config', bs: {'holding_cost_pct_annual':'d','ordering_cost':'m','seasonality_enabled':'b'} }), // orderingCostRupees → ordering_cost (make api/reorder.rs:142 ConfigBody)
   { m: 'DELETE', from: '/reorder/config', row: 'make ', to: '/api/v2/make/reorder/config' },
-  { m: 'POST', from: '/reorder/draft-pos', row: 'make ', to: '/api/v2/make/reorder/draft-purchase-orders', bs: {'variation_ids':['s']} },
+  { m: 'POST', from: '/reorder/draft-pos', row: 'make ', to: '/api/v2/make/reorder/draft-purchase-orders', bs: {'lines':[{'units':'i','variation_id':'s'}],'variation_ids':['s']} }, // RESTOCK-PO-1: `lines` (Reorder, From sales) beside `variation_ids` (make api/reorder.rs DraftBody, DraftLineBody); the shaper drops keys not declared here
   { m: 'GET', from: '/reorder/report', row: 'make ', to: '/api/v2/make/reorder/report', reply: rowsPaise('last_purchase_cost', 'unit_cost') }, // a Page with `summary`/`config` beside it: as an object so the aliases reach summary.belowThreshold … (Reorder.tsx), rows' *Minor (:382, :406)
   { m: 'GET', from: '/reorder/settings/:variationId', row: 'make ', to: '/api/v2/make/reorder/settings/{variationId}' },
   { m: 'PUT', from: '/reorder/settings/:variationId', row: 'make ', to: '/api/v2/make/reorder/settings/{variationId}', bs: {'max_stock':'i','reorder_point':'i','reorder_qty':'i','safety_stock':'i'} },
