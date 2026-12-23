@@ -343,6 +343,9 @@ export const MENU: MenuGroup[] = [
       { label: 'Stock Levels', to: '/inventory', perm: 'inventory.read', modules: ['inventory'], tip: 'How many of each SKU you actually have.' },
       // Was OFF_MENU: its gate is unchanged.
       { label: 'Stock desk', to: '/panel/inventory', icon: Gauge, perm: 'inventory.read', tip: 'Low stock, expiring lots and what to reorder.' },
+      // INV-FOCUS-1 (owner 23 Dec 2026): products to act on from sales, visits and searches. Its figures are the
+      // analytics module's (insights), so the page needs that module too; its search tab may sit in the address.
+      { label: 'Product focus', to: '/panel/inventory/focus', perm: 'inventory.read', modules: ['analytics'], tip: 'What to reorder, restock, clear or show more, from sales, visits and searches.', owns: ['/panel/inventory/focus/:tab'] },
       // Gated on the `batches` store module: a store that keeps one plain stock figure per SKU (homeomead,
       // 2026-10-01) has no lots to show, and RouteGuard reads this same table, so the page is unreachable too.
       { label: 'Batches & Expiry', to: '/panel/inventory/batches', perm: 'inventory.read', modules: ['batches'], tip: 'Lots, their MRP and their expiry.' },
