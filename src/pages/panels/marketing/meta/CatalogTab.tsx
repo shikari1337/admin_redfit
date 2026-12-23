@@ -149,6 +149,21 @@ const CatalogBody: React.FC<{ ctx: MetaCtx; channelId: string; summaryFailure: F
     } finally { setSyncing(false); }
   };
 
+  // A paused channel sends nothing (Sync now answers null), so the page says so and offers the one way back on.
+  const paused = ctx.fbChannel?.is_active === false;
+  const [resuming, setResuming] = useState(false);
+  const resume = async () => {
+    setResuming(true);
+    try {
+      await metaApi.setChannelActive(channelId, true);
+      await ctx.reloadChannels();
+    } catch (e) {
+      toast({ title: 'Not turned on', description: writeError(e, 'The catalog channel could not be turned on.'), variant: 'destructive' });
+      return;
+    } finally { setResuming(false); }
+    await syncNow();
+  };
+
   const groups = issuesQ.data?.groups ?? [];
   const errorGroups = groups.filter((g) => g.level === 'error');
   const warnGroups = groups.filter((g) => g.level !== 'error');
@@ -158,7 +173,15 @@ const CatalogBody: React.FC<{ ctx: MetaCtx; channelId: string; summaryFailure: F
     <div className="space-y-5">
       {summaryFailure && !summary && <LoadFailure failure={summaryFailure} what="The catalog summary (GET /api/v2/commerce/channels/{id}/catalog-summary) is not served yet." onRetry={ctx.reloadSummary} />}
 
-      {c && summary?.last_error && (
+      {paused && (
+        <Lead tone="warn" title="Catalog sync is paused"
+          actions={ctx.can.catalog && <Button size="sm" onClick={resume} disabled={resuming || syncing}>{(resuming || syncing) && <Loader2 className="animate-spin" />} Turn on and sync</Button>}>
+          Nothing goes to Meta while it is paused.{summary?.last_error ? ` It paused after: ${summary.last_error}` : ''}
+          {!ctx.can.catalog && ' Ask someone who can manage channels to turn it on.'}
+        </Lead>
+      )}
+
+      {!paused && c && summary?.last_error && (
         <Lead tone="bad" title={c.synced > 0 ? 'Last sync failed' : 'Nothing was sent to Meta'}
           actions={<Button size="sm" variant="outline" className="bg-white" asChild><Link to={META_ROUTES.setup}>Open Setup</Link></Button>}>
           {summary.last_error}
@@ -179,7 +202,7 @@ const CatalogBody: React.FC<{ ctx: MetaCtx; channelId: string; summaryFailure: F
         <Lead tone="good" title={`All ${num(c.synced)} products are on Meta`}>{c.warnings ? `${plural(c.warnings, 'warning')} to look at when you have time.` : 'No warnings.'}</Lead>
       ) : null)}
 
-      {summary && <SummarySection summary={summary} status={status} onStatus={showStatus} syncing={syncing} onSync={syncNow} canSync={ctx.can.catalog} />}
+      {summary && <SummarySection summary={summary} status={status} onStatus={showStatus} syncing={syncing} onSync={syncNow} canSync={ctx.can.catalog && !paused} />}
 
       {groups.length > 0 && (
         <Section title="What Meta says" hint="Grouped by Meta's message. Open a group to fix each product.">
