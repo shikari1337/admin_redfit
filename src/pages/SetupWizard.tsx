@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { Button } from '@/components/ui/button';
@@ -87,17 +87,16 @@ const SetupWizard: React.FC = () => {
   // ── Step 6: Shipping ──
   const [freeShippingAmount, setFreeShippingAmount] = useState('');
   const [defaultShippingFee, setDefaultShippingFee] = useState('');
-  // The store's current shippingConfig as loaded — every save MERGES into it,
-  // because `/settings/bulk` replaces a key's whole value and this wizard only
-  // edits four of its fields (deliveryEnabled, slaHours, … must survive).
-  const loadedShippingConfigRef = useRef<Record<string, any>>({});
-  const mergedShippingConfig = () => ({
-    ...loadedShippingConfigRef.current,
-    codEnabled,
-    codFee: parseFloat(codFee) || 0,
+  // SETTINGS-1: on v2 `/settings/bulk` writes each row through the registry (settingsRegistryWrite.ts), which
+  // sends only the fields a setting declares and merges them into the stored value, so the rest of
+  // shippingConfig (deliveryEnabled, slaHours, ...) stays without being sent back. The COD switch and fee are
+  // the registry's own `cod` setting (kept inside shippingConfig, where checkout reads them): sent inside
+  // shippingConfig, which does not declare them, they were dropped without a word.
+  const shippingFees = () => ({
     shippingFee: parseFloat(defaultShippingFee) || 0,
     freeShippingThreshold: parseFloat(freeShippingAmount) || 0,
   });
+  const codSetting = () => ({ codEnabled, codFee: parseFloat(codFee) || 0 });
 
   // ─── Load existing settings so the wizard pre-fills ─────────────────────────
   useEffect(() => {
@@ -126,7 +125,6 @@ const SetupWizard: React.FC = () => {
         // Payment + Shipping — all four fields come from the ONE key the
         // checkout reads (`shippingConfig`, resolved with defaults server-side).
         const sc = s.shippingConfig ?? {};
-        loadedShippingConfigRef.current = sc;
         if (sc.codEnabled != null)             setCodEnabled(sc.codEnabled !== false);
         if (sc.codFee != null)                 setCodFee(String(sc.codFee));
         if (sc.freeShippingThreshold != null)  setFreeShippingAmount(String(sc.freeShippingThreshold));
@@ -173,9 +171,8 @@ const SetupWizard: React.FC = () => {
       if (stepId === 'payment') {
         await api.post('/settings/bulk', {
           settings: [
-            // COD on/off + fee → the SAME `shippingConfig` the checkout reads
-            // (merged, so the fields this step doesn't edit survive).
-            { key: 'shippingConfig', value: mergedShippingConfig(), grp: 'shipping', is_public: true },
+            // COD on/off and fee: the registry's `cod` setting, written into the `shippingConfig` the checkout reads.
+            { key: 'cod', value: codSetting(), grp: 'shipping', is_public: true },
             // Keys/webhook are entered on API & Integrations — this step only
             // ever toggles isEnabled. normalizeSecretSections (routes/settings.ts)
             // merges rather than overwrites, so omitting keyId/keySecret here
@@ -184,16 +181,14 @@ const SetupWizard: React.FC = () => {
             { key: 'upi',      value: { isEnabled: upiEnabled, upiId, payeeName: upiPayeeName }, grp: 'payment', is_public: false },
           ],
         });
-        loadedShippingConfigRef.current = mergedShippingConfig();
       }
 
       if (stepId === 'shipping') {
         await api.post('/settings/bulk', {
           settings: [
-            { key: 'shippingConfig', value: mergedShippingConfig(), grp: 'shipping', is_public: true },
+            { key: 'shippingConfig', value: shippingFees(), grp: 'shipping', is_public: true },
           ],
         });
-        loadedShippingConfigRef.current = mergedShippingConfig();
       }
 
       return true;

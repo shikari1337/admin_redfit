@@ -64,7 +64,8 @@ export const SETTINGS_ROUTES: V2Route[] = [
   // ROUTE_MAP rows not mounted in the binary (BACKEND GAP, see the header).
   // MSG-0 §5 (ADMIN-MSG-1): PATCH /settings is not mounted, so the flat save goes section by section through the
   // registry's own write (`PATCH /settings/registry/{key}`) — API Integrations, Shipping and the other `PUT /settings`
-  // callers save again; a section this server has no setting for is named, never dropped silently.
+  // callers save again; a section this server has no setting for, a field its setting does not declare and a read
+  // only field are each named when their value differs from what the store holds, never dropped silently (SETTINGS-1).
   { m: 'PUT', from: '/settings', row: 'commerce settings.ts:445 → PATCH /settings/registry/{key} per section (settings.ts:364)', run: async (c) => saveSettingsThroughRegistry(c.body) },
   // MENU-1 settings-core: the bulk save (`{settings: [{key, value, grp, is_public}]}`, Store Configuration and the
   // Setup wizard) is the same flat save in a list: each row becomes its section, written through the registry.
