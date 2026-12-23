@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
 import { payload } from '../../lib/unwrap';
 import { fmtRupees } from '../../lib/money';
-import DateRangeBar, { useDateRange, type PanelRange } from '../../components/panelAnalytics/DateRangeBar';
+import DateRangeBar, { useDateRange } from '../../components/panelAnalytics/DateRangeBar';
 import { AreaFigures, useAreaPanel, type AreaFigure } from '../../components/panelAnalytics/AreaFigures';
 import { AREA_ORDERS_LIST, AREA_RETURNS_LIST, areaListAt, type AreaFilterWord } from '../../components/panelAnalytics/areaPanel';
 import { ChartCard, TimeSeries, CategoryBars, Donut } from '../../components/panelAnalytics/Kit';
@@ -13,14 +13,10 @@ import { Page, PageHeader, StatusChip } from '../../components/erp';
 import { ShoppingCart, Truck, RotateCcw } from 'lucide-react';
 
 /**
- * The orders list at one status (none: every status) for the days of `range`: areaListAt (areaPanel.ts), the one link
- * rule of the area figures, so the list holds exactly the orders the figure counts (same days placed, same store days
- * as the panel, commerce order_desk push_list_filter and insights where_range). Only a name for pages/Shipments.tsx,
- * which still imports it; every other caller calls areaListAt itself.
+ * The status word of the orders list, as areaListAt (areaPanel.ts, the one link rule of the area figures) takes it
+ * (none: every status): the list then holds exactly the orders the figure counts (same days placed, same store days as
+ * the panel, commerce order_desk push_list_filter and insights where_range).
  */
-export const ordersAt = (range: PanelRange, status?: string) => areaListAt(AREA_ORDERS_LIST, range, statusIs(status));
-
-/** The status word of the orders list, as areaListAt takes it (none: every status). */
 function statusIs(status?: string): AreaFilterWord[] {
   return status ? [{ name: 'status', value: status }] : [];
 }
