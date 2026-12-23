@@ -24,6 +24,8 @@ import { AreaFigures, useAreaPanel, type AreaFigure } from '../components/panelA
 import { rangeLabel } from '../components/dashboard/periods';
 import InfoTip from '../components/common/InfoTip';
 import { ordersAt } from './panels/OrdersPanelDashboard';
+import { AREA_ORDERS_LIST as ORDERS_LIST, areaListAt } from '../components/panelAnalytics/areaPanel';
+import { paymentLabel } from '../components/dashboard/shared';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -197,54 +199,89 @@ const PRICE_BOOK = [['retail', 'Retail'], ['b2b', 'B2B']] as const;
 /** A day as the list's `from` and `to` take it (YYYY-MM-DD, a store day); anything else is no day. */
 const isDay = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
+/** A list word as the server takes it (a status, a payment state or method): lower case letters and underscores. */
+const isWord = (v: string | null): v is string => !!v && /^[a-z_]+$/.test(v);
+/** A person's id as `assigned_to` takes it. */
+const isUuid = (v: string | null): v is string => !!v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+interface LinkFilters {
+  status: string; from: string; to: string; type: 'all' | 'retail' | 'b2b';
+  /** `payment_status` ('all': any), `payment_method` and `assigned_to` ('' : any). */
+  payment: string; method: string; assignedTo: string;
+}
+
 /**
  * The filters a link opens the list with (ADMIN-BUILD-1 L4): `status`, `from`, `to` and `order_type` (retail or b2b,
- * the price book tab), beside the `channel` the page already keeps in its address. A figure that counts orders (this
- * page's strip, the Order desk, another area's tile) links here with exactly its filters, so the list then holds
- * exactly its rows. `status=all` names every status. Null when the address carries none of the four.
+ * the price book tab), beside the `channel` the page already keeps in its address; and (ORDERS-PANEL-2)
+ * `payment_status`, `payment_method` (the order's own word, cod or prepaid) and `assigned_to` (one person's desk). A
+ * figure that counts orders (this page's strip, the Order desk, another area's tile, Sales and Team) links here with
+ * exactly its filters, so the list then holds exactly its rows. `status=all` names every status. Null when the address
+ * carries none of them.
  */
-function linkFilters(params: URLSearchParams): { status: string; from: string; to: string; type: 'all' | 'retail' | 'b2b' } | null {
+function linkFilters(params: URLSearchParams): LinkFilters | null {
   const status = params.get('status');
   const from = params.get('from');
   const to = params.get('to');
   const type = params.get('order_type');
-  if (status === null && from === null && to === null && type === null) return null;
+  const payment = params.get('payment_status');
+  const method = params.get('payment_method');
+  const assigned = params.get('assigned_to');
+  if ([status, from, to, type, payment, method, assigned].every((v) => v === null)) return null;
   return {
-    status: status && /^[a-z_]+$/.test(status) ? status : 'all',
+    status: isWord(status) ? status : 'all',
     from: isDay(from) ? from : '',
     to: isDay(to) ? to : '',
     type: type === 'retail' || type === 'b2b' ? type : 'all',
+    payment: isWord(payment) ? payment : 'all',
+    method: isWord(method) ? method : '',
+    assignedTo: isUuid(assigned) ? assigned : '',
   };
 }
+
+/** No filter from the address: every order. */
+const NO_LINK: LinkFilters = { status: 'all', from: '', to: '', type: 'all', payment: 'all', method: '', assignedTo: '' };
 
 /**
  * The orders area's figures (ADMIN-BUILD-1 L4, PLAN 3.1): the insights orders panel for the strip's own days, each
  * figure against the period of the same length before it, each opening this list filtered to exactly its rows
  * (`status=all` names every status, so a figure of every order also clears a status chosen here). Money is the panel's
- * own sum; the screen works out only the average (the panel's two figures over the same orders) and the change.
+ * own sum; the screen works out only the average and the COD share (the panel's figures over the same orders) and the
+ * change. Value, average and COD share are over the sales (ORDERS-PANEL-2: the panel's net_orders, net_value and
+ * cod_orders, Commerce's one sale rule): the list has no word for a sale, so their links say what else it shows.
  */
 const OrderFigures: React.FC = () => {
   const dates = useDateRange('30d');
   const panel = useAreaPanel<any>('orders', dates.range);
   const s = panel.now?.summary;
   const b = panel.before?.summary;
-  const average = (x: any): number | null => {
-    const n = Number(x?.total_orders);
-    const v = Number(x?.total_value);
-    return x && Number.isFinite(n) && Number.isFinite(v) && n > 0 ? v / n : null;
+  /** `part` over the sales (`net_orders`) of one answer, times `scale`; null when there are none. */
+  const over = (x: any, part: unknown, scale = 1): number | null => {
+    const n = Number(x?.net_orders);
+    const v = Number(part);
+    return x && part !== undefined && part !== null && Number.isFinite(n) && Number.isFinite(v) && n > 0 ? (v / n) * scale : null;
   };
   const every = ordersAt(dates.range, 'all');
-  const everyOrder = 'Every order placed in these days, cancelled ones included.';
+  const sales = 'Orders placed in these days that were not cancelled and are not replacements.';
+  const listAlso = 'The list also shows the cancelled orders and replacements of these days, which this figure leaves out.';
   const rate = Number(s?.cancellation_rate);
+  const codOrders = Number(s?.cod_orders);
   const figures: AreaFigure[] = [
     { key: 'orders', label: 'Orders', value: s?.total_orders, previous: b?.total_orders, to: every },
     {
-      key: 'value', label: <>Order value <InfoTip text={`${everyOrder} The amount is their order total.`} /></>,
-      linkLabel: 'Order value: open the list', value: s?.total_value, previous: b?.total_value, kind: 'money', to: every,
+      key: 'value', label: <>Order value <InfoTip text={`${sales} The amount is their order total. ${listAlso}`} /></>,
+      linkLabel: 'Order value: open the list', value: s?.net_value, previous: b?.net_value, kind: 'money', to: every,
     },
     {
-      key: 'average', label: <>Average order <InfoTip text={`Order value divided by orders. ${everyOrder}`} /></>,
-      linkLabel: 'Average order: open the list', value: average(s), previous: average(b), kind: 'money', to: every,
+      key: 'average', label: <>Average order <InfoTip text={`Order value divided by those orders. ${sales} ${listAlso}`} /></>,
+      linkLabel: 'Average order: open the list', value: over(s, s?.net_value), previous: over(b, b?.net_value), kind: 'money', to: every,
+    },
+    {
+      key: 'cod_share',
+      label: <>COD share <InfoTip text={`Cash on delivery orders among the orders not cancelled and not replacements placed in these days. Opens the cash on delivery orders of these days. ${listAlso}`} /></>,
+      linkLabel: 'COD share: open the cash on delivery orders', kind: 'percent', goodWhen: 'neutral',
+      value: over(s, s?.cod_orders, 100), previous: over(b, b?.cod_orders, 100),
+      to: areaListAt(ORDERS_LIST, dates.range, [{ name: 'payment_method', value: 'cod' }]),
+      sub: s && Number.isFinite(codOrders) ? `${codOrders.toLocaleString('en-IN')} COD ${codOrders === 1 ? 'order' : 'orders'}` : undefined,
     },
     {
       key: 'cancelled', label: 'Cancellations', value: s?.cancelled, previous: b?.cancelled, goodWhen: 'down',
@@ -367,8 +404,15 @@ const Orders: React.FC = () => {
    * returned, and the strip says so, because a client-side narrowing of one page
    * is not the same thing as a query and must not be shown as one.
    */
-  /** Payment is a SERVER filter (`payment_status`) — the route has always taken it. */
-  const [paymentFilter, setPaymentFilter] = useState<'all' | 'completed' | 'pending' | 'failed' | 'refunded'>('all');
+  /** Payment is a SERVER filter (`payment_status`), which the route has always taken. A link may open it (ORDERS-PANEL-2). */
+  const [paymentFilter, setPaymentFilter] = useState<string>(() => opened?.payment ?? 'all');
+  /**
+   * ORDERS-PANEL-2: two SERVER filters only a link sets, `payment_method` (a figure of cash on delivery orders) and
+   * `assigned_to` (Sales and Team's "See everything on their desk"). Each shows as a chip while on, and is cleared
+   * there; '' is any.
+   */
+  const [methodFilter, setMethodFilter] = useState<string>(() => opened?.method ?? '');
+  const [assignedTo, setAssignedTo] = useState<string>(() => opened?.assignedTo ?? '');
   /** Fulfilment is decorated per page (decorateOrderListRows), so it narrows the loaded rows. */
   const [fulfilFilter, setFulfilFilter] = useState<'all' | 'to_ship' | 'partial' | 'shipped'>('all');
   /**
@@ -451,13 +495,17 @@ const Orders: React.FC = () => {
   const currentView = {
     statusFilter, typeFilter, channelFilter, paymentFilter, flagFilter, fulfilFilter, datePreset, search, codOver, repeatOnly,
     dateFrom: datePreset === 'custom' ? dates.from : '', dateTo: datePreset === 'custom' ? dates.to : '',
+    paymentMethod: methodFilter, assignedTo,
   };
   const { views, save: saveView, remove: removeView } = useSavedViews<typeof currentView>('orders');
   const applyView = (v: typeof currentView) => {
     const status = v.statusFilter ?? 'all';
     setStatusFilter(status);
     setTypeFilter((v.typeFilter ?? 'all') as any);
-    setPaymentFilter((v.paymentFilter ?? 'all') as any);
+    const payment = v.paymentFilter ?? 'all';
+    setPaymentFilter(payment);
+    setMethodFilter(v.paymentMethod ?? '');
+    setAssignedTo(v.assignedTo ?? '');
     setFlagFilter((v.flagFilter ?? 'all') as any);
     setFulfilFilter((v.fulfilFilter ?? 'all') as any);
     setCodOver(!!v.codOver);
@@ -472,14 +520,17 @@ const Orders: React.FC = () => {
     }
     // ONE address write for the channel, the price book, the status and the days (two writes in one turn would undo
     // each other).
-    keepInAddress({ status, ...days, channel: v.channelFilter ?? 'all', type: v.typeFilter ?? 'all' });
+    keepInAddress({
+      status, ...days, channel: v.channelFilter ?? 'all', type: v.typeFilter ?? 'all',
+      payment, method: v.paymentMethod ?? '', assigned: v.assignedTo ?? '',
+    });
     setSearch(v.search ?? '');
     setPage(1);
   };
   const clearFilters = () => applyView({
     statusFilter: 'all', typeFilter: 'all', channelFilter: 'all',
     paymentFilter: 'all', flagFilter: 'all', fulfilFilter: 'all', datePreset: 'all', search: '', codOver: false, repeatOnly: false,
-    dateFrom: '', dateTo: '',
+    dateFrom: '', dateTo: '', paymentMethod: '', assignedTo: '',
   } as any);
 
   /**
@@ -489,7 +540,9 @@ const Orders: React.FC = () => {
    * through filter changes. Only the words given are written; the others stay as they are. It writes through
    * writeAddress, so the link intake knows the write is the page's own and leaves the other filters alone.
    */
-  const keepInAddress = (w: { status?: string; from?: string; to?: string; channel?: string; type?: string }) => {
+  const keepInAddress = (w: {
+    status?: string; from?: string; to?: string; channel?: string; type?: string; payment?: string; method?: string; assigned?: string;
+  }) => {
     const next = new URLSearchParams(orderParams);
     const put = (k: string, v: string | undefined, none: string) => {
       if (v === undefined) return;
@@ -500,7 +553,23 @@ const Orders: React.FC = () => {
     put('to', w.to, '');
     put('channel', w.channel, 'all');
     put('order_type', w.type, 'all');
+    put('payment_status', w.payment, 'all');
+    put('payment_method', w.method, '');
+    put('assigned_to', w.assigned, '');
     writeAddress(next);
+  };
+  /** The Payment chip, and the two link-only chips (ORDERS-PANEL-2): state and address together. */
+  const pickPayment = (payment: string) => {
+    setPaymentFilter(payment);
+    keepInAddress({ payment });
+  };
+  const pickMethod = (method: string) => {
+    setMethodFilter(method);
+    keepInAddress({ method });
+  };
+  const pickAssigned = (assigned: string) => {
+    setAssignedTo(assigned);
+    keepInAddress({ assigned });
   };
   /** The price book, from the Retail or B2B tab or (B2B module off) its chip: state and address together. */
   const pickType = (type: 'all' | 'retail' | 'b2b') => {
@@ -520,10 +589,12 @@ const Orders: React.FC = () => {
       ownWrite.current = false;
       return;
     }
-    const l = linkFilters(orderParams) ?? { status: 'all', from: '', to: '', type: 'all' as const };
+    const l = linkFilters(orderParams) ?? NO_LINK;
     setStatusFilter(l.status);
     setTypeFilter(l.type);
-    setPaymentFilter('all');
+    setPaymentFilter(l.payment);
+    setMethodFilter(l.method);
+    setAssignedTo(l.assignedTo);
     setFlagFilter('all');
     setFulfilFilter('all');
     setCodOver(false);
@@ -546,7 +617,7 @@ const Orders: React.FC = () => {
   // Any filter or search change starts back at page 1 (a narrower result can leave the page number
   // past the last real page) and asks ONCE, for page 1. It used to ask twice from page 2 on: first
   // the new filters with the old page, then page 1, and a late first answer could replace the second.
-  const filterKey = JSON.stringify([statusFilter, typeFilter, channelFilter, paymentFilter, codOver, flaggedOnly, repeatOnly, debouncedSearch, dates.from, dates.to, pageSize]);
+  const filterKey = JSON.stringify([statusFilter, typeFilter, channelFilter, paymentFilter, methodFilter, assignedTo, codOver, flaggedOnly, repeatOnly, debouncedSearch, dates.from, dates.to, pageSize]);
   useEffect(() => {
     const stop = () => {
       exportJob.current?.abort();
@@ -574,6 +645,8 @@ const Orders: React.FC = () => {
     if (typeFilter !== 'all') params.order_type = typeFilter;
     if (channelFilter !== 'all') params.channel = channelFilter;
     if (paymentFilter !== 'all') params.payment_status = paymentFilter;
+    if (methodFilter) params.payment_method = methodFilter;
+    if (assignedTo) params.assigned_to = assignedTo;
     if (codOver) params.cod_over = true;
     if (flaggedOnly) params.flagged = true;
     if (repeatOnly) params.repeat_customer = true;
@@ -744,7 +817,8 @@ const Orders: React.FC = () => {
   // payment-status display in the admin.
 
   const anyFilter = statusFilter !== 'all' || paymentFilter !== 'all' || flagFilter !== 'all'
-    || typeFilter !== 'all' || channelFilter !== 'all' || fulfilFilter !== 'all' || datePreset !== 'all' || !!search || codOver || repeatOnly;
+    || typeFilter !== 'all' || channelFilter !== 'all' || fulfilFilter !== 'all' || datePreset !== 'all' || !!search || codOver || repeatOnly
+    || !!methodFilter || !!assignedTo;
   /** A filter the server applies, so the export follows it (the page-only ones do not travel). */
   const serverFiltered = Object.keys(serverFilters()).length > 0;
 
@@ -951,8 +1025,20 @@ const Orders: React.FC = () => {
               current={typeFilter} onPick={(v) => pickType(v === 'retail' || v === 'b2b' ? v : 'all')}
               hint="A link opened the list at this price book. Pick it again to see both." />
           )}
-          <MenuChip name="Payment" value={label(PAYMENT, paymentFilter)} options={PAYMENT}
-            current={paymentFilter} onPick={(v) => setPaymentFilter((v ?? 'all') as any)} />
+          <MenuChip name="Payment"
+            value={label(PAYMENT, paymentFilter) ?? (paymentFilter !== 'all' ? paymentFilter.replace(/_/g, ' ') : undefined)}
+            options={PAYMENT} current={paymentFilter} onPick={(v) => pickPayment(v ?? 'all')} />
+          {/* Link-only filters (ORDERS-PANEL-2): shown while on, never a hidden filter; picking it again clears it. */}
+          {methodFilter && (
+            <MenuChip name="Paid by" value={paymentLabel(methodFilter)} options={[[methodFilter, paymentLabel(methodFilter)]]}
+              current={methodFilter} onPick={(v) => pickMethod(v ?? '')}
+              hint="A figure opened the list at this way of paying. Pick it again to see every way." />
+          )}
+          {assignedTo && (
+            <MenuChip name="Desk" value="one person" options={[[assignedTo, 'One person']]}
+              current={assignedTo} onPick={(v) => pickAssigned(v ?? '')}
+              hint="Sales and Team opened the orders on one person's desk. Pick it again to see every desk." />
+          )}
           <MenuChip name="Fulfilment" value={label(FULFIL, fulfilFilter)} options={FULFIL}
             current={fulfilFilter} onPick={(v) => setFulfilFilter((v ?? 'all') as any)}
             hint="Worked out from the shipments on each order, so it narrows the orders on this page." />

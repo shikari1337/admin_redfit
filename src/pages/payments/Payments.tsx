@@ -23,7 +23,8 @@ import { AreaFigures, useAreaPanel, type AreaFigure } from '@/components/panelAn
 import { usePanelStats } from '@/components/panelAnalytics/usePanelStats';
 import { SplitBar, type SplitRow } from '@/components/panelAnalytics/Kit';
 import {
-  areaFigureOf, areaGroupOf, areaLink, areaTile, storeMoneyOf, type AreaPanelAnswer, type AreaPanelFigure, type AreaTile,
+  AREA_ORDERS_LIST, areaFigureOf, areaGroupOf, areaLink, areaListAt, areaTile, storeMoneyOf, type AreaPanelAnswer,
+  type AreaPanelFigure, type AreaTile,
 } from '@/components/panelAnalytics/areaPanel';
 import { paymentColor } from '@/components/dashboard/shared';
 import { addDays, daysBetween } from '@/components/dashboard/periods';
@@ -142,8 +143,9 @@ const MoneyIn: React.FC<{ from: string; to: string }> = ({ from, to }) => {
     sub: feeShare(areaFigureOf(now, 'fees'), paidFig),
   });
   const refundFig = areaFigureOf(now, 'refunded');
+  // REFUNDS-LINK-1: the refund queue reads status, from and to from the address, so the figure opens its refunds.
   const refunded = areaTile(now, panel.before, 'refunded', {
-    label: 'Refunded', goodWhen: 'down', to: null,
+    label: 'Refunded', goodWhen: 'down',
     sub: refundFig ? plural(refundFig.count, 'refund', 'refunds') : undefined,
   });
   const feeUnknown = trend?.feeUnknown ?? 0;
@@ -164,10 +166,16 @@ const MoneyIn: React.FC<{ from: string; to: string }> = ({ from, to }) => {
       + (fees.to ? ' Opens the payments it was taken from.' : '')
       + (fees.to && !fees.exact ? failedNote : '')),
     tipped(refunded, 'Refunded',
-      `Money sent back to customers on refund requests raised${inDays}. The refunds list cannot be opened at a figure's rows yet, so this figure opens no list.`),
+      `Money sent back to customers on refund requests raised${inDays}.`
+      + (refunded.to ? ' Opens those refunds.' : '')),
     {
       key: 'cod_outstanding',
-      label: <>COD outstanding <InfoTip text={`Cash still to come at the door on COD orders placed${inDays} that are not delivered, cancelled or returned yet. The orders list cannot show only COD orders yet, so this figure opens no list.`} /></>,
+      label: <>COD outstanding <InfoTip text={`Cash still to come at the door on COD orders placed${inDays} that are not delivered, cancelled or returned yet. Opens the cash on delivery orders${inDays} still unpaid. The list also shows the cancelled, completed and returned ones among them and orders brought in from an earlier system, which this figure leaves out.`} /></>,
+      linkLabel: 'COD outstanding: open the unpaid cash on delivery orders',
+      // ORDERS-PANEL-2: the orders list's own words, cod and payment pending, for the same days placed.
+      to: areaListAt(AREA_ORDERS_LIST, range, [
+        { name: 'payment_method', value: 'cod' }, { name: 'payment_status', value: 'pending' },
+      ]),
       value: os?.cod_value_pending, kind: 'money',
       sub: Number.isFinite(codOrders) ? plural(codOrders, 'undelivered COD order', 'undelivered COD orders') : undefined,
       // Its own read (the orders panel) failed: say so, never a tile that looks like nothing is due.
@@ -245,21 +253,26 @@ const Payments: React.FC = () => {
 
   const [rows, setRows] = useState<Transaction[] | null>(null);
 
-  // The Method chip offers the methods the ledger holds for these dates (never a typed list; for a range longer than
-  // the summary takes, or no limit, the last year of it), the methods of the payments on screen (the summary leaves
-  // failed ones out and adds up one currency, and it may be loading or have failed), and always the one picked, so a
-  // method a figure opened shows by name.
+  // The Method chip offers every method of the payments of these dates, failed ones and every currency included: the
+  // payments panel's `methods` (ORDERS-PANEL-2; the same read as the figures above, kept once for both), never a typed
+  // list. Without the figures, or when that read failed, the ledger's own summary of the dates (failed ones left out,
+  // one currency; for a range longer than it takes, or no limit, the last year of it). Then the methods of the
+  // payments on screen, and always the one picked, so a method a figure opened shows by name.
+  const panelRange = useMemo(() => ({ ...(f.from ? { from: f.from } : {}), ...(f.to ? { to: f.to } : {}) }), [f.from, f.to]);
+  const methodPanel = usePanelStats<AreaPanelAnswer>('payments', panelRange, figuresOn);
+  const panelMethods = methodPanel.error ? null : areaGroupOf(methodPanel.data, 'methods');
   const methodTo = f.to || todayIso();
   const methodFrom = !f.from || daysBetween(f.from, methodTo) > SUMMARY_DAYS ? addDays(methodTo, -SUMMARY_DAYS) : f.from;
-  const byMethod = useLedgerSummary(methodFrom, methodTo, 'method', methodFrom <= methodTo);
+  const byMethod = useLedgerSummary(methodFrom, methodTo, 'method', methodFrom <= methodTo && (!figuresOn || !!methodPanel.error));
   const methodOptions = useMemo(() => {
     const keys: string[] = [];
-    const add = (k: string | null | undefined) => { if (k && k !== 'unknown' && !keys.includes(k)) keys.push(k); };
+    const add = (k: string | null | undefined) => { if (k && k !== 'unknown' && k !== 'unset' && !keys.includes(k)) keys.push(k); };
+    (panelMethods?.figures ?? []).forEach((m) => add(m.key));
     (byMethod.data?.rows ?? []).forEach((r) => add(r.key));
     (rows ?? []).forEach((t) => add(t.method));
     add(f.method);
     return keys.map((k) => ({ value: k, label: label(METHOD_LABEL, k) }));
-  }, [byMethod.data, rows, f.method]);
+  }, [panelMethods, byMethod.data, rows, f.method]);
 
   const [cursor, setCursor] = useState<string | null>(null);
   const [more, setMore] = useState(false);
