@@ -18,7 +18,7 @@ import { localeDate } from '../utils/date';
 import { useDateRange } from '@/components/panelAnalytics/DateRangeBar';
 import { AreaFigures, useAreaPanel, type AreaFigure } from '@/components/panelAnalytics/AreaFigures';
 import {
-  areaGroupOf, areaLink, areaTile, storeMoneyOf, type AreaPanelAnswer, type AreaPanelFigure,
+  areaGroupOf, areaLink, areaTile, storeMoneyOf, type AreaPanelAnswer, type AreaPanelFigure, type AreaTile,
 } from '@/components/panelAnalytics/areaPanel';
 
 interface StoreCustomer {
@@ -79,17 +79,24 @@ const NO_ORDERS_LIST = 'Your role cannot open the orders list, so this figure op
  * buyers of these dates and the value of their sales, and the B2B orders among them, each against the previous period
  * of the same length. Counts and money only: no name or contact of anyone. Each figure opens the list behind it
  * through the one reader of area answers (areaPanel.ts); a list that holds more than the figure's rows says so in the
- * figure's (i). The orders list opens only for a role that reads orders. Money is the server's sum in the store's
- * currency; the screen works out only the change.
+ * figure's (i), read from the figure's own `exact`. The money figures and the orders links show only to a role that
+ * reads orders (the rule of the Channels card, L4 review 1 N1). Money is the server's sum in the store's currency; the
+ * screen works out only the change.
  */
 const CustomerFigures: React.FC<{ readOrders: boolean; b2b: boolean }> = ({ readOrders, b2b }) => {
   const dates = useDateRange('30d');
   const panel = useAreaPanel<AreaPanelAnswer>('customers', dates.range);
-  const orders = readOrders ? undefined : null;
+  // Before the first answer no figure has its link yet: a tip says "opens no list" only once the panel has answered.
+  const answered = !!panel.now;
   const newBuyers = areaTile(panel.now, panel.before, 'new_buyers', { label: 'New buyers' });
-  const buyers = areaTile(panel.now, panel.before, 'buyers', { label: 'Buyers', show: 'count', to: orders });
-  const sales = { ...areaTile(panel.now, panel.before, 'buyers', { label: 'Customer sales', to: orders }), key: 'buyer_sales' };
-  const everyOrder = 'Opens every order placed in these days: guest orders, cancelled orders and replacements included.';
+  const buyers = areaTile(panel.now, panel.before, 'buyers', { label: 'Buyers', show: 'count', to: readOrders ? undefined : null });
+  const ordersTip = (t: AreaTile): string | undefined => {
+    if (!readOrders) return NO_ORDERS_LIST;
+    if (!t.to) return answered ? 'The orders list cannot open at these orders, so this figure opens no list.' : undefined;
+    return t.exact
+      ? 'Opens exactly these orders.'
+      : 'Opens every order placed in these days: orders with no customer on them, cancelled orders and replacements included.';
+  };
   const figures: AreaFigure[] = [
     {
       ...newBuyers,
@@ -98,11 +105,13 @@ const CustomerFigures: React.FC<{ readOrders: boolean; b2b: boolean }> = ({ read
           New buyers
           <InfoTip className="ml-1" text="Customers whose first order was placed in these dates. Cancelled orders do not count."
             where={newBuyers.to
-              ? 'Opens the customers with exactly one order so far, from any date. A new buyer who has already ordered again is not in that list.'
-              : 'The customers list cannot open at these buyers, so this figure opens no list.'} />
+              ? newBuyers.exact
+                ? 'Opens exactly these customers.'
+                : 'Opens the customers with exactly one order so far, from any date. A new buyer who has already ordered again is not in that list.'
+              : answered ? 'The customers list cannot open at these buyers, so this figure opens no list.' : undefined} />
         </>
       ),
-      linkLabel: 'New buyers: open the customers with one order',
+      linkLabel: 'New buyers: open the customers',
     },
     {
       ...buyers,
@@ -110,31 +119,35 @@ const CustomerFigures: React.FC<{ readOrders: boolean; b2b: boolean }> = ({ read
         <>
           Buyers
           <InfoTip className="ml-1"
-            text="Signed in customers with at least one sale placed in these dates. Guest orders are left out. A sale is an order that is not cancelled and not a replacement."
-            where={buyers.to ? everyOrder : NO_ORDERS_LIST} />
+            text="Customers named on at least one sale placed in these dates, whether they ordered on the store or staff took the order for them. Orders with no customer on them are left out. A sale is an order that is not cancelled and not a replacement."
+            where={ordersTip(buyers)} />
         </>
       ),
       linkLabel: 'Buyers: open the orders of these days',
     },
-    {
+  ];
+  if (readOrders) {
+    const sales = { ...areaTile(panel.now, panel.before, 'buyers', { label: 'Customer sales' }), key: 'buyer_sales' };
+    figures.push({
       ...sales,
       label: (
         <>
           Customer sales
           <InfoTip className="ml-1"
-            text="The order totals of the sales these buyers placed in these dates. Guest orders, cancelled orders and replacements are left out."
-            where={sales.to ? everyOrder : NO_ORDERS_LIST} />
+            text="The order totals of the sales these buyers placed in these dates. Orders with no customer on them, cancelled orders and replacements are left out."
+            where={ordersTip(sales)} />
         </>
       ),
       linkLabel: 'Customer sales: open the orders of these days',
-    },
-  ];
-  if (b2b) {
+    });
+  }
+  if (readOrders && b2b) {
     // A breakdown row, read with the same reader: no row while the breakdown is there means no B2B order (zero).
     const now = orderTypeRow(panel.now, 'b2b');
     const before = panel.before ? orderTypeRow(panel.before, 'b2b') : undefined;
     const money = (row: AreaPanelFigure | null | undefined) => (row === null ? 0 : row === undefined ? null : storeMoneyOf(row));
-    const to = now && readOrders ? areaLink(now.opens) : undefined;
+    const to = now ? areaLink(now.opens) : undefined;
+    const count = now === undefined ? null : now?.count ?? 0;
     figures.push({
       key: 'b2b_sales',
       label: (
@@ -144,9 +157,8 @@ const CustomerFigures: React.FC<{ readOrders: boolean; b2b: boolean }> = ({ read
             text="The order totals of the B2B orders placed in these dates, the ones priced from a wholesale price book. Cancelled orders and replacements are left out of the amount. The count below is every B2B order placed in these dates."
             where={to
               ? now?.opens?.exact === false ? 'Opens the B2B orders placed in these days, among others.' : 'Opens the B2B orders placed in these days.'
-              : !readOrders ? NO_ORDERS_LIST
-                : now === null ? 'No B2B order was placed in these dates, so there is no list to open.'
-                  : 'The orders list cannot open at these orders, so this figure opens no list.'} />
+              : now === null ? 'No B2B order was placed in these dates, so there is no list to open.'
+                : answered ? 'The orders list cannot open at these orders, so this figure opens no list.' : undefined} />
         </>
       ),
       linkLabel: 'B2B sales: open the B2B orders of these days',
@@ -154,7 +166,7 @@ const CustomerFigures: React.FC<{ readOrders: boolean; b2b: boolean }> = ({ read
       value: money(now),
       previous: now !== undefined ? money(before) : null,
       to,
-      sub: now === undefined ? undefined : `${(now?.count ?? 0).toLocaleString('en-IN')} B2B orders`,
+      sub: count === null ? undefined : `${count.toLocaleString('en-IN')} B2B order${count === 1 ? '' : 's'}`,
     });
   }
   return (
