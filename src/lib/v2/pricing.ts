@@ -356,6 +356,7 @@ export const SOURCE_WORDS: Record<string, string> = {
   discovery: 'Daily run',
   revert: 'Undo',
   person: 'A person',
+  batch_mrp: 'ERP MRP update',
 };
 
 /** The sources a run records (`jobs/pricing_discovery.rs`, `domain/pricing/discovery.rs` `Source`). */
@@ -438,7 +439,19 @@ export interface PriceScenario {
   ids?: string[];
   after?: string;
   postal_code?: string;
+  /** A buyer tier the store has set up. */
   tier?: string;
+  /** A business buyer with no tier: priced as checkout prices one (the product's B2B price). */
+  business?: boolean;
+}
+
+/** The newest recorded price change of an item (`price_changes`). */
+export interface LastChange {
+  at: string;
+  before_minor: number;
+  after_minor: number;
+  /** `discovery`, `revert`, `person`, `batch_mrp` (SOURCE_WORDS). */
+  source: string;
 }
 
 export interface EngineRow {
@@ -461,7 +474,40 @@ export interface EngineRow {
   issue: string | null;
   scope: PolicyScope | null;
   google_min_minor: number | null;
+  /** Today's retail price (before any rule). */
+  retail_minor?: number | null;
+  /** Margin left after the unit cost at today's retail price, net of included tax, before fees and delivery. */
+  retail_margin_pct?: string | null;
+  /** A business buyer's price today (the product's B2B price, else the store's B2B rule). */
+  b2b_minor?: number | null;
+  /** Which B2B rung priced it (B2B_SOURCE_WORDS). */
+  b2b_source?: string | null;
+  b2b_margin_pct?: string | null;
+  /** One unit's cost under the store's pricing policy. */
+  cost_minor?: number | null;
+  /** `percent_of_mrp` or `ledger`. */
+  cost_basis?: string | null;
+  cost_pct_of_mrp?: string | null;
+  /** Where the cost % is set (ORIGIN_WORDS). */
+  cost_pct_from?: Origin | null;
+  included_tax_pct?: string | null;
+  last_change?: LastChange | null;
+  changes_30_days?: number;
+  sold_90_days?: number;
 }
+
+/** The B2B resolver's rungs (growcord-rs `domain/pricing/b2b.rs` `B2BSource`), for people. */
+export const B2B_SOURCE_WORDS: Record<string, string> = {
+  contract: "the buyer's contract",
+  price_list: "the buyer's price list",
+  slab_tier: "the tier's B2B price",
+  batch: "the lot's B2B price",
+  slab_generic: "the product's B2B price",
+  erp_mrp: "the tier's ERP rate",
+  tier: "the tier's discount",
+  store_default: "the store's default B2B discount",
+  retail: 'no B2B price, retail applies',
+};
 
 const engine = C + '/pricing/engine';
 export const loadEngine = () => v2call<EngineConfig>('GET', engine);

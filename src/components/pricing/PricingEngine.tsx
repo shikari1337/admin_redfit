@@ -45,10 +45,10 @@ function SavedRules({rules, brands, edit}: {
         const target = targetOf(rule);
         return <li key={rule.scope + rule.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
           <div className="min-w-0 flex-1 basis-48">
-            <p className="break-words font-semibold">{scopeName[rule.scope]} · {targetName(target)}{!rule.enabled && ' · Disabled'}</p>
-            <p className="text-gray-600">Margin ≥ {rule.margin_pct}% · Shipping {inrMinor(rule.shipping_minor)}
-              {rule.max_discount_pct != null && ' · Cap ' + rule.max_discount_pct + '%'}
-              {rule.target_discount_pct != null && ' · Target ' + rule.target_discount_pct + '%'}
+            <p className="break-words font-semibold">{scopeName[rule.scope]}: {targetName(target)}{!rule.enabled && ' (disabled)'}</p>
+            <p className="text-gray-600">Margin at least {rule.margin_pct}%, shipping {inrMinor(rule.shipping_minor)}
+              {rule.max_discount_pct != null && ', cap ' + rule.max_discount_pct + '%'}
+              {rule.target_discount_pct != null && ', target ' + rule.target_discount_pct + '%'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -106,7 +106,7 @@ function Workspace({initial}: {initial:EngineConfig}) {
             {enabled ? enabled + ' active ' + (enabled === 1 ? 'rule' : 'rules') : 'Dynamic pricing is off'}
           </span>
         </div>
-        <p className="max-w-3xl text-sm text-gray-600">Choose products, set a minimum margin, then preview costs and discounts. Pricing changes only when you apply a rule.</p>
+        <p className="max-w-3xl text-sm text-gray-600">Choose products, set a minimum margin, then preview costs and discounts for retail shoppers and business buyers. Pricing changes only when you apply a rule.</p>
         <div className="flex flex-wrap gap-2">
           {scopes.map(s => <Btn key={s.key} size="lg" aria-pressed={scope === s.key}
             variant="outline" className={scope === s.key ? 'border-brand-500 bg-brand-50 font-bold text-gray-900' : undefined}
@@ -134,7 +134,7 @@ function Workspace({initial}: {initial:EngineConfig}) {
           {ids.length > 0 && <Btn variant="ghost" size="lg" onClick={() => scope === 'brand' ? setBrandIds([]) : setPicks({})}>Clear selection</Btn>}
         </div>
       </Card>
-      <SectionCard title="Catalogue prices" description="Check saved rules for a buyer and destination. Products without an active rule keep their existing price.">
+      <SectionCard title="Catalogue prices" description="Today's retail and B2B prices, unit cost and margins, sales and the last price change of every item. Products without an active rule keep today's price.">
         {brands.error && <Notice tone="bad">{brands.error}</Notice>}
         <PricePreview key={initialSearch} initialSearch={initialSearch} rules={config.rules} tiers={Object.keys(config.tiers).sort()} brands={brands.items}
           selection={{picks, change: next => {setScope('variation');setPicks(next);}}}/>

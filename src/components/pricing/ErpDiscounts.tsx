@@ -68,7 +68,7 @@ export default function ErpDiscounts({product, variation, onManaged}: {product?:
       if (!draft[row.id]) continue;
       for (const [key,rate] of Object.entries(draft[row.id])) {
         checkRate(rate);
-        if (price(row.mrp,Number(rate))<=0) throw Error(row.sku + ' · ' + heading(key) + ' gives a zero price.');
+        if (price(row.mrp,Number(rate))<=0) throw Error(row.sku + ', ' + heading(key) + ' gives a zero price.');
       }
     }
     setChanges(draft); setPreview(true); setPage(0);
@@ -97,6 +97,7 @@ export default function ErpDiscounts({product, variation, onManaged}: {product?:
       <Link className="font-medium text-blue-700" to="/b2b?tab=tiers">Manage buyer tiers</Link>
     </div>
     <p className="text-gray-600">These are base prices before dynamic rules. Each percentage applies once to the first eligible batch MRP. Leave a cell blank to inherit the original retail discount or buyer tier default. Enter 0 for full MRP.</p>
+    {!busy && !Object.keys(matrix.tiers).length && <p className="text-gray-700">No buyer tiers are set up, so only the retail column shows here. Business buyers pay the B2B price set on each product; the Pricing engine tab shows it beside today's retail price, with its margin.</p>}
     {canEdit && <Link className="inline-flex min-h-11 items-center font-medium underline" to={'/pricing/engine' + (query ? '?sku=' + encodeURIComponent(query) : '')}>Preview final prices and margins</Link>}
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {notice && <p role="status" className="text-green-700">{notice}</p>}
@@ -129,7 +130,7 @@ export default function ErpDiscounts({product, variation, onManaged}: {product?:
               const old = row.discounts[key] ?? '';
               const dirty = rate !== old;
               return <td key={key} className={'p-3 ' + (dirty?'bg-amber-50':'')}>
-                {preview && dirty && <div className="text-xs text-gray-600">Was {old || fallback}% · {money.format(price(row.mrp,Number(old || fallback)))}</div>}
+                {preview && dirty && <div className="text-xs text-gray-600">Was {old || fallback}%, {money.format(price(row.mrp,Number(old || fallback)))}</div>}
                 <input className="w-24 rounded border px-2 py-1" inputMode="decimal" aria-label={row.sku+' '+heading(key)} disabled={!editable} value={rate} placeholder={String(fallback)} onKeyDown={e=>{if(e.key==='Enter')e.preventDefault();}} onChange={e=>edit(row,key,e.target.value)} />
                 <div className="mt-1 text-xs tabular-nums">{money.format(price(row.mrp,Number(rate || fallback)))}</div>
               </td>;

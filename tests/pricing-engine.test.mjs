@@ -35,3 +35,15 @@ test('empty, oversized or duplicate selections cannot change scope', () => {
   assert.equal(replaceRules(initial,{...target,ids:['v','v']},variation).length,3);
   assert.throws(() => replaceRules(Array(2000).fill(brand),{...target,ids:['v']},variation),/2,000/);
 });
+
+test('the buyer choice maps to retail, a business buyer with no tier, or a tier', async () => {
+  const { buyerScenario, offMrp, BUSINESS } = await import('../src/components/pricing/engineRules.ts');
+  assert.deepEqual(buyerScenario(''), {});
+  assert.deepEqual(buyerScenario(undefined), {});
+  assert.deepEqual(buyerScenario(BUSINESS), {business:true});
+  assert.deepEqual(buyerScenario('gold'), {tier:'gold'});
+  assert.equal(offMrp(10000, 9500), '5');
+  assert.equal(offMrp(18000, 14900), '17.2');
+  assert.equal(offMrp(0, 100), null);
+  assert.equal(offMrp(10000, null), null);
+});
