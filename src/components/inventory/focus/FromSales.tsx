@@ -13,11 +13,12 @@ import {
 import { FocusTable, ChipRow } from './FocusTable';
 import FocusDrawer from './FocusDrawer';
 import { BUY_CSV, csvName } from './focusCsv';
+import DraftFromSales, { useDraftPicks } from './DraftFromSales';
 
 /**
  * Reorder, From sales: what to buy from what sold, with no reorder point needed. The Product focus groups Reorder now
  * and Wanted, out of stock, with suggested units, and one CSV of both for the distributor. Asks the server only when
- * this view is chosen.
+ * this view is chosen. RESTOCK-PO-1: ticked products become one draft purchase order per brand (DraftFromSales).
  */
 const PAGE_SIZE = 50;
 type BuyGroup = 'reorder' | 'wanted_out';
@@ -41,6 +42,8 @@ const FromSales: React.FC = () => {
   const [csvNote, setCsvNote] = useState('');
   const [open, setOpen] = useState<FocusRow | null>(null);
   const [stockFor, setStockFor] = useState<string | null>(null);
+  // RESTOCK-PO-1: the ticked products, kept across both groups and every page.
+  const picks = useDraftPicks();
 
   const filters = { ...EMPTY_FILTERS, group, sort, dir };
   const key = JSON.stringify(focusParams(sent, filters, PAGE_SIZE, (page - 1) * PAGE_SIZE));
@@ -119,6 +122,7 @@ const FromSales: React.FC = () => {
         {data && !data.window?.signals_ready && group === 'wanted_out' && (
           <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{signalsText(data.window)}</div>
         )}
+        <DraftFromSales picks={picks} sent={sent} filters={filters} total={total} ready={!!data && !loading} />
         <div className="rounded-xl border border-gray-200 bg-white">
           <FocusTable rows={data?.rows ?? []} variant="buy" loading={loading}
             empty={group === 'reorder'
