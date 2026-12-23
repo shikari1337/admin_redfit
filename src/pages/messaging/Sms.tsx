@@ -58,7 +58,7 @@ const Sms: React.FC = () => {
       )}
       {tab === 'dlt' && <DltPanel canWrite={canWriteConfig} rows={notes.rows} onApplied={() => { catalogue.reload(); notes.reload(); }} />}
       {tab === 'templates' && <ChannelTemplates channel="sms" catalogue={catalogue} canWrite={canWrite} />}
-      {tab === 'log' && <SentLog channel="sms" messages={notes.messages} />}
+      {tab === 'log' && <SentLog channel="sms" messages={notes.messages} addressed />}
     </div>
   );
 };

@@ -66,6 +66,12 @@ export interface MessagingAnalytics {
   /** The zone the days are counted in, and the server's own note on what the counts mean (MSG-2 additions). */
   timezone: string | null;
   note: string | null;
+  /**
+   * The store days the counts really cover (L10 MARKETING-1): the asked days, or the message log's own window when
+   * none were asked (the last 14 days; one read covers at most 400). Null when the server did not say.
+   */
+  from: string | null;
+  to: string | null;
 }
 
 export interface EmailConfig {
@@ -473,6 +479,8 @@ export const messagingAPI = {
       failures: listOf(d?.failures).map((r: any) => ({ reason: String(r?.reason || 'unknown'), count: n(r?.count) })),
       timezone: s(d?.timezone),
       note: s(d?.note),
+      from: /^\d{4}-\d{2}-\d{2}$/.test(String(d?.from ?? '')) ? String(d.from) : null,
+      to: /^\d{4}-\d{2}-\d{2}$/.test(String(d?.to ?? '')) ? String(d.to) : null,
     };
   },
 
@@ -1220,6 +1228,7 @@ export const DISPATCH_STATUS_LABEL: Record<string, string> = {
   queued: 'Queued', pending: 'Queued', sent: 'Sent (accepted by provider)', accepted: 'Accepted by provider',
   delivered: 'Delivered', read: 'Read', failed: 'Failed', error: 'Failed', undelivered: 'Not delivered',
   skipped: 'Not sent', deferred: 'Held back', bounced: 'Bounced', refused: 'Refused',
+  replied: 'Replied', unsubscribed: 'Unsubscribed',
 };
 export const dispatchStatusLabel = (st: string | null): string =>
   (st && DISPATCH_STATUS_LABEL[st.toLowerCase()]) || (st ? st.replace(/_/g, ' ') : '—');

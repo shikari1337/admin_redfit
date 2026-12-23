@@ -15,6 +15,7 @@ import { ChannelPreview } from './panels/marketing/campaigns/ChannelPreview';
 import { SendCheck, estimateOf, sendBlockers, type CampaignEstimate } from './panels/marketing/campaigns/SendCheck';
 import { Figure, Lead, LoadFailure, ago, linkCls, moneyMajor, num, plural, useLoad, writeError } from './panels/marketing/meta/common';
 import { localeDate, localeDateTime } from '../utils/date';
+import { doneTask, startTask } from '@/lib/usage';
 
 /**
  * Message campaigns > Quick send (`/marketing`, MENU-1 mkt-messaging): one screen to send a campaign and see what
@@ -105,6 +106,10 @@ export default function Marketing() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
 
+  // Staff use (ADMIN-BUILD-1 L10, lib/usage.ts): sending a campaign starts when this sender opens, again after each
+  // send and when a draft is picked from the history, and is done when the server takes the send.
+  useEffect(() => { startTask('marketing.campaign_send'); }, []);
+
   const runCheck = async (d: Draft) => {
     setDraft(d); setEstimate(null); setCheckError(null); setChecking(true); setInfo(''); setError('');
     try { setEstimate(estimateOf(payload(await api.post(`/marketing-hub/campaigns/${d.id}/estimate`)))); }
@@ -133,6 +138,8 @@ export default function Marketing() {
     setBusy('send'); setError('');
     try {
       const started = payload(await api.post(`/marketing-hub/campaigns/${draft.id}/send`));
+      doneTask('marketing.campaign_send');
+      startTask('marketing.campaign_send');
       const n = Number(started?.audience_size ?? estimate?.audience_size ?? 0);
       setInfo(`"${draft.name}" is sending to ${plural(n, 'person', 'people')}. Results fill in below as messages go out.`);
       setDraft(null); setEstimate(null); setNameTouched(false);
@@ -390,7 +397,7 @@ export default function Marketing() {
                       <Td num>
                         {canSend && OPEN_STATUSES.includes(c.status) && isChannelKey(c.channel) && (
                           <Btn size="sm" variant="outline" disabled={!!busy || checking}
-                            onClick={() => { void runCheck({ id: String(c.id), name: String(c.name ?? 'Campaign'), channel: c.channel as ChannelKey }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+                            onClick={() => { startTask('marketing.campaign_send'); void runCheck({ id: String(c.id), name: String(c.name ?? 'Campaign'), channel: c.channel as ChannelKey }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
                             Check and send
                           </Btn>
                         )}

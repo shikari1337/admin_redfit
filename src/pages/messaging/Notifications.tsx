@@ -24,6 +24,11 @@ import {
 } from '@/components/messaging/common';
 import BrandingPanel from '@/components/messaging/BrandingPanel';
 import ReviewTimingCard from '@/components/messaging/ReviewTimingCard';
+import SentLog from '@/components/messaging/SentLog';
+import InfoTip from '@/components/common/InfoTip';
+import { DASHBOARD_PRESETS, useDateRange } from '@/components/panelAnalytics/DateRangeBar';
+import { AreaFigures, useAreaPanel, type AreaFigure } from '@/components/panelAnalytics/AreaFigures';
+import { areaFigureOf, areaTile, type AreaPanelAnswer, type AreaTile } from '@/components/panelAnalytics/areaPanel';
 import { cn } from '@/lib/utils';
 
 /**
@@ -34,13 +39,72 @@ import { cn } from '@/lib/utils';
  * the send path checks), what is in the way of it going out (no template,
  * Meta approval, DLT mapping), and how often it went out in 30 days.
  * A cell opens the shared template editor on that channel. The Branding tab
- * is the frame and template pack every message wears.
+ * is the frame and template pack every message wears. Lane L10 MARKETING-1:
+ * the message figures above the tabs (MessageFigures) and the Sent log tab of
+ * every channel that each figure opens at its rows.
  *
  * Built beside the old Message templates page (Settings ▸ Message templates);
  * it replaces nothing until the owner approves.
  */
 
-const TABS = [{ key: 'messages', label: 'Messages' }, { key: 'branding', label: 'Branding' }] as const;
+const TABS = [
+  { key: 'messages', label: 'Messages' },
+  { key: 'log', label: 'Sent log' },
+  { key: 'branding', label: 'Branding' },
+] as const;
+
+/** The Sent log's address words (SentLog `addressed`): a link that names any of them opens the Sent log tab. */
+const LOG_WORDS = ['status', 'channel', 'from', 'to'];
+
+/** A figure with its name and (i): what it counts, then what its link opens. */
+function messageTile(t: AreaTile, name: string, text: string, opens: { exact: string; wide: string }, answered: boolean): AreaFigure {
+  const where = t.to
+    ? (t.exact ? opens.exact : opens.wide)
+    : answered ? 'The sent log cannot open at these messages, so this figure opens no list.' : undefined;
+  return { ...t, label: <>{name} <InfoTip text={text} where={where} /></>, linkLabel: `${name}: open the sent log` };
+}
+
+/**
+ * The messaging figures (ADMIN-BUILD-1 L10, insights GET /panels/messaging of L2): the store's message log for the
+ * strip's days on every channel, each against the previous period of the same length, each opening the Sent log tab
+ * below at its rows (the figure's own list and filter, through the one reader areaPanel.ts). Counts only, no person.
+ * The log covers at most 400 days in one read, so the strip offers no all time.
+ */
+const MessageFigures: React.FC = () => {
+  const dates = useDateRange('30d', DASHBOARD_PRESETS);
+  const panel = useAreaPanel<AreaPanelAnswer>('messaging', dates.range);
+  const answered = !!panel.now;
+  const tile = (key: string, goodWhen?: AreaFigure['goodWhen']) => areaTile(panel.now, panel.before, key, { label: key, goodWhen });
+  const exact = 'Opens exactly these messages.';
+  const accepted = areaFigureOf(panel.now, 'accepted')?.count;
+  const figures: AreaFigure[] = [
+    {
+      ...messageTile(tile('messages'), 'Messages',
+        'Every message the store\'s message log holds for these days, on every channel: sent, delivered, read, failed, not sent or still waiting. Messages sent straight from the WhatsApp Platform\'s own panel are not in this log. One read covers at most 400 days.',
+        { exact, wide: 'Opens every message of these days.' }, answered),
+      sub: accepted === undefined ? undefined : `${accepted.toLocaleString('en-IN')} sent with no receipt yet`,
+    },
+    messageTile(tile('delivered'), 'Delivered',
+      'Messages a delivery report says reached the phone or inbox and that are not read or answered yet. Read ones are counted under Read.',
+      { exact, wide: 'Opens the messages marked Delivered, among others.' }, answered),
+    messageTile(tile('read'), 'Read',
+      'WhatsApp messages read or answered and emails opened. SMS reports no such thing.',
+      { exact, wide: 'Opens the messages marked Read; answered ones are counted here too and show under Replied.' }, answered),
+    messageTile(tile('failed', 'down'), 'Failed',
+      'Messages the provider refused, bounced ones and the ones the person unsubscribed from included.',
+      { exact, wide: 'Opens the messages marked Failed; bounced and unsubscribed ones are counted here too and show under their own status.' }, answered),
+    messageTile(tile('skipped', 'down'), 'Not sent',
+      'Messages refused before sending. Each row in the log says why.',
+      { exact, wide: 'Opens the messages marked Not sent, among others.' }, answered),
+    messageTile(tile('pending', 'down'), 'Waiting',
+      'Messages queued, or held back for quiet hours, that have not gone out yet.',
+      { exact, wide: 'Opens the queued messages; held back ones are counted here too and show under Held back.' }, answered),
+  ];
+  return (
+    <AreaFigures title="Message figures" testId="message-figures" dates={dates} presets={DASHBOARD_PRESETS} figures={figures}
+      loading={panel.loading} error={panel.error} status={panel.status} />
+  );
+};
 
 const APPROVAL: Record<string, { label: string; tone: Tone }> = {
   approved: { label: 'Meta approved', tone: 'green' },
@@ -50,12 +114,17 @@ const APPROVAL: Record<string, { label: string; tone: Tone }> = {
 };
 
 const Notifications: React.FC = () => {
-  const { hasPerm } = useAuth();
+  const { hasPerm, canAccess, modulesLoaded } = useAuth();
   // The same permissions the Message templates page uses: read = marketing.read, write = marketing.manage.
   const canWrite = hasPerm('marketing.manage');
   // Taking the DLT registered words is the DLT mapping's own permission (comms sms_config.rs, notifications.rs).
   const canMap = hasPerm('settings.manage');
-  const [tab, setTab] = useTabParam(TABS.map((t) => t.key), 'messages');
+  // A figure's link names the Sent log's words and no tab: it opens the Sent log.
+  const [params] = useSearchParams();
+  const logLinked = LOG_WORDS.some((w) => params.has(w));
+  const [tab, setTab] = useTabParam(TABS.map((t) => t.key), logLinked ? 'log' : 'messages');
+  // The messaging panel's own gate (insights panels.rs: marketing.read, the analytics module).
+  const figuresOn = hasPerm('marketing.read') && modulesLoaded && canAccess('analytics');
 
   const [rows, setRows] = useState<NotificationRow[] | null>(null);
   const [failure, setFailure] = useState<LoadFailure | null>(null);
@@ -73,9 +142,12 @@ const Notifications: React.FC = () => {
     <div className="space-y-4 pb-12">
       <MessagingHeader icon={Bell} title="Notifications"
         purpose="Every message your store sends: what sends it, on which channel, and whether it can go out. Growcord's wording until you write your own." />
+      {figuresOn && tab !== 'branding' && <MessageFigures />}
       <MessagingTabs label="Notifications" tabs={TABS} active={tab} onChange={setTab} />
       {tab === 'messages' ? (
         <MessagesTab rows={rows} failure={failure} reload={load} setRows={setRows} canWrite={canWrite} canMap={canMap} catalogue={catalogue} />
+      ) : tab === 'log' ? (
+        <SentLog messages={messages} addressed />
       ) : (
         <BrandingPanel messages={messages} />
       )}

@@ -80,7 +80,7 @@ const WhatsApp: React.FC = () => {
         )
         : <SettingsPermNotice what="the WhatsApp connection" />)}
       {tab === 'templates' && <ChannelTemplates channel="whatsapp" catalogue={catalogue} canWrite={canWrite} live={canReadConnection ? live : undefined} />}
-      {tab === 'log' && <SentLog channel="whatsapp" messages={notes.messages} />}
+      {tab === 'log' && <SentLog channel="whatsapp" messages={notes.messages} addressed />}
     </div>
   );
 };

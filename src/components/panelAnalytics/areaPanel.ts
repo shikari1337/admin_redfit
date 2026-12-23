@@ -106,6 +106,13 @@ export const AREA_LIST_ROUTES: Record<string, ListRoute> = {
   },
   // pages/Channels.tsx: every connection, no filter. The SKU mappings list has no screen address: no row, no link.
   '/api/v2/commerce/channels': { to: '/channels', words: {} },
+  // pages/messaging/Notifications.tsx (lane L10 MARKETING-1): these words open its Sent log of every channel
+  // (components/messaging/SentLog.tsx with `addressed`), the message log's own ListQuery words (comms
+  // api/dispatches.rs: one status, one channel, from and to as store days).
+  '/api/v2/comms/dispatches': {
+    to: '/messaging/notifications',
+    words: { status: same('status'), channel: same('channel'), from: same('from'), to: same('to') },
+  },
 };
 
 const asList = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
