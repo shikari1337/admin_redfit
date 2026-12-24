@@ -3,6 +3,7 @@ import { Info, Search } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
   SelectContent,
@@ -72,6 +73,13 @@ interface ShipmentFiltersProps {
   couriers: string[];
   onCourierChange: (next: string) => void;
   onReset: () => void;
+  /**
+   * The Growcord Ship board's follow up filter (GT-1086, TICKET-DESK-24 A4): only the failed deliveries nobody has
+   * followed up since the courier's last try. It narrows the list with the other filters; the tab numbers do not follow
+   * it, and the line under it says so. Absent: not shown.
+   */
+  followUpDue?: boolean;
+  onFollowUpDueChange?: (on: boolean) => void;
 }
 
 const ShipmentFilters: React.FC<ShipmentFiltersProps> = ({
@@ -94,6 +102,7 @@ const ShipmentFilters: React.FC<ShipmentFiltersProps> = ({
   providerLocked = false,
   dateControl,
   courier, couriers, onCourierChange, onReset,
+  followUpDue = false, onFollowUpDueChange,
 }) => {
   return (
     <Card className="mb-6 border-none shadow-sm bg-white">
@@ -197,6 +206,18 @@ const ShipmentFilters: React.FC<ShipmentFiltersProps> = ({
             </>
           )}
         </div>
+        {onFollowUpDueChange && !notApplied && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <Checkbox checked={followUpDue} onCheckedChange={(v: boolean | 'indeterminate') => onFollowUpDueChange(v === true)}
+                aria-label="Failed delivery, not followed up yet" />
+              Failed delivery, not followed up yet
+            </label>
+            {followUpDue && (
+              <span className="text-xs text-muted-foreground">The numbers on the tabs still count every parcel, not only these.</span>
+            )}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

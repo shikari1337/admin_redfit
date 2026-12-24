@@ -1,13 +1,14 @@
 /**
  * Tests for the failed delivery refusal words in shipmentFacts.ts: a disabled answer button says what it itself cannot
- * do (TICKET-DESK-24 A5a), and a refused request says why in plain words (A5b, GT-1062).
+ * do (TICKET-DESK-24 A5a), and a refused request says why in plain words (A5b, GT-1062); the buyer's phone, the Followed
+ * up mark and staff first names on the Growcord Ship list (A4, GT-1086).
  * The admin has no test runner, so this file runs on its own:
  *   npx esbuild src/components/shipments/shipmentFacts.test.ts --bundle --platform=node --outfile=<scratch>/shipmentFacts.test.js && node <scratch>/shipmentFacts.test.js
  * It throws on the first failure and prints "shipmentFacts: N checks passed" otherwise. The app never imports it.
  */
 import {
   NDR_ACTIONS, NDR_DEFAULT_ACTIONS, ndrActionsFor, ndrOutcome, ndrRefusal, ndrRefusalFactsOf, ndrRefusalFactsOfError, noOpenCaseWords,
-  type NdrAction,
+  followUpWords, parcelFollowUpOf, parcelOrdersOf, shownPhoneOf, staffFirstName, type NdrAction,
 } from './shipmentFacts';
 
 let checks = 0;
@@ -94,5 +95,54 @@ eq(ndrOutcome({ carrier_notified: true, carrier_action: 'change_phone' }, 'chang
 for (const w of [noOpenCaseWords('2026-12-20T09:00:00.000Z', fmt), noOpenCaseWords(null, fmt)]) {
   eq(/[\u2013\u2014\u2192\u2190\u00b7\u2022]/.test(w), false, `plain words: ${w}`);
 }
+
+// ── The buyer's phone, the Followed up mark and the notes (TICKET-DESK-24 A4, GT-1086) ──
+
+// A whole number calls; a masked one is text only; none shows nothing.
+eq(shownPhoneOf('9876543210'), { text: '9876543210', tel: '9876543210' }, 'a whole number');
+eq(shownPhoneOf('+919876543210'), { text: '+919876543210', tel: '+919876543210' }, 'a whole number with a plus');
+eq(shownPhoneOf('+91 98765-43210'), { text: '+91 98765-43210', tel: '+919876543210' }, 'spaces and hyphens leave the link');
+eq(shownPhoneOf('******3210'), { text: '******3210', tel: null }, 'a masked number never calls');
+eq(shownPhoneOf('98765*3210'), { text: '98765*3210', tel: null }, 'any asterisk is masked');
+eq(shownPhoneOf('call me'), { text: 'call me', tel: null }, 'words never call');
+eq(shownPhoneOf('12345'), { text: '12345', tel: null }, 'too short to be a phone');
+eq(shownPhoneOf('9'.repeat(16)), { text: '9'.repeat(16), tel: null }, 'too long to be a phone');
+eq([null, undefined, '', '   '].map(shownPhoneOf), [null, null, null, null], 'no phone, nothing');
+
+// The row's orders[] (ship R2, R3), oldest first; an order with no id is left out.
+const row = {
+  orders: [
+    { id: 'o1', _id: 'o1', order_id: 'SM-100', orderId: 'SM-100', customer_name: 'Asha', customer_phone: '******3210', notes_count: 2,
+      follow_up: { at: '2026-12-20T10:00:00.000Z', by_name: 'Ravi Kumar' } },
+    { id: 'o2', order_id: 'SM-101', customer_name: 'Asha', customer_phone: null, notes_count: 0,
+      follow_up: { at: '2026-12-22T09:30:00.000Z', by_name: 'meena.s@store.example' } },
+    { order_id: 'no id' },
+    'o3',
+  ],
+};
+const orders = parcelOrdersOf(row);
+eq(orders.map((o) => o.id), ['o1', 'o2'], 'orders with an id');
+eq(orders[0], { id: 'o1', number: 'SM-100', customerName: 'Asha', phone: { text: '******3210', tel: null }, notesCount: 2,
+  followUp: { at: '2026-12-20T10:00:00.000Z', by: 'Ravi Kumar' } }, 'the first order read whole');
+eq(parcelOrdersOf({ orders: [{ id: 'x' }] })[0], { id: 'x', number: null, customerName: null, phone: null, notesCount: null, followUp: null },
+  'an older server: no count, no mark');
+eq(parcelOrdersOf({}), [], 'no orders');
+
+// The parcel's mark is the newest over its orders.
+eq(parcelFollowUpOf(orders), { at: '2026-12-22T09:30:00.000Z', by: 'meena.s@store.example' }, 'the newest mark');
+eq(parcelFollowUpOf(parcelOrdersOf({ orders: [{ id: 'x', follow_up: null }] })), null, 'no mark');
+
+// Staff by first name only.
+eq(['Ravi Kumar', '  asha  ', 'meena.s@store.example', 'ravi_k@store.example', 'orders@store.example', '123@x.example', '', null]
+  .map(staffFirstName), ['Ravi', 'Asha', 'Meena', 'Ravi', 'Orders', null, null, null], 'first names');
+
+// The mark in words.
+const at = (iso: string) => (iso.startsWith('2026-12-22') ? '22 Dec 2026, 15:00' : '');
+eq(followUpWords(parcelFollowUpOf(orders), at), 'Followed up by Meena, 22 Dec 2026, 15:00', 'who and when');
+eq(followUpWords({ at: null, by: 'Ravi Kumar' }, at), 'Followed up by Ravi', 'who only');
+eq(followUpWords({ at: '2026-12-22T09:30:00.000Z', by: null }, at), 'Followed up, 22 Dec 2026, 15:00', 'when only');
+eq(followUpWords({ at: 'garbled', by: null }, at), 'Followed up', 'neither');
+eq(followUpWords(null, at), null, 'not followed up');
+eq(/[\u2013\u2014\u2192\u2190\u00b7\u2022]/.test(followUpWords(parcelFollowUpOf(orders), at) ?? ''), false, 'plain words: the mark');
 
 console.log(`shipmentFacts: ${checks} checks passed`);

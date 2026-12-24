@@ -619,3 +619,91 @@ export function shipmentMatches(s: any, q: string): boolean {
   ].map((v) => (v === null || v === undefined ? '' : String(v)));
   return hay.some((h) => h.toLowerCase().includes(needle) || (digits.length >= 4 && h.replace(/\D/g, '').includes(digits)));
 }
+
+/* ── The buyer's phone, the Followed up mark and the notes of a parcel's orders (TICKET-DESK-24 A4, GT-1086) ── */
+
+/**
+ * The buyer's delivery phone as the server shows it to this reader (ship R2 `customer_phone`): whole to someone who may
+ * read orders, else masked ("******3210"). `tel` is set only for a whole number (digits with an optional leading plus,
+ * spaces or hyphens between them, no asterisk); a masked one is text only.
+ */
+export interface ShownPhone { text: string; tel: string | null }
+
+export function shownPhoneOf(v: unknown): ShownPhone | null {
+  const s = text(v);
+  if (!s) return null;
+  const compact = s.replace(/[\s-]/g, '');
+  return { text: s, tel: /^\+?\d{6,15}$/.test(compact) ? compact : null };
+}
+
+/** An order's newest "Followed up" mark (ship R3 `follow_up`): when, and who (the name, else the e-mail). */
+export interface FollowUpMark { at: string | null; by: string | null }
+
+/** One order of a parcel as the Ship list reads it (the R2 and R3 fields of the row's `orders[]`). */
+export interface ParcelOrder {
+  /** The order's id, for its notes and its mark. */
+  id: string;
+  /** The order number the store reads. */
+  number: string | null;
+  customerName: string | null;
+  phone: ShownPhone | null;
+  /** How many notes the order holds; null from a server without the count. */
+  notesCount: number | null;
+  followUp: FollowUpMark | null;
+}
+
+/** The parcel's orders, oldest first as the server lists them: the one place the R2 and R3 field names are read. */
+export function parcelOrdersOf(s: any): ParcelOrder[] {
+  const list: any[] = Array.isArray(s?.orders) ? s.orders : [];
+  const out: ParcelOrder[] = [];
+  for (const o of list) {
+    if (!o || typeof o !== 'object') continue;
+    const id = text(o.id ?? o._id);
+    if (!id) continue;
+    const f = o.follow_up && typeof o.follow_up === 'object' && !Array.isArray(o.follow_up) ? o.follow_up : null;
+    const count = typeof o.notes_count === 'number' && Number.isFinite(o.notes_count) ? o.notes_count : null;
+    out.push({
+      id,
+      number: text(o.order_id ?? o.orderId),
+      customerName: text(o.customer_name ?? o.customerName),
+      phone: shownPhoneOf(o.customer_phone),
+      notesCount: count,
+      followUp: f ? { at: text(f.at), by: text(f.by_name) } : null,
+    });
+  }
+  return out;
+}
+
+const timeOf = (iso: string | null): number => {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) ? t : 0;
+};
+
+/** The parcel's newest mark over all its orders (the board's "not followed up yet" filter asks any of them). */
+export function parcelFollowUpOf(orders: ParcelOrder[]): FollowUpMark | null {
+  let best: FollowUpMark | null = null;
+  for (const o of orders) {
+    if (o.followUp && (!best || timeOf(o.followUp.at) > timeOf(best.at))) best = o.followUp;
+  }
+  return best;
+}
+
+/**
+ * A staff member as the Ship list names them, by first name only: the first word of the name, or from an e-mail the
+ * first word of the part before the @. null when nothing is left.
+ */
+export function staffFirstName(v: unknown): string | null {
+  const s = text(v);
+  if (!s) return null;
+  const at = s.indexOf('@');
+  const base = (at >= 0 ? s.slice(0, at).split(/[._+\-\d]+/) : s.split(/\s+/)).find((w) => w.length > 0) ?? '';
+  return base ? base.charAt(0).toUpperCase() + base.slice(1) : null;
+}
+
+/** The mark in words: "Followed up by Asha, 22 Dec 2026, 15:00"; null when the parcel has none. */
+export function followUpWords(f: FollowUpMark | null, fmt: (iso: string) => string): string | null {
+  if (!f) return null;
+  const who = staffFirstName(f.by);
+  const when = f.at ? fmt(f.at).trim() : '';
+  return `Followed up${who ? ` by ${who}` : ''}${when ? `, ${when}` : ''}`;
+}

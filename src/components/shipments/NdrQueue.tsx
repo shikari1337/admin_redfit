@@ -13,6 +13,7 @@ import { fakeReportAllowed, isOpenComplaint } from '@/lib/fakeAttempt';
 import { NdrActionButtons } from './NdrActions';
 import { ComplaintChip, FakeAttemptDialog, ReportFakeButton, type FakeTarget } from './FakeAttempt';
 import { type NdrAction, kindWords } from './shipmentFacts';
+import { BuyerPhone, ParcelFollowUp, parcelPhoneOf } from './ParcelFollowUp';
 
 /**
  * The failed deliveries waiting for an answer (lane NDR-ACT-1, owner 4 Dec 2026: "why rto are coming even just after 1
@@ -39,12 +40,17 @@ interface Props {
   provider?: string;
   /** Called after a fake attempt was reported here (the board reads again, and with it this queue); else the queue reads again itself. */
   onComplaint?: () => void;
+  /**
+   * The Growcord Ship board passes it (GT-1086, TICKET-DESK-24 A4): a row whose parcel is on the board's page then shows
+   * the buyer's phone, the "Followed up" mark and the notes from that board row; called after one was saved.
+   */
+  onFollowUpChanged?: (shipmentId: string) => void;
 }
 
 const PAGE = 50;
 const fmtTime = (iso: string) => formatDateTime(iso, '');
 
-const NdrQueue: React.FC<Props> = ({ rows, canManage, onAnswer, onOpen, refreshKey, onWaiting, provider, onComplaint }) => {
+const NdrQueue: React.FC<Props> = ({ rows, canManage, onAnswer, onOpen, refreshKey, onWaiting, provider, onComplaint, onFollowUpChanged }) => {
   const [queue, setQueue] = useState<Queue | null>(null);
   const [fakeTarget, setFakeTarget] = useState<FakeTarget | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -114,7 +120,8 @@ const NdrQueue: React.FC<Props> = ({ rows, canManage, onAnswer, onOpen, refreshK
       {queue && queue.items.length > 0 && (
         <ul className="divide-y">
           {queue.items.map((i) => (
-            <QueueRow key={i.id} item={i} row={rowOf(i.id)} canManage={canManage} onAnswer={onAnswer} onOpen={onOpen} onReport={setFakeTarget} />
+            <QueueRow key={i.id} item={i} row={rowOf(i.id)} canManage={canManage} onAnswer={onAnswer} onOpen={onOpen} onReport={setFakeTarget}
+              onFollowUpChanged={onFollowUpChanged} />
           ))}
         </ul>
       )}
@@ -155,7 +162,8 @@ const fakeTargetOf = (i: NdrQueueItem): FakeTarget | null => (i.attempt && i.att
 
 const QueueRow: React.FC<{
   item: NdrQueueItem; row: any | null; canManage: boolean; onAnswer: Props['onAnswer']; onOpen: Props['onOpen']; onReport: (t: FakeTarget) => void;
-}> = ({ item: i, row, canManage, onAnswer, onOpen, onReport }) => {
+  onFollowUpChanged?: Props['onFollowUpChanged'];
+}> = ({ item: i, row, canManage, onAnswer, onOpen, onReport, onFollowUpChanged }) => {
   const order = i.orders[0];
   const openComplaint = !!i.complaint && isOpenComplaint(i.complaint.status);
   const fake = fakeTargetOf(i);
@@ -173,6 +181,7 @@ const QueueRow: React.FC<{
           </button>
           {order?.orderId && <span className="text-muted-foreground">Order {order.orderId}</span>}
           {order?.customerName && <span className="text-muted-foreground">{order.customerName}</span>}
+          {onFollowUpChanged && row && <BuyerPhone phone={parcelPhoneOf(row)} />}
           {i.courier && <span className="text-muted-foreground">{i.courier}</span>}
           {i.awb && i.shipmentNumber && <span className="text-xs tabular-nums text-muted-foreground">AWB {i.awb}</span>}
         </div>
@@ -200,6 +209,7 @@ const QueueRow: React.FC<{
           </p>
         )}
         {auto && <p className="text-xs text-muted-foreground">{auto}</p>}
+        {onFollowUpChanged && row && <ParcelFollowUp shipment={row} onChanged={onFollowUpChanged} waiting className="pt-1" />}
         {i.complaint && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-muted-foreground">Courier ticket </span>

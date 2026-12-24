@@ -40,6 +40,8 @@ export interface PickupAllFilters {
   endDate?: string;
   q?: string;
   courierName?: string;
+  /** The Growcord Ship board's "Failed delivery, not followed up yet" filter (TICKET-DESK-24 A4). */
+  followUp?: 'due';
 }
 
 interface Props {
