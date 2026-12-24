@@ -1,11 +1,14 @@
 /**
- * Tests for the failed delivery refusal words in shipmentFacts.ts (TICKET-DESK-24 A5a): a disabled answer button says
- * what it itself cannot do, never another answer's words.
+ * Tests for the failed delivery refusal words in shipmentFacts.ts: a disabled answer button says what it itself cannot
+ * do (TICKET-DESK-24 A5a), and a refused request says why in plain words (A5b, GT-1062).
  * The admin has no test runner, so this file runs on its own:
  *   npx esbuild src/components/shipments/shipmentFacts.test.ts --bundle --platform=node --outfile=<scratch>/shipmentFacts.test.js && node <scratch>/shipmentFacts.test.js
  * It throws on the first failure and prints "shipmentFacts: N checks passed" otherwise. The app never imports it.
  */
-import { NDR_ACTIONS, NDR_DEFAULT_ACTIONS, ndrActionsFor, ndrRefusal, type NdrAction } from './shipmentFacts';
+import {
+  NDR_ACTIONS, NDR_DEFAULT_ACTIONS, ndrActionsFor, ndrOutcome, ndrRefusal, ndrRefusalFactsOf, ndrRefusalFactsOfError, noOpenCaseWords,
+  type NdrAction,
+} from './shipmentFacts';
 
 let checks = 0;
 function eq(actual: unknown, expected: unknown, what: string): void {
@@ -53,6 +56,43 @@ for (const listed of [[], ['reattempt'], ['reschedule', 'change_address'], ['rto
   for (const a of ndrActionsFor(failed(listed))) {
     if (ndrRefusal(failed(listed), a) !== null) eq(NDR_DEFAULT_ACTIONS.includes(a), true, `refused ${a} is a default`);
   }
+}
+
+// ── A refused request says why (TICKET-DESK-24 A5b, GT-1062) ──
+const fmt = (iso: string) => (iso.startsWith('2026-12-20') ? '20 Dec 2026, 14:30' : '');
+const NO_CASE_NOW = 'The courier has no failed delivery open for this parcel, so it cannot take this request now.';
+const NEXT_TRY = 'You can send a new one after the courier\'s next failed attempt.';
+
+// The 422's details, as ship shipments.rs ndr_refusal builds them.
+eq(ndrRefusalFactsOf({ code: 'courier_no_open_case', carrier_reason_code: 'courier_no_open_case', last_accepted_at: '2026-12-20T09:00:00.000Z' }),
+  { noOpenCase: true, lastAcceptedAt: '2026-12-20T09:00:00.000Z' }, '422 details read');
+eq(ndrRefusalFactsOf({ code: 'courier_no_open_case' }), { noOpenCase: true, lastAcceptedAt: null }, 'code alone is enough');
+eq(ndrRefusalFactsOf({ errors: [{ field: 'x' }] }), { noOpenCase: false, lastAcceptedAt: null }, 'another refusal');
+eq(ndrRefusalFactsOf(null), { noOpenCase: false, lastAcceptedAt: null }, 'no details');
+eq(ndrRefusalFactsOfError({ response: { data: { code: 'ship.unprocessable', message: 'Xpressbees refused', details: { code: 'courier_no_open_case' } } } }),
+  { noOpenCase: true, lastAcceptedAt: null }, 'read from the http error');
+eq(ndrRefusalFactsOfError({ response: { data: { code: 'courier_no_open_case' } } }), { noOpenCase: false, lastAcceptedAt: null },
+  'the top level code is not the refusal code');
+eq(ndrRefusalFactsOfError(new Error('Network Error')), { noOpenCase: false, lastAcceptedAt: null }, 'no answer at all');
+
+// The words: three sentences with the earlier request's time, two without it or when the time cannot be read.
+eq(noOpenCaseWords('2026-12-20T09:00:00.000Z', fmt),
+  `${NO_CASE_NOW} Your earlier request was accepted on 20 Dec 2026, 14:30. ${NEXT_TRY}`, 'with the earlier request');
+eq(noOpenCaseWords(null, fmt), `${NO_CASE_NOW} ${NEXT_TRY}`, 'without the earlier request');
+eq(noOpenCaseWords('not a time', fmt), `${NO_CASE_NOW} ${NEXT_TRY}`, 'an unreadable time is left out');
+
+// The phone route's 200 answer (CarrierActionView): saved, and why the courier was not told.
+eq(ndrOutcome({ carrier_notified: false, carrier_action: 'change_phone', carrier_reason: 'No Courier Exception Available',
+  carrier_reason_code: 'courier_no_open_case', last_accepted_at: null }, 'change_phone', fmt).text,
+  `Saved, the courier was not told. ${NO_CASE_NOW} ${NEXT_TRY}`, 'phone refused, no open failed delivery');
+eq(ndrOutcome({ carrier_notified: false, carrier_reason: 'Phone change not allowed', carrier_reason_code: null }, 'change_phone', fmt).text,
+  'Saved, the courier was not told: Phone change not allowed', 'phone refused keeps the courier\'s words');
+eq(ndrOutcome({ carrier_notified: false }, 'change_phone', fmt).text,
+  'Saved, the courier was not told: the server gave no reason', 'an older server with no reason');
+eq(ndrOutcome({ carrier_notified: true, carrier_action: 'change_phone' }, 'change_phone', fmt).notified, true, 'told the courier');
+
+for (const w of [noOpenCaseWords('2026-12-20T09:00:00.000Z', fmt), noOpenCaseWords(null, fmt)]) {
+  eq(/[\u2013\u2014\u2192\u2190\u00b7\u2022]/.test(w), false, `plain words: ${w}`);
 }
 
 console.log(`shipmentFacts: ${checks} checks passed`);

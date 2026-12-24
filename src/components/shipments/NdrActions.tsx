@@ -14,10 +14,14 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, shipmentsAPI, errorText } from '../../services/api';
 import { usePincodeLookup } from '../../hooks/usePincodeLookup';
-import { isoDaysFromToday } from '../../utils/date';
+import { formatDateTime, isoDaysFromToday } from '../../utils/date';
 import {
   type NdrAction, customerAnswerLine, ndrActionsFor, ndrRefusal, ndrCustomerAnswerOf, ndrDetailsOf, ndrOutcome, ndrPhoneOf, shipmentAwb,
+  ndrRefusalFactsOfError, noOpenCaseWords,
 } from './shipmentFacts';
+
+/** A time in a refusal sentence, in the store's clock ("20 Dec 2026, 14:30"); empty when it cannot be read. */
+const whenText = (iso: string): string => formatDateTime(iso, '');
 
 /**
  * A failed delivery's answers (SHIP-NDR, owner 25 Nov 2026: "NDR management properly for all"): one button per answer
@@ -214,10 +218,14 @@ export const NdrActionDialog: React.FC<NdrActionDialogProps> = ({ target, onClos
     setSubmitting(true);
     try {
       const res = await call();
-      setOutcome(ndrOutcome(res, action));
+      setOutcome(ndrOutcome(res, action, whenText));
       onDone?.();
     } catch (e: any) {
-      setError(errorText(e, 'The courier\'s answer could not be sent.'));
+      // GT-1062: when the courier has no failed delivery open, say so plainly; any other refusal keeps its own words.
+      const refused = ndrRefusalFactsOfError(e);
+      setError(refused.noOpenCase
+        ? noOpenCaseWords(refused.lastAcceptedAt, whenText)
+        : errorText(e, 'The courier\'s answer could not be sent.'));
     } finally {
       setSubmitting(false);
     }

@@ -409,8 +409,49 @@ export function ndrPhoneOf(s: any): string | null {
   return text(p.ndr_phone ?? p.ndrPhone);
 }
 
-/** What an NDR call came to, in the words the person reads: told the courier, or only saved and why. */
-export function ndrOutcome(res: any, action: NdrAction): { notified: boolean; text: string; detail: string | null } {
+/** The courier holds no open failed delivery for the parcel (ship domain/ndr.rs NO_OPEN_CASE_CODE, TICKET-DESK-24 R4). */
+export const NDR_NO_OPEN_CASE = 'courier_no_open_case';
+
+/** What the server adds to a courier's refusal of a failed delivery request (TICKET-DESK-24 R4, GT-1062). */
+export interface NdrRefusalFacts {
+  /** The courier has no failed delivery open for the parcel, so it takes no request until its next failed try. */
+  noOpenCase: boolean;
+  /** When the courier last took a request of the same kind for the parcel, as its record keeps it; null when none. */
+  lastAcceptedAt: string | null;
+}
+
+/**
+ * The refusal facts, read from a refused request's `details` (the 422 of the re-attempt, return, address and another
+ * day routes, ship shipments.rs ndr_refusal) or from the phone route's answer (CarrierActionView). The one place these
+ * field names are read: `carrier_reason_code` (or the 422's `code`) and `last_accepted_at`.
+ */
+export function ndrRefusalFactsOf(v: unknown): NdrRefusalFacts {
+  const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  const code = text(o.carrier_reason_code) ?? text(o.code);
+  return { noOpenCase: code === NDR_NO_OPEN_CASE, lastAcceptedAt: text(o.last_accepted_at) };
+}
+
+/** The refusal facts of a failed request: the admin's http layer keeps the 422's `details` (lib/v2/client.ts legacyErrorBody). */
+export const ndrRefusalFactsOfError = (e: any): NdrRefusalFacts => ndrRefusalFactsOf(e?.response?.data?.details);
+
+/**
+ * In plain words, a request the courier cannot take because it has no failed delivery open for the parcel. The middle
+ * sentence only when the record says when the earlier request was taken and `fmt` can read that time.
+ */
+export function noOpenCaseWords(lastAcceptedAt: string | null, fmt: (iso: string) => string): string {
+  const when = lastAcceptedAt ? fmt(lastAcceptedAt).trim() : '';
+  return [
+    'The courier has no failed delivery open for this parcel, so it cannot take this request now.',
+    when ? `Your earlier request was accepted on ${when}.` : '',
+    'You can send a new one after the courier\'s next failed attempt.',
+  ].filter(Boolean).join(' ');
+}
+
+/**
+ * What an NDR call came to, in the words the person reads: told the courier, or only saved and why. `fmt` writes a time
+ * for the person (the earlier request's, when the courier has no failed delivery open).
+ */
+export function ndrOutcome(res: any, action: NdrAction, fmt: (iso: string) => string): { notified: boolean; text: string; detail: string | null } {
   const r = res && typeof res === 'object' && !Array.isArray(res) ? res : {};
   const flag = r.carrierNotified ?? r.carrier_notified;
   const ca = r.carrierAction ?? r.carrier_action;
@@ -420,6 +461,10 @@ export function ndrOutcome(res: any, action: NdrAction): { notified: boolean; te
   const sent = text(caObj ? (caObj.action ?? caObj.name) : ca);
   const detail = sent ? `Courier action: ${sent}` : null;
   if (notified) return { notified, text: 'Sent to the courier', detail };
+  const refused = ndrRefusalFactsOf(r);
+  if (refused.noOpenCase) {
+    return { notified, text: `Saved, the courier was not told. ${noOpenCaseWords(refused.lastAcceptedAt, fmt)}`, detail };
+  }
   const reason = text(r.carrierReason ?? r.carrier_reason ?? r.carrierNote ?? r.carrier_note ?? r.carrierError ?? r.carrier_error
     ?? caObj?.reason ?? caObj?.message ?? caObj?.note ?? r.reason ?? r.note);
   return { notified, text: `Saved, the courier was not told: ${reason || 'the server gave no reason'}`, detail };
