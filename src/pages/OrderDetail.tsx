@@ -58,6 +58,7 @@ import type { ShipProviderId } from '../components/order/ShipmentCreationModal';
 import { OrderReturnTermsCard } from '../components/returns/ReturnTerms';
 import { OrderRtoReceipts } from '../components/returns/OrderRtoReceipts';
 import { OrderReturnsCard, returnParcelsOf, useOrderReturns } from '../components/returns/OrderReturns';
+import { AttachmentPanel } from '../components/erp/AttachmentPanel';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import InfoTip from '../components/common/InfoTip';
 import { Button } from "@/components/ui/button";
@@ -1749,6 +1750,16 @@ const OrderDetail: React.FC = () => {
             refunds={order.refunds}
             gatewayPaymentId={order.razorpayPaymentId ?? order.razorpay_payment_id ?? null}
           />
+
+          {/* Files kept with the order (GT-1076, TICKET-DESK-24 A2): the shared attachments panel on entity
+              `order`, read on orders.read and uploaded or deleted on orders.manage (the panel hides those buttons). */}
+          {hasPerm('orders.read') && orderKey && (
+            <AttachmentPanel
+              entityType="order"
+              entityId={orderKey}
+              description="Files kept with this order, such as the buyer's purchase order or a signed delivery note."
+            />
+          )}
 
           {/* ── The read-mostly tail ──
               Four short panels that each used to take the full width of this
