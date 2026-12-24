@@ -284,15 +284,24 @@ export function ndrActionsFor(s: any): NdrAction[] {
 }
 
 /**
+ * Each answer as the refusal sentence names it, so a disabled button says what it itself cannot do (TICKET-DESK-24
+ * A5a: "Another day" and "New address" used to say "re-attempt"). A new phone is never refused, so it has none.
+ */
+const NDR_REFUSED_WORDS: Record<Exclude<NdrAction, 'change_phone'>, string> = {
+  reattempt: 're-attempt',
+  reschedule: 'request for another delivery day',
+  change_address: 'new address',
+  rto: 'return request',
+};
+
+/**
  * Why this answer cannot reach the courier, when the carrier's own list says it does not take it; null when it can.
  * A new phone is always saved and goes with a re-attempt when the carrier has no phone change, so it is never refused.
  */
 export function ndrRefusal(s: any, action: NdrAction): string | null {
   const listed = ndrActionsOf(s);
   if (!listed || listed.includes(action) || action === 'change_phone') return null;
-  return action === 'rto'
-    ? 'This courier takes no return request online: ask for it on the courier\'s own panel.'
-    : 'This courier takes no re-attempt online: ask for it on the courier\'s own panel.';
+  return `This courier takes no ${NDR_REFUSED_WORDS[action]} online: ask for it on the courier's own panel.`;
 }
 
 const text = (v: unknown): string | null => (typeof v === 'string' || typeof v === 'number' ? str(v) : null);
