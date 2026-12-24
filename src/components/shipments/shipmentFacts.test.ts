@@ -8,7 +8,8 @@
  */
 import {
   NDR_ACTIONS, NDR_DEFAULT_ACTIONS, ndrActionsFor, ndrOutcome, ndrRefusal, ndrRefusalFactsOf, ndrRefusalFactsOfError, noOpenCaseWords,
-  followUpWords, parcelFollowUpOf, parcelOrdersOf, shownPhoneOf, staffFirstName, type NdrAction,
+  followUpKey, followUpLine, followUpWords, isMaskedPhone, latestFailedAtOf, noteAuthorOf, parcelFollowUpOf, parcelOrdersOf,
+  shipTimeMs, shownPhoneOf, staffFirstName, type NdrAction,
 } from './shipmentFacts';
 
 let checks = 0;
@@ -144,5 +145,95 @@ eq(followUpWords({ at: '2026-12-22T09:30:00.000Z', by: null }, at), 'Followed up
 eq(followUpWords({ at: 'garbled', by: null }, at), 'Followed up', 'neither');
 eq(followUpWords(null, at), null, 'not followed up');
 eq(/[\u2013\u2014\u2192\u2190\u00b7\u2022]/.test(followUpWords(parcelFollowUpOf(orders), at) ?? ''), false, 'plain words: the mark');
+
+// ── Review 1: brackets and dots, the masked hover, note authors, failure times, the follow-up line ──
+
+// A whole number written with brackets or dots still calls; an asterisk or a letter never does.
+eq(shownPhoneOf('(098) 765.43210'), { text: '(098) 765.43210', tel: '09876543210' }, 'brackets and dots leave the link');
+eq(shownPhoneOf('+91 (98765) 43210'), { text: '+91 (98765) 43210', tel: '+919876543210' }, 'a plus and brackets');
+eq(shownPhoneOf('(98765) ***10')?.tel, null, 'brackets with an asterisk stay masked');
+eq(shownPhoneOf('98765.4321x')?.tel, null, 'a letter never calls');
+eq([shownPhoneOf('******3210'), shownPhoneOf('(98765) 4321'), shownPhoneOf('ask at the gate'), shownPhoneOf('9876543210'), null]
+  .map(isMaskedPhone), [true, false, false, false, false], 'only a masked number explains why');
+
+// Who wrote a note: the name first, then the e-mail, else "Staff", never "System".
+eq([
+  { author_name: 'Asha Rao', author_email: 'ravi@store.example' },
+  { authorName: 'Meena', authorEmail: 'x@store.example' },
+  { author_name: '  ', author_email: 'ravi.k@store.example' },
+  { author_email: 'orders@store.example' },
+  { author_email: '123@store.example' },
+  {},
+  null,
+].map(noteAuthorOf), ['Asha', 'Meena', 'Ravi', 'Orders', 'Staff', 'Staff', 'Staff'], 'note authors');
+
+// Times as the Ship server reads them: no zone is UTC, a bare date is its midnight, a number is milliseconds.
+eq(shipTimeMs('2026-12-20T14:30:00.000Z'), Date.UTC(2026, 11, 20, 14, 30), 'a time with Z');
+eq(shipTimeMs('2026-12-20T20:00:00+05:30'), Date.UTC(2026, 11, 20, 14, 30), 'a time with an offset');
+eq(shipTimeMs('2026-12-20 14:30:00'), Date.UTC(2026, 11, 20, 14, 30), 'no zone reads as UTC');
+eq(shipTimeMs('2026-12-20T14:30'), Date.UTC(2026, 11, 20, 14, 30), 'hours and minutes, no zone');
+eq(shipTimeMs('2026-12-20'), Date.UTC(2026, 11, 20), 'a bare date is its midnight');
+eq(shipTimeMs(Date.UTC(2026, 11, 20)), Date.UTC(2026, 11, 20), 'a number is milliseconds');
+eq(['20/12/2026', 'Dec 20 2026', '2026-12-20X10:00', '', null, {}, Number.NaN].map(shipTimeMs),
+  [null, null, null, null, null, null, null], 'not a time');
+
+// The newest failed try, as the server works it out (an entry's at, else its raised_at, and the record's raisedAt).
+const failedRow = { ndr_details: {
+  raisedAt: '2026-12-18T08:00:00.000Z',
+  history: [
+    { attempt: 1, raised_at: '2026-12-19 09:00:00' },
+    { attempt: 2, at: '2026-12-20T10:00:00.000Z', raised_at: '2026-12-21T10:00:00.000Z' },
+    'Customer not available',
+    { attempt: 3, at: 'garbled', raised_at: '2026-12-20T09:00:00.000Z' },
+  ],
+} };
+eq(latestFailedAtOf(failedRow), '2026-12-20T10:00:00.000Z', 'an entry at wins over its own raised_at; zone-less is UTC');
+eq(latestFailedAtOf({ ndrDetails: { raisedAt: '2026-12-22T07:00:00Z', history: [{ raised_at: '2026-12-21T07:00:00Z' }] } }),
+  '2026-12-22T07:00:00.000Z', 'the record raisedAt when it is the newest');
+eq(latestFailedAtOf({ ndr_details: { history: [{ reason: 'no time' }] } }), null, 'no time on the record');
+eq([{}, { ndr_details: null }, { ndr_details: [] }, { ndr_details: 'text' }, null].map(latestFailedAtOf),
+  [null, null, null, null, null], 'no record');
+
+// The parcel's newest mark compares times as the server does (no zone is UTC, not the browser's own zone).
+eq(parcelFollowUpOf(parcelOrdersOf({ orders: [
+  { id: 'a', follow_up: { at: '2026-12-20T10:00:00+05:30', by_name: 'Asha' } },
+  { id: 'b', follow_up: { at: '2026-12-20 06:00:00', by_name: 'Ravi' } },
+] }))?.by, 'Ravi', 'the newest mark by the server clock');
+
+// The follow-up line: both sides of the failed try, the same moment, no failure time, a saved mark not yet read.
+const fmt2 = (iso: string) => (shipTimeMs(iso) === Date.UTC(2026, 11, 20, 9) ? '20 Dec 2026, 14:30' : 'later');
+const markAt = (iso: string | null) => ({ at: iso, by: 'Asha Rao' });
+const failedAt = '2026-12-20T10:00:00.000Z';
+eq(followUpLine(markAt('2026-12-20T09:00:00.000Z'), { waiting: true, failedAt }, fmt2),
+  { tone: 'due', text: 'Not followed up since the last failed try', last: 'Last: Asha, 20 Dec 2026, 14:30' },
+  'a mark before the failed try is old');
+eq(followUpLine(markAt('2026-12-20T09:59:59.999Z'), { waiting: true, failedAt }, fmt2)?.tone, 'due', 'a moment before is old');
+eq(followUpLine(markAt('2026-12-20T10:00:00.000Z'), { waiting: true, failedAt }, fmt2),
+  { tone: 'done', text: 'Followed up by Asha, later', last: null }, 'a mark at the same moment counts');
+eq(followUpLine(markAt('2026-12-20 10:00:00'), { waiting: true, failedAt }, fmt2)?.tone, 'done', 'the same moment written without a zone');
+eq(followUpLine(markAt('2026-12-20T10:00:01.000Z'), { waiting: true, failedAt }, fmt2)?.tone, 'done', 'a mark after counts');
+eq(followUpLine(markAt('2026-12-20T09:00:00.000Z'), { waiting: true, failedAt: null }, fmt2)?.tone, 'done',
+  'no failure time: any mark counts');
+eq(followUpLine(markAt('2026-12-20T09:00:00.000Z'), { waiting: true }, fmt2)?.tone, 'done', 'failure time left out: any mark counts');
+eq(followUpLine(markAt('2026-12-20T09:00:00.000Z'), { waiting: true, failedAt: 'garbled' }, fmt2)?.tone, 'done',
+  'an unreadable failure time: any mark counts');
+eq(followUpLine(markAt(null), { waiting: true, failedAt: null }, fmt2),
+  { tone: 'due', text: 'Not followed up since the last failed try', last: 'Last: Asha' }, 'a mark with no time never counts');
+eq(followUpLine(markAt('2026-12-20T09:00:00.000Z'), { waiting: false, failedAt }, fmt2)?.text, 'Followed up by Asha, 20 Dec 2026, 14:30',
+  'a parcel not in failed delivery shows its mark');
+eq(followUpLine(null, { waiting: true, failedAt }, fmt2), { tone: 'due', text: 'Not followed up yet', last: null }, 'no mark yet');
+eq(followUpLine(null, { waiting: false, failedAt: null }, fmt2), null, 'nothing to say');
+const old = markAt('2026-12-20T09:00:00.000Z');
+eq(followUpLine(old, { waiting: true, failedAt, savedOver: followUpKey(old) }, fmt2),
+  { tone: 'done', text: 'Followed up just now', last: null }, 'a confirmed save before the row is read again');
+eq(followUpLine(null, { waiting: true, failedAt, savedOver: followUpKey(null) }, fmt2)?.text, 'Followed up just now',
+  'a first mark saved, the read failed');
+eq(followUpLine(markAt('2026-12-20T11:00:00.000Z'), { waiting: true, failedAt, savedOver: followUpKey(old) }, fmt2)?.text,
+  'Followed up by Asha, later', 'the row holds the new mark: its own words');
+eq(followUpLine(old, { waiting: true, failedAt, savedOver: null }, fmt2)?.tone, 'due', 'no save on this screen');
+eq(followUpKey(null) === followUpKey({ at: null, by: null }), false, 'no mark differs from an empty mark');
+for (const l of [followUpLine(old, { waiting: true, failedAt }, fmt2), followUpLine(null, { waiting: true, failedAt, savedOver: 'none' }, fmt2)]) {
+  eq(/[\u2013\u2014\u2192\u2190\u00b7\u2022]/.test(`${l?.text} ${l?.last ?? ''}`), false, `plain words: ${l?.text}`);
+}
 
 console.log(`shipmentFacts: ${checks} checks passed`);

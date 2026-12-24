@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { errorText } from '../../services/api';
 import { v2call } from '@/lib/v2/http';
-import { formatDateTime } from '../../utils/date';
+import { formatDateTimeOrBlank as fmtTime } from '../../utils/date';
 import {
   type NdrQueue as Queue, type NdrQueueItem, answeredWords, autoStateWords, ndrQueueOf, sinceWords,
 } from '@/lib/ndrQueue';
@@ -44,11 +44,10 @@ interface Props {
    * The Growcord Ship board passes it (GT-1086, TICKET-DESK-24 A4): a row whose parcel is on the board's page then shows
    * the buyer's phone, the "Followed up" mark and the notes from that board row; called after one was saved.
    */
-  onFollowUpChanged?: (shipmentId: string) => void;
+  onFollowUpChanged?: (shipmentId: string) => Promise<void> | void;
 }
 
 const PAGE = 50;
-const fmtTime = (iso: string) => formatDateTime(iso, '');
 
 const NdrQueue: React.FC<Props> = ({ rows, canManage, onAnswer, onOpen, refreshKey, onWaiting, provider, onComplaint, onFollowUpChanged }) => {
   const [queue, setQueue] = useState<Queue | null>(null);
@@ -209,7 +208,7 @@ const QueueRow: React.FC<{
           </p>
         )}
         {auto && <p className="text-xs text-muted-foreground">{auto}</p>}
-        {onFollowUpChanged && row && <ParcelFollowUp shipment={row} onChanged={onFollowUpChanged} waiting className="pt-1" />}
+        {onFollowUpChanged && row && <ParcelFollowUp shipment={row} onChanged={onFollowUpChanged} waiting failedAt={i.failedAt} className="pt-1" />}
         {i.complaint && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-muted-foreground">Courier ticket </span>

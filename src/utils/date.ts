@@ -142,6 +142,11 @@ export function formatDateTime(value: unknown, fallback = '—'): string {
   return formatDate(value, 'dd MMM yyyy, HH:mm', fallback);
 }
 
+/** formatDateTime with nothing for a time that cannot be read, for words built around one ("Followed up, 20 Dec 2026, 14:30"). */
+export function formatDateTimeOrBlank(value: unknown): string {
+  return formatDateTime(value, '');
+}
+
 /** "14:35" — the store's wall clock, time only. */
 export function formatTime(value: unknown, fallback = '—'): string {
   return formatDate(value, 'HH:mm', fallback);

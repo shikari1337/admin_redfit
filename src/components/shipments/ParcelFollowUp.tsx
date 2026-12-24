@@ -6,9 +6,12 @@
  * mark and a note are ordinary order notes (`POST /orders/{id}/notes`, kind follow_up or note, orders.manage), written
  * on the parcel's first order through the admin's own order notes client. The notes list is read from the order only
  * when its box is opened (never one read per row). After a write the board reads this parcel's orders again
- * (`onChanged`). Without orders.manage the mark and the count still show and the buttons stay, turned off, with the
- * reason in an (i); without orders.read the notes cannot be opened, said the same way. Staff are named by first name.
- * The phone is a `tel:` link only when it is the whole number; it is never logged or put in any other link.
+ * (`onChanged`), and the mark button stays off until that read is done; once a save is confirmed the line says
+ * "Followed up just now" until the row holds the new mark, so a failed read never invites a second mark. A mark
+ * older than the parcel's newest failed try (`failedAt`) says so, as the board's filter counts it. Without
+ * orders.manage the mark and the count still show and the buttons stay, turned off, with the reason in an (i); without
+ * orders.read the notes cannot be opened, said the same way. Staff are named by first name. The phone is a `tel:`
+ * link only when it is the whole number; it is never logged or put in any other link.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, Phone, PhoneCall, StickyNote } from 'lucide-react';
@@ -18,12 +21,22 @@ import InfoTip from '../common/InfoTip';
 import OrderNotes from '../order/OrderNotes';
 import { useAuth } from '../../contexts/AuthContext';
 import { errorText, ordersAPI } from '../../services/api';
-import { formatDateTime } from '../../utils/date';
+import { formatDateTimeOrBlank } from '../../utils/date';
 import {
-  type ParcelOrder, type ShownPhone, followUpWords, parcelFollowUpOf, parcelOrdersOf, staffFirstName,
+  type ParcelOrder, type ShownPhone, followUpKey, followUpLine, isMaskedPhone, noteAuthorOf, parcelFollowUpOf,
+  parcelOrdersOf,
 } from './shipmentFacts';
 
-const whenText = (iso: string): string => formatDateTime(iso, '');
+type OnChanged = (shipmentId: string) => Promise<void> | void;
+
+/** The board's read of the parcel after a save. Its failure is not the save's: the saved mark stays shown. */
+const readAgain = async (onChanged: OnChanged, sid: string): Promise<void> => {
+  try {
+    await onChanged(sid);
+  } catch {
+    /* the save stands; the row shows the new mark on the next read of the board */
+  }
+};
 
 const CANNOT_WRITE = 'Only people who may manage orders can mark a follow up or add a note.';
 const CANNOT_READ = 'Only people who may see orders can open the notes.';
@@ -44,7 +57,7 @@ export const BuyerPhone: React.FC<{ phone: ShownPhone | null; className?: string
     </a>
   ) : (
     <span className={`inline-flex items-center gap-1 tabular-nums ${className ?? ''}`}
-      title="The whole number shows to people who may see orders." data-buyer-phone>
+      title={isMaskedPhone(phone) ? 'The whole number shows to people who may see orders.' : undefined} data-buyer-phone>
       <Phone className="h-3 w-3 shrink-0" aria-hidden />{phone.text}
     </span>
   );
@@ -55,16 +68,21 @@ export const parcelPhoneOf = (shipment: any): ShownPhone | null => parcelOrdersO
 
 export const ParcelFollowUp: React.FC<{
   shipment: any;
-  /** After a mark or a note was saved: the board reads this parcel's orders again. */
-  onChanged: (shipmentId: string) => void;
-  /** Says "Not followed up yet" when there is no mark (a failed delivery); other rows then say nothing. */
+  /** After a mark or a note was saved: the board reads this parcel's orders again (awaited before the button is back). */
+  onChanged: OnChanged;
+  /** A failed delivery: says "Not followed up yet" when there is no mark; other rows then say nothing. */
   waiting?: boolean;
+  /** The parcel's newest failed try (the queue's `failed_at`, or latestFailedAtOf on a board row); a mark before it is old. */
+  failedAt?: string | null;
   className?: string;
-}> = ({ shipment, onChanged, waiting = false, className }) => {
+}> = ({ shipment, onChanged, waiting = false, failedAt = null, className }) => {
   const { hasPerm } = useAuth();
   const canRead = hasPerm('orders.read');
   const canWrite = hasPerm('orders.manage');
   const [marking, setMarking] = useState(false);
+  const busy = useRef(false);
+  /** The mark this row held when a save here was confirmed (followUpKey), for this parcel only. */
+  const [saved, setSaved] = useState<{ sid: string; over: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
 
@@ -72,27 +90,35 @@ export const ParcelFollowUp: React.FC<{
   const first = orders[0] ?? null;
   if (!first) return null;
   const sid = String(shipment?._id ?? shipment?.id ?? '');
-  const words = followUpWords(parcelFollowUpOf(orders), whenText);
+  const current = parcelFollowUpOf(orders);
+  const line = followUpLine(current, { waiting, failedAt, savedOver: saved?.sid === sid ? saved.over : null }, formatDateTimeOrBlank);
   const reason = [!canWrite ? CANNOT_WRITE : '', !canRead ? CANNOT_READ : ''].filter(Boolean).join(' ');
 
   const mark = async () => {
-    if (!canWrite) return;
+    if (!canWrite || busy.current) return;
+    busy.current = true;
+    const over = followUpKey(current);
     setMarking(true);
     setError(null);
     try {
       await ordersAPI.addNote(first.id, '', 'follow_up');
-      onChanged(sid);
+      setSaved({ sid, over });
+      await readAgain(onChanged, sid);
     } catch (e) {
-      setError(errorText(e, 'The follow up could not be saved.'));
+      setError(errorText(e, 'The follow up was not saved.'));
     } finally {
+      busy.current = false;
       setMarking(false);
     }
   };
 
   return (
     <div className={`space-y-1 ${className ?? ''}`} data-parcel-follow-up>
-      {(words || waiting) && (
-        <p className={`text-xs ${words ? 'text-green-800' : 'text-amber-800'}`}>{words ?? 'Not followed up yet'}</p>
+      {line && (
+        <p className={`text-xs ${line.tone === 'done' ? 'text-green-800' : 'text-amber-800'}`}>
+          {line.text}
+          {line.last && <span className="block text-muted-foreground">{line.last}</span>}
+        </p>
       )}
       <div className="flex flex-wrap items-center gap-1.5">
         <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs"
@@ -109,7 +135,7 @@ export const ParcelFollowUp: React.FC<{
       </div>
       {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
       {canRead && (
-        <ParcelNotesDialog order={notesOpen ? first : null} canWrite={canWrite} onClose={() => setNotesOpen(false)} onSaved={() => onChanged(sid)} />
+        <ParcelNotesDialog order={notesOpen ? first : null} canWrite={canWrite} onClose={() => setNotesOpen(false)} onSaved={() => { void readAgain(onChanged, sid); }} />
       )}
     </div>
   );
@@ -163,7 +189,7 @@ const ParcelNotesDialog: React.FC<{
         {order && (
           <>
             <DialogHeader>
-              <DialogTitle>Notes on order {order.number ?? ''}</DialogTitle>
+              <DialogTitle>{order.number ? `Notes on order ${order.number}` : 'Order notes'}</DialogTitle>
               <DialogDescription>
                 {order.customerName ? `${order.customerName}. ` : ''}The notes stay on the order and show on its page too.
               </DialogDescription>
@@ -181,7 +207,7 @@ const ParcelNotesDialog: React.FC<{
                   onAdd={add}
                   saving={saving}
                   title={null}
-                  authorOf={(n) => staffFirstName(n.author_name ?? n.authorName ?? n.author_email ?? n.authorEmail)}
+                  authorOf={noteAuthorOf}
                   blockedReason={canWrite ? null : CANNOT_WRITE}
                 />
               </div>

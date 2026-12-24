@@ -32,7 +32,7 @@ import { fmtRupees } from '@/lib/money';
 import { formatDate, formatDateTime, formatPickupWhen } from '../../utils/date';
 import {
   type NdrAction, canCancelShipment, chargeBasisText, chargeLine, collectsWithBooking, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
-  isRto, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
+  isRto, latestFailedAtOf, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
   pickedUpAtOf, returnFactsOf, returnLine, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentOrderTotals, shipmentTags, shipmentValue,
 } from './shipmentFacts';
 import { NdrActionButtons } from './NdrActions';
@@ -109,7 +109,7 @@ interface ShipmentTableProps {
    * "Followed up" mark and the order notes, and this is called after one was saved so the board reads that parcel's
    * orders again. Absent: the rows are as before.
    */
-  onFollowUpChanged?: (shipmentId: string) => void;
+  onFollowUpChanged?: (shipmentId: string) => Promise<void> | void;
 }
 
 const ShipmentTable: React.FC<ShipmentTableProps> = ({
@@ -260,7 +260,8 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                           </span>
                         ) : onFollowUpChanged && <BuyerPhone phone={parcelPhoneOf(shipment)} className="text-xs" />}
                         {onFollowUpChanged && !notBooked?.[shipment._id] && (
-                          <ParcelFollowUp shipment={shipment} onChanged={onFollowUpChanged} waiting={failed} className="pt-1" />
+                          <ParcelFollowUp shipment={shipment} onChanged={onFollowUpChanged} waiting={failed}
+                            failedAt={failed ? latestFailedAtOf(shipment) : null} className="pt-1" />
                         )}
                       </div>
                     ) : <span className="text-sm text-muted-foreground">No order linked</span>}

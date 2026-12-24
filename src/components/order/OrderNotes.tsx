@@ -6,7 +6,7 @@ interface NoteEntry {
   text: string;
   created_at?: string | Date;
   createdAt?: string | Date;
-  /** Written on a "Followed up" note (TICKET-DESK-24 R3); a plain note carries the e-mail only. */
+  /** Written on every note the server saves since TICKET-DESK-24; older notes carry the e-mail only. */
   author_name?: string;
   authorName?: string;
   author_email?: string;
@@ -33,7 +33,7 @@ const OrderNotes: React.FC<OrderNotesProps> = ({ notes, onAdd, saving, authorOf,
   const blocked = !!blockedReason;
 
   const handleAdd = async () => {
-    if (blocked || !draft.trim()) return;
+    if (blocked || saving || !draft.trim()) return;
     const ok = await onAdd(draft.trim());
     if (ok !== false) setDraft('');
   };
