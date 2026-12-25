@@ -18,7 +18,9 @@ interface CustomerSummary {
 
 interface DuplicateFlag {
   id: string;
-  matched_via: 'email' | 'phone' | 'manual';
+  /** `order_phone`: the daily check found the two records' orders under one order phone
+   *  (lane BUYER-SPLIT-1); nothing was proved. */
+  matched_via: 'email' | 'phone' | 'manual' | 'order_phone';
   matched_value_masked: string | null;
   status: 'open' | 'merged' | 'dismissed';
   created_at: string;
@@ -28,6 +30,13 @@ interface DuplicateFlag {
   a: CustomerSummary;
   b: CustomerSummary;
 }
+
+/** How the pair was matched, in words: only an e-mail or phone match was proved by a one time code. */
+const matchLabel = (via: DuplicateFlag['matched_via']): string => {
+  if (via === 'manual') return 'Manually flagged';
+  if (via === 'order_phone') return 'Same order phone, not proved';
+  return `OTP-proved via ${via}`;
+};
 
 const fmtDate = (v?: string | null) => (v ? localeDateTime(v, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }, 'en-IN') : '');
 
@@ -88,8 +97,8 @@ const FlagRow: React.FC<{ flag: DuplicateFlag; onResolved: () => void }> = ({ fl
       <CardContent className="p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs text-gray-500">
-            <Badge variant={flag.matched_via === 'manual' ? 'secondary' : 'default'}>
-              {flag.matched_via === 'manual' ? 'Manually flagged' : `OTP-proved via ${flag.matched_via}`}
+            <Badge variant={flag.matched_via === 'manual' ? 'secondary' : flag.matched_via === 'order_phone' ? 'outline' : 'default'}>
+              {matchLabel(flag.matched_via)}
             </Badge>
             {flag.matched_value_masked && <span className="mono">{flag.matched_value_masked}</span>}
             <span>{fmtDate(flag.created_at)}</span>
