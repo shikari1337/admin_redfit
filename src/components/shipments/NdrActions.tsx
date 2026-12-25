@@ -14,9 +14,10 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api, shipmentsAPI, errorText } from '../../services/api';
 import { usePincodeLookup } from '../../hooks/usePincodeLookup';
-import { isoDaysFromToday } from '../../utils/date';
+import { formatDateTimeOrBlank, isoDaysFromToday } from '../../utils/date';
 import {
   type NdrAction, customerAnswerLine, ndrActionsFor, ndrRefusal, ndrCustomerAnswerOf, ndrDetailsOf, ndrOutcome, ndrPhoneOf, shipmentAwb,
+  ndrRefusalFactsOfError, noOpenCaseWords,
 } from './shipmentFacts';
 
 /**
@@ -214,10 +215,14 @@ export const NdrActionDialog: React.FC<NdrActionDialogProps> = ({ target, onClos
     setSubmitting(true);
     try {
       const res = await call();
-      setOutcome(ndrOutcome(res, action));
+      setOutcome(ndrOutcome(res, action, formatDateTimeOrBlank));
       onDone?.();
     } catch (e: any) {
-      setError(errorText(e, 'The courier\'s answer could not be sent.'));
+      // GT-1062: when the courier has no failed delivery open, say so plainly; any other refusal keeps its own words.
+      const refused = ndrRefusalFactsOfError(e);
+      setError(refused.noOpenCase
+        ? noOpenCaseWords(refused.lastAcceptedAt, formatDateTimeOrBlank)
+        : errorText(e, 'The courier\'s answer could not be sent.'));
     } finally {
       setSubmitting(false);
     }

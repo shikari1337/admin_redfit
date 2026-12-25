@@ -185,6 +185,9 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   const [courierName, setCourierName] = useState('');
   const [warehouseFilter, setWarehouseFilter] = useState('');
   const [providerFilter, setProviderFilter] = useState<string>(fixedProvider ?? '');
+  // GT-1086 (TICKET-DESK-24 A4): the Growcord Ship board's "Failed delivery, not followed up yet" filter, a filter like the
+  // others (state only, page 1 on change, cleared by Reset); the tab numbers do not follow it (the server ignores it there).
+  const [followUpDue, setFollowUpDue] = useState(false);
   // Each read is numbered; an answer to an older read is dropped, so a slow reply never replaces a newer list.
   const fetchSeq = useRef(0);
   // True once a board read has finished (the whole-page spinner is for the first read).
@@ -391,7 +394,20 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   useEffect(() => {
     fetchShipments();
     return () => { fetchSeq.current++; };
-  }, [activeTab, statusFilter, warehouseFilter, providerFilter, boardStart, boardEnd, boardSort, pagination.page, query, courierName]);
+  }, [activeTab, statusFilter, warehouseFilter, providerFilter, boardStart, boardEnd, boardSort, pagination.page, query, courierName, followUpDue]);
+
+  /**
+   * After a "Followed up" mark or a note was saved on a row (GT-1086): this parcel's orders are read again (the one
+   * shipment read answers them as the board does) and only that row's orders change. A failed read leaves the row as it
+   * was; the next board read brings it.
+   */
+  const refreshParcelOrders = useCallback(async (shipmentId: string) => {
+    try {
+      const fresh: any = await shipmentsAPI.getById(shipmentId);
+      if (!Array.isArray(fresh?.orders)) return;
+      setShipments((list) => list.map((s) => (String(s?._id ?? s?.id ?? '') === shipmentId ? { ...s, orders: fresh.orders } : s)));
+    } catch { /* the mark or note is saved; the row shows it at the next read */ }
+  }, []);
 
   const fetchWarehouses = async () => {
     try {
@@ -425,6 +441,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
     if (boardEnd) f.endDate = boardEnd;
     if (query) f.q = query;
     if (courierName) f.courierName = courierName;
+    if (fixedProvider && followUpDue) f.followUp = 'due';
     return f;
   };
 
@@ -1030,6 +1047,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         onReset={() => {
           setQuery(''); setSearchText(''); setCourierText(''); setCourierName('');
           setWarehouseFilter(''); setProviderFilter(fixedProvider ?? ''); setStartDate(''); setEndDate('');
+          setFollowUpDue(false);
           periodChanging();
           const next = new URLSearchParams(searchParams);
           for (const key of ['shipment_status', 'period', 'sort', 'from', 'to']) next.delete(key);
@@ -1052,6 +1070,12 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           setPagination(prev => ({ ...prev, page: 1 }));
         }}
         providerLocked={!!fixedProvider}
+        followUpDue={followUpDue}
+        onFollowUpDueChange={fixedProvider ? (on) => {
+          setFollowUpDue(on);
+          setSelectedShipments([]);
+          setPagination(prev => ({ ...prev, page: 1 }));
+        } : undefined}
         onStartDateChange={(date) => {
           setBookedDays(date, endDate);
           setPagination(prev => ({ ...prev, page: 1 }));
@@ -1189,6 +1213,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
               onWaiting={setNdrWaiting}
               provider={providerFilter || undefined}
               onComplaint={() => { fetchShipments(); setNdrReads((n) => n + 1); }}
+              onFollowUpChanged={fixedProvider ? refreshParcelOrders : undefined}
             />
           )}
           {activeTab === 'ndr_failed_delivery' && ndrView === 'fake' && (
@@ -1250,6 +1275,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
             onSchedulePickup={handleSchedulePickup}
             onUpdateStatus={handleUpdateStatus}
             canManage={hasPerm('shipments.manage')}
+            onFollowUpChanged={fixedProvider ? refreshParcelOrders : undefined}
             onPrintLabels={(shipmentId) => { startTask('ship.label_print'); setLabelIds([shipmentId]); }}
             onDownloadLabel={async (shipmentId, size) => {
               startTask('ship.label_print');

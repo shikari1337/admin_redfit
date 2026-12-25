@@ -284,15 +284,24 @@ export function ndrActionsFor(s: any): NdrAction[] {
 }
 
 /**
+ * Each answer as the refusal sentence names it, so a disabled button says what it itself cannot do (TICKET-DESK-24
+ * A5a: "Another day" and "New address" used to say "re-attempt"). A new phone is never refused, so it has none.
+ */
+const NDR_REFUSED_WORDS: Record<Exclude<NdrAction, 'change_phone'>, string> = {
+  reattempt: 're-attempt',
+  reschedule: 'request for another delivery day',
+  change_address: 'new address',
+  rto: 'return request',
+};
+
+/**
  * Why this answer cannot reach the courier, when the carrier's own list says it does not take it; null when it can.
  * A new phone is always saved and goes with a re-attempt when the carrier has no phone change, so it is never refused.
  */
 export function ndrRefusal(s: any, action: NdrAction): string | null {
   const listed = ndrActionsOf(s);
   if (!listed || listed.includes(action) || action === 'change_phone') return null;
-  return action === 'rto'
-    ? 'This courier takes no return request online: ask for it on the courier\'s own panel.'
-    : 'This courier takes no re-attempt online: ask for it on the courier\'s own panel.';
+  return `This courier takes no ${NDR_REFUSED_WORDS[action]} online: ask for it on the courier's own panel.`;
 }
 
 const text = (v: unknown): string | null => (typeof v === 'string' || typeof v === 'number' ? str(v) : null);
@@ -400,8 +409,49 @@ export function ndrPhoneOf(s: any): string | null {
   return text(p.ndr_phone ?? p.ndrPhone);
 }
 
-/** What an NDR call came to, in the words the person reads: told the courier, or only saved and why. */
-export function ndrOutcome(res: any, action: NdrAction): { notified: boolean; text: string; detail: string | null } {
+/** The courier holds no open failed delivery for the parcel (ship domain/ndr.rs NO_OPEN_CASE_CODE, TICKET-DESK-24 R4). */
+export const NDR_NO_OPEN_CASE = 'courier_no_open_case';
+
+/** What the server adds to a courier's refusal of a failed delivery request (TICKET-DESK-24 R4, GT-1062). */
+export interface NdrRefusalFacts {
+  /** The courier has no failed delivery open for the parcel, so it takes no request until its next failed try. */
+  noOpenCase: boolean;
+  /** When the courier last took a request of the same kind for the parcel, as its record keeps it; null when none. */
+  lastAcceptedAt: string | null;
+}
+
+/**
+ * The refusal facts, read from a refused request's `details` (the 422 of the re-attempt, return, address and another
+ * day routes, ship shipments.rs ndr_refusal) or from the phone route's answer (CarrierActionView). The one place these
+ * field names are read: `carrier_reason_code` (or the 422's `code`) and `last_accepted_at`.
+ */
+export function ndrRefusalFactsOf(v: unknown): NdrRefusalFacts {
+  const o = (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  const code = text(o.carrier_reason_code) ?? text(o.code);
+  return { noOpenCase: code === NDR_NO_OPEN_CASE, lastAcceptedAt: text(o.last_accepted_at) };
+}
+
+/** The refusal facts of a failed request: the admin's http layer keeps the 422's `details` (lib/v2/client.ts legacyErrorBody). */
+export const ndrRefusalFactsOfError = (e: any): NdrRefusalFacts => ndrRefusalFactsOf(e?.response?.data?.details);
+
+/**
+ * In plain words, a request the courier cannot take because it has no failed delivery open for the parcel. The middle
+ * sentence only when the record says when the earlier request was taken and `fmt` can read that time.
+ */
+export function noOpenCaseWords(lastAcceptedAt: string | null, fmt: (iso: string) => string): string {
+  const when = lastAcceptedAt ? fmt(lastAcceptedAt).trim() : '';
+  return [
+    'The courier has no failed delivery open for this parcel, so it cannot take this request now.',
+    when ? `Your earlier request was accepted on ${when}.` : '',
+    'You can send a new one after the courier\'s next failed attempt.',
+  ].filter(Boolean).join(' ');
+}
+
+/**
+ * What an NDR call came to, in the words the person reads: told the courier, or only saved and why. `fmt` writes a time
+ * for the person (the earlier request's, when the courier has no failed delivery open).
+ */
+export function ndrOutcome(res: any, action: NdrAction, fmt: (iso: string) => string): { notified: boolean; text: string; detail: string | null } {
   const r = res && typeof res === 'object' && !Array.isArray(res) ? res : {};
   const flag = r.carrierNotified ?? r.carrier_notified;
   const ca = r.carrierAction ?? r.carrier_action;
@@ -411,6 +461,10 @@ export function ndrOutcome(res: any, action: NdrAction): { notified: boolean; te
   const sent = text(caObj ? (caObj.action ?? caObj.name) : ca);
   const detail = sent ? `Courier action: ${sent}` : null;
   if (notified) return { notified, text: 'Sent to the courier', detail };
+  const refused = ndrRefusalFactsOf(r);
+  if (refused.noOpenCase) {
+    return { notified, text: `Saved, the courier was not told. ${noOpenCaseWords(refused.lastAcceptedAt, fmt)}`, detail };
+  }
   const reason = text(r.carrierReason ?? r.carrier_reason ?? r.carrierNote ?? r.carrier_note ?? r.carrierError ?? r.carrier_error
     ?? caObj?.reason ?? caObj?.message ?? caObj?.note ?? r.reason ?? r.note);
   return { notified, text: `Saved, the courier was not told: ${reason || 'the server gave no reason'}`, detail };
@@ -564,4 +618,181 @@ export function shipmentMatches(s: any, q: string): boolean {
     ...orders.flatMap((o) => (o && typeof o === 'object' ? [o.orderId ?? o.order_id, o.customerName ?? o.customer_name] : [o])),
   ].map((v) => (v === null || v === undefined ? '' : String(v)));
   return hay.some((h) => h.toLowerCase().includes(needle) || (digits.length >= 4 && h.replace(/\D/g, '').includes(digits)));
+}
+
+/* ── The buyer's phone, the Followed up mark and the notes of a parcel's orders (TICKET-DESK-24 A4, GT-1086) ── */
+
+/**
+ * The buyer's delivery phone as the server shows it to this reader (ship R2 `customer_phone`): whole to someone who may
+ * read orders, else masked ("******3210"). `tel` is set only for a whole number (digits with an optional leading plus,
+ * spaces, hyphens, dots or brackets between them; never an asterisk or a letter); a masked one is text only.
+ */
+export interface ShownPhone { text: string; tel: string | null }
+
+export function shownPhoneOf(v: unknown): ShownPhone | null {
+  const s = text(v);
+  if (!s) return null;
+  const compact = s.replace(/[\s().-]/g, '');
+  return { text: s, tel: /^\+?\d{6,15}$/.test(compact) ? compact : null };
+}
+
+/** A shown phone that is masked (it holds an asterisk): only that one says why the whole number is not shown. */
+export const isMaskedPhone = (p: ShownPhone | null): boolean => !!p && !p.tel && p.text.includes('*');
+
+/** An order's newest "Followed up" mark (ship R3 `follow_up`): when, and who (the name, else the e-mail). */
+export interface FollowUpMark { at: string | null; by: string | null }
+
+/** One order of a parcel as the Ship list reads it (the R2 and R3 fields of the row's `orders[]`). */
+export interface ParcelOrder {
+  /** The order's id, for its notes and its mark. */
+  id: string;
+  /** The order number the store reads. */
+  number: string | null;
+  customerName: string | null;
+  phone: ShownPhone | null;
+  /** How many notes the order holds; null from a server without the count. */
+  notesCount: number | null;
+  followUp: FollowUpMark | null;
+}
+
+/** The parcel's orders, oldest first as the server lists them: the one place the R2 and R3 field names are read. */
+export function parcelOrdersOf(s: any): ParcelOrder[] {
+  const list: any[] = Array.isArray(s?.orders) ? s.orders : [];
+  const out: ParcelOrder[] = [];
+  for (const o of list) {
+    if (!o || typeof o !== 'object') continue;
+    const id = text(o.id ?? o._id);
+    if (!id) continue;
+    const f = o.follow_up && typeof o.follow_up === 'object' && !Array.isArray(o.follow_up) ? o.follow_up : null;
+    const count = typeof o.notes_count === 'number' && Number.isFinite(o.notes_count) ? o.notes_count : null;
+    out.push({
+      id,
+      number: text(o.order_id ?? o.orderId),
+      customerName: text(o.customer_name ?? o.customerName),
+      phone: shownPhoneOf(o.customer_phone),
+      notesCount: count,
+      followUp: f ? { at: text(f.at), by: text(f.by_name) } : null,
+    });
+  }
+  return out;
+}
+
+/**
+ * A time as the Ship server reads it (ship `js.rs` parse_js_date), in milliseconds; null when it reads as none. A number
+ * is milliseconds; a text with a zone reads as written; a text without one reads as UTC (a bare date as its midnight),
+ * where the browser would read it in its own zone. One reader, so this list and the server's `follow_up=due` agree on
+ * which came first.
+ */
+export function shipTimeMs(v: unknown): number | null {
+  if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) <= 8.64e15 ? Math.round(v) : null;
+  if (typeof v !== 'string') return null;
+  const t = v.trim();
+  if (!/^\d{4}-\d{2}-\d{2}/.test(t)) return null;
+  let iso = `${t}T00:00:00Z`;
+  if (t.length > 10) {
+    if (t[10] !== 'T' && t[10] !== 't' && t[10] !== ' ') return null;
+    const time = t.slice(11);
+    iso = `${t.slice(0, 10)}T${time}${/(?:[zZ]|[+-]\d{2}(?::?\d{2})?)$/.test(time) ? '' : 'Z'}`;
+  }
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * When the parcel's newest failed try happened, as the Ship server works it out for `follow_up=due` (ship
+ * `domain/ndr.rs` latest_failure_ms): the newest of the record's history times (an entry's `at`, else its `raised_at`)
+ * and its `raisedAt`, as an ISO time; null when none reads as a time. The server then falls back to when the parcel
+ * entered its failed delivery, which a board row does not carry. The record is read here as the server reads it, not
+ * through ndrDetailsOf, which prefers an entry's `raisedAt` to its `at`.
+ */
+export function latestFailedAtOf(s: any): string | null {
+  const d = s?.ndr_details ?? s?.ndrDetails;
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  const times: number[] = [];
+  for (const h of Array.isArray(d.history) ? d.history : []) {
+    const at = h && typeof h === 'object' ? shipTimeMs(h.at) ?? shipTimeMs(h.raised_at) : null;
+    if (at !== null) times.push(at);
+  }
+  const raised = shipTimeMs(d.raisedAt);
+  if (raised !== null) times.push(raised);
+  return times.length ? new Date(Math.max(...times)).toISOString() : null;
+}
+
+/** The parcel's newest mark over all its orders (the board's "not followed up yet" filter asks any of them). */
+export function parcelFollowUpOf(orders: ParcelOrder[]): FollowUpMark | null {
+  let best: FollowUpMark | null = null;
+  for (const o of orders) {
+    if (o.followUp && (!best || (shipTimeMs(o.followUp.at) ?? 0) > (shipTimeMs(best.at) ?? 0))) best = o.followUp;
+  }
+  return best;
+}
+
+/**
+ * A staff member as the Ship list names them, by first name only: the first word of the name, or from an e-mail the
+ * first word of the part before the @. null when nothing is left.
+ */
+export function staffFirstName(v: unknown): string | null {
+  const s = text(v);
+  if (!s) return null;
+  const at = s.indexOf('@');
+  const base = (at >= 0 ? s.slice(0, at).split(/[._+\-\d]+/) : s.split(/\s+/)).find((w) => w.length > 0) ?? '';
+  return base ? base.charAt(0).toUpperCase() + base.slice(1) : null;
+}
+
+/**
+ * Who wrote an order note, named as the Ship list names staff: the first name from its author's name, else from the
+ * e-mail; "Staff" when neither gives one (the notes box shows notes people write, so never "System").
+ */
+export function noteAuthorOf(n: any): string {
+  return staffFirstName(n?.author_name ?? n?.authorName) ?? staffFirstName(n?.author_email ?? n?.authorEmail) ?? 'Staff';
+}
+
+const markWho = (f: FollowUpMark): string | null => staffFirstName(f.by);
+const markWhen = (f: FollowUpMark, fmt: (iso: string) => string): string => (f.at ? fmt(f.at).trim() : '');
+
+/** The mark in words: "Followed up by Asha, 22 Dec 2026, 15:00"; null when the parcel has none. */
+export function followUpWords(f: FollowUpMark | null, fmt: (iso: string) => string): string | null {
+  if (!f) return null;
+  const who = markWho(f);
+  const when = markWhen(f, fmt);
+  return `Followed up${who ? ` by ${who}` : ''}${when ? `, ${when}` : ''}`;
+}
+
+/** A mark as one value, to tell whether the row has read a newer one since a save (followUpLine's `savedOver`). */
+export const followUpKey = (f: FollowUpMark | null): string => (f ? `mark|${f.at ?? ''}|${f.by ?? ''}` : 'none');
+
+/** What the Ship list says about a parcel's follow up. */
+export interface FollowUpLine {
+  /** done: shown in green; due: in the warning colour, the buyer still waits for a call. */
+  tone: 'done' | 'due';
+  text: string;
+  /** Under a "since the last failed try" line, the last mark ("Last: Asha, 20 Dec 2026, 14:30"); else null. */
+  last: string | null;
+}
+
+/**
+ * The follow-up line of a parcel; null when there is nothing to say. `waiting`: a failed delivery, where no mark says
+ * "Not followed up yet". `failedAt`: its newest failed try. A mark at or after it counts (any mark when it is not known),
+ * a mark before it says "Not followed up since the last failed try" with the mark under it: as the server's
+ * `follow_up=due` decides (ship `domain/ndr.rs` follow_up_due, which also counts a mark with no readable time as none).
+ * `savedOver`: the key (followUpKey) of the mark the row held when a save on this screen was confirmed; while the row
+ * still holds it, "Followed up just now". Only a confirmed save says so, never one on its way.
+ */
+export function followUpLine(
+  f: FollowUpMark | null,
+  o: { waiting: boolean; failedAt?: string | null; savedOver?: string | null },
+  fmt: (iso: string) => string,
+): FollowUpLine | null {
+  if (typeof o.savedOver === 'string' && followUpKey(f) === o.savedOver) return { tone: 'done', text: 'Followed up just now', last: null };
+  if (!f) return o.waiting ? { tone: 'due', text: 'Not followed up yet', last: null } : null;
+  const words = followUpWords(f, fmt) ?? 'Followed up';
+  if (o.waiting) {
+    const at = shipTimeMs(f.at);
+    const failed = shipTimeMs(o.failedAt ?? null);
+    if (at === null || (failed !== null && at < failed)) {
+      const last = [markWho(f), markWhen(f, fmt)].filter(Boolean).join(', ');
+      return { tone: 'due', text: 'Not followed up since the last failed try', last: last ? `Last: ${last}` : null };
+    }
+  }
+  return { tone: 'done', text: words, last: null };
 }

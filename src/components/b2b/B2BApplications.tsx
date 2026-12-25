@@ -47,6 +47,11 @@ interface B2BApplication {
   credit_days?: number;
   review_note?: string;
   reviewed_at?: string | null;
+  /**
+   * Who approved or rejected it: the store's own staff member, by name or else e-mail (trade b2b.rs with_reviewer_names,
+   * TICKET-DESK-24 R1); null when unknown, such as a Growcord reviewer; absent from a server without R1.
+   */
+  reviewed_by_name?: string | null;
   created_at?: string;
   updated_at?: string | null;
   is_b2b?: boolean;
@@ -478,6 +483,10 @@ export default function B2BApplications() {
                       )}
                       <Field label="Note">{viewing.review_note ? <span className="whitespace-pre-wrap">{viewing.review_note}</span> : '-'}</Field>
                       <Field label="Decided">{viewing.reviewed_at ? localeDateTime(viewing.reviewed_at) : '-'}</Field>
+                      {/* GT-1076: who decided it, only when the server names them. */}
+                      {typeof viewing.reviewed_by_name === 'string' && viewing.reviewed_by_name.trim() !== '' && (
+                        <Field label="Decided by">{viewing.reviewed_by_name.trim()}</Field>
+                      )}
                     </dl>
                   )}
                 </section>

@@ -32,10 +32,11 @@ import { fmtRupees } from '@/lib/money';
 import { formatDate, formatDateTime, formatPickupWhen } from '../../utils/date';
 import {
   type NdrAction, canCancelShipment, chargeBasisText, chargeLine, collectsWithBooking, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
-  isRto, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
+  isRto, latestFailedAtOf, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
   pickedUpAtOf, returnFactsOf, returnLine, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentOrderTotals, shipmentTags, shipmentValue,
 } from './shipmentFacts';
 import { NdrActionButtons } from './NdrActions';
+import { BuyerPhone, ParcelFollowUp, parcelPhoneOf } from './ParcelFollowUp';
 
 interface Shipment {
   _id: string;
@@ -103,6 +104,12 @@ interface ShipmentTableProps {
    * Cancel button is offered only then. Unset reads true, as the page decides.
    */
   canManage?: boolean;
+  /**
+   * The Growcord Ship board passes it (GT-1086, TICKET-DESK-24 A4): each row then shows the buyer's phone, the
+   * "Followed up" mark and the order notes, and this is called after one was saved so the board reads that parcel's
+   * orders again. Absent: the rows are as before.
+   */
+  onFollowUpChanged?: (shipmentId: string) => Promise<void> | void;
 }
 
 const ShipmentTable: React.FC<ShipmentTableProps> = ({
@@ -123,6 +130,7 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
   providerNames,
   notBooked,
   canManage = true,
+  onFollowUpChanged,
 }) => {
   const safeFormatDate = (date: any, fmt: string) => formatDate(date, fmt, '');
   const selectable = new Set(selectableIds);
@@ -245,8 +253,15 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                           </Link>
                         ))}
                         {shipment.orders.length > 2 && <span className="text-xs text-muted-foreground">and {shipment.orders.length - 2} more</span>}
-                        {typeof shipment.orders[0] === 'object' && shipment.orders[0]?.customerName && (
-                          <span className="block text-xs text-muted-foreground">{shipment.orders[0].customerName}</span>
+                        {typeof shipment.orders[0] === 'object' && shipment.orders[0]?.customerName ? (
+                          <span className="block text-xs text-muted-foreground">
+                            {shipment.orders[0].customerName}
+                            {onFollowUpChanged && <BuyerPhone phone={parcelPhoneOf(shipment)} className="ml-2" />}
+                          </span>
+                        ) : onFollowUpChanged && <BuyerPhone phone={parcelPhoneOf(shipment)} className="text-xs" />}
+                        {onFollowUpChanged && !notBooked?.[shipment._id] && (
+                          <ParcelFollowUp shipment={shipment} onChanged={onFollowUpChanged} waiting={failed}
+                            failedAt={failed ? latestFailedAtOf(shipment) : null} className="pt-1" />
                         )}
                       </div>
                     ) : <span className="text-sm text-muted-foreground">No order linked</span>}

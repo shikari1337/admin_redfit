@@ -8,6 +8,7 @@ import { formatTime } from '../utils/date';
 import { refreshPanels } from '../components/panelAnalytics/usePanelStats';
 import { useHomeFeed } from '../components/home/useHomeFeed';
 import { AttentionBoard } from '../components/home/AttentionBoard';
+import { SupportTicketCounts } from '../components/home/SupportTicketCounts';
 import { TabBar } from '../components/erp/Tabs';
 import { OverviewTab } from '../components/dashboard/OverviewTab';
 import { Headline } from '../components/dashboard/Headline';
@@ -116,6 +117,10 @@ const Dashboard: React.FC = () => {
       </div>
 
       <AttentionBoard feed={feed} commerce={allTime.data?.summary ?? null} />
+
+      {/* The store's tickets to Growcord, per status (GT-1078): beside the things to act on, apart from the sales
+          figures. It shows nothing to someone the support page does not open for, or when the read fails. */}
+      <SupportTicketCounts />
 
       <Headline />
 

@@ -2484,8 +2484,10 @@ export const ordersAPI = {
   },
   // Timestamped, append-only notes log — replaces the old single-overwrite
   // updateNotes, which called a PUT /:id/notes route that never existed.
-  addNote: async (id: string, text: string) => {
-    const response = await api.post(`/orders/${id}/notes`, { text });
+  // `kind` follow_up is the Ship list's "Followed up" mark (TICKET-DESK-24 R3): an ordinary note with the person's name,
+  // "Followed up" when no words are given. The answer is the order with its notes (`order_notes`).
+  addNote: async (id: string, text: string, kind?: 'note' | 'follow_up') => {
+    const response = await api.post(`/orders/${id}/notes`, kind ? { text, kind } : { text });
     return response.data;
   },
   sendEmail: async (id: string, type: 'confirmation' | 'update' | 'invoice', options?: { subject?: string; content?: string }) => {
@@ -3518,6 +3520,8 @@ export const shipmentsAPI = {
     courierName?: string;
     /** Text search over the board: AWB, order number, customer name or phone. */
     q?: string;
+    /** `due`: only the open failed deliveries not followed up yet (TICKET-DESK-24 R3; the status counts ignore it). */
+    followUp?: 'due';
   }) => {
     const response = await api.get('/shipments', { params });
     return response.data;

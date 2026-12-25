@@ -202,6 +202,38 @@ export function dueAtFromInputs(date: string, time: string): string | null {
 /** The ticket's answer from the list call (an array) or the detail call ({ticket, messages, files}). */
 export const asTickets = (d: unknown): Ticket[] => (Array.isArray(d) ? (d as Ticket[]) : []);
 
+/** The statuses on the Open list (`?status=open` is every ticket not closed), in the order a store reads them. */
+export type OpenTicketStatus = Exclude<TicketStatus, 'closed'>;
+export const OPEN_STATUSES: ReadonlyArray<OpenTicketStatus> = ['open', 'in_progress', 'waiting_store', 'resolved'];
+export const isOpenStatus = (v: unknown): v is OpenTicketStatus => OPEN_STATUSES.includes(v as OpenTicketStatus);
+
+/** Most tickets one list answer carries (support_tickets.rs ticket_list: newest activity first, LIMIT 200). */
+export const TICKET_LIST_CAP = 200;
+
+/** The Open list counted in the browser, per status (TICKET-DESK-24 A3, GT-1078: ticket counts on the dashboard). */
+export interface OpenTicketCounts {
+  byStatus: Record<OpenTicketStatus, number>;
+  /** Every ticket the answer carried. */
+  total: number;
+  /** The answer was full, so there may be more tickets than counted. */
+  capped: boolean;
+}
+
+export function openTicketCounts(rows: ReadonlyArray<Pick<Ticket, 'status'>>): OpenTicketCounts {
+  const byStatus: Record<OpenTicketStatus, number> = { open: 0, in_progress: 0, waiting_store: 0, resolved: 0 };
+  for (const t of rows) {
+    const s = String(t?.status ?? '');
+    if (isOpenStatus(s)) byStatus[s] += 1;
+  }
+  return { byStatus, total: rows.length, capped: rows.length >= TICKET_LIST_CAP };
+}
+
+/** How many tickets are not closed, in words: "1 ticket", "12 tickets", "200 or more tickets" when the list was full. */
+export function openTotalText(c: OpenTicketCounts): string {
+  if (c.capped) return `${TICKET_LIST_CAP} or more tickets`;
+  return `${c.total} ticket${c.total === 1 ? '' : 's'}`;
+}
+
 export function asDetail(d: unknown): TicketDetail | null {
   const o = d as Partial<TicketDetail> | null;
   if (!o || typeof o !== 'object' || !o.ticket) return null;

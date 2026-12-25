@@ -12,7 +12,7 @@
  * list says who raised each one.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LifeBuoy, Loader2, Paperclip, Plus, RefreshCw } from 'lucide-react';
 import { BlockSkeleton, Btn, Chip, EmptyState, Page, PageHeader, SectionCard, StatusChip, TabBar } from '@/components/erp';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -21,7 +21,7 @@ import { errorText, supportAPI } from '@/services/api';
 import { formatDateTime } from '@/utils/date';
 import { useRefetchOnReturn } from '@/lib/pageActive';
 import {
-  PRIORITY_TONE, STATUS_TONE, asTickets, personName, priorityText, relatedText, statusText, type Ticket,
+  PRIORITY_TONE, STATUS_TONE, asTickets, isOpenStatus, personName, priorityText, relatedText, statusText, type Ticket,
 } from '@/lib/support';
 import NewTicketDialog from '@/components/support/NewTicketDialog';
 
@@ -73,11 +73,23 @@ export default function SupportTickets() {
   useEffect(() => { void load(tab); }, [tab, load]);
   useRefetchOnReturn(() => { void load(tab, true); });
 
+  // A count on the dashboard opens the Open list narrowed to its status, `?status=` (GT-1078, TICKET-DESK-24 A3).
+  // Narrowed in the browser from the same answer the dashboard counted; a tab change shows whole lists again.
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get('status');
+  const only = tab === 'open' && isOpenStatus(wanted) ? wanted : null;
+  const showAll = useCallback(() => {
+    setParams((prev) => { const next = new URLSearchParams(prev); next.delete('status'); return next; }, { replace: true });
+  }, [setParams]);
+  const shown = only ? rows.filter((t) => t.status === only) : rows;
+
   // Someone who reads the whole store's tickets sees who raised each one; a list of only their own needs no column.
   const others = rows.some((t) => !me || t.raised_by_name.toLowerCase() !== me);
-  const empty = tab === 'open'
-    ? 'No open tickets. Ask Growcord when you need help.'
-    : tab === 'closed' ? 'No closed tickets yet.' : 'No tickets yet. Ask Growcord when you need help.';
+  const empty = only
+    ? `No open tickets with the status "${statusText(only)}".`
+    : tab === 'open'
+      ? 'No open tickets. Ask Growcord when you need help.'
+      : tab === 'closed' ? 'No closed tickets yet.' : 'No tickets yet. Ask Growcord when you need help.';
 
   return (
     <Page>
@@ -90,7 +102,7 @@ export default function SupportTickets() {
 
       <SectionCard
         flush
-        title={<TabBar tabs={TABS} active={tab} onChange={(k) => setTab(k as Tab)} className="border-b-0" />}
+        title={<TabBar tabs={TABS} active={tab} onChange={(k) => { setTab(k as Tab); if (wanted) showAll(); }} className="border-b-0" />}
         action={(
           <Btn variant="ghost" size="sm" onClick={() => load(tab, true)} disabled={loading || refreshing} title="Check for new answers">
             {refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />} Refresh
@@ -100,9 +112,16 @@ export default function SupportTickets() {
         {error && (
           <p className="border-b border-red-100 bg-red-50 px-5 py-3 text-sm text-red-700" role="alert">{error}</p>
         )}
+        {only && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 px-5 py-2.5 text-sm text-gray-700" data-ticket-status-only>
+            Showing only
+            <StatusChip status={only} tone={STATUS_TONE[only] ?? 'neutral'} label={statusText(only)} />
+            <Btn variant="ghost" size="sm" onClick={showAll}>Show every open ticket</Btn>
+          </div>
+        )}
         {loading ? (
           <div className="p-5"><BlockSkeleton lines={5} /></div>
-        ) : rows.length === 0 ? (
+        ) : shown.length === 0 ? (
           <EmptyState
             icon={LifeBuoy}
             title={empty}
@@ -126,7 +145,7 @@ export default function SupportTickets() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((t) => (
+                {shown.map((t) => (
                   <TableRow
                     key={t.id} className="cursor-pointer" data-ticket-row
                     onClick={() => navigate(`/support/${t.id}`)}
