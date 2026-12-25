@@ -40,6 +40,10 @@ interface OrderCustomerCardProps {
    *  GSTIN below. Shown wherever the customer is identified, not only in
    *  Billing details (owner call — C3). */
   customerGstin?: string | null;
+  /** This order's place among its buyer's orders, 1 for their first: the order list's own
+   *  column `customer_order_seq` (lane BUYER-SPLIT-1), so the mark here says what the list says
+   *  for this order. Absent on an older server. */
+  customerOrderSeq?: number | null;
   onWhatsAppClick?: (phone: string) => void;
 }
 
@@ -76,7 +80,7 @@ const Stat: React.FC<{ label: string; value: React.ReactNode; hint?: string; ton
 );
 
 const OrderCustomerCard: React.FC<OrderCustomerCardProps> = ({
-  customerId, shippingAddress, orderTotal, customerGstin, onWhatsAppClick,
+  customerId, shippingAddress, orderTotal, customerGstin, customerOrderSeq, onWhatsAppClick,
 }) => {
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [loading, setLoading] = useState(false);
@@ -111,15 +115,20 @@ const OrderCustomerCard: React.FC<OrderCustomerCardProps> = ({
   // Customers detail page); it is read ONLY to date the customer's first order.
   const history = profile?.orders ?? [];
   const firstOrderAt = history.length ? history[history.length - 1]?.created_at : null;
-  // The mark follows the order list's rule (lane BUYER-SPLIT-1): the buyer is the record OR the
-  // order phone, so orders this buyer placed under another record or as a guest count too.
+  // The stats count the buyer (lane BUYER-SPLIT-1): the record's real orders, and the orders under
+  // the same order phone on other records and as guest checkouts.
   const elsewhere = profile?.same_phone_elsewhere ?? null;
   const elsewhereOrders = Number(elsewhere?.orders ?? 0);
   const elsewhereRecords = Number(elsewhere?.records ?? 0);
-  const buyerOrders = elsewhere
-    ? Number(profile?.real_order_count ?? rawCount) + elsewhereOrders + Number(elsewhere.guest_orders ?? 0)
-    : rawCount;
-  const isRepeat = buyerOrders > 1;
+  const recordOrders = Number(profile?.real_order_count ?? rawCount);
+  const outside = elsewhere ? elsewhereOrders + Number(elsewhere.guest_orders ?? 0) : 0;
+  const buyerOrders = elsewhere ? recordOrders + outside : rawCount;
+  // The mark says what the order list says for THIS order: its `customer_order_seq`. An older
+  // server without it keeps the record's count.
+  const seq = Number(customerOrderSeq);
+  const hasSeq = customerOrderSeq != null && Number.isFinite(seq) && seq >= 1;
+  const isRepeat = hasSeq ? seq > 1 : rawCount > 1;
+  const showMark = hasSeq || (!loading && !!customerId && !failed);
 
   return (
     <Card className="shadow-sm">
@@ -132,7 +141,7 @@ const OrderCustomerCard: React.FC<OrderCustomerCardProps> = ({
                 B2B{profile.b2b.b2b_tier ? `, ${profile.b2b.b2b_tier}` : ''}
               </Badge>
             )}
-            {!loading && customerId && !failed && (
+            {showMark && (
               <Badge
                 variant="outline"
                 className={`text-[10px] font-semibold ${
@@ -211,13 +220,15 @@ const OrderCustomerCard: React.FC<OrderCustomerCardProps> = ({
             <div className="rounded-lg border border-slate-100 px-3 py-1">
               <Stat
                 label="Past orders"
-                value={capped ? '100+' : rawCount.toLocaleString('en-IN')}
-                hint={firstOrderAt ? `since ${formatDate(firstOrderAt, 'MMM yyyy', '')}` : undefined}
+                value={capped ? '100+' : buyerOrders.toLocaleString('en-IN')}
+                hint={outside > 0
+                  ? `${recordOrders.toLocaleString('en-IN')} on this record`
+                  : firstOrderAt ? `since ${formatDate(firstOrderAt, 'MMM yyyy', '')}` : undefined}
               />
               <Stat
                 label="Lifetime value"
                 value={fmtRupees(spent)}
-                hint={capped ? 'last 100 orders' : undefined}
+                hint={capped ? 'last 100 orders' : outside > 0 ? 'this record' : undefined}
                 tone="accent"
               />
               <Stat

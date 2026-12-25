@@ -1821,6 +1821,7 @@ const OrderDetail: React.FC = () => {
             shippingAddress={order.shippingAddress || order.shipping_address}
             orderTotal={Number(order.total) || 0}
             customerGstin={order.customerGstin ?? order.customer_gstin}
+            customerOrderSeq={order.customerOrderSeq ?? order.customer_order_seq}
             onWhatsAppClick={handleWhatsAppClick}
           />
 
