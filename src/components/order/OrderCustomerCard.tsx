@@ -52,6 +52,11 @@ interface CustomerProfile {
   total_spent?: number;
   b2b?: { is_b2b?: boolean; b2b_tier?: string | null; company_name?: string | null; credit_limit?: number; credit_days?: number };
   orders?: Array<{ id: string; order_id: string; order_status: string; payment_status: string; total: number | string; created_at: string }>;
+  /** Real orders on this record (lane BUYER-SPLIT-1); absent on an older server. */
+  real_order_count?: number | null;
+  /** The same buyer's real orders by the order list's rule (the order phone, last ten digits)
+   *  on OTHER customer records of this store, and as guest checkouts. Counts only. */
+  same_phone_elsewhere?: { orders?: number; records?: number; guest_orders?: number } | null;
 }
 
 const Stat: React.FC<{ label: string; value: React.ReactNode; hint?: string; tone?: 'default' | 'accent' }> = ({
@@ -106,7 +111,15 @@ const OrderCustomerCard: React.FC<OrderCustomerCardProps> = ({
   // Customers detail page); it is read ONLY to date the customer's first order.
   const history = profile?.orders ?? [];
   const firstOrderAt = history.length ? history[history.length - 1]?.created_at : null;
-  const isRepeat = rawCount > 1;
+  // The mark follows the order list's rule (lane BUYER-SPLIT-1): the buyer is the record OR the
+  // order phone, so orders this buyer placed under another record or as a guest count too.
+  const elsewhere = profile?.same_phone_elsewhere ?? null;
+  const elsewhereOrders = Number(elsewhere?.orders ?? 0);
+  const elsewhereRecords = Number(elsewhere?.records ?? 0);
+  const buyerOrders = elsewhere
+    ? Number(profile?.real_order_count ?? rawCount) + elsewhereOrders + Number(elsewhere.guest_orders ?? 0)
+    : rawCount;
+  const isRepeat = buyerOrders > 1;
 
   return (
     <Card className="shadow-sm">
@@ -215,6 +228,16 @@ const OrderCustomerCard: React.FC<OrderCustomerCardProps> = ({
                   : undefined}
               />
             </div>
+
+            {elsewhereOrders > 0 && (
+              <Link
+                to="/customers/duplicates"
+                className="block rounded-md border border-amber-100 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:underline"
+              >
+                {elsewhereOrders.toLocaleString('en-IN')} more {elsewhereOrders === 1 ? 'order' : 'orders'} with this phone on{' '}
+                {elsewhereRecords > 1 ? 'other customer records' : 'another customer record'}
+              </Link>
+            )}
 
             <Link
               to={`/customers/${customerId}`}
