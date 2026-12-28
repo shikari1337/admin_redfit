@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import AdCosts from './AdCosts';
 import DateRangeBar, { useDateRange, previousRange, PanelRange } from '../../components/panelAnalytics/DateRangeBar';
 import { usePanelStats } from '../../components/panelAnalytics/usePanelStats';
 import {
@@ -176,6 +177,12 @@ const DeliveryOutcomes: React.FC = () => {
           <h1 className="text-2xl font-bold text-gray-900">Delivery &amp; RTO</h1>
           <p className="text-sm text-gray-500">What became of the orders placed in the period, where RTO comes from, and what to act on.</p>
         </div>
+        <button type="button" className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium"
+          onClick={() => {
+            setGroupBy(report.data?.groups.some(g => g.key === 'content') ? 'content' : 'campaign');
+            setMinResolved(0);
+            document.getElementById('outcomes-table')?.scrollIntoView({ block: 'start' });
+          }}>Compare ad costs</button>
         <DateRangeBar preset={preset} onPreset={setPreset} custom={custom} onCustom={setCustom} />
       </div>
 
@@ -257,7 +264,7 @@ const DeliveryOutcomes: React.FC = () => {
         </>
       )}
 
-      <GroupTable state={report} groupBy={groupBy} onGroup={setGroupBy} minResolved={minResolved}
+      <GroupTable spendScope={JSON.stringify([range.from, range.to, filters, knobs, minResolved])} state={report} groupBy={groupBy} onGroup={setGroupBy} minResolved={minResolved}
         onMinResolved={setMinResolved} range={range} word={word} />
 
       {o?.definitions && <Definitions defs={o.definitions} />}
@@ -634,10 +641,11 @@ const fmtCell = (c: (typeof COLUMNS)[number], r: Outcome) => {
 };
 
 const GroupTable: React.FC<{
+  spendScope: string;
   state: { data: GroupReport | null; loading: boolean; error: string | null };
   groupBy: string; onGroup: (k: string) => void; minResolved: number; onMinResolved: (n: number) => void;
   range: PanelRange; word: (k: 'pay' | 'traffic', key?: string) => string;
-}> = ({ state, groupBy, onGroup, minResolved, onMinResolved, range, word }) => {
+}> = ({ spendScope, state, groupBy, onGroup, minResolved, onMinResolved, range, word }) => {
   const data = state.data;
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'placed', dir: 'desc' });
   const [query, setQuery] = useState('');
@@ -703,6 +711,9 @@ const GroupTable: React.FC<{
           </button>
         ))}
       </div>
+      {!state.loading && !state.error && data?.group_by === groupBy &&
+        (groupBy === 'campaign' || groupBy === 'content') &&
+        <AdCosts key={groupBy + spendScope} rows={data.rows} byAd={groupBy === 'content'} />}
       {state.error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{state.error}</div>}
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 p-3">
