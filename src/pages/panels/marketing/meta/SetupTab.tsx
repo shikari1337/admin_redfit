@@ -4,7 +4,7 @@
  * action: pick through the connection's existing resource routes, reconnect through the shared consent flow
  * (`lib/connectorConnect.ts`, the same one Platform Connections uses), or open the place on Meta that finishes it.
  */
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Circle, Clock, ExternalLink, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -99,6 +99,7 @@ const SetupTab: React.FC<{ ctx: MetaCtx }> = ({ ctx }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [resources, setResources] = useState<Record<string, PickableResource[] | null>>({});
+  const catalogRequest = useRef(0);
   const [waConfirm, setWaConfirm] = useState(false);
   const [waLink, setWaLink] = useState<WaLinkResult | null>(null);
   const setup = ctx.setup;
@@ -163,13 +164,18 @@ const SetupTab: React.FC<{ ctx: MetaCtx }> = ({ ctx }) => {
     const key = String(item.key);
     if (picking === key) { setPicking(null); return; }
     setPicking(key);
-    if (resources[service]) return;
+    // A business change or newly granted access can change the available catalogs.
+    if (key !== 'catalog' && resources[service]) return;
+    const request = key === 'catalog' ? ++catalogRequest.current : null;
     setResources((r) => ({ ...r, [service]: null }));
     try {
       const list = await metaApi.resources(conn.id, service);
+      if (request !== null && request !== catalogRequest.current) return;
       setResources((r) => ({ ...r, [service]: list }));
     } catch (e) {
-      setResources((r) => ({ ...r, [service]: [] }));
+      if (request !== null && request !== catalogRequest.current) return;
+      if (key === 'catalog') setPicking((current) => current === key ? null : current);
+      else setResources((r) => ({ ...r, [service]: [] }));
       toast({ title: 'Could not list them', description: writeError(e, 'Meta did not answer.'), variant: 'destructive' });
     }
   };
@@ -182,7 +188,8 @@ const SetupTab: React.FC<{ ctx: MetaCtx }> = ({ ctx }) => {
       await metaApi.pick(conn.id, service, r);
       toast({ title: `${titleOf(String(item.key))}: ${r.name}` });
       setPicking(null);
-      await ctx.reloadSetup();
+      if (item.key === 'catalog') await Promise.all([ctx.reloadSetup(), ctx.reloadSummary()]);
+      else await ctx.reloadSetup();
     } catch (e) {
       toast({ title: 'Not saved', description: writeError(e, 'Meta refused this choice.'), variant: 'destructive' });
     } finally { setBusy(null); }
@@ -329,8 +336,11 @@ const SetupTab: React.FC<{ ctx: MetaCtx }> = ({ ctx }) => {
                       <span className="text-xs font-semibold text-gray-600">Pick the {nounOf(key)}</span>
                       <button type="button" onClick={() => setPicking(null)} className="text-xs text-gray-500 hover:text-gray-800">Close</button>
                     </div>
+                    {key === 'catalog' && <p className="mb-2 text-sm text-gray-600">Only product catalogs are listed. If sync is on, new updates will go to the catalog you choose.</p>}
                     {list === null || list === undefined ? <p className="text-sm text-gray-500">Asking Meta...</p>
-                      : list.length === 0 ? <p className="text-sm text-gray-600">Meta shows none for this account. Check that the Facebook account you connected can manage one, then reconnect.</p>
+                      : list.length === 0 ? <p className="text-sm text-gray-600">{key === 'catalog'
+                        ? 'No product catalog is available for this business. Check catalog access in Commerce Manager, then reconnect and grant access to the product catalog.'
+                        : 'Meta shows none for this account. Check that the Facebook account you connected can manage one, then reconnect.'}</p>
                         : (
                           <ul className="max-h-60 space-y-1 overflow-auto">
                             {list.map((r) => (

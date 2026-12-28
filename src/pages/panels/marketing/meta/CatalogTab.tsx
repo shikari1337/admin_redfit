@@ -142,11 +142,21 @@ const CatalogBody: React.FC<{ ctx: MetaCtx; channelId: string; summaryFailure: F
     setSyncing(true);
     try {
       const r = await metaApi.syncChannel(channelId);
-      toast(r ? { title: 'Full pass done', description: `${num(r.ok)} of ${num(r.total)} accepted, ${num(r.error)} rejected.` } : { title: 'Nothing to send', description: 'Meta already has every change, or this channel sends a feed file Meta reads on its own schedule.' });
-      await Promise.all([ctx.reloadSummary(), issuesQ.reload(), itemsQ.reload()]);
+      if (!r) {
+        toast({ title: 'No changes sent', description: summary?.mode === 'feed'
+          ? 'Meta reads the feed on its own schedule.'
+          : 'No updates were submitted. Check the catalog status below.' });
+      } else if (!r.ok && r.error) {
+        toast({ title: 'Sync failed', description: `Could not submit ${plural(r.error, 'update')}. Check the reasons below.`, variant: 'destructive' });
+      } else {
+        toast({ title: 'Sync submitted', description: `${num(r.ok)} of ${num(r.total)} updates submitted. ${num(r.error)} failed. Meta checks submitted items before listing them.` });
+      }
     } catch (e) {
       toast({ title: 'Sync failed', description: writeError(e, 'Meta did not take the catalog.'), variant: 'destructive' });
-    } finally { setSyncing(false); }
+    } finally {
+      await Promise.all([ctx.reloadSummary(), issuesQ.reload(), itemsQ.reload()]);
+      setSyncing(false);
+    }
   };
 
   // A paused channel sends nothing (Sync now answers null), so the page says so and offers the one way back on.
@@ -196,10 +206,10 @@ const CatalogBody: React.FC<{ ctx: MetaCtx; channelId: string; summaryFailure: F
             : 'Loading the reasons...'}
           {warnGroups.length > 0 && <p className="mt-1">Also {plural(c.warnings, 'warning')}: {warnGroups.map((g) => `${shortOf(g.text)} (${num(g.items.length)})`).join(', ')}.</p>}
         </Lead>
-      ) : c.pending > 0 ? (
-        <Lead tone="info" title={`${plural(c.pending, 'product')} on the way to Meta`}>Everything else is on Meta. Nothing for you to do.</Lead>
+      ) : c.pending > 0 && !summary?.last_error ? (
+        <Lead tone="info" title={`${plural(c.pending, 'product')} waiting`}>These products are waiting to be sent or confirmed by Meta.</Lead>
       ) : c.synced > 0 && !summary?.last_error ? (
-        <Lead tone="good" title={`All ${num(c.synced)} products are on Meta`}>{c.warnings ? `${plural(c.warnings, 'warning')} to look at when you have time.` : 'No warnings.'}</Lead>
+        <Lead tone="good" title={`${plural(c.synced, 'product')} synced with Meta`}>{c.warnings ? `${plural(c.warnings, 'warning')} to look at when you have time.` : 'No warnings.'}</Lead>
       ) : null)}
 
       {summary && <SummarySection summary={summary} status={status} onStatus={showStatus} syncing={syncing} onSync={syncNow} canSync={ctx.can.catalog && !paused} />}
@@ -317,7 +327,7 @@ const SummarySection: React.FC<{ summary: CatalogSummary; status: string; onStat
   return (
     <Section
       title={summary.catalog ? `Catalog: ${summary.catalog.name}` : 'Catalog'}
-      hint={`${summary.mode === 'feed' ? 'Meta reads a feed file' : 'Sent through the API'}${summary.mode !== 'feed' ? (summary.realtime ? ', changes within seconds' : ', changes with each scheduled sync') : ''}. Last change sent ${ago(summary.last_push_at)}; last full pass ${summary.last_full_at ? formatDateTime(summary.last_full_at) : 'never'}.`}
+      hint={`${summary.mode === 'feed' ? 'Meta reads a feed file' : 'API sync'}${summary.mode !== 'feed' ? (summary.realtime ? ', real time updates' : ', scheduled updates') : ''}. Last attempt ${ago(summary.last_push_at)}. Last full attempt ${summary.last_full_at ? formatDateTime(summary.last_full_at) : 'never'}.`}
       actions={canSync && <Button size="sm" variant="outline" onClick={onSync} disabled={syncing}>{syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />} Sync now</Button>}
     >
       {summary.last_error && <p className="mb-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">Last sync failed: {summary.last_error}</p>}
