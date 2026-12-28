@@ -18,6 +18,7 @@ import { brandsAPI } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import ImageInputWithActions from '../components/common/ImageInputWithActions';
 import { AiTextButton } from '../components/common/AiTextButton';
+import { ListingContentField } from '../components/common/ListingContentField';
 import InfoTip from '../components/common/InfoTip';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,7 @@ interface Brand {
   name: string;
   slug: string;
   description?: string;
-  /** Long-form brand story (HTML) shown on the brand page below the banner */
+  /** Long-form brand story below the product listing. */
   content?: string;
   imageUrl?: string;
   logoUrl?: string;
@@ -190,6 +191,7 @@ const Brands: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [storyStatus, setStoryStatus] = useState<'loading' | 'ready' | 'error'>('ready');
   const [formState, setFormState] = useState({ ...emptyForm });
   // What the editor opened with. An edit saves only the fields that differ from
   // it, so a field the brand list does not carry (owner, manufacturer…) is
@@ -295,6 +297,7 @@ const Brands: React.FC = () => {
 
   const openCreate = () => {
     setSelectedId(null);
+    setStoryStatus('ready');
     editingId.current = null;
     setTabsSeen(new Set());
     setOpenedForm(null);
@@ -305,6 +308,7 @@ const Brands: React.FC = () => {
 
   const openEdit = (brand: Brand) => {
     setSelectedId(brand._id);
+    setStoryStatus('loading');
     editingId.current = brand._id;
     setTabsSeen(new Set());
     const b = brand as any;
@@ -340,7 +344,13 @@ const Brands: React.FC = () => {
     // has them. Filled in only where the user has not typed yet.
     brandsAPI.getById(brand._id).then((res: any) => {
       const full = res?.data ?? res;
-      if (editingId.current !== brand._id || !full || typeof full !== 'object') return;
+      if (editingId.current !== brand._id) return;
+      if (String(full?._id ?? full?.id) !== brand._id ||
+          (full.content !== null && typeof full.content !== 'string')) {
+        setStoryStatus('error');
+        return;
+      }
+      setStoryStatus('ready');
       const extra = {
         content: full.content || '',
         metaTitle: full.meta_title || full.metaTitle || '',
@@ -356,7 +366,9 @@ const Brands: React.FC = () => {
         for (const [k, v] of Object.entries(extra)) if ((f as any)[k] === (form as any)[k]) next[k] = v;
         return next;
       });
-    }).catch(() => { /* the list row stays; only changed fields are saved */ });
+    }).catch(() => {
+      if (editingId.current === brand._id) setStoryStatus('error');
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1125,17 +1137,23 @@ const Brands: React.FC = () => {
 
 
                 <TabsContent value="seo" forceMount className="data-[state=inactive]:hidden mt-4 space-y-5">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2"><Label htmlFor="content">Brand story (shown on the brand page)</Label><AiTextButton entity="brand" entityId={selectedId || undefined} draft={() => formState} field="brand.content" label="Brand story" format="html" value={formState.content} onResult={(v) => setFormState({ ...formState, content: String(v) })} /></div>
-                    <Textarea
-                      id="content"
-                      rows={6}
+                  {storyStatus === 'loading' ? (
+                    <p role="status" className="text-sm text-muted-foreground">Loading brand story…</p>
+                  ) : storyStatus === 'error' ? (
+                    <p role="alert" className="text-sm text-destructive">Could not load the brand story. Reopen this brand to try again.</p>
+                  ) : (
+                    <ListingContentField
+                      page="brand"
                       value={formState.content}
-                      onChange={e => setFormState({ ...formState, content: e.target.value })}
-                      placeholder="<p>Long-form brand story… HTML supported.</p>"
-                      className="resize-y font-mono text-xs"
-                    />
-                  </div>
+                      onChange={(content) => setFormState({ ...formState, content })}
+                      readOnly={!canManageBrands || saving}
+                    >
+                      <AiTextButton entity="brand" entityId={selectedId || undefined} draft={() => formState}
+                        field="brand.content" label="Brand story" format="html" value={formState.content}
+                        disabled={!canManageBrands || saving}
+                        onResult={(v) => setFormState((form) => ({ ...form, content: String(v) }))} />
+                    </ListingContentField>
+                  )}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2"><Label htmlFor="metaTitle">Meta title</Label><AiTextButton entity="brand" entityId={selectedId || undefined} draft={() => formState} field="brand.meta_title" label="Meta title" value={formState.metaTitle} onResult={(v) => setFormState({ ...formState, metaTitle: String(v) })} /></div>
                     <Input

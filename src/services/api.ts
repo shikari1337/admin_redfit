@@ -1289,6 +1289,15 @@ const safeError = (error: any) => {
 };
 
 export const categoriesAPI = {
+  /** Staff detail includes the page body, intentionally omitted from the category tree. */
+  getById: async (id: string) => {
+    try {
+      const response = await api.get(`/categories/${id}`);
+      return response.data;
+    } catch (error) {
+      safeError(error);
+    }
+  },
   /** Active categories (the old default); `{ active: 'all' }` = every state (the Categories screen). */
   list: async (params?: { active?: boolean | 'all' }) => {
     try {

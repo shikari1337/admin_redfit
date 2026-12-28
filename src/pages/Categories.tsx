@@ -17,6 +17,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { categoriesAPI, attributesAPI } from '../services/api';
 import ImageInputWithActions from '../components/common/ImageInputWithActions';
 import { AiTextButton } from '../components/common/AiTextButton';
+import { ListingContentField } from '../components/common/ListingContentField';
 import InfoTip from '../components/common/InfoTip';
 import IconPicker, { getIconComponent } from '../components/IconPicker';
 import CategoryFeaturedPicker, { FeaturedMode, FeaturedValue } from '../components/category/CategoryFeaturedPicker';
@@ -159,6 +160,9 @@ const Categories: React.FC = () => {
   const [imageUploading, setImageUploading] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const [tab, setTab] = useState('basics');
+  // The tree omits long descriptions. Distinguish a pending read from a saved blank.
+  const [guide, setGuide] = useState<{ saved: string; value: string } | null>(null);
+  const [guideError, setGuideError] = useState(false);
   const [search, setSearch] = useState('');
   // Tree filters (chips). Contextual: the Shelf chip only makes sense once a
   // category somewhere has one, so it is dropped until then.
@@ -174,7 +178,9 @@ const Categories: React.FC = () => {
    * with no warning at all — easy to do on a 566-row tree.
    */
   const baseline = useRef<string>(JSON.stringify({ ...emptyForm, __f: emptyFeatured }));
-  const dirty = JSON.stringify({ ...formState, __f: featured }) !== baseline.current;
+  const formDirty = JSON.stringify({ ...formState, __f: featured }) !== baseline.current;
+  const guideDirty = guide !== null && guide.saved.trim() !== guide.value.trim();
+  const dirty = formDirty || guideDirty;
 
   /** Ask before throwing away unsaved edits; returns false to cancel the switch. */
   const confirmDiscard = () =>
@@ -186,6 +192,24 @@ const Categories: React.FC = () => {
       .then((a: any) => setAttributes(Array.isArray(a) ? a : []))
       .catch(() => setAttributes([]));
   }, []);
+
+  // Only read the category being edited, and never apply its reply to a different selection.
+  useEffect(() => {
+    if (tab !== 'seo' || !selectedId || guide || guideError) return;
+    let active = true;
+    categoriesAPI.getById(selectedId).then((res) => {
+      if (!active) return;
+      const row = res?.data ?? res;
+      if (String(row?._id ?? row?.id) !== selectedId ||
+          (row.content !== null && typeof row.content !== 'string')) {
+        setGuideError(true);
+        return;
+      }
+      const saved = row.content ?? '';
+      setGuide({ saved, value: saved });
+    }).catch(() => { if (active) setGuideError(true); });
+    return () => { active = false; };
+  }, [selectedId, tab, guide, guideError]);
 
   const fetchCategories = async () => {
     setLoading(true);
@@ -209,6 +233,8 @@ const Categories: React.FC = () => {
 
   const resetForm = () => {
     setSelectedId(null);
+    setGuide(null);
+    setGuideError(false);
     setFormState({ ...emptyForm });
     setFeatured({ ...emptyFeatured });
     baseline.current = JSON.stringify({ ...emptyForm, __f: emptyFeatured });
@@ -220,6 +246,8 @@ const Categories: React.FC = () => {
 
   const handleEdit = (category: any) => {
     setSelectedId(category._id);
+    setGuide(null);
+    setGuideError(false);
     const rawFilterValue = String(pick(category, 'filterAttributeValue', 'filter_attribute_value', '') ?? '');
     const loaded = {
       name: category.name || '',
@@ -319,10 +347,14 @@ const Categories: React.FC = () => {
 
     if (formState.slug?.trim()) payload.slug = formState.slug.trim();
 
+    // An untouched body stays out of every save. A content-only edit must not
+    // send a stale parent, featured order or filter mapping from the tree.
+    const contentPatch = guideDirty ? { content: guide.value.trim() || null } : {};
+    const changes = selectedId && guideDirty && !formDirty ? contentPatch : { ...payload, ...contentPatch };
     try {
       const saved = selectedId
-        ? await categoriesAPI.update(selectedId, payload)
-        : await categoriesAPI.create(payload);
+        ? await categoriesAPI.update(selectedId, changes)
+        : await categoriesAPI.create(changes);
       await fetchCategories();
       // Stay on the category that was just saved instead of clearing the editor.
       // A brand-new one especially: its Products tab needs an id to exist, so
@@ -730,8 +762,8 @@ const Categories: React.FC = () => {
                 <TabsList className="mb-4 flex-wrap h-auto">
                   <TabsTrigger value="basics">Basics</TabsTrigger>
                   <TabsTrigger value="seo" className="gap-1.5">
-                    SEO
-                    {(formState.metaTitle?.trim() || formState.metaDesc?.trim()) && (
+                    Content &amp; SEO
+                    {(guide?.value.trim() || formState.metaTitle?.trim() || formState.metaDesc?.trim()) && (
                       <Circle className="h-2 w-2 fill-emerald-500 text-emerald-500" />
                     )}
                   </TabsTrigger>
@@ -849,6 +881,21 @@ const Categories: React.FC = () => {
 
                 {/* SEO */}
                 <TabsContent value="seo" className="m-0 space-y-4">
+                  {guideError ? (
+                    <div role="alert" className="text-sm text-destructive">
+                      Could not load the category guide.
+                      <Button type="button" variant="link" size="sm" onClick={() => setGuideError(false)}>Try again</Button>
+                    </div>
+                  ) : selectedId && !guide ? (
+                    <p role="status" className="text-sm text-muted-foreground">Loading category guide…</p>
+                  ) : (
+                    <ListingContentField
+                      page="category"
+                      value={guide?.value ?? ''}
+                      onChange={(value) => setGuide({ saved: guide?.saved ?? '', value })}
+                      readOnly={!canManageCategories || saving}
+                    />
+                  )}
                   <div className="space-y-2">
                     <div className="flex items-baseline justify-between">
                       <span className="inline-flex items-center gap-2"><Label htmlFor="metaTitle">Meta Title</Label><AiTextButton entity="category" entityId={selectedId || undefined} draft={() => formState} field="category.meta_title" label="Meta title" value={formState.metaTitle} onResult={(v) => setFormState({ ...formState, metaTitle: String(v).slice(0, 60) })} /></span>
