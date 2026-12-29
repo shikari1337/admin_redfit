@@ -2222,6 +2222,8 @@ async function buildOrderCsv({
 }
 
 export const ordersAPI = {
+  platformFile: async (id: string, body: { kind: 'label' | 'manifest'; awb: string; carrier: string; pdf_base64: string }) =>
+    (await api.post(`/orders/${id}/platform-file`, body)).data,
   /**
    * WHERE THIS ORDER'S GOODS PHYSICALLY ARE — bin, FEFO batch, walking order.
    *

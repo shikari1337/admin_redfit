@@ -821,12 +821,13 @@ function DailyFiles() {
                     >
                       {result.created.length > 0 && (
                         <div className="mt-1 space-y-0.5">
+                          <p className="mb-2">Open each pending order and confirm availability. After the stock check, generate shipping documents on {market} and attach the label and manifest PDFs to that order for WMS.</p>
                           {result.created.slice(0, 30).map((c) => (
                             <div key={c.order_id}>
                               {c.order_ref}: {readOrders && c.order_id
                                 ? <Link className="underline font-medium" to={`/orders/${c.order_id}`}>{c.order_number}</Link>
                                 : c.order_number}
-                              {', '}{fmtRupees(c.total)}{c.stock_deducted ? ', stock taken off' : ', stock NOT changed'}
+                              {', '}{fmtRupees(c.total)}{c.stock_deducted ? ', stock taken off' : ', pending confirmation'}
                               {c.commission_tier ? `, ${TIER_WORDS[c.commission_tier]}` : ''}
                             </div>
                           ))}
@@ -996,8 +997,9 @@ function DailyFiles() {
                 {cfg?.notes && <p>{cfg.notes}</p>}
                 <ul className="space-y-1">
                   <li><strong>Commission:</strong> {TIER_WORDS[cfg?.commission_tier ?? 'retail']}, stamped on every order this file creates.</li>
-                  <li><strong>New orders arrive as:</strong> {cfg?.orders.order_status}, payment {cfg?.orders.payment_status === 'completed' ? 'already collected by the marketplace' : 'pending'}{tata && ' for prepaid orders. COD stays pending'}.</li>
-                  <li><strong>Stock:</strong> {tata ? 'Review the stock result on each created order.' : cfg?.orders.deduct_stock ? 'taken off when the order is created' : 'not changed'}.</li>
+                  <li>New orders wait for confirmation. Payment is {cfg?.orders.payment_status === 'completed' ? 'already collected by the marketplace' : 'pending'}{tata && ' for prepaid orders. COD stays pending'}.</li>
+                  <li>{cfg?.orders.deduct_stock ? 'Confirmation checks and deducts stock.' : 'Confirmation checks availability. This channel keeps its stock count outside Growcord.'}</li>
+                  <li>After confirmation, attach the PDFs from {market} to the order. The warehouse prints and scans the label before handover.</li>
                   {outside ? <>
                     <li><strong>Prices:</strong> {market}'s own MRP, price and discount, line for line as its sheet. Each order's total must match the file.</li>
                     <li><strong>Numbers:</strong> each order keeps your own order number and shows {market}'s order number beside it. {market}'s bill number and date go on the order; Growcord issues no invoice of its own for it.</li>

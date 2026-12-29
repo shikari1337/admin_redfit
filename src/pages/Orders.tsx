@@ -32,6 +32,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast"; // Assuming useToast is available, fallback to alert if not
 import { FaCheckCircle } from 'react-icons/fa';
 import OrderBulkBar from '../components/order/OrderBulkBar';
+import BooksInvoices from '../components/order/BooksInvoices';
 import { Pagination } from '@/components/erp';
 import { confirmWaitsForPayment, isOnApprovedCredit } from '@/lib/orderPayment';
 import { channelWords, isDay } from '../lib/marketFiles';
@@ -387,7 +388,11 @@ const Orders: React.FC = () => {
   // Channels this user is scoped to. EMPTY = every channel; when it is not empty
   // the page says so, because "there are no orders" and "you cannot see them"
   // must never look the same.
-  const [channelAccess, setChannelAccess] = useState<string[]>([]);
+  const [channelAccess, setChannelAccess] = useState<string[] | null>(null);
+  // Wait for the channel scope even for a direct link. An empty scope grants all channels.
+  const showBooksInvoices = channelFilter === 'books' && channelAccess !== null
+    && (!channelAccess.length || channelAccess.includes('books')) && channels.some(c => c.code === 'books')
+    && modulesLoaded && canAccess('billing') && hasPerm('accounting.read');
   // Free-text search (order #, SKU, name, email, phone) — debounced the same
   // way Customers.tsx does (plain useState + setTimeout), not useListControls.
   const [search, setSearch] = useState('');
@@ -863,10 +868,10 @@ const Orders: React.FC = () => {
      * EMPTY = all) is offered only those — a tab that can only ever return an
      * empty page is worse than no tab.
      */
-    const visible = channelAccess.length
+    const visible = channelAccess?.length
       ? channels.filter((c) => channelAccess.includes(c.code))
       : channels;
-    if (visible.length > 1) {
+    if (visible.length > 1 || visible[0]?.code === 'books') {
       visible.forEach((c, i) => {
         tabs.push({
           key: `ch-${c.code}`,
@@ -927,8 +932,8 @@ const Orders: React.FC = () => {
           <SearchBox
             value={search}
             onChange={setSearch}
-            placeholder="Order # or marketplace order no., SKU, product, customer name, email or phone"
-            label="Search orders"
+            placeholder={showBooksInvoices ? 'Order or invoice number, customer, GSTIN' : 'Order # or marketplace order no., SKU, product, customer name, email or phone'}
+            label={showBooksInvoices ? 'Search orders and invoices' : 'Search orders'}
             className="w-full sm:w-96"
           />
           <div className="ml-auto flex items-center gap-2">
@@ -1055,13 +1060,21 @@ const Orders: React.FC = () => {
         <SavedViewBar views={views} current={currentView} onApply={applyView}
           onSave={saveView} onRemove={removeView} />
 
-        {channelAccess.length > 0 && (
+        {!!channelAccess?.length && (
           <p className="text-xs text-warn-ink">
             You work orders from {channelAccess.length === 1 ? 'one channel' : `${channelAccess.length} channels`} only.
             Other channels' orders are not shown.
           </p>
         )}
       </div>
+
+      {showBooksInvoices && (
+        <>
+          <BooksInvoices key={JSON.stringify([debouncedSearch, dates.from, dates.to])}
+            search={debouncedSearch} from={dates.from} to={dates.to} />
+          <h2 className="text-sm font-semibold">Books orders</h2>
+        </>
+      )}
 
       {exporting && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm">
         <span className="tabular-nums">{exportProgress}</span>
@@ -1128,7 +1141,7 @@ const Orders: React.FC = () => {
               <TableRow>
                 <TableCell colSpan={9 + activeCols.length} className="h-40 text-center">
                   <p className="text-sm font-medium text-ink">
-                    {total === 0 && !anyFilter ? 'No orders yet' : 'Nothing matches those filters'}
+                    {showBooksInvoices ? 'No matching Books orders' : total === 0 && !anyFilter ? 'No orders yet' : 'Nothing matches those filters'}
                   </p>
                   <p className="mt-1 text-xs text-ink-soft">
                     {total === 0 && !anyFilter

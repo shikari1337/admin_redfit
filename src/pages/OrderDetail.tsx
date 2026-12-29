@@ -51,6 +51,7 @@ import {
 import type { RazorpayAuditResult, RefundOutcome } from '../components/order';
 import { OrderProfitCard } from '../components/analytics/ProfitFunnel';
 import { OrderFactsStrip } from '../components/order/OrderFactsStrip';
+import PlatformPacking from '../components/order/PlatformPacking';
 import OrderFlagPanel from '../components/order/OrderFlagPanel';
 import { PickupModal } from '../components/shipments';
 import CodSentPanel from '../components/order/CodSentPanel';
@@ -253,7 +254,8 @@ const OrderDetail: React.FC = () => {
   // Warehouses and couriers serve only the Create Shipment dialog. They are asked for once the
   // Ship button is on screen (shipping access, and an order that can still ship), not for every
   // order opened (owner, 21 Nov 2026: only what is on screen asks the backend). Same test as the button.
-  const shipButtonShown = !!order && canAccess('shipping') && hasPerm('shipments.manage')
+  const platformManaged = !!(order?.platformManaged || order?.platform_managed);
+  const shipButtonShown = !platformManaged && !!order && canAccess('shipping') && hasPerm('shipments.manage')
     && ['confirmed', 'processing', 'shipped'].includes(order.orderStatus);
   const shipListsAsked = useRef(false);
   useEffect(() => {
@@ -499,7 +501,9 @@ const OrderDetail: React.FC = () => {
   };
 
   const handleConfirmOrder = async () => {
-    if (!confirm('Confirm this order? After confirmation, you can create a shipment.')) return;
+    if (!confirm(platformManaged
+      ? 'Is this order still open on the marketplace? Confirm to check stock, then get the label from the marketplace.'
+      : 'Confirm this order? After confirmation, you can create a shipment.')) return;
     
     setConfirmingOrder(true);
     try {
@@ -955,7 +959,10 @@ const OrderDetail: React.FC = () => {
   // move an order from X to Y") with no hint of what WAS allowed. Mirrors
   // ALLOWED_TRANSITIONS in backend/src/routes/orders.ts — keep the two in step.
   const statusOptions = [order.orderStatus, ...(ALLOWED_TRANSITIONS[order.orderStatus] ?? [])]
-    .filter((s, i, a) => s && a.indexOf(s) === i);
+    .filter((s, i, a) => s && a.indexOf(s) === i)
+    .filter(s => !platformManaged || s === order.orderStatus || (
+      s !== 'shipped' && ((order.platformConfirmed || order.platform_confirmed) || ['confirmed', 'on_hold', 'cancelled'].includes(s))
+    ));
   // Same gate as "Edit items" — charges can only be waived while the order is
   // still unpaid, unshipped, and in an editable status.
   /**
@@ -1349,7 +1356,7 @@ const OrderDetail: React.FC = () => {
               </Button>
             )}
 
-            {canAccess('shipping') && hasPerm('shipments.manage') && ['confirmed', 'processing', 'shipped'].includes(order.orderStatus) && (
+            {shipButtonShown && (
               <Button variant="default" size="sm" className="h-7 shrink-0 bg-blue-600 text-white hover:bg-blue-500"
                 // Already on the warehouse floor (B2B-SHIP-1, owner D-D): its packing bench books the waybill, so ask first.
                 onClick={() => { if (!isOnFloor(order) || window.confirm(`This order is on the warehouse floor. ${ON_FLOOR_WORDS} Book it here anyway?`)) setShowShipmentModal(true); }}
@@ -1420,7 +1427,7 @@ const OrderDetail: React.FC = () => {
                 {assigningAwb ? 'Assigning…' : 'Assign AWB'}
               </Button>
             )}
-            {canAccess('shipping') && hasPerm('shipments.manage')
+            {!platformManaged && canAccess('shipping') && hasPerm('shipments.manage')
               && !order.shipmentId && !(order.shiprocketShipmentId ?? order.shiprocket_shipment_id) && (
               <Button variant="outline" size="sm" className="h-7 shrink-0 border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900" onClick={handleAttachAwb} disabled={attachingAwb}>
                 {attachingAwb ? 'Attaching…' : 'AWB'}
@@ -1454,6 +1461,8 @@ const OrderDetail: React.FC = () => {
           {/* The facts the page did not show (channel, who created it, invoice issue, B2B due date, the
               customer's cancel request, phone verification), as one row of chips (ADMIN-BRAND-1). */}
           {/* Why the order is flagged, in full, and the way out (ORDER-FLAG-1). */}
+          {platformManaged && <PlatformPacking key={order.id} order={order} refresh={fetchOrder}
+            manage={canAccess('shipping') && hasPerm('shipments.manage')} />}
           <OrderFlagPanel order={order} orderKey={id!} onChanged={fetchOrder} notify={toast} />
           <OrderFactsStrip order={order} />
           <OrderProgressStepper
@@ -1677,7 +1686,7 @@ const OrderDetail: React.FC = () => {
               taxType={order.gst?.taxType}
               customerGstin={order.customerGstin ?? order.customer_gstin}
               customerCompany={customerCompany}
-              canManage={hasPerm('orders.manage')}
+              canManage={hasPerm('orders.manage') && !(order.booksDocumentId || order.books_document_id)}
               onSaved={fetchOrder}
             />
             <Card className="shadow-sm">
@@ -2101,7 +2110,10 @@ const OrderDetail: React.FC = () => {
 
               {/* Nothing booked here at all — the case where a carrier dashboard
                   was used directly, so this app never learned an AWB exists. */}
-              {!order.shipmentId && !(order.shiprocketShipmentId ?? order.shiprocket_shipment_id) && (
+              {platformManaged && (
+                <TrackRow k="Marketplace AWB" v={order.platformAwb || order.platform_awb || 'Awaiting label'} />
+              )}
+              {!platformManaged && !order.shipmentId && !(order.shiprocketShipmentId ?? order.shiprocket_shipment_id) && (
                 <div className="border-t pt-2.5">
                   <p className="mb-2 text-xs text-slate-500">
                     Booked outside this system? Paste the AWB.
