@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FaBolt, FaDownload, FaFlag, FaRegFlag, FaSpinner, FaStickyNote,
-  FaTruck, FaUserCheck, FaCheck, FaTimes, FaMinus, FaBalanceScale,
+  FaTruck, FaUserCheck, FaCheck, FaTimes, FaMinus, FaBalanceScale, FaBan,
 } from 'react-icons/fa';
 import Modal from './Modal';
 import { runPooled } from '../../lib/runPooled';
 import { api, ordersAPI, packagesAPI, shipmentsAPI, shippingAPI, warehousesAPI, BOXES_COD_NOTE, takesSeveralBoxes } from '../../services/api';
+import { payload } from '../../lib/unwrap';
 import { BOOKABLE, ON_FLOOR_WORDS, bookOrder, boxLabel, boxOf, defaultBoxOf, evenBoxes, isOnFloor, listOf, orderWeightKg, unwrap } from '../../lib/bulkShip';
 
 /**
@@ -60,8 +61,10 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
  *
  * `partially_delivered` is deliberately absent: it is system-derived from the
  * shipment rollup (migration 133) and is not a transition target from anywhere.
- * `cancelled` is absent too — cancelling reverses money and may raise a credit
- * note, which needs the per-order dialog's refund-rail choice, not a checkbox.
+ * `cancelled` is absent too: cancelling touches money and may raise a credit
+ * note, so it is its own action, Cancel orders (MKT-RULES-30DEC, the Orders list
+ * only). It records a paid order's refund as owed and sends no money; choosing
+ * another refund rail needs the order's own dialog.
  */
 const BULK_STATUS_TARGETS: Array<[string, string]> = [
   ['confirmed', 'Confirmed'],
@@ -81,7 +84,7 @@ const NOTIFY_EVENTS: Array<[string, string]> = [
   ['payment_link', 'Payment link'],
 ];
 
-type ActionKey = 'status' | 'assign' | 'flag' | 'unflag' | 'note' | 'notify' | 'ship' | 'codrebook';
+type ActionKey = 'status' | 'assign' | 'flag' | 'unflag' | 'note' | 'notify' | 'ship' | 'codrebook' | 'cancel';
 
 export interface BulkOrderRow {
   _id: string;
@@ -111,6 +114,8 @@ interface Props {
   onExportSelected?: () => void;
   /** ERP-LINES-1: the selection with one row per item line and its prices. */
   onExportSelectedLines?: () => void;
+  /** Offer Cancel orders (needs canManageOrders): the Orders list only, not the Shipments board. */
+  offerCancel?: boolean;
   exporting?: boolean;
   staff?: Array<{ id: string; name: string | null; role: string }>;
   /** Who Create shipments books with at first: Shiprocket as before, or Growcord Ship on its own board. */
@@ -137,8 +142,9 @@ interface RunResult {
   /**
    * `skipped`: left alone when re-read (cancelled meanwhile, or a parcel already on it). `unknown`: a booking whose
    * answer was lost and no parcel shows yet; it may still have been made, so it is not sent again from here.
+   * `check`: the order was cancelled, but its refund or credit note needs a person.
    */
-  state: 'ok' | 'nochange' | 'skipped' | 'unknown' | 'fail';
+  state: 'ok' | 'check' | 'nochange' | 'skipped' | 'unknown' | 'fail';
   detail?: string;
 }
 
@@ -146,6 +152,11 @@ const statusOf = (o: BulkOrderRow) => String(o.orderStatus ?? o.order_status ?? 
 const flaggedOf = (o: BulkOrderRow) => Boolean(o.isFlagged ?? o.is_flagged);
 const fulfilOf = (o: BulkOrderRow) => String(o.fulfilment ?? o.fulfillment_state ?? 'none');
 const rebookIdsOf = (o: BulkOrderRow) => o.cod_rebook_ids ?? o.codRebookIds ?? [];
+/** The server's payment states of an order whose whole total was taken (commerce cod_due `PAID_STATES`). */
+const PAID_STATES = ['completed', 'authorized', 'partially_refunded', 'refunded'];
+/** Money was taken on the order: a paid state, or a part received on one not paid in full. */
+const moneyTaken = (row: BulkOrderRow, order: any) =>
+  Number(order?.amount_received) > 0 || PAID_STATES.includes(String(order?.payment_status ?? row.paymentStatus ?? ''));
 const nameOf = (o: BulkOrderRow) => o.orderId || o._id.slice(0, 8).toUpperCase();
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -160,13 +171,14 @@ const reasonFrom = (err: any): string => {
 
 const OrderBulkBar: React.FC<Props> = ({
   rows, selectedIds, onClear, onDone, canManageOrders, canManageShipments,
-  onExportSelected, onExportSelectedLines, exporting = false, staff = [], startProvider = 'shiprocket', onComparePrices, startWarehouseId,
+  onExportSelected, onExportSelectedLines, exporting = false, staff = [], startProvider = 'shiprocket', onComparePrices, startWarehouseId, offerCancel = false,
 }) => {
   const [action, setAction] = useState<ActionKey | null>(null);
   const [target, setTarget] = useState('confirmed');
   const [assignee, setAssignee] = useState('');
   const [noteText, setNoteText] = useState('');
   const [flagReason, setFlagReason] = useState('');
+  const [cancelReason, setCancelReason] = useState('');
   const [notifyEvent, setNotifyEvent] = useState('order_confirmation');
   const [channels, setChannels] = useState<Array<'whatsapp' | 'sms' | 'email'>>(['whatsapp']);
   const [running, setRunning] = useState(false);
@@ -263,6 +275,11 @@ const OrderBulkBar: React.FC<Props> = ({
             ? `${st} is final`
             : `cannot go from ${st.replace(/_/g, ' ')} to ${target.replace(/_/g, ' ')}`;
         }
+      } else if (action === 'cancel') {
+        if (st === 'cancelled') why = 'already cancelled';
+        else if (!(ALLOWED_TRANSITIONS[st] ?? []).includes('cancelled')) {
+          why = st === 'completed' ? 'completed is final' : `cannot go from ${st.replace(/_/g, ' ')} to cancelled`;
+        }
       } else if (action === 'flag' && flaggedOf(o)) why = 'already flagged';
       else if (action === 'unflag' && !flaggedOf(o)) why = 'not flagged';
       else if (action === 'ship') {
@@ -289,6 +306,7 @@ const OrderBulkBar: React.FC<Props> = ({
     setResults(null);
     setNoteText('');
     setFlagReason('');
+    setCancelReason('');
     // The next Create shipments starts on this screen's carrier again (Shiprocket, or Growcord Ship on its board).
     setShipProvider(startProvider);
     setFloorToo(false);
@@ -300,9 +318,27 @@ const OrderBulkBar: React.FC<Props> = ({
       switch (action) {
         case 'status': {
           const r = await ordersAPI.updateStatus(o._id, target);
-          return r?.message === 'Status unchanged'
+          return r?.unchanged === true || r?.message === 'Status unchanged'
             ? { id: o._id, label, state: 'nochange', detail: 'already there' }
             : { id: o._id, label, state: 'ok' };
+        }
+        case 'cancel': {
+          const reason = cancelReason.trim() || undefined;
+          // Always `record_only`, unpaid orders too: the row cannot show a paid COD fee, and with no mode named the
+          // server may send that fee back by itself. For an order with nothing paid it records nothing.
+          const r = await ordersAPI.updateStatus(o._id, 'cancelled', reason, { mode: 'record_only', ...(reason ? { reason } : {}) });
+          if (r?.unchanged === true || r?.message === 'Status unchanged') return { id: o._id, label, state: 'nochange', detail: 'already cancelled' };
+          const answer = payload<any>({ data: r });
+          const refund = answer?.refund_outcome;
+          const note = answer?.credit_note_outcome;
+          const unrecorded = (!refund || refund.outcome === 'skipped') && moneyTaken(o, answer?.order);
+          const needsPerson = refund?.outcome === 'error' || note?.reason === 'failed' || unrecorded;
+          const own = !unrecorded || refund?.message ? ''
+            : answer?.order?.books_document_id
+              ? 'This order packs a Books invoice: its payment and any refund stay on that invoice.'
+              : 'No refund was recorded for the money taken on this order.';
+          const words = [...new Set([note?.message, refund?.message, own].filter(Boolean))].join(' ');
+          return { id: o._id, label, state: needsPerson ? 'check' : 'ok', detail: words || undefined };
         }
         case 'assign': {
           const r = await ordersAPI.assign(o._id, assignee || null);
@@ -387,6 +423,10 @@ const OrderBulkBar: React.FC<Props> = ({
           return { id: o._id, label, state: 'fail', detail: 'unknown action' };
       }
     } catch (err: any) {
+      // A cancel with no answer, or a proxy's gateway or time out answer, may have gone through: neither done nor failed.
+      if (action === 'cancel' && (!err?.response || [502, 504, 520, 522, 524].includes(err.response.status))) {
+        return { id: o._id, label, state: 'unknown', detail: 'No answer came back. Open the order to check whether it was cancelled.' };
+      }
       return { id: o._id, label, state: 'fail', detail: reasonFrom(err) };
     }
   };
@@ -397,18 +437,20 @@ const OrderBulkBar: React.FC<Props> = ({
     setResults([]);
     // Shipment booking calls a courier per order — keep it gentle. The rest are
     // our own DB writes and tolerate more.
-    await runPooled(plan.run, action === 'codrebook' ? 1 : action === 'ship' ? 2 : 4, perform, (r) => {
+    await runPooled(plan.run, action === 'codrebook' ? 1 : action === 'ship' || action === 'cancel' ? 2 : 4, perform, (r) => {
       acc.push(r);
       setResults([...acc]);
     });
     setRunning(false);
-    const lost = acc.filter((r) => r.state === 'unknown').map((r) => r.id);
+    // Only a lost booking holds an order back from Create shipments.
+    const lost = action === 'cancel' ? [] : acc.filter((r) => r.state === 'unknown').map((r) => r.id);
     if (lost.length) setUnknownIds((prev) => [...new Set([...prev, ...lost])]);
     onDone();
     const failed = acc.filter((r) => r.state === 'fail' || r.state === 'unknown' || r.state === 'skipped').length;
     // Clean sweep closes itself; anything unresolved (or skipped on the re-read) stays on screen to be
-    // read. A rebook always stays: it says what to print again.
-    if (failed === 0 && action !== 'codrebook') {
+    // read. A rebook always stays: it says what to print again. A cancel always stays: it says what happened to
+    // each order's money.
+    if (failed === 0 && action !== 'codrebook' && action !== 'cancel') {
       onClear();
       close();
     }
@@ -429,8 +471,10 @@ const OrderBulkBar: React.FC<Props> = ({
     notify: 'Message these customers',
     ship: 'Create shipments',
     codrebook: 'Rebook at correct COD amount',
+    cancel: 'Cancel orders',
   };
 
+  const checkCount = results?.filter((r) => r.state === 'check').length ?? 0;
   const okCount = results?.filter((r) => r.state === 'ok').length ?? 0;
   const failCount = results?.filter((r) => r.state === 'fail').length ?? 0;
   const noChange = results?.filter((r) => r.state === 'nochange').length ?? 0;
@@ -473,6 +517,11 @@ const OrderBulkBar: React.FC<Props> = ({
             <button className={btn} onClick={() => setAction('notify')}>
               <FaBolt className="h-3 w-3" /> Message
             </button>
+            {offerCancel && (
+              <button className={btn} onClick={() => setAction('cancel')}>
+                <FaBan className="h-3 w-3" /> Cancel orders
+              </button>
+            )}
           </>
         )}
         {canManageShipments && (
@@ -518,18 +567,18 @@ const OrderBulkBar: React.FC<Props> = ({
               onClick={close}
               disabled={running}
             >
-              {done ? 'Close' : 'Cancel'}
+              {done ? 'Close' : action === 'cancel' ? 'Keep orders' : 'Cancel'}
             </button>
             {!done && (
               <button
-                className="inline-flex items-center gap-2 rounded bg-brand px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                className={`inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50 ${action === 'cancel' ? 'bg-red-600 hover:bg-red-700' : 'bg-brand hover:bg-brand-700'}`}
                 onClick={start}
                 disabled={running || blocked}
               >
                 {running && <FaSpinner className="h-3 w-3 animate-spin" />}
                 {running
                   ? `${results?.length ?? 0} of ${plan.run.length}…`
-                  : `Run on ${plural(plan.run.length, 'order')}`}
+                  : action === 'cancel' ? (plan.run.length ? `Cancel ${plural(plan.run.length, 'order')}` : 'Cancel orders') : `Run on ${plural(plan.run.length, 'order')}`}
               </button>
             )}
           </div>
@@ -551,6 +600,35 @@ const OrderBulkBar: React.FC<Props> = ({
             </div>
           )}
 
+          {!results && action === 'cancel' && plan.run.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-ink">
+                {plural(plan.run.length, 'order')} will be cancelled. Cancelling is permanent: an order cannot be moved
+                out of this state afterwards. Each order goes through the same cancel as the single order button.
+              </p>
+              <ul className="list-disc space-y-1 pl-4 text-xs text-ink-soft">
+                <li>
+                  A paid order you billed, other than one that packs a Books invoice, gets its refund recorded as owed,
+                  for a person to finish on Refunds, unless your refund settings say otherwise. No money is sent from here.
+                </li>
+                <li>An order a marketplace billed is refunded by the marketplace, not by this store.</li>
+                <li>An order that packs a Books invoice keeps its payment and any refund on that invoice.</li>
+                <li>An order with an invoice may get a credit note. Each result says what was done.</li>
+                <li>Each customer is sent the store's order cancelled message, where the order has a phone or e-mail.</li>
+                <li>An order with a parcel still with the courier is refused: cancel that shipment first.</li>
+              </ul>
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-ink-mute">Reason (optional, saved on the order and the refund)</span>
+                <textarea
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  rows={2}
+                  className="w-full rounded border border-line bg-surface p-2"
+                />
+              </label>
+            </div>
+          )}
+
           {!results && action === 'status' && (
             <label className="block">
               <span className="mb-1 block text-xs font-semibold text-ink-mute">Move to</span>
@@ -563,9 +641,10 @@ const OrderBulkBar: React.FC<Props> = ({
               </select>
               <span className="mt-1.5 block text-xs text-ink-soft">
                 Each order goes through the same status change as the order page, so the customer
-                notification for this status fires and the change is recorded against your name.
-                Cancelling is not offered here: it reverses money and may raise a credit note, so it
-                needs the order's own dialog.
+                notification for this status fires and the change is recorded against your name.{' '}
+                {offerCancel
+                  ? 'To cancel, use Cancel orders.'
+                  : 'Cancelling is not offered here: it reverses money and may raise a credit note, so it needs the order\'s own dialog.'}
               </span>
             </label>
           )}
@@ -761,16 +840,26 @@ const OrderBulkBar: React.FC<Props> = ({
           )}
           {!results && plan.run.length === 0 && (
             <p className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
-              Nothing to do: none of the selected orders can take this action.
+              {action === 'cancel'
+                ? 'There is nothing to cancel: none of the selected orders can be cancelled.'
+                : 'Nothing to do: none of the selected orders can take this action.'}
             </p>
           )}
 
           {/* ── Outcome, per order ────────────────────────────────────── */}
           {results && (
             <div>
-              <p className={`text-sm font-semibold ${failCount ? 'text-red-700' : unknownCount ? 'text-amber-800' : 'text-emerald-700'}`}>
+              <p className={`text-sm font-semibold ${failCount ? 'text-red-700' : unknownCount || checkCount ? 'text-amber-800' : 'text-emerald-700'}`}>
                 {running
                   ? `Working… ${results.length} of ${plan.run.length}`
+                  : action === 'cancel'
+                    ? [
+                      `${plural(okCount + checkCount, 'order')} cancelled`,
+                      checkCount ? `check the money on ${checkCount} of them` : '',
+                      failCount ? `${failCount} could not be done` : '',
+                      noChange ? `${noChange} already cancelled` : '',
+                      unknownCount ? `${unknownCount} with no answer, open to check` : '',
+                    ].filter(Boolean).join('; ') + '.'
                   : failCount
                     ? `${plural(failCount, 'order')} could not be done${okCount ? `; ${okCount} went through` : ''}${skipCount ? `; ${skipCount} skipped` : ''}${unknownCount ? `; ${unknownCount} not known yet` : ''}.`
                     : unknownCount
@@ -783,18 +872,20 @@ const OrderBulkBar: React.FC<Props> = ({
                     {r.state === 'ok' && <FaCheck className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" />}
                     {r.state === 'fail' && <FaTimes className="mt-0.5 h-3 w-3 shrink-0 text-red-600" />}
                     {(r.state === 'nochange' || r.state === 'skipped') && <FaMinus className="mt-0.5 h-3 w-3 shrink-0 text-ink-mute" />}
-                    {r.state === 'unknown' && <FaMinus className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" />}
+                    {(r.state === 'unknown' || r.state === 'check') && <FaMinus className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" />}
                     <span className="font-medium text-ink">{r.label}</span>
-                    {r.detail && <span className={r.state === 'unknown' ? 'text-amber-800' : 'text-ink-soft'}>{r.detail}</span>}
+                    {r.detail && <span className={r.state === 'unknown' || r.state === 'check' ? 'text-amber-800' : 'text-ink-soft'}>{r.detail}</span>}
                   </li>
                 ))}
               </ul>
               {failCount > 0 && !running && (
                 <p className="mt-2 text-xs text-ink-soft">
-                  The orders that failed were not changed. The selection is kept so you can fix and retry.
+                  {action === 'cancel'
+                    ? 'Each failed line says why. Open that order to check it.'
+                    : 'The orders that failed were not changed. The selection is kept so you can fix and retry.'}
                 </p>
               )}
-              {unknownCount > 0 && !running && (
+              {unknownCount > 0 && !running && action !== 'cancel' && (
                 <p className="mt-2 text-xs text-amber-900">
                   No answer came back for {plural(unknownCount, 'order')} and no parcel shows on it yet. It may still
                   have been booked, so it is not sent again from this screen: open the order in a minute, and if

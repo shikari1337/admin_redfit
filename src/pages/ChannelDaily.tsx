@@ -35,7 +35,7 @@ import { parseCsv } from '../lib/csv';
 import { TATA, orderMappingProblem, stockFileCounts } from '../lib/tata1mg';
 import {
   HEALTHMUG, anyMismatch, channelWords, heldCount, heldOrders, heldSentence, historyCounts, marketReturns, orderTerms, processCounts,
-  sheetLine, sheetMoney, stockListSummary,
+  sheetLine, sheetMoney, stockGate, stockListSummary,
 } from '../lib/marketFiles';
 import { fmtMinor, fmtRupees, fmtRupeesOrDash } from '../lib/money';
 import { saveBlob } from '../lib/saveBlob';
@@ -76,6 +76,8 @@ interface ChannelInfo {
   commissionTierColumn: boolean;
   queueAvailable: boolean;
   withheld: string[];
+  /** MKT-RULES-30DEC C2, read through lib/marketFiles stockGate; absent on an older server. */
+  stock_file?: unknown;
 }
 
 interface RowProblem { row: number; message: string; field?: string }
@@ -209,6 +211,23 @@ function DailyFiles() {
 
   useEffect(() => { resetUpload(); loadChannel(channelId); }, [channelId, loadChannel]);
 
+  /** Read the stock file's lock again, leaving the rest of the screen as it is. A failed read keeps what is shown. */
+  const refreshGate = useCallback(async (id: string) => {
+    try {
+      const cfg: ChannelInfo = await channelsAPI.fileConfig(id);
+      if (cfg?.channel?.id !== id) return;
+      setInfo((prev) => (prev && prev.channel.id === id ? { ...prev, stock_file: cfg.stock_file } : prev));
+    } catch { /* the server still refuses a locked file */ }
+  }, []);
+  const gate = stockGate(info?.stock_file);
+  // Orders confirmed in another browser tab can open the lock: read it again when this one is shown again.
+  useEffect(() => {
+    if (!channelId) return;
+    const onShow = () => { if (document.visibilityState === 'visible') refreshGate(channelId); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, [channelId, refreshGate]);
+
   function resetUpload() {
     setMarg(null); setChecked(false); setSaved(false);
     setFile(null); setPreview(null); setMapping({}); setResult(null);
@@ -237,7 +256,8 @@ function DailyFiles() {
   /** The match the plan and Process send: none for a channel billed outside until a person changed it. */
   const sentMatch = outside && !matchEdited ? {} : mapping;
 
-  useEffect(() => { setStartDay(orderTerms(info?.fileConfig?.orders).processFrom ?? ''); }, [info]);
+  // On the file configuration, not all of `info`: a lock read (refreshGate) keeps it, so a typed date stays.
+  useEffect(() => { setStartDay(orderTerms(info?.fileConfig?.orders).processFrom ?? ''); }, [info?.fileConfig]);
 
   /** CONTRACT 1: save the first bill date to process on the connection (the existing settings write). */
   async function saveStartDay() {
@@ -343,7 +363,7 @@ function DailyFiles() {
     } catch (e: any) {
       setChecked(false);
       toast({ title: 'Check the Marg register', description: e?.message ?? 'Review the import history.', variant: 'destructive' });
-    } finally { setBusy(''); if (checked) refreshHistory(n => n + 1); }
+    } finally { setBusy(''); if (checked) { refreshHistory(n => n + 1); refreshGate(channelId); } }
   }
 
   async function reRunPlan() {
@@ -396,7 +416,7 @@ function DailyFiles() {
         description: payload?.message ?? e?.message ?? 'Please try again.',
         variant: 'destructive',
       });
-    } finally { setBusy(''); refreshHistory(n => n + 1); }
+    } finally { setBusy(''); refreshHistory(n => n + 1); refreshGate(channelId); }
   }
 
   async function downloadStockFile() {
@@ -412,6 +432,7 @@ function DailyFiles() {
       }
     } catch (e: any) {
       toast({ title: 'Could not produce the stock file', description: e?.message ?? '', variant: 'destructive' });
+      refreshGate(channelId);
     } finally { setBusy(''); }
   }
 
@@ -922,6 +943,13 @@ function DailyFiles() {
                 <h2 className="text-base font-semibold flex items-center gap-2 mb-1">
                   <Download className="h-4 w-4 text-gray-500" /> Today's stock file
                 </h2>
+                {gate.locked && (
+                  <div role="status" className="mt-2">
+                    <Notice tone="warn" icon={<AlertTriangle className="h-4 w-4" />} title="The stock file is not available yet">
+                      {gate.message}
+                    </Notice>
+                  </div>
+                )}
                 {(() => {
                   // The file made in the channel's configured layout (for HealthMug, kept as the other way below).
                   const ownLayout = <>
@@ -934,7 +962,7 @@ function DailyFiles() {
                         : <>Your stock in {info.channel.display_name}'s own layout, ready to upload to them. The quantity is
                           what they may sell: stock, less anything held by open orders, less your {info.channel.inventory_buffer_pct}% safety buffer.</>}
                     </p>
-                    <Button className="w-full" onClick={downloadStockFile} disabled={busy !== ''}>
+                    <Button className="w-full" onClick={downloadStockFile} disabled={busy !== '' || gate.locked}>
                       {busy === 'export' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Download className="h-4 w-4 mr-1" />}
                       {tata ? 'Download inventory file' : <>Download the {cfg?.export.format.toUpperCase()} file</>}
                     </Button>
@@ -947,7 +975,8 @@ function DailyFiles() {
                     </div>
                   </>;
                   return healthmug ? <>
-                    <ListStockFile key={channelId} channelId={channelId} platformCode={info.channel.platform_code} market={market} />
+                    <ListStockFile key={channelId} channelId={channelId} platformCode={info.channel.platform_code} market={market}
+                      locked={gate.locked} onRefused={() => refreshGate(channelId)} />
                     <details className="mt-4 border-t pt-3">
                       <summary className="cursor-pointer text-xs font-medium text-gray-700">Make it in our own layout instead</summary>
                       <div className="mt-2">{ownLayout}</div>
@@ -1299,7 +1328,9 @@ function MarketReturnsView({ value, words, done = false }: { value: unknown; wor
  * MKT-FILES-22DEC H3 (CONTRACT 4): HealthMug's own product list in, the same file out with your stock. Only Qty,
  * Available Qty and MRP are written; the summary is read first, then the file is made from the same upload.
  */
-function ListStockFile({ channelId, platformCode, market }: { channelId: string; platformCode: string; market: string }) {
+function ListStockFile({ channelId, platformCode, market, locked, onRefused }: {
+  channelId: string; platformCode: string; market: string; locked: boolean; onRefused: () => void;
+}) {
   const { toast } = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [summary, setSummary] = useState<ReturnType<typeof stockListSummary> | null>(null);
@@ -1334,6 +1365,7 @@ function ListStockFile({ channelId, platformCode, market }: { channelId: string;
       toast({ title: 'Downloaded', description: fileName });
     } catch (e: any) {
       toast({ title: 'Could not make the stock file', description: e?.response?.data?.message ?? e?.message ?? 'Please try again.', variant: 'destructive' });
+      onRefused();
     } finally { setWorking(''); }
   }
 
@@ -1372,7 +1404,7 @@ function ListStockFile({ channelId, platformCode, market }: { channelId: string;
               </span>}
             </p>
           ) : null}
-          <Button className="w-full" onClick={download} disabled={working !== ''}>
+          <Button className="w-full" onClick={download} disabled={working !== '' || locked}>
             {working === 'download' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Download className="h-4 w-4 mr-1" />}
             Download {market} stock file
           </Button>

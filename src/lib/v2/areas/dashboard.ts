@@ -26,6 +26,8 @@ const SERIES = new Set(['commerce', 'orders', 'inventory', 'accounting', 'market
 function panelQuery(ctx: V2Ctx, panel: string): Record<string, unknown> {
   const q: Record<string, unknown> = { from: ctx.query.from, to: ctx.query.to };
   if (SERIES.has(panel)) q.granularity = ctx.query.granularity;
+  // MKT-RULES-30DEC C3: the orders panel alone takes the list's channel and price book.
+  if (panel === 'orders') { q.channel = ctx.query.channel; q.order_type = ctx.query.order_type; }
   if (panel === 'custom-report') { q.dimension = ctx.query.dimension; q.metric = ctx.query.metric; }
   return q;
 }

@@ -7,7 +7,7 @@
  * answered without `success`); a `gap` row is a NAMED refusal (docs/PORT_NOTES/ADMIN-V2-2.md, "gaps").
  */
 import type { V2Route } from '../routes';
-import { v2http, mapList } from '../http';
+import { v2http, mapList, normaliseEnvelope } from '../http';
 import { majorToMinor, moneyToMajorDeep } from '../money';
 import type { Spec } from '../shape';
 import { wrapData, shapeBody, pageAs } from '../shape';
@@ -18,6 +18,19 @@ const APPLY_PARTS: Spec = { '#mp': 'j', create_orders: 's', dry_run: 's', file: 
 const LIST_PARTS: Spec = { '#mp': 'j', dry_run: 's', file: 'f' };
 const EXPORT_FIELDS: Spec = { format: 's', include_zero: 'b', only_mapped: 'b' };
 const BULK_ROWS: Spec = { rows: [{ buffer_qty: 'j', channel_id: 's', external_id: 's', external_sku: 'j', external_title: 'j', is_active: 'b', product_id: 'j', sync_inventory: 'b', sync_listing: 'b', variation_id: 'j' }] };
+
+/**
+ * A refused file call carries its refusal as bytes or a Blob, and the screen then only says "The request was refused".
+ * Read it once and put the JSON back, so the server's own words are shown (MKT-RULES-30DEC: the stock file's 409).
+ */
+async function fileRefusal(e: unknown): Promise<never> {
+  const r = (e as { response?: { data?: unknown } } | null)?.response;
+  const d = r?.data;
+  if (r && (d instanceof Blob || d instanceof ArrayBuffer)) {
+    try { r.data = JSON.parse(await new Response(d).text()); } catch { /* not JSON: leave the failure as it is */ }
+  }
+  throw e;
+}
 
 const rowsOf = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 const textOf = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
@@ -135,8 +148,9 @@ export const CHANNEL_ROUTES: V2Route[] = [
         const r = await v2http.request({ method: 'POST', url: `/api/v2/commerce/channels/${id}/export-inventory`, data: body, responseType: 'arraybuffer' });
         return { __v2raw: true, data: r.data, status: r.status, headers: r.headers };
       } catch (e: any) {
-        if (e?.response?.status !== 503) throw e;
-        const r = await v2http.request({ method: 'GET', url: `/api/v2/commerce/channels/${id}/export-inventory/file`, params: body, responseType: 'arraybuffer' });
+        if (e?.response?.status !== 503) return fileRefusal(e);
+        const r = await v2http.request({ method: 'GET', url: `/api/v2/commerce/channels/${id}/export-inventory/file`, params: body, responseType: 'arraybuffer' })
+          .catch(fileRefusal);
         return { __v2raw: true, data: r.data, status: r.status, headers: r.headers };
       }
     },
@@ -147,7 +161,7 @@ export const CHANNEL_ROUTES: V2Route[] = [
     run: async c => {
       const id = encodeURIComponent(c.params.id);
       const r = await v2http.request({ method: 'GET', url: `/api/v2/commerce/channels/${id}/export-inventory/file`,
-        params: { format: 'csv', only_mapped: true, include_zero: true }, responseType: 'blob' });
+        params: { format: 'csv', only_mapped: true, include_zero: true }, responseType: 'blob' }).catch(fileRefusal);
       return { __v2raw: true, data: r.data, status: r.status, headers: r.headers };
     },
   },
@@ -170,7 +184,19 @@ export const CHANNEL_ROUTES: V2Route[] = [
   { m: 'POST', from: '/channels/:id/mappings/from-list', row: 'MKT-FILES-22DEC CONTRACT.md 4', to: '/api/v2/commerce/channels/{id}/mappings/from-list', bs: LIST_PARTS, reply: wrapData },
   // MKT-FILES-22DEC CONTRACT 4: the channel's product list in, the same file out with our stock. `summary=true` answers the
   // counts (JSON); `summary=false` answers the CSV, which the caller asks for as a blob (binary answers skip `reply`).
-  { m: 'POST', from: '/channels/:id/export/inventory-from-list', row: 'MKT-FILES-22DEC CONTRACT.md 4', to: '/api/v2/commerce/channels/{id}/export-inventory/from-list', qs: ['summary'], bs: { '#mp': 'j', file: 'f' }, reply: wrapData },
+  {
+    m: 'POST', from: '/channels/:id/export/inventory-from-list', row: 'MKT-FILES-22DEC CONTRACT.md 4',
+    run: async (c) => {
+      const counts = String(c.query.summary) === 'true';
+      const r = await v2http.request({
+        method: 'POST', url: `/api/v2/commerce/channels/${encodeURIComponent(c.params.id)}/export-inventory/from-list`,
+        params: { summary: c.query.summary }, data: shapeBody({ '#mp': 'j', file: 'f' })(c),
+        responseType: counts ? 'json' : 'blob', timeout: 300000,
+      }).catch(fileRefusal);
+      return counts ? normaliseEnvelope(r.data) : { __v2raw: true, data: r.data, status: r.status, headers: r.headers };
+    },
+    reply: wrapData,
+  },
   { m: 'GET', from: '/channels/:id/import/history', row: 'commerce channels.ts:497', to: '/api/v2/commerce/channels/{id}/import-history', qs: ['limit'] },
   { m: 'POST', from: '/channels/:id/import/preview', row: 'commerce channels.ts:291', to: '/api/v2/commerce/channels/{id}/import/preview', bs: {'#mp':'j','create_orders':'s','file':'f','purpose':'s'} },
   // ChannelOrderDocumentsView {items, total, limit, unavailable, reason} (commerce views/channels.rs:388; a row's `total` is Money, :354); channelsAPI.orderDocuments reads r.data.data.rows and ChannelDaily d.total_minor (paise).

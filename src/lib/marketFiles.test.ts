@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   anyMismatch, channelWords, heldCount, heldOrders, heldSentence, historyCounts, isDay, marketReturns, orderTerms,
-  processCounts, productListCounts, sheetLine, sheetMoney, sheetTable, stockListSummary, tableWithColumn,
+  processCounts, productListCounts, sheetLine, sheetMoney, sheetTable, stockGate, stockListSummary, tableWithColumn,
 } from './marketFiles.ts';
 import { activeListCodes } from './tata1mg.ts';
 
@@ -161,6 +161,17 @@ test('a pack line reads per pack as the sheet does; Price x Quantity is the Amou
   const one = sheetLine({ mrp: 350, unit_price: 288, quantity: 1, units: 1, pack_size: 1, discount: 62, line_total: 288 });
   assert.deepEqual([one.mrp, one.price, one.packSize, one.units], [350, 288, 1, 1]);
   assert.deepEqual(sheetLine(null), { mrp: null, price: null, quantity: null, packSize: 1, units: null, discount: null, amount: null });
+});
+
+test('the stock file is locked only when the server says it is required and not available', () => {
+  const locked = { required: true, available: false, code: 'orders_waiting', message: '3 orders wait to be confirmed.', waiting_orders: 3 };
+  assert.deepEqual(stockGate(locked), { locked: true, message: '3 orders wait to be confirmed.' });
+  assert.deepEqual(stockGate({ ...locked, available: true }), { locked: false, message: null });
+  assert.deepEqual(stockGate({ ...locked, required: false }), { locked: false, message: null });
+  assert.deepEqual(stockGate({ required: true, available: false }), { locked: true, message: null });
+  // An older server sends no stock_file: no gate.
+  assert.deepEqual(stockGate(undefined), { locked: false, message: null });
+  assert.deepEqual(stockGate(null), { locked: false, message: null });
 });
 
 function paiseOf(v: number) { return Math.round(v * 100); }

@@ -245,19 +245,41 @@ const NO_LINK: LinkFilters = { status: 'all', from: '', to: '', type: 'all', pay
  * own sum; the screen works out only the average and the COD share (the panel's figures over the same orders) and the
  * change. Value, average and COD share are over the sales (ORDERS-PANEL-2: the panel's net_orders, net_value and
  * cod_orders, Commerce's one sale rule): the list has no word for a sale, so their links say what else it shows.
+ *
+ * The figures follow the list's tabs (MKT-RULES-30DEC, owner 30 Dec 2026): the chosen channel and price book go to the
+ * panel and into every link to this list, each only when it is not `all`. The title names the choice with the tabs' own
+ * words. The returns list cannot be filtered by either, so the Returns figure has no link while one is chosen.
  */
-const OrderFigures: React.FC = () => {
+const OrderFigures: React.FC<{ channel: string; channelLabel: string; priceBook: LinkFilters['type'] }> = ({ channel, channelLabel, priceBook }) => {
   const dates = useDateRange('30d');
-  const panel = useAreaPanel<any>('orders', dates.range);
-  const s = panel.now?.summary;
-  const b = panel.before?.summary;
+  const scope = {
+    channel: channel !== 'all' ? channel : undefined,
+    order_type: priceBook !== 'all' ? priceBook : undefined,
+  };
+  const scopeWords = [scope.channel ? channelLabel : '', PRICE_BOOK.find(([k]) => k === priceBook)?.[1] ?? '']
+    .filter(Boolean).join(', ');
+  const scopeFilter = [
+    ...(scope.channel ? [{ name: 'channel', value: scope.channel }] : []),
+    ...(scope.order_type ? [{ name: 'order_type', value: scope.order_type }] : []),
+  ];
+  const panel = useAreaPanel<any>('orders', dates.range, true, scope);
+  /** This list at these days, the chosen tabs and the figure's own words. */
+  const listAt = (name: string, value: string) => areaListAt(ORDERS_LIST, dates.range, [...scopeFilter, { name, value }]);
+  // The shared read keeps its last answer while the next one loads. Each answer is marked with the tabs it was read
+  // for, and another tab's figures are never shown under this one's name (no `key=`: the date range must stay).
+  const scopeKey = `${channel}|${priceBook}`;
+  const shown = useRef({ data: panel.now, key: scopeKey });
+  if (shown.current.data !== panel.now) shown.current = { data: panel.now, key: scopeKey };
+  const stale = !!panel.now && shown.current.key !== scopeKey;
+  const s = stale ? undefined : panel.now?.summary;
+  const b = stale ? undefined : panel.before?.summary;
   /** `part` over the sales (`net_orders`) of one answer, times `scale`; null when there are none. */
   const over = (x: any, part: unknown, scale = 1): number | null => {
     const n = Number(x?.net_orders);
     const v = Number(part);
     return x && part !== undefined && part !== null && Number.isFinite(n) && Number.isFinite(v) && n > 0 ? (v / n) * scale : null;
   };
-  const every = areaListAt(ORDERS_LIST, dates.range, [{ name: 'status', value: 'all' }]);
+  const every = listAt('status', 'all');
   const sales = 'Orders placed in these days that were not cancelled and are not replacements.';
   const listAlso = 'The list also shows the cancelled orders and replacements of these days, which this figure leaves out.';
   const rate = Number(s?.cancellation_rate);
@@ -277,22 +299,25 @@ const OrderFigures: React.FC = () => {
       label: <>COD share <InfoTip text={`Cash on delivery orders among the orders not cancelled and not replacements placed in these days. Opens the cash on delivery orders of these days. ${listAlso}`} /></>,
       linkLabel: 'COD share: open the cash on delivery orders', kind: 'percent', goodWhen: 'neutral',
       value: over(s, s?.cod_orders, 100), previous: over(b, b?.cod_orders, 100),
-      to: areaListAt(ORDERS_LIST, dates.range, [{ name: 'payment_method', value: 'cod' }]),
+      to: listAt('payment_method', 'cod'),
       sub: s && Number.isFinite(codOrders) ? `${codOrders.toLocaleString('en-IN')} COD ${codOrders === 1 ? 'order' : 'orders'}` : undefined,
     },
     {
       key: 'cancelled', label: 'Cancellations', value: s?.cancelled, previous: b?.cancelled, goodWhen: 'down',
-      to: areaListAt(ORDERS_LIST, dates.range, [{ name: 'status', value: 'cancelled' }]), sub: s && Number.isFinite(rate) ? `${rate.toFixed(1)}% of orders` : undefined,
+      to: listAt('status', 'cancelled'), sub: s && Number.isFinite(rate) ? `${rate.toFixed(1)}% of orders` : undefined,
     },
     {
       key: 'returns',
-      label: <>Returns <InfoTip text="Return requests raised in these days, whatever their status. Opens those returns." /></>,
+      label: <>Returns <InfoTip text={scopeWords
+        ? 'Return requests raised in these days on the chosen orders, whatever their status. The returns list cannot be filtered this way, so there is no link.'
+        : 'Return requests raised in these days, whatever their status. Opens those returns.'} /></>,
       linkLabel: 'Returns: open the returns raised in these days',
-      value: s?.returns, previous: b?.returns, goodWhen: 'down', to: areaListAt(AREA_RETURNS_LIST, dates.range, []),
+      value: s?.returns, previous: b?.returns, goodWhen: 'down',
+      to: scopeWords ? undefined : areaListAt(AREA_RETURNS_LIST, dates.range, []),
     },
   ];
   return (
-    <AreaFigures title="Order figures" dates={dates} figures={figures} loading={panel.loading} error={panel.error}
+    <AreaFigures title={scopeWords ? `Order figures: ${scopeWords}` : 'Order figures'} dates={dates} figures={figures} loading={panel.loading || stale} error={panel.error}
       status={panel.status} testId="orders-figures" />
   );
 };
@@ -925,7 +950,10 @@ const Orders: React.FC = () => {
         )}
       />
 
-      {showFigures && <OrderFigures />}
+      {showFigures && (
+        <OrderFigures channel={channelFilter} priceBook={typeFilter}
+          channelLabel={channels.find((c) => c.code === channelFilter)?.label ?? channelFilter} />
+      )}
 
       {/* ONE toolbar: search · every filter as a chip · columns · the ⋯ menu */}
       <div className="space-y-2">
@@ -1095,6 +1123,7 @@ const Orders: React.FC = () => {
         canManageShipments={canAccess('shipping') && canManageShipments}
         onExportSelected={() => handleExport('selected')}
         onExportSelectedLines={() => handleExport('selected', true)}
+        offerCancel
         exporting={exporting}
         staff={assignableStaff}
       />

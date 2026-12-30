@@ -247,3 +247,18 @@ export function tableWithColumn(tables: string[][][], column: string): string[][
   const has = (t: string[][]) => (t[0] ?? []).some((h) => h.replace(/^\uFEFF/, '').trim().toLowerCase() === want);
   return tables.find(has) ?? tables[0] ?? [];
 }
+
+/** MKT-RULES-30DEC C2: whether the channel's stock file waits for the day's orders (`stock_file` of the file config). */
+export interface StockGate {
+  /** The server says the rule applies and the file is not available yet. */
+  locked: boolean;
+  /** The server's own sentence; null when the file is not locked or it sent none. */
+  message: string | null;
+}
+
+/** A server that sends no `stock_file` means no gate. */
+export function stockGate(v: unknown): StockGate {
+  const s = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const locked = flag(s.required) === true && flag(s.available) === false;
+  return { locked, message: locked ? text(s.message) : null };
+}
