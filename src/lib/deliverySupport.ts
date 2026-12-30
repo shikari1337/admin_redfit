@@ -1,3 +1,5 @@
+import { CUSTOMER_ANSWER_WORDS } from '../components/shipments/shipmentFacts';
+
 /** The store can see a delivery action and public case summary. Courier emails stay in the support service. */
 const CUSTOMER_ACTIONS: Record<string, string> = {
   self_pickup: 'Asked to collect the parcel in person',
@@ -5,6 +7,9 @@ const CUSTOMER_ACTIONS: Record<string, string> = {
   reattempt: 'Requested another delivery attempt',
   change_phone: 'Requested a new delivery number',
   change_address: 'Requested a delivery address change',
+  not_attempted: CUSTOMER_ANSWER_WORDS.not_attempted,
+  refused: CUSTOMER_ANSWER_WORDS.refused,
+  reschedule: CUSTOMER_ANSWER_WORDS.reschedule,
 };
 export const SYNC_PAGE_SIZE = 20;
 const OUTCOMES = ['updated', 'unchanged', 'skipped', 'failed'] as const;

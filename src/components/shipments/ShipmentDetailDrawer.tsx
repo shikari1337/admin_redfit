@@ -20,7 +20,7 @@ import { formatDate, formatPickupWhen } from '../../utils/date';
 import ShipmentTimeline from './ShipmentTimeline';
 import {
   chargeBasisText, chargeEditable, chargeHistory, courierUpdate, customerAnswerLine, hasCarrierDocuments, isRto, isTerminal,
-  kindWords, RETURN_KIND_WORDS, returnAnsweredWords, returnFactsOf, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, ndrPhoneOf, needsNdrAnswer, nextStep, providerLabel, providerOf,
+  kindWords, RETURN_KIND_WORDS, returnAnsweredWords, returnFactsOf, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, ndrPhoneOf, needsNdrAnswer, ndrPendingOf, NDR_PENDING_WORDS, nextStep, providerLabel, providerOf,
   pickupCancelText, pickupChangeable, shipmentAwb, shipmentBoxes, shipmentCharge, shipmentCod, shipmentCourier, shipmentTags,
 } from './shipmentFacts';
 import { NdrActionButtons, NdrActionDialog, type NdrTarget } from './NdrActions';
@@ -140,6 +140,7 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
   // RTO-REASON-1: why a parcel coming back or back came back, read by Ship from its record and the courier's scans.
   const returned = shipment && isRto(shipment.status) ? returnFactsOf(shipment) : null;
   const waiting = !!shipment && needsNdrAnswer(shipment);
+  const pending = !!shipment && ndrPendingOf(shipment);
   const said = shipment ? courierUpdate(shipment) : null;
   const tags = shipment ? shipmentTags(shipment) : [];
   const returnBy = shipment?.billingReturnDeadline ?? shipment?.billing_return_deadline;
@@ -513,6 +514,7 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
                   <h3 className="text-sm font-semibold mb-2 flex items-center gap-2">
                     Failed delivery
                     {waiting && <Badge variant="destructive">Needs an answer</Badge>}
+                    {pending && <Badge variant="outline">{NDR_PENDING_WORDS}</Badge>}
                     {ndr?.resolvedAt && <Badge variant="good">Answered {safeDate(ndr.resolvedAt, 'dd MMM') || ''}</Badge>}
                   </h3>
                   <div className="text-sm space-y-1">
@@ -536,7 +538,7 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
                       <p className="text-xs text-blue-800">Customer's answer{answer.at && safeDate(answer.at) ? `, ${safeDate(answer.at)}` : ''}</p>
                       <p className="font-medium">{customerAnswerLine(answer)}</p>
                       {answer.carrierNotified !== null && (
-                        <p className="text-xs mt-0.5">{answer.carrierNotified ? 'Sent to the courier.' : 'The courier was not told: send it with a button below, or call the courier.'}</p>
+                        <p className="text-xs mt-0.5">{answer.carrierNotified ? (pending ? `${NDR_PENDING_WORDS}.` : 'Sent to the courier.') : 'The courier was not told: send it with a button below, or call the courier.'}</p>
                       )}
                     </div>
                   )}

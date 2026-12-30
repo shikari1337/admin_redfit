@@ -7,6 +7,7 @@
  * (snake and camel keys both present; Money already in rupees).
  */
 import { fmtRupees } from '@/lib/money';
+import { formatCarrierWhen } from '@/utils/date';
 
 /** Board statuses past which a parcel is done: no dispatch action is offered on them. */
 export const TERMINAL_STATUSES = ['delivered', 'cancelled', 'returned', 'rto_delivered', 'rto_failed'];
@@ -294,11 +295,16 @@ const NDR_REFUSED_WORDS: Record<Exclude<NdrAction, 'change_phone'>, string> = {
   rto: 'return request',
 };
 
+/** A submitted re-attempt the courier has yet to confirm, in the words every staff screen shows. */
+export const NDR_PENDING_WORDS = 'Re-attempt submitted, awaiting courier confirmation';
+
 /**
- * Why this answer cannot reach the courier, when the carrier's own list says it does not take it; null when it can.
+ * Why this answer cannot reach the courier: a re-attempt already awaits its confirmation, or the carrier's own list
+ * says it does not take it; null when it can.
  * A new phone is always saved and goes with a re-attempt when the carrier has no phone change, so it is never refused.
  */
 export function ndrRefusal(s: any, action: NdrAction): string | null {
+  if (action === 'reattempt' && ndrPendingOf(s)) return NDR_PENDING_WORDS;
   const listed = ndrActionsOf(s);
   if (!listed || listed.includes(action) || action === 'change_phone') return null;
   return `This courier takes no ${NDR_REFUSED_WORDS[action]} online: ask for it on the courier's own panel.`;
@@ -359,9 +365,21 @@ export function ndrDetailsOf(s: any): NdrDetails | null {
   };
 }
 
-/** A failed delivery still waiting for an answer: the status says so and the record is not closed. */
+/** Hours a re-attempt the courier has yet to confirm holds back a second one (ship domain/ndr.rs REATTEMPT_PENDING_HOURS). */
+const NDR_PENDING_HOURS = 24;
+
+/** A re-attempt was submitted for the current failed try and the courier has yet to confirm it (ship domain/ndr.rs pending_reattempt). */
+export function ndrPendingOf(s: any, now: number = Date.now()): boolean {
+  const d = s?.ndrDetails ?? s?.ndr_details;
+  if (String(s?.status || '') !== 'ndr_failed_delivery' || !d || typeof d !== 'object') return false;
+  if (d.carrierPending !== true || d.actionTaken !== 'reattempt' || d.resolvedAt) return false;
+  const asked = shipTimeMs(d.actionAt);
+  return asked !== null && now < asked + NDR_PENDING_HOURS * 3_600_000;
+}
+
+/** A failed delivery still waiting for an answer: the status says so, the record is not closed and no re-attempt is pending. */
 export function needsNdrAnswer(s: any): boolean {
-  return String(s?.status || '') === 'ndr_failed_delivery' && !ndrDetailsOf(s)?.resolvedAt;
+  return String(s?.status || '') === 'ndr_failed_delivery' && !ndrDetailsOf(s)?.resolvedAt && !ndrPendingOf(s);
 }
 
 export interface NdrCustomerAnswer {
@@ -369,6 +387,8 @@ export interface NdrCustomerAnswer {
   phone: string | null;
   address: string | null;
   landmark: string | null;
+  /** The day the customer picked for another delivery (`YYYY-MM-DD`, a store day), null for every other answer. */
+  date: string | null;
   note: string | null;
   at: string | null;
   /** Whether the courier was told when the customer answered; null when not recorded. */
@@ -378,7 +398,7 @@ export interface NdrCustomerAnswer {
 /** What the customer answered on the delivery-help link (`ndr_customer_answer`, kept as `provider_data.ndr_customer_request`). */
 export function ndrCustomerAnswerOf(s: any): NdrCustomerAnswer | null {
   const raw = s?.ndrCustomerAnswer ?? s?.ndr_customer_answer ?? pd(s).ndr_customer_request ?? pd(s).ndrCustomerRequest;
-  if (typeof raw === 'string') return str(raw) ? { action: null, phone: null, address: null, landmark: null, note: str(raw), at: null, carrierNotified: null } : null;
+  if (typeof raw === 'string') return str(raw) ? { action: null, phone: null, address: null, landmark: null, date: null, note: str(raw), at: null, carrierNotified: null } : null;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const told = raw.carrierNotified ?? raw.carrier_notified;
   return {
@@ -386,19 +406,38 @@ export function ndrCustomerAnswerOf(s: any): NdrCustomerAnswer | null {
     phone: text(raw.phone),
     address: text(raw.address),
     landmark: text(raw.landmark),
+    date: text(raw.date),
     note: text(raw.note),
     at: text(raw.at ?? raw.answeredAt ?? raw.answered_at),
     carrierNotified: typeof told === 'boolean' ? told : null,
   };
 }
 
-/** The customer's answer in words: "New phone 98...", "New address: ...", "Try again". */
+/** What a customer can answer on the delivery help link, in words: the one list every staff screen reads (NDR-ASK-1). */
+export const CUSTOMER_ANSWER_WORDS = {
+  not_attempted: 'The courier did not come',
+  refused: 'Refused the parcel',
+  reschedule: 'Deliver on another day',
+  reattempt: 'Try again',
+  change_phone: 'New phone',
+  change_address: 'New address',
+} as const;
+
+/** One customer answer's code in words; a code this list does not know is spelled out, never shown raw. */
+export function customerAnswerWords(action: string): string {
+  return Object.prototype.hasOwnProperty.call(CUSTOMER_ANSWER_WORDS, action)
+    ? CUSTOMER_ANSWER_WORDS[action as keyof typeof CUSTOMER_ANSWER_WORDS]
+    : words(action);
+}
+
+/** The customer's answer in words: "New phone 98...", "New address: ...", "Try again", "Deliver on Dec 31, 2026". */
 export function customerAnswerLine(a: NdrCustomerAnswer): string {
   const bits: string[] = [];
-  if (a.action === 'change_phone') bits.push(a.phone ? `New phone ${a.phone}` : 'New phone');
-  else if (a.action === 'change_address') bits.push(a.address ? `New address: ${a.address}${a.landmark ? ` (landmark: ${a.landmark})` : ''}` : 'New address');
-  else if (a.action === 'reattempt') bits.push('Try again');
-  else if (a.action) bits.push(words(a.action));
+  const said = a.action ? customerAnswerWords(a.action) : null;
+  if (a.action === 'change_phone' && a.phone) bits.push(`${said} ${a.phone}`);
+  else if (a.action === 'change_address' && a.address) bits.push(`${said}: ${a.address}${a.landmark ? ` (landmark: ${a.landmark})` : ''}`);
+  else if (a.action === 'reschedule' && a.date) bits.push(`Deliver on ${formatCarrierWhen(a.date, a.date)}`);
+  else if (said) bits.push(said);
   if (a.note) bits.push(a.note);
   return bits.join('; ') || 'Answered';
 }
@@ -447,11 +486,14 @@ export function noOpenCaseWords(lastAcceptedAt: string | null, fmt: (iso: string
   ].filter(Boolean).join(' ');
 }
 
+export interface NdrOutcome { notified: boolean; pending: boolean; text: string; detail: string | null }
+
 /**
- * What an NDR call came to, in the words the person reads: told the courier, or only saved and why. `fmt` writes a time
+ * What an NDR call came to, in the words the person reads: told the courier, submitted and still to be confirmed
+ * (`pending`), or only saved and why. `fmt` writes a time
  * for the person (the earlier request's, when the courier has no failed delivery open).
  */
-export function ndrOutcome(res: any, action: NdrAction, fmt: (iso: string) => string): { notified: boolean; text: string; detail: string | null } {
+export function ndrOutcome(res: any, action: NdrAction, fmt: (iso: string) => string): NdrOutcome {
   const r = res && typeof res === 'object' && !Array.isArray(res) ? res : {};
   const flag = r.carrierNotified ?? r.carrier_notified;
   const ca = r.carrierAction ?? r.carrier_action;
@@ -460,14 +502,20 @@ export function ndrOutcome(res: any, action: NdrAction, fmt: (iso: string) => st
   const notified = typeof flag === 'boolean' ? flag : (action === 'reattempt' || action === 'rto');
   const sent = text(caObj ? (caObj.action ?? caObj.name) : ca);
   const detail = sent ? `Courier action: ${sent}` : null;
-  if (notified) return { notified, text: 'Sent to the courier', detail };
+  const pending = notified && (r.carrierPending ?? r.carrier_pending) === true;
+  if (pending) {
+    // A new phone or address reached the courier; the re-attempt before it is what still waits.
+    const changed = action === 'change_phone' ? 'New phone submitted. ' : action === 'change_address' ? 'New address submitted. ' : '';
+    return { notified, pending, text: `${changed}${NDR_PENDING_WORDS}`, detail };
+  }
+  if (notified) return { notified, pending, text: 'Sent to the courier', detail };
   const refused = ndrRefusalFactsOf(r);
   if (refused.noOpenCase) {
-    return { notified, text: `Saved, the courier was not told. ${noOpenCaseWords(refused.lastAcceptedAt, fmt)}`, detail };
+    return { notified, pending, text: `Saved, the courier was not told. ${noOpenCaseWords(refused.lastAcceptedAt, fmt)}`, detail };
   }
   const reason = text(r.carrierReason ?? r.carrier_reason ?? r.carrierNote ?? r.carrier_note ?? r.carrierError ?? r.carrier_error
     ?? caObj?.reason ?? caObj?.message ?? caObj?.note ?? r.reason ?? r.note);
-  return { notified, text: `Saved, the courier was not told: ${reason || 'the server gave no reason'}`, detail };
+  return { notified, pending, text: `Saved, the courier was not told: ${reason || 'the server gave no reason'}`, detail };
 }
 
 /* ── Why it came back (RTO-REASON-1) ───────────────────────────────────────────────────────── */

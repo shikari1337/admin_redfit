@@ -6,7 +6,7 @@
  * It throws on the first failure and prints "ndrQueue: N checks passed" otherwise. The app never imports it.
  */
 import {
-  NDR_AUTO_DEFAULTS, answeredWords, autoStateWords, ndrAutoOf, ndrQueueOf, sinceWords,
+  NDR_AUTO_DEFAULTS, NDR_BUYER_DEFAULTS, answeredWords, autoStateWords, ndrAutoOf, ndrBuyerOf, ndrQueueOf, sinceWords,
 } from './ndrQueue';
 import { RETURN_KIND_WORDS, kindWords, returnAnsweredWords } from '../components/shipments/shipmentFacts';
 
@@ -77,6 +77,16 @@ eq(ndrAutoOf({ reattempt: true, afterHours: 6 }), { reattempt: true, afterHours:
 eq(ndrAutoOf({ reattempt: 'true', afterHours: '200' }), { reattempt: true, afterHours: 48 }, 'text, hours capped');
 eq(String(autoStateWords({ autoState: 'too_old', autoDueAt: null, autoWords: null, autoTries: 0 }, fmt)).includes('72 hours'), true, 'too old');
 eq(ndrAutoOf({ reattempt: 'yes', afterHours: 0 }), { reattempt: false, afterHours: 1 }, 'only true switches it on; at least 1 hour');
+
+// The buyer's two switches: on unless the store set them off.
+const bothOn = { buyerComplaint: true, buyerRefusalRto: true };
+eq(NDR_BUYER_DEFAULTS, bothOn, 'buyer defaults');
+eq(ndrBuyerOf(undefined), bothOn, 'no setting: on');
+eq(ndrBuyerOf({ reattempt: true }), bothOn, 'buyer fields unset: on');
+eq(ndrBuyerOf({ buyerComplaint: false, buyerRefusalRto: false }), { buyerComplaint: false, buyerRefusalRto: false }, 'stored false: off');
+eq(ndrBuyerOf({ buyerComplaint: ' False ', buyerRefusalRto: 'false' }), { buyerComplaint: false, buyerRefusalRto: false }, 'text false: off');
+eq(ndrBuyerOf({ buyerComplaint: false }), { buyerComplaint: false, buyerRefusalRto: true }, 'each on its own');
+eq(ndrBuyerOf({ buyerComplaint: 0, buyerRefusalRto: 'yes' }), bothOn, 'malformed: on');
 
 // Every word shown is plain: no dashes, arrows or symbols.
 const shown = [

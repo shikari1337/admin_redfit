@@ -42,6 +42,7 @@ const ENTITY_PERMS: Record<string, { read: string; write: string }> = {
   customer: { read: 'customers.read', write: 'customers.manage' },
   // A business application's licence photo or PDF (HMAPP-T6): the applicant's own files, read on b2b.read.
   b2b_application: { read: 'b2b.read', write: 'b2b.manage' },
+  b2b_application_doc: { read: 'b2b.read', write: 'b2b.manage' },
 };
 const DEFAULT_PERMS = { read: 'content.read', write: 'content.manage' };
 const permFor = (entityType: string, action: PermAction) =>

@@ -11,6 +11,7 @@
  *   by the ship job ship_ndr_auto.
  */
 
+import { customerAnswerWords } from '../components/shipments/shipmentFacts';
 import { type ComplaintRef, complaintRefOf } from './fakeAttempt';
 
 /** One failed delivery as the queue lists it. */
@@ -35,6 +36,7 @@ export interface NdrQueueItem {
   answered: boolean;
   answeredBy: string | null;
   answeredAt: string | null;
+  /** What was answered: a buyer's answer in words (CUSTOMER_ANSWER_WORDS), any other as the server sends it. */
   answer: string | null;
   autoState: string;
   autoDueAt: string | null;
@@ -70,6 +72,12 @@ const int = (v: unknown): number | null => {
   return typeof n === 'number' && Number.isFinite(n) ? Math.trunc(n) : null;
 };
 
+/** The answer on a queue row; only the buyer's own is put in words, as a staff answer has its own codes. */
+const answerOf = (i: any): string | null => {
+  const answer = str(i?.answer);
+  return answer && (str(i?.answered_by) ?? '').startsWith('customer') ? customerAnswerWords(answer) : answer;
+};
+
 /** The server's queue answer read safely (a missing field is empty, never a crash). */
 export function ndrQueueOf(d: any): NdrQueue {
   const items: any[] = Array.isArray(d?.items) ? d.items : [];
@@ -91,7 +99,7 @@ export function ndrQueueOf(d: any): NdrQueue {
       answered: i?.answered === true,
       answeredBy: str(i?.answered_by),
       answeredAt: str(i?.answered_at),
-      answer: str(i?.answer),
+      answer: answerOf(i),
       autoState: str(i?.auto_state) ?? 'no_record',
       autoDueAt: str(i?.auto_due_at),
       autoWords: str(i?.auto_words),
@@ -172,11 +180,35 @@ export const NDR_AUTO_HOURS = { min: 1, max: 48 } as const;
 /** A try that failed longer ago is never asked automatically: the courier is already sending it back (ship ndr.rs AUTO_HOLD_HOURS). */
 export const NDR_AUTO_HOLD_HOURS = 72;
 
+const on = (v: unknown): boolean => v === true || (typeof v === 'string' && v.trim().toLowerCase() === 'true');
+
 /** A stored value read as the backend reads it (ship domain/ndr.rs AutoSetting::of): off unless true, hours 1 to 48. */
 export function ndrAutoOf(v: unknown): NdrAutoSetting {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
-  const reattempt = o.reattempt === true || (typeof o.reattempt === 'string' && o.reattempt.trim().toLowerCase() === 'true');
+  const reattempt = on(o.reattempt);
   const h = int(o.afterHours);
   const afterHours = h === null ? NDR_AUTO_DEFAULTS.afterHours : Math.min(NDR_AUTO_HOURS.max, Math.max(NDR_AUTO_HOURS.min, h));
   return { reattempt, afterHours };
+}
+
+/**
+ * What a buyer's own answer may start without a person (NDR-ASK-1). Kept apart from NdrAutoSetting, which is about
+ * nobody answering; both are fields of the one key `ndrAuto`.
+ */
+export interface NdrBuyerSetting {
+  /** The buyer says nobody came: report the try to the courier. */
+  buyerComplaint: boolean;
+  /** The buyer says they refused the parcel: ask the courier to return it. */
+  buyerRefusalRto: boolean;
+}
+
+export const NDR_BUYER_DEFAULTS: NdrBuyerSetting = { buyerComplaint: true, buyerRefusalRto: true };
+
+/** On unless stored as false: the buyer's two switches (owner, 30 Dec 2026). */
+const onUnlessOff = (v: unknown): boolean => v !== false && !(typeof v === 'string' && v.trim().toLowerCase() === 'false');
+
+/** The two switches read as the backend reads them: on unless the store set them off. */
+export function ndrBuyerOf(v: unknown): NdrBuyerSetting {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  return { buyerComplaint: onUnlessOff(o.buyerComplaint), buyerRefusalRto: onUnlessOff(o.buyerRefusalRto) };
 }

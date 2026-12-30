@@ -32,7 +32,7 @@ import { fmtRupees } from '@/lib/money';
 import { formatDate, formatDateTime, formatPickupWhen } from '../../utils/date';
 import {
   type NdrAction, canCancelShipment, chargeBasisText, chargeLine, collectsWithBooking, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
-  isRto, latestFailedAtOf, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
+  isRto, latestFailedAtOf, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, ndrPendingOf, NDR_PENDING_WORDS, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
   pickedUpAtOf, returnFactsOf, returnLine, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentOrderTotals, shipmentTags, shipmentValue,
 } from './shipmentFacts';
 import { NdrActionButtons } from './NdrActions';
@@ -320,7 +320,9 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                         )}
                       </div>
                     )}
-                    {failed && !needsNdrAnswer(shipment) && <div className="text-xs text-green-700 mt-1">Answered</div>}
+                    {failed && !needsNdrAnswer(shipment) && (ndrPendingOf(shipment)
+                      ? <div className="text-xs text-amber-700 mt-1 max-w-[200px]">{NDR_PENDING_WORDS}</div>
+                      : <div className="text-xs text-green-700 mt-1">Answered</div>)}
                     {step && <div className="text-xs text-amber-700 mt-1 max-w-[200px]">Next: {step}</div>}
                     </>)}
                   </TableCell>

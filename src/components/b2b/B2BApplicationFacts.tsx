@@ -46,10 +46,12 @@ const B2BApplicationFacts: React.FC<{ applicationId: string; customerId: string 
         </dl>
       ) : null}
       {f ? (
-        <AttachmentPanel entityType="b2b_application" entityId={customerId} readOnly title="Licence photo or PDF"
+        <AttachmentPanel key={customerId} entityType="b2b_application" entityId={customerId} readOnly title="Licence photo or PDF"
           description="Sent by the applicant. Opens by a link that works for a short time." />
       ) : null}
       {f && !f.licence_number && <Notice tone="info">No licence number was sent with this application.</Notice>}
+      <AttachmentPanel key={applicationId} entityType="b2b_application_doc" entityId={applicationId}
+        title="Supporting documents" description="Private files added by staff for this application." />
     </section>
   );
 };

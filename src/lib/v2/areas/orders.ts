@@ -169,7 +169,10 @@ export function orderRow(o: any): any {
   return {
     ...o,
     order_id: o.order_number ?? o.order_id,
-    shipping_address: o.shipping_address ?? { fullName: buyer.name ?? null, mobileNumber: buyer.phone ?? null, email: buyer.email ?? null },
+    shipping_address: o.shipping_address ?? {
+      fullName: buyer.name ?? null, mobileNumber: buyer.phone ?? null, email: buyer.email ?? null,
+      city: buyer.city ?? null, state: buyer.state ?? null,
+    },
     fulfillment_state: o.fulfilment,
   };
 }

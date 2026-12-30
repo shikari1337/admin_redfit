@@ -16,7 +16,7 @@ import { api, shipmentsAPI, errorText } from '../../services/api';
 import { usePincodeLookup } from '../../hooks/usePincodeLookup';
 import { formatDateTimeOrBlank, isoDaysFromToday } from '../../utils/date';
 import {
-  type NdrAction, customerAnswerLine, ndrActionsFor, ndrRefusal, ndrCustomerAnswerOf, ndrDetailsOf, ndrOutcome, ndrPhoneOf, shipmentAwb,
+  type NdrAction, type NdrOutcome, customerAnswerLine, ndrActionsFor, ndrRefusal, ndrCustomerAnswerOf, ndrDetailsOf, ndrOutcome, ndrPhoneOf, shipmentAwb,
   ndrRefusalFactsOfError, noOpenCaseWords,
 } from './shipmentFacts';
 
@@ -108,7 +108,7 @@ export const NdrActionDialog: React.FC<NdrActionDialogProps> = ({ target, onClos
   const pinEdited = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<{ notified: boolean; text: string; detail: string | null } | null>(null);
+  const [outcome, setOutcome] = useState<NdrOutcome | null>(null);
 
   // A fresh form for every parcel and answer, filled with what is already known.
   useEffect(() => {
@@ -243,11 +243,12 @@ export const NdrActionDialog: React.FC<NdrActionDialogProps> = ({ target, onClos
             </DialogHeader>
 
             {outcome ? (
-              <div className={`flex items-start gap-2 rounded-md border px-3 py-3 text-sm ${outcome.notified ? 'border-green-200 bg-green-50 text-green-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`} role="status">
-                {outcome.notified ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
+              <div className={`flex items-start gap-2 rounded-md border px-3 py-3 text-sm ${outcome.notified && !outcome.pending ? 'border-green-200 bg-green-50 text-green-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`} role="status">
+                {outcome.notified && !outcome.pending ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
                 <div className="space-y-1">
                   <p className="font-medium">{outcome.text}</p>
                   {outcome.detail && <p className="text-xs opacity-80">{outcome.detail}</p>}
+                  {outcome.pending && <p className="text-xs">Nothing more to send now. The parcel moves when the courier confirms.</p>}
                   {!outcome.notified && <p className="text-xs">Call the courier and give them the same answer, so the parcel is not sent back.</p>}
                 </div>
               </div>
@@ -261,7 +262,7 @@ export const NdrActionDialog: React.FC<NdrActionDialogProps> = ({ target, onClos
                 )}
 
                 {action === 'reattempt' && (
-                  <p className="text-muted-foreground">The courier tries to deliver this parcel again, and it moves back to In Transit.</p>
+                  <p className="text-muted-foreground">The courier is asked to deliver this parcel again. It moves back to In Transit once the courier confirms.</p>
                 )}
 
                 {action === 'reschedule' && (

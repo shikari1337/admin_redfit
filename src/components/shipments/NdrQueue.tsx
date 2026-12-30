@@ -12,7 +12,7 @@ import {
 import { fakeReportAllowed, isOpenComplaint } from '@/lib/fakeAttempt';
 import { NdrActionButtons } from './NdrActions';
 import { ComplaintChip, FakeAttemptDialog, ReportFakeButton, type FakeTarget } from './FakeAttempt';
-import { type NdrAction, kindWords } from './shipmentFacts';
+import { NDR_PENDING_WORDS, ndrPendingOf, type NdrAction, kindWords } from './shipmentFacts';
 import { BuyerPhone, ParcelFollowUp, parcelPhoneOf } from './ParcelFollowUp';
 
 /**
@@ -169,7 +169,9 @@ const QueueRow: React.FC<{
   const canReport = canManage && !!fake && i.provider !== 'manual' && fakeReportAllowed(i.status) && !openComplaint;
   const likelyFake = i.fakeSuggested && !openComplaint;
   const answered = answeredWords(i);
-  const auto = autoStateWords(i, fmtTime);
+  // A re-attempt the courier has yet to confirm, read from the board's row of the parcel.
+  const pending = !!row && ndrPendingOf(row);
+  const auto = pending ? null : autoStateWords(i, fmtTime);
   const old = (i.hoursSince ?? 0) >= 24 && !i.answered;
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start">
@@ -203,10 +205,11 @@ const QueueRow: React.FC<{
           </p>
         )}
         {answered && (
-          <p className="text-xs text-green-800">
+          <p className={`text-xs ${pending ? 'text-amber-800' : 'text-green-800'}`}>
             {answered}{i.answer ? `: ${i.answer.replace(/_/g, ' ')}` : ''}{i.answeredAt && fmtTime(i.answeredAt) ? `, ${fmtTime(i.answeredAt)}` : ''}
           </p>
         )}
+        {pending && <p className="text-xs text-amber-800">{NDR_PENDING_WORDS}</p>}
         {auto && <p className="text-xs text-muted-foreground">{auto}</p>}
         {onFollowUpChanged && row && <ParcelFollowUp shipment={row} onChanged={onFollowUpChanged} waiting failedAt={i.failedAt} className="pt-1" />}
         {i.complaint && (

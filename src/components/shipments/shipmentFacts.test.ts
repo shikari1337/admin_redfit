@@ -9,6 +9,7 @@
 import {
   NDR_ACTIONS, NDR_DEFAULT_ACTIONS, ndrActionsFor, ndrOutcome, ndrRefusal, ndrRefusalFactsOf, ndrRefusalFactsOfError, noOpenCaseWords,
   followUpKey, followUpLine, followUpWords, isMaskedPhone, latestFailedAtOf, noteAuthorOf, parcelFollowUpOf, parcelOrdersOf,
+  customerAnswerLine, customerAnswerWords, ndrCustomerAnswerOf, ndrPendingOf, needsNdrAnswer, nextStep, NDR_PENDING_WORDS,
   shipTimeMs, shownPhoneOf, staffFirstName, type NdrAction,
 } from './shipmentFacts';
 
@@ -93,7 +94,30 @@ eq(ndrOutcome({ carrier_notified: false }, 'change_phone', fmt).text,
   'Saved, the courier was not told: the server gave no reason', 'an older server with no reason');
 eq(ndrOutcome({ carrier_notified: true, carrier_action: 'change_phone' }, 'change_phone', fmt).notified, true, 'told the courier');
 
-for (const w of [noOpenCaseWords('2026-12-20T09:00:00.000Z', fmt), noOpenCaseWords(null, fmt)]) {
+// A re-attempt the courier has yet to confirm (TICKETS-29DEC S1): no success words, no request to answer again.
+for (const a of NDR_ACTIONS) {
+  const o = ndrOutcome({ carrier_notified: true, carrier_pending: true, carrier_action: a }, a, fmt);
+  eq([o.notified, o.pending, o.text.endsWith(NDR_PENDING_WORDS), o.text.includes('Sent')], [true, true, true, false], `pending ${a}`);
+}
+eq(ndrOutcome({ carrier_notified: true, carrier_pending: false }, 'reattempt', fmt),
+  { notified: true, pending: false, text: 'Sent to the courier', detail: null }, 'confirmed at once');
+const askedAt = (hoursAgo: number, over: Record<string, unknown> = {}) => ({
+  ...failed(NDR_ACTIONS),
+  ndr_details: { actionTaken: 'reattempt', carrierPending: true, actionAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(), ...over },
+});
+const waitingCourier = askedAt(1);
+eq([ndrPendingOf(waitingCourier), needsNdrAnswer(waitingCourier), nextStep(waitingCourier)], [true, false, null], 'pending asks for nothing');
+eq(ndrRefusal(waitingCourier, 'reattempt'), NDR_PENDING_WORDS, 'no second re-attempt while pending');
+for (const a of NDR_ACTIONS) if (a !== 'reattempt') eq(ndrRefusal(waitingCourier, a), null, `${a} stays open while pending`);
+for (const [what, s] of Object.entries({
+  'a day old': askedAt(25), 'confirmed': askedAt(1, { carrierPending: false }), 'no readable time': askedAt(1, { actionAt: null }),
+  'replaced by another day': askedAt(1, { actionTaken: 'reschedule' }), 'a newer failed try': { ...failed(NDR_ACTIONS), ndr_details: { history: [waitingCourier.ndr_details, {}] } },
+})) {
+  eq([ndrPendingOf(s), needsNdrAnswer(s), ndrRefusal(s, 'reattempt')], [false, true, null], `asks again: ${what}`);
+}
+eq(ndrPendingOf({ ...waitingCourier, status: 'in_transit' }), false, 'the courier moved the parcel');
+
+for (const w of [NDR_PENDING_WORDS, noOpenCaseWords('2026-12-20T09:00:00.000Z', fmt), noOpenCaseWords(null, fmt)]) {
   eq(/[\u2013\u2014\u2192\u2190\u00b7\u2022]/.test(w), false, `plain words: ${w}`);
 }
 
@@ -235,5 +259,23 @@ eq(followUpKey(null) === followUpKey({ at: null, by: null }), false, 'no mark di
 for (const l of [followUpLine(old, { waiting: true, failedAt }, fmt2), followUpLine(null, { waiting: true, failedAt, savedOver: 'none' }, fmt2)]) {
   eq(/[\u2013\u2014\u2192\u2190\u00b7\u2022]/.test(`${l?.text} ${l?.last ?? ''}`), false, `plain words: ${l?.text}`);
 }
+
+// ── The customer's answer on the delivery help link (NDR-ASK-1) ──
+
+const said = (request: Record<string, unknown>) => {
+  const a = ndrCustomerAnswerOf({ provider_data: { ndr_customer_request: request } });
+  return a && customerAnswerLine(a);
+};
+eq(said({ action: 'not_attempted', note: 'I was home' }), 'The courier did not come; I was home', 'the courier did not come');
+eq(said({ action: 'refused' }), 'Refused the parcel', 'refused');
+eq(said({ action: 'reschedule', date: '2026-12-31' }), 'Deliver on Dec 31, 2026', 'another day, the day as written');
+eq(said({ action: 'reschedule' }), 'Deliver on another day', 'another day, no day recorded');
+eq(said({ action: 'reattempt' }), 'Try again', 'try again');
+eq(said({ action: 'change_phone', phone: '9876543210' }), 'New phone 9876543210', 'a new phone');
+eq(said({ action: 'change_phone' }), 'New phone', 'a new phone, none recorded');
+eq(said({ action: 'change_address', address: '1 A Road', landmark: 'the temple' }), 'New address: 1 A Road (landmark: the temple)', 'a new address');
+eq(said({ action: 'change_address' }), 'New address', 'a new address, none recorded');
+eq(said({}), 'Answered', 'no action recorded');
+eq(['some_new_answer', 'constructor'].map(customerAnswerWords), ['Some new answer', 'Constructor'], 'an unknown answer is spelled out');
 
 console.log(`shipmentFacts: ${checks} checks passed`);

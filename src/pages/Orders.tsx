@@ -347,6 +347,7 @@ const Orders: React.FC = () => {
    */
   const [repeatOnly, setRepeatOnly] = useState(false);
   const activeCols = OPTIONAL_COLUMNS.filter((c) => visibleCols.includes(c.key) || (codOver && c.key === 'cod'));
+  const columnCount = 11 + activeCols.length;
   const toggleCol = (key: string) => {
     setVisibleCols((cur) => {
       const next = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key];
@@ -1113,8 +1114,11 @@ const Orders: React.FC = () => {
                 />
               </TableHead>
               <TableHead className="px-3 py-2.5 font-semibold text-ink-soft">Order</TableHead>
+              <TableHead className="px-3 py-2.5 font-semibold text-ink-soft">Placed</TableHead>
               <TableHead className="px-3 py-2.5 font-semibold text-ink-soft">Type</TableHead>
               <TableHead className="px-3 py-2.5 font-semibold text-ink-soft">Customer</TableHead>
+              <TableHead className="px-3 py-2.5 font-semibold text-ink-soft">City</TableHead>
+              <TableHead className="px-3 py-2.5 font-semibold text-ink-soft">State</TableHead>
               <TableHead className="px-3 py-2.5 text-right font-semibold text-ink-soft">Amount</TableHead>
               {activeCols.map((c) => (
                 <TableHead key={c.key} title={c.title}
@@ -1124,7 +1128,6 @@ const Orders: React.FC = () => {
               ))}
               <TableHead className="px-3 py-2.5 font-semibold text-ink-soft">Payment</TableHead>
               <TableHead className="px-3 py-2.5 font-semibold text-ink-soft">Status</TableHead>
-              <TableHead className="px-3 py-2.5 font-semibold text-ink-soft">Placed</TableHead>
               <TableHead className="px-3 py-2.5 text-right font-semibold text-ink-soft">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -1132,14 +1135,14 @@ const Orders: React.FC = () => {
             {loading ? (
               Array.from({ length: 8 }).map((_, i) => (
                 <TableRow key={`sk-${i}`}>
-                  <TableCell colSpan={9 + activeCols.length} className="px-3 py-3">
+                  <TableCell colSpan={columnCount} className="px-3 py-3">
                     <div className="h-4 w-full animate-pulse rounded bg-surface-2" />
                   </TableCell>
                 </TableRow>
               ))
             ) : shown.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9 + activeCols.length} className="h-40 text-center">
+                <TableCell colSpan={columnCount} className="h-40 text-center">
                   <p className="text-sm font-medium text-ink">
                     {showBooksInvoices ? 'No matching Books orders' : total === 0 && !anyFilter ? 'No orders yet' : 'Nothing matches those filters'}
                   </p>
@@ -1213,6 +1216,10 @@ const Orders: React.FC = () => {
                       </div>
                       {why && <p className="mt-0.5 max-w-[12rem] truncate text-[11px] text-bad-ink" title={why}>{why}</p>}
                     </TableCell>
+                    <TableCell className="whitespace-nowrap px-3 py-2.5 text-sm tabular-nums text-ink-soft">
+                      <div>{formatDate(order.createdAt ?? order.created_at, 'dd MMM yyyy', '—')}</div>
+                      <div className="text-xs text-ink">{formatDate(order.createdAt ?? order.created_at, 'hh:mm a', '')}</div>
+                    </TableCell>
                     <TableCell className="px-3 py-2.5">
                       {b2b ? (
                         <Badge variant="outline" className="whitespace-nowrap border-info bg-info-bg px-1.5 py-0 text-[10px] text-info-ink">
@@ -1235,6 +1242,8 @@ const Orders: React.FC = () => {
                         </button>
                       )}
                     </TableCell>
+                    <TableCell className="px-3 py-2.5 text-sm">{order.shippingAddress?.city?.trim() || '—'}</TableCell>
+                    <TableCell className="px-3 py-2.5 text-sm">{order.shippingAddress?.state?.trim() || '—'}</TableCell>
                     <TableCell className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums text-ink">
                       {fmtRupees(order.total || 0)}
                       {(() => {
@@ -1270,10 +1279,6 @@ const Orders: React.FC = () => {
                       <Badge variant="outline" className={`whitespace-nowrap border-transparent text-[11px] font-bold uppercase ${getStatusColorClass('order', order.orderStatus)}`}>
                         {String(order.orderStatus ?? '').replace(/_/g, ' ')}
                       </Badge>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap px-3 py-2.5 text-sm tabular-nums text-ink-soft">
-                      <div>{formatDate(order.createdAt ?? order.created_at, 'dd MMM yyyy', '—')}</div>
-                      <div className="text-xs text-ink">{formatDate(order.createdAt ?? order.created_at, 'hh:mm a', '')}</div>
                     </TableCell>
                     <TableCell className="px-3 py-2.5 text-right">
                       {/* The row's actions stay IN the row, as they always did: confirm a
