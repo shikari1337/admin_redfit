@@ -15,6 +15,8 @@ import {
 import { ChannelCard, ChannelReadinessBanner, type ChannelStatus } from './campaigns/ChannelReadiness';
 import { ChannelPreview } from './campaigns/ChannelPreview';
 import { SendCheck, estimateOf, sendBlockers, type CampaignEstimate } from './campaigns/SendCheck';
+import { WhatsAppTemplate, WhatsAppTestSend, waBlocker } from './campaigns/WhatsAppTemplate';
+import { waCampaignV2, type WaTemplate } from '@/lib/v2/areas/marketing';
 import { moneyMajor, num } from './meta/common';
 import { errText } from '@/lib/v2/messaging';
 import { localeDate, localeDateTime, localeTime } from '../../../utils/date';
@@ -60,6 +62,15 @@ const MarketingCampaigns: React.FC = () => {
   const [estimate, setEstimate] = useState<CampaignEstimate | null>(null);
   const [estimateBusy, setEstimateBusy] = useState(false);
   const [estimateError, setEstimateError] = useState<string | null>(null);
+  // WhatsApp (WA-CAMPAIGN-1): the real shape of the template in the composer and of the open campaign's, so a
+  // template that opens with a video asks for the video and a send the server would refuse is stopped here.
+  const [formTpl, setFormTpl] = useState<WaTemplate | null>(null);
+  const [detailTpl, setDetailTpl] = useState<WaTemplate | null>(null);
+  // A header file is uploading (composer, open campaign): Create, Schedule, Send and the test wait for it.
+  const [formUploading, setFormUploading] = useState(false);
+  const [detailUploading, setDetailUploading] = useState(false);
+  // A send request is on its way: the button waits, so one campaign is not started twice.
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(true);
@@ -120,7 +131,7 @@ const MarketingCampaigns: React.FC = () => {
   useEffect(() => { setForm((f: any) => (f.nameTouched ? f : { ...f, name: autoName })); }, [autoName]);
   useEffect(() => {
     if (!form.template_ref || !channelTemplates.some((t) => t.id === form.template_ref)) {
-      setForm((f: any) => ({ ...f, template_ref: channelTemplates[0]?.id ?? '' }));
+      setForm((f: any) => ({ ...f, template_ref: channelTemplates[0]?.id ?? '', media_url: undefined }));
     }
   }, [formChannel, templates]);
   useEffect(() => {
@@ -143,6 +154,7 @@ const MarketingCampaigns: React.FC = () => {
       utm: form.utm,
       scheduled_at: form.when === 'schedule' && form.scheduled_at ? form.scheduled_at : null,
     };
+    if (formChannel === 'whatsapp' && form.media_url) body.media_url = form.media_url;
     if (formChannel !== 'push') {
       if (form.audienceKind === 'list') body.list_id = form.list_id;
       else if (form.audienceKind === 'system') body.audience = { system: form.system };
@@ -171,11 +183,17 @@ const MarketingCampaigns: React.FC = () => {
   };
 
   const send = (id: string) => act(async () => {
+    if (sending) return;
     const cost = estimate ? ` It costs about ${moneyMajor(estimate.estimated_cost, estimate.unit_price?.currency || 'INR')} from the wallet.` : '';
     if (!window.confirm(`Send this campaign now?${cost}`)) return;
-    await api.post(`/marketing-hub/campaigns/${id}/send`);
-    doneTask('marketing.campaign_send');
-    await openDetail(id);
+    setSending(true);
+    try {
+      await api.post(`/marketing-hub/campaigns/${id}/send`);
+      doneTask('marketing.campaign_send');
+      await openDetail(id);
+    } finally {
+      setSending(false);
+    }
   });
   const sendBlocked = !!estimate && sendBlockers(estimate).length > 0;
 
@@ -194,6 +212,12 @@ const MarketingCampaigns: React.FC = () => {
 
   const canCompose = hasPerm('marketing.manage');
   const composerBlocked = !!status && !status.ready;
+  // What a WhatsApp template still needs before it can go (its video, picture or document), in words.
+  const formWaWhy = formChannel === 'whatsapp' ? waBlocker(formTpl, form.media_url) : null;
+  const detailIsWa = !!detail && detail.channel === 'whatsapp' && !!detail.template_ref;
+  const detailWaWhy = detailIsWa ? waBlocker(detailTpl, detail.media_url) : null;
+  const detailOpen = !!detail && ['draft', 'scheduled', 'failed', 'partial'].includes(detail.status);
+  const detailEditable = !!detail && ['draft', 'scheduled'].includes(detail.status);
 
   // ── Composer (shared by the hub and every channel panel) ──────────────────
   const composer = (
@@ -220,7 +244,8 @@ const MarketingCampaigns: React.FC = () => {
             </label>
           )}
           <label className="text-sm font-medium">{channel ? '1' : '2'}. Approved template
-            <select value={form.template_ref ?? ''} onChange={(e) => setForm({ ...form, template_ref: e.target.value })}
+            <select value={form.template_ref ?? ''} disabled={formUploading}
+              onChange={(e) => setForm({ ...form, template_ref: e.target.value, media_url: undefined })}
               className="mt-1 w-full rounded-md border border-gray-200 px-2 py-2 focus:ring-2 focus:ring-gray-300">
               {channelTemplates.length === 0 && <option value="">None approved yet</option>}
               {channelTemplates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -242,12 +267,22 @@ const MarketingCampaigns: React.FC = () => {
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-md border border-gray-200 p-3">
             <div className="mb-2 text-sm font-medium text-gray-500">Preview</div>
-            <ChannelPreview
-              channel={formChannel}
-              subject={selectedTemplate?.subject}
-              body={selectedTemplate?.body}
-              storeName={currentStore?.storeName}
-            />
+            {formChannel === 'whatsapp' ? (
+              <WhatsAppTemplate
+                templateId={form.template_ref}
+                mediaUrl={form.media_url}
+                onMediaUrl={(url) => setForm((f: any) => ({ ...f, media_url: url }))}
+                onTemplate={setFormTpl}
+                onBusy={setFormUploading}
+              />
+            ) : (
+              <ChannelPreview
+                channel={formChannel}
+                subject={selectedTemplate?.subject}
+                body={selectedTemplate?.body}
+                storeName={currentStore?.storeName}
+              />
+            )}
           </div>
           <div className="rounded-md border border-gray-200 bg-gray-50/60 p-3 text-xs text-gray-600">
             <div className="mb-1 text-sm font-medium text-gray-500">Worth knowing</div>
@@ -398,11 +433,19 @@ const MarketingCampaigns: React.FC = () => {
           <Btn onClick={create}
             disabled={!form.name || !form.template_ref
               || (formChannel !== 'push' && form.audienceKind === 'list' && !form.list_id)
-              || (form.when === 'schedule' && !form.scheduled_at)}>
+              || (form.when === 'schedule' && !form.scheduled_at)
+              || (form.when === 'schedule' && !!formWaWhy)
+              || formUploading}
+            title={formUploading ? 'Wait for the file to finish uploading' : form.when === 'schedule' && formWaWhy ? formWaWhy : undefined}>
             {form.when === 'schedule' ? 'Schedule campaign' : 'Create draft'}
           </Btn>
           <span className="text-xs text-gray-400">Drafts open with an automatic size/cost estimate; nothing sends without your click.</span>
         </div>
+        {formWaWhy && (
+          <p className="text-xs text-amber-700">
+            {formWaWhy}{form.when === 'schedule' ? '' : ' You can save the draft now and attach it before sending.'}
+          </p>
+        )}
       </div>
     </SectionCard>
   );
@@ -497,11 +540,35 @@ const MarketingCampaigns: React.FC = () => {
             </div>
           ))}
         </div>
+        {detailIsWa && (
+          <div className="grid gap-3 md:grid-cols-2">
+            <WhatsAppTemplate
+              templateId={detail.template_ref}
+              mediaUrl={detail.media_url}
+              onTemplate={setDetailTpl}
+              onBusy={setDetailUploading}
+              onMediaUrl={detailEditable && canCompose ? async (url) => {
+                await waCampaignV2.setMedia(detail.id, url);
+                setDetail((d: any) => (d && d.id === detail.id ? { ...d, media_url: url } : d));
+              } : undefined}
+            />
+            {detailOpen && hasPerm('marketing.send') && (
+              <div>
+                <WhatsAppTestSend campaignId={detail.id} disabled={!!detailWaWhy || detailUploading}
+                  disabledWhy={detailUploading ? 'Wait for the file to finish uploading' : detailWaWhy} />
+              </div>
+            )}
+          </div>
+        )}
         <SendCheck estimate={estimate} loading={estimateBusy} error={estimateError} />
+        {detailOpen && detailWaWhy && (
+          <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{detailWaWhy}</p>
+        )}
         <div className="flex flex-wrap gap-2">
-          {['draft', 'scheduled', 'failed', 'partial'].includes(detail.status) && hasPerm('marketing.send') && (
-            <Btn onClick={() => send(detail.id)} disabled={estimateBusy || sendBlocked}
-              title={sendBlocked ? 'Clear what the check above says first' : undefined}><Send className="h-4 w-4" /> Send now</Btn>
+          {detailOpen && hasPerm('marketing.send') && (
+            <Btn onClick={() => send(detail.id)} disabled={estimateBusy || sendBlocked || !!detailWaWhy || detailUploading || sending}
+              title={detailUploading ? 'Wait for the file to finish uploading' : detailWaWhy ?? (sendBlocked ? 'Clear what the check above says first' : undefined)}>
+              <Send className="h-4 w-4" /> {sending ? 'Starting...' : 'Send now'}</Btn>
           )}
           {/* DELETE /campaigns/{id} needs marketing.delete (api/campaigns.rs), not marketing.manage. */}
           {hasPerm('marketing.delete') && ['draft', 'scheduled', 'failed'].includes(detail.status) && (

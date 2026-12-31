@@ -34,6 +34,47 @@ export const googleBusinessV2 = {
   },
 };
 
+/**
+ * An approved WhatsApp template as the customer sees it and what a campaign has to bring to send it
+ * (WaTemplateView, marketing views/campaigns.rs; lane WA-CAMPAIGN-1). `header.needs_file`: the campaign must carry
+ * a video, a picture or a document; `problem`: the template cannot go out in a campaign at all, with the reason.
+ */
+export interface WaTemplate {
+  template_id: string;
+  name: string | null;
+  language: string | null;
+  category: string | null;
+  /** Its status word at WhatsApp, as last read (APPROVED, PAUSED, DISABLED). */
+  status: string | null;
+  known: boolean;
+  fresh: boolean;
+  header: { format: string; text: string | null; needs_file: boolean; max_bytes: number | null; accepted_endings: string[] } | null;
+  body: string | null;
+  body_variables: number;
+  footer: string | null;
+  buttons: Array<{ kind: string; text: string | null; url: string | null }>;
+  problem: { reason: string; message: string } | null;
+}
+
+/** What one test message did (CampaignTestView): `sent`, the masked number, the sender's words when it did not go. */
+export interface WaTestResult { sent: boolean; contact_masked: string; error: string | null }
+
+/**
+ * The WhatsApp campaign builder's own calls (marketing api/campaigns.rs, lane WA-CAMPAIGN-1): the template's real
+ * shape, the header file of a draft, and one test message to a number before the audience gets it.
+ */
+export const waCampaignV2 = {
+  /** GET /campaigns/whatsapp/templates/{id} (marketing.read): the template of the builder's picker, by its id. */
+  template: (templateId: string) =>
+    v2call<WaTemplate>('GET', `/api/v2/marketing/campaigns/whatsapp/templates/${encodeURIComponent(templateId)}`),
+  /** PATCH /campaigns/{id} (marketing.manage): attach or replace the header file of a draft or scheduled campaign. */
+  setMedia: (campaignId: string, mediaUrl: string) =>
+    v2call<any>('PATCH', `/api/v2/marketing/campaigns/${encodeURIComponent(campaignId)}`, { data: { media_url: mediaUrl } }),
+  /** POST /campaigns/{id}/test (marketing.send): ONE message of the campaign to `to`, billed as one message. */
+  test: (campaignId: string, to: string) =>
+    v2call<WaTestResult>('POST', `/api/v2/marketing/campaigns/${encodeURIComponent(campaignId)}/test`, { data: { to } }),
+};
+
 /** A Google block answered as `{currency, data}` (GoogleBlockView) gives its `data`; a bare answer stays as it is. */
 const googleData = (r: any) => (isObj(r) && isObj(r.data) && !('regions' in r) && !('service' in r) ? r.data : r);
 
@@ -246,7 +287,7 @@ export const MARKETING_ROUTES: V2Route[] = [
   { m: 'DELETE', from: '/marketing-hub/automation/rules/:id', row: 'marketing 5.5 Automation (6)', to: '/api/v2/marketing/automation-rules/{id}' },
   { m: 'GET', from: '/marketing-hub/automation/triggers', row: 'marketing 5.5 Automation (6)', to: '/api/v2/marketing/automation/triggers', reply: (d) => d?.triggers ?? d }, // TriggersView {triggers} (marketing views/hub.rs:10); MarketingAutomation maps the array
   { m: 'GET', from: '/marketing-hub/campaigns', row: 'marketing 5.2 Campaigns (8)', to: '/api/v2/marketing/campaigns', qs: ['channel','limit','offset','status'], reply: (d) => (Array.isArray(d) ? mapList(d, (c: any) => ({ ...c, template_name_resolved: c.template_name_resolved ?? c.template_name })) : d) }, // CampaignView.template_name = the old template_name_resolved (marketing views/campaigns.rs:29,71); MarketingCampaigns shows 'tpl:'
-  { m: 'POST', from: '/marketing-hub/campaigns', row: 'marketing 5.2 Campaigns (8)', to: '/api/v2/marketing/campaigns', bs: {'ab_split':'i','audience':'j','channel':'s','list_id':'s','name':'s','product_ids':['s'],'scheduled_at':'s','template_ref':'s','template_ref_b':'s','utm':'j'} },
+  { m: 'POST', from: '/marketing-hub/campaigns', row: 'marketing 5.2 Campaigns (8)', to: '/api/v2/marketing/campaigns', bs: {'ab_split':'i','audience':'j','channel':'s','list_id':'s','media_url':'s','name':'s','product_ids':['s'],'scheduled_at':'s','template_ref':'s','template_ref_b':'s','utm':'j'} }, // media_url: the video, picture or document of a WhatsApp template's header (WA-CAMPAIGN-1)
   { m: 'GET', from: '/marketing-hub/campaigns/:id', row: 'marketing 5.2 Campaigns (8)', to: '/api/v2/marketing/campaigns/{id}', reply: (d: any) => (isObj(d) && isObj(d.campaign) ? { ...d.campaign, funnel: d.funnel, recipient_stats: d.recipient_stats, campaign: d.campaign } : d) }, // CampaignDetailView {campaign, funnel, recipient_stats} (marketing views/campaigns.rs:103); the detail panel reads id/status/stats flat (old {...campaign, funnel, recipient_stats})
   { m: 'DELETE', from: '/marketing-hub/campaigns/:id', row: 'marketing 5.2 Campaigns (8)', to: '/api/v2/marketing/campaigns/{id}' },
   { m: 'POST', from: '/marketing-hub/campaigns/:id/estimate', row: 'marketing 5.2 Campaigns (8)', to: '/api/v2/marketing/campaigns/{id}/estimate', bs: 'j' },
