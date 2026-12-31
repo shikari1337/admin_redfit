@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { lazyRetry } from './lib/lazyRetry';
 const Login = lazyRetry(() => import('./pages/Login'));
 const Dashboard = lazyRetry(() => import('./pages/Dashboard'));
@@ -18,6 +18,7 @@ const TagForm = lazyRetry(() => import('./pages/TagForm'));
 const Specifications = lazyRetry(() => import('./pages/Specifications'));
 const SpecificationForm = lazyRetry(() => import('./pages/SpecificationForm'));
 const Orders = lazyRetry(() => import('./pages/Orders'));
+const NotFound = lazyRetry(() => import('./pages/NotFound'));
 const ProductForm = lazyRetry(() => import('./pages/ProductForm'));
 const ProductImportExport = lazyRetry(() => import('./pages/ProductImportExport'));
 const ProductListingImport = lazyRetry(() => import('./pages/ProductListingImport'));
@@ -306,6 +307,15 @@ function RoleHome() {
   return <Navigate to="/dashboard" replace />;
 }
 
+/**
+ * ORDERS-CHECK-31DEC: staff notices already stored link to `/panel/orders/<id>` and `/panel/messaging/...`; both open
+ * the page's real address, the query kept.
+ */
+const WithoutPanel: React.FC = () => {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={{ pathname: pathname.replace(/^\/panel/, ''), search, hash }} replace />;
+};
+
 function App() {
   console.log('📱 Admin Panel: App component rendering...');
 
@@ -313,6 +323,9 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<FullScreen><Login /></FullScreen>} />
+        {/* Outside the layout, so the page they open applies its own permission, not the panel's. */}
+        <Route path="/panel/orders/:id" element={<WithoutPanel />} />
+        <Route path="/panel/messaging/*" element={<WithoutPanel />} />
         {/* Setup wizard — full-screen, no sidebar, still protected */}
         <Route
           path="/setup"
@@ -687,6 +700,7 @@ function App() {
           <Route path="vendors" element={<Vendors />} />
           <Route path="vendors/new" element={<VendorForm />} />
           <Route path="vendors/:id/edit" element={<VendorForm />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
     </BrowserRouter>

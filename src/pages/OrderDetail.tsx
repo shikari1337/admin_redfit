@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { loadOrderNav } from '../lib/orderNav';
 import { useAuth } from '../contexts/AuthContext';
 import { ordersAPI, shippingAPI, paymentsAPI, shipmentsAPI, invoicesAPI } from '../services/api';
 import { isOnFloor, ON_FLOOR_WORDS, remainingByLineKey } from '../lib/bulkShip';
@@ -1046,7 +1047,16 @@ const OrderDetail: React.FC = () => {
             window scrolls the bar sideways rather than stacking it. */}
         <div className="flex flex-nowrap items-center gap-x-1.5 overflow-x-auto px-4 py-1.5 md:px-6">
           <Button variant="ghost" size="sm" className="h-7 shrink-0 px-2 font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            onClick={() => navigate('/orders')}>
+            onClick={() => {
+              // Back to the list as it was left: its last question, kept in this tab (lib/orderNav). The search text
+              // goes in the history state, never in the address.
+              const left = loadOrderNav();
+              const { search, ...words } = left?.params ?? {};
+              const query = new URLSearchParams(Object.entries(words).map(([k, v]) => [k, String(v)]));
+              const page = left?.limit ? Math.floor(left.offset / left.limit) + 1 : 1;
+              if (page > 1) query.set('page', String(page));
+              navigate({ pathname: '/orders', search: query.toString() }, { state: search ? { orderSearch: search } : null });
+            }}>
             <FaArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Orders
           </Button>
           <h1 className="shrink-0 text-base font-bold text-slate-900">#{order.orderId}</h1>

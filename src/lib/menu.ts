@@ -29,6 +29,7 @@
  *    is the same as if the row were not there.
  */
 import type { LucideIcon } from 'lucide-react';
+import { V2_API_URL } from './v2/config';
 import {
   Home, ShoppingCart, Package2, Wallet, Truck, Users, LineChart, Settings,
   FileText, Megaphone, Palette, BookOpen, Building2, PackageSearch, Warehouse, Scale, ArrowLeftRight, Boxes,
@@ -101,6 +102,9 @@ const DEV_PORTS: Record<string, number> = {
   seo: 5214,
 };
 
+/** Products with one host for every store (`wa.gc.mw`), never a store's own (`wa-acme.gc.mw` does not exist). */
+const PLATFORM_HOSTED = new Set(['wa']);
+
 /** This console's own label, the one swapped out to address a sibling. */
 const SELF = 'admin';
 
@@ -111,6 +115,7 @@ const SELF = 'admin';
  *   admin-acme.gc.mw becomes books-acme.gc.mw
  *   admin.homeomed.in becomes books.homeomed.in
  *   localhost:5324 becomes localhost:5201 (the dev port map)
+ * A platform hosted product is on the API's own domain for every store: api.gc.mw gives wa.gc.mw.
  * Never a hand-typed host.
  *
  * Lane T5 lifts this into the kit as `productLinks.urlFor` and mirrors it back.
@@ -119,6 +124,11 @@ export function productUrl(product: string, path = ''): string {
   if (typeof window === 'undefined') return path || '/';
   const { protocol, hostname, port } = window.location;
   const labels = hostname.split('.');
+  if (PLATFORM_HOSTED.has(product)) {
+    const api = V2_API_URL.replace(/^https?:\/\//, '').split(/[:/]/)[0].split('.').slice(1);
+    const domain = api.length >= 2 ? api : labels.slice(1);
+    if (domain.length >= 2) return `https://${[product, ...domain].join('.')}${path}`;
+  }
   let origin = '';
   if (labels.length >= 2) {
     const first = labels[0];

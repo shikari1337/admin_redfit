@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { productUrl } from '../../lib/menu';
 import { useNavigate } from 'react-router-dom';
 import { useInventoryLock } from '../../hooks/useInventoryLock';
 import { api } from '../../services/api';
@@ -567,8 +568,7 @@ const Purchasing: React.FC = () => {
             Everything that has been counted in against the purchase orders on this page. Open one to see how the
             goods, the order and the invoice compared, who signed it off, and the inspection report.{' '}
             {/* Ruling WH13: the floor's home is the warehouse app; this desk links out to it. */}
-            {/* TODO(T5 productLinks): route through productLinks.urlFor('wms', '/checker') */}
-            <a className="text-blue-700 underline" href="https://wms.gc.mw/checker" target="_blank" rel="noreferrer">
+            <a className="text-blue-700 underline" href={productUrl('wms', '/checker')} target="_blank" rel="noreferrer">
               Counting happens on the warehouse app
             </a>.
           </p>
@@ -688,10 +688,9 @@ const Purchasing: React.FC = () => {
                 <div className="text-sm text-amber-800">{chain.withheld.join(' ')}</div>
               )}
 
-              {/* TODO(T5 productLinks): route through productLinks.urlFor('wms', '/checker') */}
               <p className="text-xs text-gray-500">
                 The counting itself happens on the warehouse app, where the person is standing next to the goods
-                (<a className="text-blue-700 underline" href="https://wms.gc.mw/checker" target="_blank" rel="noreferrer">
+                (<a className="text-blue-700 underline" href={productUrl('wms', '/checker')} target="_blank" rel="noreferrer">
                   open the dock
                 </a>). This page is the buyer&rsquo;s view of what they found.
               </p>

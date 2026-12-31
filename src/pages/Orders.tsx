@@ -36,6 +36,8 @@ import BooksInvoices from '../components/order/BooksInvoices';
 import { Pagination } from '@/components/erp';
 import { confirmWaitsForPayment, isOnApprovedCredit } from '@/lib/orderPayment';
 import { channelWords, isDay } from '../lib/marketFiles';
+import { periodByKey } from '../components/dashboard/periods';
+import { COUNTRIES_FALLBACK } from '../lib/countries';
 
 /**
  * THE OPTIONAL COLUMNS.
@@ -198,6 +200,33 @@ const PRICE_BOOK = [['retail', 'Retail'], ['b2b', 'B2B']] as const;
 
 /** A list word as the server takes it (a status, a payment state or method): lower case letters and underscores. */
 const isWord = (v: string | null): v is string => !!v && /^[a-z_]+$/.test(v);
+/** A channel code in the address, as the server reads one: lower case, anything else becomes one underscore. */
+const channelWord = (v: string | null): string =>
+  (v ?? '').trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'all';
+
+/** The country mark beside an amount: '' for India or none, else the country's code, else the word as stored. */
+function countryMark(stored: unknown): string {
+  const name = String(stored ?? '').trim();
+  const low = name.toLowerCase();
+  if (!name || ['in', 'ind', 'india', 'bharat'].includes(low)) return '';
+  const known = COUNTRIES_FALLBACK.find((c) => c.code.toLowerCase() === low || c.name.toLowerCase() === low);
+  return known?.code ?? name;
+}
+
+/** The newer list filters as the page names them, for the line that says the server did not apply one. */
+const NEWER_FILTER_WORDS: Record<string, string> = {
+  customer_po: 'Has a customer PO', fulfilment: 'Fulfilment', exclude_cancelled: 'Cancelled left out',
+};
+
+type FlagChoice = 'all' | 'flagged' | 'po';
+type FulfilChoice = 'all' | 'to_ship' | 'partial' | 'shipped';
+
+/** The one string that changes when the list's question changes (the page then starts again at 1). */
+const filterKeyOf = (f: LinkFilters & { channel: string; pageSize: number }): string => JSON.stringify([
+  f.status, f.type, f.channel, f.payment, f.method, f.assignedTo, f.codOver, f.flag, f.fulfil, f.repeat,
+  f.noCancelled, f.search, f.from, f.to, f.pageSize,
+]);
+
 /** A person's id as `assigned_to` takes it. */
 const isUuid = (v: string | null): v is string => !!v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
@@ -205,17 +234,28 @@ interface LinkFilters {
   status: string; from: string; to: string; type: 'all' | 'retail' | 'b2b';
   /** `payment_status` ('all': any), `payment_method` and `assigned_to` ('' : any). */
   payment: string; method: string; assignedTo: string;
+  /** The rest of what Back from an order must bring back: search, the flag chips, fulfilment and the page. */
+  search: string; flag: FlagChoice; fulfil: FulfilChoice; codOver: boolean; repeat: boolean; noCancelled: boolean;
+  page: number;
 }
+
+/** The search text kept in this history entry's state: never in the address, so a name or phone reaches no server. */
+const searchOfState = (state: unknown): string => {
+  const text = (state as { orderSearch?: unknown } | null)?.orderSearch;
+  return typeof text === 'string' ? text : '';
+};
 
 /**
  * The filters a link opens the list with (ADMIN-BUILD-1 L4): `status`, `from`, `to` and `order_type` (retail or b2b,
  * the price book tab), beside the `channel` the page already keeps in its address; and (ORDERS-PANEL-2)
  * `payment_status`, `payment_method` (the order's own word, cod or prepaid) and `assigned_to` (one person's desk). A
  * figure that counts orders (this page's strip, the Order desk, another area's tile, Sales and Team) links here with
- * exactly its filters, so the list then holds exactly its rows. `status=all` names every status. Null when the address
- * carries none of them.
+ * exactly its filters, so the list then holds exactly its rows. `status=all` names every status. The page also writes
+ * `flagged`, `customer_po`, `fulfilment`, `cod_over`, `repeat_customer` and `page` there, so Back gives the same
+ * list; the search text travels in the history state instead. The COD figure links with `exclude_cancelled=true`.
+ * Null when the address and the state carry none of them.
  */
-function linkFilters(params: URLSearchParams): LinkFilters | null {
+function linkFilters(params: URLSearchParams, state: unknown): LinkFilters | null {
   const status = params.get('status');
   const from = params.get('from');
   const to = params.get('to');
@@ -223,7 +263,12 @@ function linkFilters(params: URLSearchParams): LinkFilters | null {
   const payment = params.get('payment_status');
   const method = params.get('payment_method');
   const assigned = params.get('assigned_to');
-  if ([status, from, to, type, payment, method, assigned].every((v) => v === null)) return null;
+  const search = searchOfState(state) || null;
+  const fulfil = params.get('fulfilment');
+  const page = params.get('page');
+  const flags = ['flagged', 'customer_po', 'cod_over', 'repeat_customer', 'exclude_cancelled'].map((k) => params.get(k));
+  if ([status, from, to, type, payment, method, assigned, search, fulfil, page, ...flags].every((v) => v === null)) return null;
+  const [flagged, po, codOver, repeat, noCancelled] = flags.map((v) => v === 'true');
   return {
     status: isWord(status) ? status : 'all',
     from: isDay(from) ? from : '',
@@ -232,11 +277,19 @@ function linkFilters(params: URLSearchParams): LinkFilters | null {
     payment: isWord(payment) ? payment : 'all',
     method: isWord(method) ? method : '',
     assignedTo: isUuid(assigned) ? assigned : '',
+    search: search ?? '',
+    flag: flagged ? 'flagged' : po ? 'po' : 'all',
+    fulfil: fulfil === 'to_ship' || fulfil === 'partial' || fulfil === 'shipped' ? fulfil : 'all',
+    codOver, repeat, noCancelled,
+    page: Math.max(1, Math.floor(Number(page)) || 1),
   };
 }
 
 /** No filter from the address: every order. */
-const NO_LINK: LinkFilters = { status: 'all', from: '', to: '', type: 'all', payment: 'all', method: '', assignedTo: '' };
+const NO_LINK: LinkFilters = {
+  status: 'all', from: '', to: '', type: 'all', payment: 'all', method: '', assignedTo: '',
+  search: '', flag: 'all', fulfil: 'all', codOver: false, repeat: false, noCancelled: false, page: 1,
+};
 
 /**
  * The orders area's figures (ADMIN-BUILD-1 L4, PLAN 3.1): the insights orders panel for the strip's own days, each
@@ -280,6 +333,8 @@ const OrderFigures: React.FC<{ channel: string; channelLabel: string; priceBook:
     return x && part !== undefined && part !== null && Number.isFinite(n) && Number.isFinite(v) && n > 0 ? (v / n) * scale : null;
   };
   const every = listAt('status', 'all');
+  // The figure leaves cancelled orders out, so its list does too.
+  const codList = listAt('payment_method', 'cod');
   const sales = 'Orders placed in these days that were not cancelled and are not replacements.';
   const listAlso = 'The list also shows the cancelled orders and replacements of these days, which this figure leaves out.';
   const rate = Number(s?.cancellation_rate);
@@ -296,10 +351,10 @@ const OrderFigures: React.FC<{ channel: string; channelLabel: string; priceBook:
     },
     {
       key: 'cod_share',
-      label: <>COD share <InfoTip text={`Cash on delivery orders among the orders not cancelled and not replacements placed in these days. Opens the cash on delivery orders of these days. ${listAlso}`} /></>,
+      label: <>COD share <InfoTip text={`Cash on delivery orders among the orders not cancelled and not replacements placed in these days. Opens the cash on delivery orders of these days that were not cancelled. The list also shows any replacements of these days, which this figure leaves out.`} /></>,
       linkLabel: 'COD share: open the cash on delivery orders', kind: 'percent', goodWhen: 'neutral',
       value: over(s, s?.cod_orders, 100), previous: over(b, b?.cod_orders, 100),
-      to: listAt('payment_method', 'cod'),
+      to: codList && `${codList}&exclude_cancelled=true`,
       sub: s && Number.isFinite(codOrders) ? `${codOrders.toLocaleString('en-IN')} COD ${codOrders === 1 ? 'order' : 'orders'}` : undefined,
     },
     {
@@ -346,6 +401,14 @@ const Orders: React.FC = () => {
   const canSeeChannels = hasPerm('channels.read') && canAccess('channel_sync');
   const canManageShipments = hasPerm('shipments.manage');
   const [orders, setOrders] = useState<any[]>([]);
+  // `?status=`, `?from=`, `?to=` and `?order_type=` open the list already filtered: the dashboard's "orders to confirm /
+  // to pack / on hold" lines and the area figures link here that way. The address is the first state (linkFilters).
+  const location = useLocation();
+  const [opened] = useState(() => {
+    try { return linkFilters(new URLSearchParams(window.location.search), location.state); } catch { return null; }
+  });
+  /** The newer filters an older server did not know, so the list is shown without them. */
+  const [ignoredFilters, setIgnoredFilters] = useState<string[]>([]);
   /**
    * Which optional columns are on. Remembered per browser — a packing desk and
    * an accounts desk want different columns off the same list, and neither
@@ -364,13 +427,15 @@ const Orders: React.FC = () => {
   });
   const [showColumnPicker, setShowColumnPicker] = useState(false);
   /** Every order whose courier was told to collect more than the buyer owes: a SERVER filter. */
-  const [codOver, setCodOver] = useState(false);
+  const [codOver, setCodOver] = useState(() => opened?.codOver ?? false);
   /**
    * GT-1058: only orders whose buyer had ordered from this store before (the same customer or
    * phone as the order page's buyer history): a SERVER filter (`repeat_customer`), so the count
    * and the export follow it.
    */
-  const [repeatOnly, setRepeatOnly] = useState(false);
+  const [repeatOnly, setRepeatOnly] = useState(() => opened?.repeat ?? false);
+  /** Set by the COD figure's link; shown as a chip while on. */
+  const [excludeCancelled, setExcludeCancelled] = useState(() => opened?.noCancelled ?? false);
   const activeCols = OPTIONAL_COLUMNS.filter((c) => visibleCols.includes(c.key) || (codOver && c.key === 'cod'));
   const columnCount = 11 + activeCols.length;
   const toggleCol = (key: string) => {
@@ -381,11 +446,6 @@ const Orders: React.FC = () => {
     });
   };
   const [loading, setLoading] = useState(true);
-  // `?status=`, `?from=`, `?to=` and `?order_type=` open the list already filtered: the dashboard's "orders to confirm /
-  // to pack / on hold" lines and the area figures link here that way. The address is the first state (linkFilters).
-  const [opened] = useState(() => {
-    try { return linkFilters(new URLSearchParams(window.location.search)); } catch { return null; }
-  });
   const [statusFilter, setStatusFilter] = useState(() => opened?.status ?? 'all');
   // Retail vs B2B tab — only meaningful (and only shown) when the B2B module is on.
   const [typeFilter, setTypeFilter] = useState<'all' | 'retail' | 'b2b'>(() => opened?.type ?? 'all');
@@ -393,18 +453,19 @@ const Orders: React.FC = () => {
   // entry, the bulk portal. Distinct from the retail/B2B tab above, which is the
   // PRICE SCOPE: a counter sale to a wholesale customer is both `pos` and `b2b`.
   const [orderParams, setOrderParams] = useSearchParams();
-  const location = useLocation();
   /**
    * Every address write of this page goes through here, with replace, and is marked as the page's own: the link
    * intake (below) then leaves the filters alone for it (review 1 S3). One write per turn; two in one turn would undo
    * each other.
    */
   const ownWrite = useRef(false);
+  /** The search asked now. A ref, so a handler made in an earlier render (the memoised tabs) never stores an old one. */
+  const searchNow = useRef('');
   const writeAddress = (next: URLSearchParams) => {
     ownWrite.current = true;
-    setOrderParams(next, { replace: true });
+    setOrderParams(next, { replace: true, state: searchNow.current ? { orderSearch: searchNow.current } : null });
   };
-  const channelFilter = orderParams.get('channel') || 'all';
+  const channelFilter = channelWord(orderParams.get('channel'));
   const setChannelFilter = (code: string) => {
     const next = new URLSearchParams(orderParams);
     if (!code || code === 'all') next.delete('channel'); else next.set('channel', code);
@@ -421,16 +482,15 @@ const Orders: React.FC = () => {
     && modulesLoaded && canAccess('billing') && hasPerm('accounting.read');
   // Free-text search (order #, SKU, name, email, phone) — debounced the same
   // way Customers.tsx does (plain useState + setTimeout), not useListControls.
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [search, setSearch] = useState(() => opened?.search ?? '');
+  const [debouncedSearch, setDebouncedSearch] = useState(() => opened?.search ?? '');
+  searchNow.current = debouncedSearch;
   /**
    * PAYMENT and the two flags. All three are things the desk asks for every
    * day — "what is unpaid", "what did somebody flag", "which of these are
    * against a customer PO" — and none of them had a control, so the answer was
-   * to read 100 rows. Payment and Flagged are SERVER filters (the count and the
-   * export follow them). "Has a customer PO" is applied to the page the server
-   * returned, and the strip says so, because a client-side narrowing of one page
-   * is not the same thing as a query and must not be shown as one.
+   * to read 100 rows. All of them are SERVER filters: the count, the pages and
+   * the export follow them.
    */
   /** Payment is a SERVER filter (`payment_status`), which the route has always taken. A link may open it (ORDERS-PANEL-2). */
   const [paymentFilter, setPaymentFilter] = useState<string>(() => opened?.payment ?? 'all');
@@ -441,8 +501,7 @@ const Orders: React.FC = () => {
    */
   const [methodFilter, setMethodFilter] = useState<string>(() => opened?.method ?? '');
   const [assignedTo, setAssignedTo] = useState<string>(() => opened?.assignedTo ?? '');
-  /** Fulfilment is decorated per page (decorateOrderListRows), so it narrows the loaded rows. */
-  const [fulfilFilter, setFulfilFilter] = useState<'all' | 'to_ship' | 'partial' | 'shipped'>('all');
+  const [fulfilFilter, setFulfilFilter] = useState<FulfilChoice>(() => opened?.fulfil ?? 'all');
   /**
    * The date window. State is `useListControls` (the one list state hook) and the
    * presets are DateRangeBar's own — no new date component (Prompt 9 §5.2).
@@ -450,12 +509,12 @@ const Orders: React.FC = () => {
   const dates = useListControls({ from: opened?.from, to: opened?.to });
   /** A preset key, 'all', or 'custom' (days a link opened the list with, shown as those days). */
   const [datePreset, setDatePreset] = useState<string>(() => (opened?.from || opened?.to ? 'custom' : 'all'));
-  const [flagFilter, setFlagFilter] = useState<'all' | 'flagged' | 'po'>('all');
+  const [flagFilter, setFlagFilter] = useState<FlagChoice>(() => opened?.flag ?? 'all');
   const flaggedOnly = flagFilter === 'flagged';
   // One screen of the desk. The API pages by this exact limit (its cap is 200). The person picks
   // 25, 50 or 100 rows (owner, 24 Nov 2026: "option to show upto 100 orders per page and directly
   // go to page number"); the choice is remembered on this browser.
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(() => opened?.page ?? 1);
   const [total, setTotal] = useState(0);
   const [pageSize, setPageSize] = useState<number>(rememberedPageSize);
   const changePageSize = (n: number) => {
@@ -503,27 +562,12 @@ const Orders: React.FC = () => {
     ordersAPI.assignableStaff().then(setAssignableStaff).catch(() => setAssignableStaff([]));
   }, [canManageOrders, anySelected]);
 
-  /** Filters that are applied to the page already fetched, not to the query. */
-  const onPageFiltered = React.useMemo(() => orders.filter((o: any) => {
-    const notes = String(o.notes ?? '');
-    // "Flagged" is a server filter (`flagged`), so it is not re-applied here.
-    if (flagFilter === 'po' && !/PO Ref:/i.test(notes)) return false;
-    const fs = String(o.fulfilment ?? o.fulfillment_state ?? 'none');
-    if (fulfilFilter === 'shipped' && fs !== 'shipped') return false;
-    if (fulfilFilter === 'partial' && fs !== 'partial') return false;
-    if (fulfilFilter === 'to_ship' && (fs === 'shipped' || fs === 'partial')) return false;
-    // The date window is a SERVER filter (GET /orders from/to, store-civil
-    // days), so it is not re-applied here.
-    return true;
-  }), [orders, flagFilter, fulfilFilter]);
-  const hidingOnPage = orders.length - onPageFiltered.length;
-
   /** Every filter as one object — what a saved view is. */
   // Days a link opened the list with (datePreset 'custom') travel with a saved view; a preset is worked out again.
   const currentView = {
     statusFilter, typeFilter, channelFilter, paymentFilter, flagFilter, fulfilFilter, datePreset, search, codOver, repeatOnly,
     dateFrom: datePreset === 'custom' ? dates.from : '', dateTo: datePreset === 'custom' ? dates.to : '',
-    paymentMethod: methodFilter, assignedTo,
+    paymentMethod: methodFilter, assignedTo, excludeCancelled,
   };
   const { views, save: saveView, remove: removeView } = useSavedViews<typeof currentView>('orders');
   const applyView = (v: typeof currentView) => {
@@ -538,6 +582,7 @@ const Orders: React.FC = () => {
     setFulfilFilter((v.fulfilFilter ?? 'all') as any);
     setCodOver(!!v.codOver);
     setRepeatOnly(!!v.repeatOnly);
+    setExcludeCancelled(!!v.excludeCancelled);
     let days: { from: string; to: string };
     if (v.datePreset === 'custom' && (v.dateFrom || v.dateTo)) {
       setDatePreset('custom');
@@ -558,7 +603,7 @@ const Orders: React.FC = () => {
   const clearFilters = () => applyView({
     statusFilter: 'all', typeFilter: 'all', channelFilter: 'all',
     paymentFilter: 'all', flagFilter: 'all', fulfilFilter: 'all', datePreset: 'all', search: '', codOver: false, repeatOnly: false,
-    dateFrom: '', dateTo: '', paymentMethod: '', assignedTo: '',
+    dateFrom: '', dateTo: '', paymentMethod: '', assignedTo: '', excludeCancelled: false,
   } as any);
 
   /**
@@ -586,6 +631,14 @@ const Orders: React.FC = () => {
     put('assigned_to', w.assigned, '');
     writeAddress(next);
   };
+  /** The question last asked (filterKeyOf); an arriving address sets it, so its page number is kept. */
+  const lastFilterKey = useRef<string | null>(null);
+  /**
+   * Set while the filters in state have not caught up with an arriving address: the channel is read from the address at
+   * once, the rest one render later. It holds the question and page of the render the address arrived in; nothing is
+   * asked or reset while both are still those, and the first change of either ends the wait, whatever it changed to.
+   */
+  const arriving = useRef<{ key: string; page: number } | null>(null);
   /** The Payment chip, and the two link-only chips (ORDERS-PANEL-2): state and address together. */
   const pickPayment = (payment: string) => {
     setPaymentFilter(payment);
@@ -617,27 +670,55 @@ const Orders: React.FC = () => {
       ownWrite.current = false;
       return;
     }
-    const l = linkFilters(orderParams) ?? NO_LINK;
+    const l = linkFilters(orderParams, location.state) ?? NO_LINK;
     setStatusFilter(l.status);
     setTypeFilter(l.type);
     setPaymentFilter(l.payment);
     setMethodFilter(l.method);
     setAssignedTo(l.assignedTo);
-    setFlagFilter('all');
-    setFulfilFilter('all');
-    setCodOver(false);
-    setRepeatOnly(false);
-    setSearch('');
-    setDebouncedSearch('');
+    setFlagFilter(l.flag);
+    setFulfilFilter(l.fulfil);
+    setCodOver(l.codOver);
+    setRepeatOnly(l.repeat);
+    setExcludeCancelled(l.noCancelled);
+    setSearch(l.search);
+    setDebouncedSearch(l.search);
+    setPage(l.page);
+    const key = filterKeyOf({ ...l, channel: channelFilter, pageSize });
+    lastFilterKey.current = key;
+    // Only when something in state is about to change, so a later render is sure to end the wait.
+    arriving.current = key !== filterKey || l.page !== page ? { key: filterKey, page } : null;
     setDatePreset(l.from || l.to ? 'custom' : 'all');
     dates.setRange(l.from, l.to);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key]);
-  /** A preset is recomputed when applied, so a saved "Past 7 days" means the last 7 days TODAY. Answers its days. */
+  /**
+   * The flag chips, fulfilment and the page are written to the address after they change, and the search text to this
+   * history entry's state, so Back from an order (and a reload of the tab) gives the same list. It runs only when one
+   * of them changed, and stands AFTER the intake above: in one commit the intake must see whether that arrival was
+   * the page's own write before this effect writes again.
+   */
+  useEffect(() => {
+    const next = new URLSearchParams(orderParams);
+    const put = (k: string, v: string) => { if (v) next.set(k, v); else next.delete(k); };
+    put('flagged', flagFilter === 'flagged' ? 'true' : '');
+    put('customer_po', flagFilter === 'po' ? 'true' : '');
+    put('fulfilment', fulfilFilter === 'all' ? '' : fulfilFilter);
+    put('cod_over', codOver ? 'true' : '');
+    put('repeat_customer', repeatOnly ? 'true' : '');
+    put('exclude_cancelled', excludeCancelled ? 'true' : '');
+    put('page', page > 1 ? String(page) : '');
+    if (next.toString() !== orderParams.toString() || searchOfState(location.state) !== debouncedSearch) writeAddress(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch, flagFilter, fulfilFilter, codOver, repeatOnly, excludeCancelled, page]);
+  /**
+   * A preset is recomputed when applied, so a saved "Past 7 days" means the last 7 days TODAY, the store's day.
+   * Answers its days.
+   */
   function pickDate(key: string): { from: string; to: string } {
     setDatePreset(key);
-    const preset = DASHBOARD_PRESETS.find((x) => x.key === key);
-    const r = preset ? preset.range() : {};
+    // The same keys as the dashboard's periods, which count from the store's today, not the browser's.
+    const r = DASHBOARD_PRESETS.some((x) => x.key === key) ? periodByKey(key).range() : {};
     dates.setRange(r.from ?? '', r.to ?? '');
     return { from: r.from ?? '', to: r.to ?? '' };
   }
@@ -645,7 +726,11 @@ const Orders: React.FC = () => {
   // Any filter or search change starts back at page 1 (a narrower result can leave the page number
   // past the last real page) and asks ONCE, for page 1. It used to ask twice from page 2 on: first
   // the new filters with the old page, then page 1, and a late first answer could replace the second.
-  const filterKey = JSON.stringify([statusFilter, typeFilter, channelFilter, paymentFilter, methodFilter, assignedTo, codOver, flaggedOnly, repeatOnly, debouncedSearch, dates.from, dates.to, pageSize]);
+  const filterKey = filterKeyOf({
+    status: statusFilter, type: typeFilter, channel: channelFilter, payment: paymentFilter, method: methodFilter,
+    assignedTo, codOver, flag: flagFilter, fulfil: fulfilFilter, repeat: repeatOnly, noCancelled: excludeCancelled,
+    search: debouncedSearch, from: dates.from, to: dates.to, page, pageSize,
+  });
   useEffect(() => {
     const stop = () => {
       exportJob.current?.abort();
@@ -653,13 +738,18 @@ const Orders: React.FC = () => {
     };
     setExportProgress('');
     return stop;
-  }, [filterKey, search, fulfilFilter, flagFilter]);
-  const lastFilterKey = useRef(filterKey);
+  }, [filterKey, search]);
   useEffect(() => {
-    if (lastFilterKey.current !== filterKey) {
+    const held = arriving.current;
+    if (held) {
+      if (filterKey === held.key && page === held.page) return; // still the render the address arrived in
+      arriving.current = null;
+    }
+    if (lastFilterKey.current !== null && lastFilterKey.current !== filterKey) {
       lastFilterKey.current = filterKey;
       if (page !== 1) { setPage(1); return; } // the page change runs this again
     }
+    lastFilterKey.current = filterKey;
     fetchOrders();
   }, [filterKey, page]);
 
@@ -677,10 +767,20 @@ const Orders: React.FC = () => {
     if (assignedTo) params.assigned_to = assignedTo;
     if (codOver) params.cod_over = true;
     if (flaggedOnly) params.flagged = true;
+    if (flagFilter === 'po') params.customer_po = true;
+    if (fulfilFilter !== 'all') params.fulfilment = fulfilFilter;
+    if (excludeCancelled) params.exclude_cancelled = true;
     if (repeatOnly) params.repeat_customer = true;
     if (dates.from) params.from = dates.from;
     if (dates.to) params.to = dates.to;
     if (debouncedSearch) params.search = debouncedSearch;
+    return params;
+  }
+
+  /** The export sends what the list shows: without a filter the server did not apply. */
+  function exportFilters(): Record<string, any> {
+    const params = serverFilters();
+    ignoredFilters.forEach((k) => delete params[k]);
     return params;
   }
 
@@ -707,13 +807,17 @@ const Orders: React.FC = () => {
         console.warn('Unexpected orders response structure:', response);
       }
 
-      setOrders(fetchedOrders);
       // The axios interceptor unwraps { success, data, total } to the array
       // itself, with `total` preserved as a non-enumerable property (same
       // pattern Customers.tsx relies on) — read it off whichever value above
       // actually held the array.
       const resolvedTotal = (response as any)?.total ?? (fetchedOrders as any)?.total ?? fetchedOrders.length;
       setTotal(resolvedTotal);
+      setIgnoredFilters((response as any)?.ignored_filters ?? (fetchedOrders as any)?.ignored_filters ?? []);
+      // A bulk action can leave this page past the end: go to the last real page, which asks again.
+      const lastPage = Math.max(1, Math.ceil(resolvedTotal / pageSize));
+      if (page > lastPage) { setPage(lastPage); return; }
+      setOrders(fetchedOrders);
       // The channel picker and this user's scope ride the SAME response, so the
       // page never fires a second call just to know what to draw.
       const ch = (response as any)?.channels ?? (fetchedOrders as any)?.channels;
@@ -747,6 +851,7 @@ const Orders: React.FC = () => {
         description: error?.response?.data?.message || 'Failed to load orders. Please try again.',
       });
       setOrders([]);
+      setSelectedIds([]);
     } finally {
       if (seq === fetchSeq.current) setLoading(false);
     }
@@ -818,7 +923,7 @@ const Orders: React.FC = () => {
       if (selected && (!selected.length || selected.length !== selectedIds.length))
         throw new Error('The selection changed. Select the orders again.');
       const result = await ordersAPI.exportCsv({
-        filters: scope === 'all' || selected ? {} : serverFilters(),
+        filters: scope === 'all' || selected ? {} : exportFilters(),
         selected, lines, invoicedOnly: scope === 'invoiced', signal: job.signal,
         progress: (phase, done, count) => {
           if (!job.signal.aborted) setExportProgress(phase + ' · ' + done.toLocaleString() + ' of ' + count.toLocaleString());
@@ -846,9 +951,9 @@ const Orders: React.FC = () => {
 
   const anyFilter = statusFilter !== 'all' || paymentFilter !== 'all' || flagFilter !== 'all'
     || typeFilter !== 'all' || channelFilter !== 'all' || fulfilFilter !== 'all' || datePreset !== 'all' || !!search || codOver || repeatOnly
-    || !!methodFilter || !!assignedTo;
-  /** A filter the server applies, so the export follows it (the page-only ones do not travel). */
-  const serverFiltered = Object.keys(serverFilters()).length > 0;
+    || !!methodFilter || !!assignedTo || excludeCancelled;
+  /** A filter the server applies, so the export follows it. */
+  const serverFiltered = Object.keys(exportFilters()).length > 0;
 
   /**
    * THE TABS — where the sale came from, and which price book priced it.
@@ -916,17 +1021,18 @@ const Orders: React.FC = () => {
   const label = <T extends string>(list: ReadonlyArray<readonly [T, string]>, v: T) => list.find(([k]) => k === v)?.[1];
   const STATUS: ReadonlyArray<readonly [string, string]> = [
     ['pending', 'Pending'], ['confirmed', 'Confirmed'], ['processing', 'Processing'], ['on_hold', 'On hold'],
-    ['shipped', 'Shipped'], ['partially_delivered', 'Part delivered'], ['delivered', 'Delivered'],
-    ['completed', 'Completed'], ['cancelled', 'Cancelled'], ['returned', 'Returned'],
+    ['shipped', 'Shipped'], ['out_for_delivery', 'Out for delivery'], ['partially_delivered', 'Part delivered'],
+    ['delivered', 'Delivered'], ['completed', 'Completed'], ['cancelled', 'Cancelled'],
+    ['return_requested', 'Return requested'], ['returned', 'Returned'],
   ];
   const PAYMENT: ReadonlyArray<readonly [string, string]> = [
-    ['completed', 'Paid'], ['pending', 'Unpaid'], ['failed', 'Failed'], ['refunded', 'Refunded'],
+    ['completed', 'Paid'], ['pending', 'Unpaid'], ['authorized', 'Authorised'],
+    ['failed', 'Failed'], ['refunded', 'Refunded'], ['partially_refunded', 'Part refunded'],
   ];
   const FULFIL: ReadonlyArray<readonly [string, string]> = [
     ['to_ship', 'To ship'], ['partial', 'Part shipped'], ['shipped', 'Shipped'],
   ];
   // (Retail/B2B moved out of the chip row and onto the tab strip — `orderTabs`.)
-  const shown = onPageFiltered;
 
   return (
     <div className="space-y-4">
@@ -998,8 +1104,6 @@ const Orders: React.FC = () => {
                 <DropdownMenuLabel className="text-xs text-ink-mute">
                   {serverFiltered ? 'Matching orders' : 'All orders'} · CSV with Invoice No
                 </DropdownMenuLabel>
-                {(fulfilFilter !== 'all' || flagFilter === 'po') &&
-                  <p className="px-2 pb-2 text-xs text-ink-mute">Page-only filters are excluded. Select rows to export just those orders.</p>}
                 <DropdownMenuItem onClick={() => handleExport('matching')} disabled={loading || search !== debouncedSearch}>
                   {serverFiltered ? 'Matching orders' : 'All orders'} ({total.toLocaleString()})
                 </DropdownMenuItem>
@@ -1071,14 +1175,17 @@ const Orders: React.FC = () => {
               hint="Sales and Team opened the orders on one person's desk. Pick it again to see every desk." />
           )}
           <MenuChip name="Fulfilment" value={label(FULFIL, fulfilFilter)} options={FULFIL}
-            current={fulfilFilter} onPick={(v) => setFulfilFilter((v ?? 'all') as any)}
-            hint="Worked out from the shipments on each order, so it narrows the orders on this page." />
+            current={fulfilFilter} onPick={(v) => setFulfilFilter((v ?? 'all') as FulfilChoice)}
+            hint="Worked out from the shipments on each order. To ship leaves out cancelled orders and orders brought in from an earlier system." />
           <FilterChip on={flagFilter === 'flagged'} tone="warn"
             onClick={() => setFlagFilter(flagFilter === 'flagged' ? 'all' : 'flagged')}>Flagged</FilterChip>
           <FilterChip on={flagFilter === 'po'}
             onClick={() => setFlagFilter(flagFilter === 'po' ? 'all' : 'po')}>Has a customer PO</FilterChip>
           <FilterChip on={codOver} tone="bad" onClick={() => setCodOver((v) => !v)}>COD sent above due</FilterChip>
           <FilterChip on={repeatOnly} tone="good" onClick={() => setRepeatOnly((v) => !v)}>Repeat customers</FilterChip>
+          {excludeCancelled && (
+            <FilterChip on onClick={() => setExcludeCancelled(false)}>Cancelled left out</FilterChip>
+          )}
           {anyFilter && (
             <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-ink-soft" onClick={clearFilters}>
               Clear all
@@ -1088,6 +1195,13 @@ const Orders: React.FC = () => {
 
         <SavedViewBar views={views} current={currentView} onApply={applyView}
           onSave={saveView} onRemove={removeView} />
+
+        {ignoredFilters.length > 0 && !loading && (
+          <p role="status" className="text-xs text-warn-ink">
+            The server cannot apply this yet: {ignoredFilters.map((k) => NEWER_FILTER_WORDS[k] ?? k).join(', ')}.
+            The list shows orders without it.
+          </p>
+        )}
 
         {!!channelAccess?.length && (
           <p className="text-xs text-warn-ink">
@@ -1115,7 +1229,7 @@ const Orders: React.FC = () => {
       {/* What you can DO with a selection. Sits between the filters and the
           table, so it appears exactly where the ticked rows are. */}
       <OrderBulkBar
-        rows={shown}
+        rows={orders}
         selectedIds={selectedIds}
         onClear={() => setSelectedIds([])}
         onDone={fetchOrders}
@@ -1136,10 +1250,10 @@ const Orders: React.FC = () => {
             <TableRow>
               <TableHead className="w-10 px-3 py-2.5">
                 <Checkbox
-                  checked={shown.length > 0 && selectedIds.length === shown.length}
+                  checked={orders.length > 0 && selectedIds.length === orders.length}
                   aria-label="Select every order on this page"
                   onCheckedChange={(checked: boolean | "indeterminate") =>
-                    setSelectedIds(checked ? shown.map(o => o._id) : [])}
+                    setSelectedIds(checked ? orders.map(o => o._id) : [])}
                 />
               </TableHead>
               <TableHead className="px-3 py-2.5 font-semibold text-ink-soft">Order</TableHead>
@@ -1169,7 +1283,7 @@ const Orders: React.FC = () => {
                   </TableCell>
                 </TableRow>
               ))
-            ) : shown.length === 0 ? (
+            ) : orders.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={columnCount} className="h-40 text-center">
                   <p className="text-sm font-medium text-ink">
@@ -1186,14 +1300,14 @@ const Orders: React.FC = () => {
                 </TableCell>
               </TableRow>
             ) : (
-              shown.map((order) => {
+              orders.map((order) => {
                 const phone = order.shippingAddress?.mobileNumber;
                 const b2b = (order.orderType ?? order.order_type) === 'b2b';
                 const tier = order.b2bTier ?? order.b2b_tier;
                 const channelCode = order.salesChannel ?? order.sales_channel;
                 // MKT-FILES-22DEC: a marketplace order keeps our number and shows the channel's own beside it.
                 const channelNo: string | undefined = order.channelOrderNo ?? order.channel_order_no ?? undefined;
-                const poRef = String(order.notes ?? '').match(/PO Ref:\s*([^\n]+)/i)?.[1]?.trim();
+                const poRef: string | undefined = order.po_ref ?? order.poRef ?? undefined;
                 const canConfirm = canManageOrders && order.orderStatus === 'pending';
                 // An unpaid prepaid order waits for its money; one on the buyer's approved credit does not (B2B-SHIP-1).
                 const confirmBlocked = confirmWaitsForPayment(order);
@@ -1278,12 +1392,14 @@ const Orders: React.FC = () => {
                       {(() => {
                         const cur = String(order.currency ?? '').toUpperCase();
                         const pm = order.presentmentTotalMinor ?? order.presentment_total_minor;
-                        const mkt = String(order.marketCode ?? order.market_code ?? '').toLowerCase();
-                        if ((!cur || cur === 'INR') && (!mkt || mkt === 'in')) return null;
+                        const mkt = order.market_code || order.marketCode;
+                        const country = countryMark(order.ship_country || order.shipCountry || mkt);
+                        const foreign = !!cur && cur !== 'INR';
+                        if (!foreign && !country) return null;
                         return (
                           <div className="mt-0.5 text-[11px] font-normal text-ink-soft">
-                            {cur && cur !== 'INR' && pm != null && <span>≈ {fmtCurrencyMinor(pm, cur)}</span>}
-                            {mkt && mkt !== 'in' && <span className="ml-1 uppercase">{mkt}</span>}
+                            {foreign && <span>{pm != null ? `≈ ${fmtCurrencyMinor(pm, cur)}` : cur}</span>}
+                            {country && <span className="ml-1 uppercase">{country}</span>}
                           </div>
                         );
                       })()}
@@ -1300,7 +1416,7 @@ const Orders: React.FC = () => {
                           {order.paymentMethod === 'cod' ? 'COD' : 'Prepaid'}
                         </span>
                         <Badge variant="outline" className={`rounded-sm border-transparent px-1.5 py-0 text-[10px] font-bold uppercase ${getStatusColorClass('payment', order.paymentStatus)}`}>
-                          {order.paymentStatus}
+                          {String(order.paymentStatus ?? '').replace(/_/g, ' ')}
                         </Badge>
                       </div>
                     </TableCell>
@@ -1381,9 +1497,6 @@ const Orders: React.FC = () => {
           <div className="tabular-nums">
             {total > 0 ? `Showing 1 to ${total.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')}` : 'No orders'}
           </div>
-        )}
-        {hidingOnPage > 0 && (
-          <div className="text-warn-ink">{hidingOnPage} on this page hidden by a filter</div>
         )}
       </div>
 

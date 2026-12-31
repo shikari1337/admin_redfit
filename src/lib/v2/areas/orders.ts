@@ -241,9 +241,32 @@ const listQuery = (c: V2Ctx) => ({
   // ORDERS-PANEL-2: the order's own payment word (cod, prepaid) and one person's desk (a user id), read.rs `ListQuery`.
   payment_method: c.query.payment_method,
   assigned_to: c.query.assigned_to,
+  // ORDERS-CHECK-31DEC: the customer PO, fulfilment and "cancelled left out" filters (NEWER_LIST_FILTERS).
+  customer_po: c.query.customer_po,
+  fulfilment: c.query.fulfilment,
+  exclude_cancelled: c.query.exclude_cancelled,
   limit: c.query.limit,
   offset: c.query.offset ?? (c.query.page ? (Number(c.query.page) - 1) * (Number(c.query.limit) || 20) : undefined),
 });
+
+/** List filters an older server does not know: it refuses the whole list for one of them. */
+const NEWER_LIST_FILTERS = ['customer_po', 'fulfilment', 'exclude_cancelled'];
+
+/**
+ * One page of orders. Only when the server says it does not know a newer filter, the list is asked again without
+ * them, and `ignored` names what was left out so the page can say so. Every other refusal is passed on.
+ */
+async function listOrders(q: Record<string, unknown>): Promise<{ list: any[]; ignored: string[] }> {
+  try {
+    return { list: await v2call<any[]>('GET', `${O}/orders`, { params: q }), ignored: [] };
+  } catch (e: any) {
+    const refused = e?.response?.data;
+    if (refused?.code !== 'resource.unknown_field' || !NEWER_LIST_FILTERS.includes(refused?.details?.field)) throw e;
+    const ignored = NEWER_LIST_FILTERS.filter((k) => k in q);
+    const params = Object.fromEntries(Object.entries(q).filter(([k]) => !ignored.includes(k)));
+    return { list: await v2call<any[]>('GET', `${O}/orders`, { params }), ignored };
+  }
+}
 
 /**
  * The channel picker beside the order list changes rarely, so one read serves every list call of
@@ -271,15 +294,12 @@ export const ORDER_ROUTES: V2Route[] = [
     run: async (c) => {
       const q: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(listQuery(c))) if (v !== undefined && v !== null && v !== '') q[k] = v;
-      const [list, ch] = await Promise.all([
-        v2call<any[]>('GET', `${O}/orders`, { params: q }),
-        salesChannels(),
-      ]);
+      const [{ list, ignored }, ch] = await Promise.all([listOrders(q), salesChannels()]);
       const asked = Number(q.limit);
       const mapped = (Array.isArray(list) ? list : []).map(orderRow);
       // The screen asked for N. Never draw more than N, even if a page came back longer.
       const rows = Number.isFinite(asked) && asked > 0 ? mapped.slice(0, asked) : mapped;
-      return asList(rows, { ...listMeta(list), channels: ch?.channels, channelAccess: ch?.channel_access });
+      return asList(rows, { ...listMeta(list), channels: ch?.channels, channelAccess: ch?.channel_access, ignored_filters: ignored });
     },
   },
   { m: 'GET', from: '/orders/assignable-staff', row: 'commerce orders.ts:376', to: `${O}/assignable-staff` },
@@ -287,7 +307,7 @@ export const ORDER_ROUTES: V2Route[] = [
   { m: 'GET', from: '/orders/assignment-queue', row: 'commerce orders.ts:407', to: `${O}/order-queue`, query: (c) => ({ assigned_to: c.query.assignedTo, limit: c.query.limit, offset: c.query.offset }) },
   // CsvQuery (commerce api/order_desk/export.rs) takes the list's own filters, read through the list's one filter and
   // channel scope (read.rs `caller_filter`): the file holds what the list shows.
-  { m: 'GET', from: '/orders/export/csv', row: 'commerce orders.ts:1885', to: `${O}/orders/export`, query: (c) => ({ ids: Array.isArray(c.query.ids) ? c.query.ids.join(',') : c.query.ids, status: c.query.status, from: c.query.from, to: c.query.to, cod_over: c.query.cod_over, payment_status: c.query.payment_status, order_type: c.query.order_type, channel: c.query.channel, search: c.query.search, flagged: c.query.flagged, repeat_customer: c.query.repeat_customer, lines: c.query.lines }) },
+  { m: 'GET', from: '/orders/export/csv', row: 'commerce orders.ts:1885', to: `${O}/orders/export`, query: (c) => ({ ids: Array.isArray(c.query.ids) ? c.query.ids.join(',') : c.query.ids, status: c.query.status, from: c.query.from, to: c.query.to, cod_over: c.query.cod_over, payment_status: c.query.payment_status, order_type: c.query.order_type, channel: c.query.channel, search: c.query.search, flagged: c.query.flagged, repeat_customer: c.query.repeat_customer, customer_po: c.query.customer_po, fulfilment: c.query.fulfilment, exclude_cancelled: c.query.exclude_cancelled, lines: c.query.lines }) },
   { m: 'GET', from: '/orders/export', row: 'commerce orders.ts:1885 (merged)', to: `${O}/orders/export`, query: (c) => ({ status: c.query.status, from: c.query.startDate ?? c.query.from, to: c.query.endDate ?? c.query.to }) },
   { m: 'GET', from: '/orders/export/erp/status', row: 'commerce orders.ts:1966', to: `${O}/erp-exports/status` },
   // PreviewQuery (commerce api/order_desk/export.rs:260) is closed: `excludeCancelled` → `exclude_cancelled`.
