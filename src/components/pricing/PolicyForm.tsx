@@ -529,7 +529,7 @@ const VariationFacts: React.FC<{ facts: NonNullable<PolicyView['variation']> }> 
     { label: 'Catalogue price', value: facts.price, help: 'Base price before dynamic rules.' },
     { label: 'MRP', value: facts.mrp, help: 'The legal ceiling: the daily run never goes above it.' },
     { label: 'Discovery cost', value: facts.cost, help: "One unit's cost under the website's cost setting." },
-    { label: 'Discovery minimum', value: facts.lowest_allowed, help: 'Cost plus the least margin, and the floor price: the daily run never goes below it.' },
+    { label: 'Discovery minimum', value: facts.lowest_allowed, help: 'Cost plus the least margin, and the floor price: the daily run never goes below it. For a PTS cost it also carries the GST inside the price.' },
   ];
   return (
     <div className="space-y-2">
