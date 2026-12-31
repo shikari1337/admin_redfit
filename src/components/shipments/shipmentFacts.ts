@@ -44,6 +44,9 @@ export function shipmentBoxes(s: any): Array<{ no: number; awb: string | null }>
   return pieces.map((_, i) => ({ no: i + 1, awb: awbs.length === pieces.length ? awbs[i] : null }));
 }
 
+/** Where the courier's tracking of a hand-sent parcel stands, in the server's words (`provider_data.track_state`). */
+export const trackStateOf = (s: any): string | null => str(pd(s).track_state);
+
 /** The courier that carries it: the booked courier, else the carrier named for a manual parcel. */
 export function shipmentCourier(s: any): string | null {
   const p = pd(s);

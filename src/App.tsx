@@ -139,6 +139,7 @@ const CustomerOrdersSettings = lazyRetry(() => import('./pages/app/CustomerOrder
 // The store app, round two (HMAPP-3, lane DA): analytics, app offers, the assistant and scan, tracking.
 const AppAnalytics = lazyRetry(() => import('./pages/app/AppAnalytics'));
 const AppOffers = lazyRetry(() => import('./pages/app/AppOffers'));
+const AppNotifications = lazyRetry(() => import('./pages/app/AppNotifications'));
 const AppAssistant = lazyRetry(() => import('./pages/app/AppAssistant'));
 const AppTracking = lazyRetry(() => import('./pages/app/AppTracking'));
 
@@ -680,6 +681,7 @@ function App() {
           <Route path="partners" element={<Partners />} />
           <Route path="app/feed" element={<AppFeedReview />} />
           <Route path="app/offers" element={<AppOffers />} />
+          <Route path="app/notifications" element={<AppNotifications />} />
           <Route path="channels" element={<Channels />} />
           <Route path="channels/allocation" element={<ChannelAllocation />} />
           <Route path="channels/mapping" element={<ChannelMapping />} />

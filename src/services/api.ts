@@ -6,6 +6,9 @@ import { UUID_RE } from '../lib/uuid';
 // switch, every shape change there); without it this file is the Node admin as before.
 import { V2_ENABLED, V2_API_URL } from '../lib/v2/config';
 import { installV2, v2OnRequest, v2OnError, isV2Response } from '../lib/v2/client';
+import { v2http } from '../lib/v2/http';
+import { unzipSync } from 'fflate';
+import { joinCsvParts } from '../lib/channelDesk';
 import { resolveTenant as resolveV2Tenant, storeKeyNow as v2StoreKey } from '../lib/v2/tenant';
 
 // API Configuration
@@ -2221,7 +2224,43 @@ async function buildOrderCsv({
   });
 }
 
+/** A courier as answered: `code` only when it is one Growcord can track. */
+export interface TypedCourier { name: string; code: string | null }
+
+/** One detail a channel asks for, as the connection's profile stores it (CHANNEL-STEPS-31DEC). */
+export interface ChannelAsk {
+  key: string; step: string; kind: string; label: string;
+  hint?: string | null; required: boolean; options?: string[]; role?: string | null;
+}
+
+/** `GET /orders/:id/channel-details`: the asks with their answers. Absent `asks` is a backend without this. */
+export interface ChannelDetails {
+  ships: string;
+  note?: string | null;
+  channel?: { code?: string; label?: string; tone?: string; order_ref?: string };
+  confirmed?: boolean;
+  scanned?: boolean;
+  has_manifest?: boolean;
+  asks: Array<ChannelAsk & { code?: string | null; print_path?: string | null; step_words?: string; answered?: boolean; value?: string | null; by_name?: string | null; at?: string | null; yours?: boolean }>;
+  missing?: string[];
+}
+
 export const ordersAPI = {
+  channelDetails: async (id: string) => (await api.get(`/orders/${id}/channel-details`)).data as ChannelDetails | undefined,
+  /** Opens a held channel file (`print_path`) in a new tab; answers the words when it could not. */
+  printChannelFile: async (path: string): Promise<string | null> => {
+    try {
+      const { data } = await v2http.get(path, { responseType: 'blob' });
+      const url = URL.createObjectURL(data as Blob);
+      const tab = window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      return tab ? null : 'Your browser blocked the print window. Allow pop-ups for this site.';
+    } catch (err) {
+      return await blobErrorMessage(err, 'The file could not be printed.');
+    }
+  },
+  saveChannelDetail: async (id: string, body: { key: string; value?: string | number | boolean | TypedCourier; pdf_base64?: string }) =>
+    (await api.post(`/orders/${id}/channel-details`, body)).data as ChannelDetails | undefined,
   platformFile: async (id: string, body: { kind: 'label' | 'manifest'; awb: string; carrier: string; pdf_base64: string }) =>
     (await api.post(`/orders/${id}/platform-file`, body)).data,
   /**
@@ -3311,6 +3350,13 @@ export const boxesQuery = (boxes: ParcelBox[]): string => JSON.stringify(boxes.m
 })));
 
 export const shippingAPI = {
+  /** The couriers whose tracking Growcord can read for this store. */
+  trackedCouriers: async (): Promise<Array<{ code: string; name: string }>> => {
+    const response = await api.get('/shipping/tracked-couriers');
+    const list = response.data?.couriers;
+    if (!Array.isArray(list)) throw new Error('Invalid courier list.');
+    return list;
+  },
   /** Which carriers are actually configured, and whose account is in effect. */
   getProviderStatus: async (): Promise<ShippingProviderStatus[]> => {
     const response = await api.get('/shipping/providers/status');
@@ -5287,13 +5333,13 @@ export const exportsAPI = {
     return { blob: r.data as Blob, fileName: m?.[1] || 'problem-rows.xlsx' };
   },
 
-  download: async (id: string): Promise<{ blob: Blob; fileName: string }> => {
+  download: async (id: string, fallbackName = 'download.xlsx'): Promise<{ blob: Blob; fileName: string }> => {
     const r = await api.get(`/exports/${id}/download`, {
       responseType: 'blob', timeout: BULK_TRANSFER_TIMEOUT_MS,
     });
     const cd = String(r.headers?.['content-disposition'] ?? '');
     const m = cd.match(/filename="?([^";]+)"?/);
-    return { blob: r.data as Blob, fileName: m?.[1] || 'download.xlsx' };
+    return { blob: r.data as Blob, fileName: m?.[1] || fallbackName };
   },
 
   /**
@@ -6194,6 +6240,27 @@ export const bannersAPI = {
   },
 };
 
+export interface ChannelProfile { ships: string; note?: string | null; asks: ChannelAsk[] }
+export interface ChannelWord { value: string; words: string }
+export interface ChannelFulfilment {
+  profile: ChannelProfile; source: string; marketplace?: boolean;
+  steps: ChannelWord[]; kinds: ChannelWord[]; roles: ChannelWord[];
+}
+
+/** One setting of a channel's daily files, drawn as the server sends it. */
+export interface ChannelFileSetting {
+  key: string; label: string; hint?: string; kind: string; group?: string; group_label?: string;
+  options?: Array<string | ChannelWord> | null; min?: number | null; max?: number | null;
+  value?: string | number | boolean | null; default?: string | number | boolean | null; source: string;
+}
+export interface ChannelFileSettings { fields: ChannelFileSetting[] }
+
+/** The extension of a stock file answered without a name, from its content type. */
+function extensionOf(contentType: unknown) {
+  const type = String(contentType ?? '');
+  return type.includes('zip') ? 'zip' : type.includes('csv') ? 'csv' : 'xlsx';
+}
+
 // ── Multi-Channel Sync (marketplaces + catalog feeds) ─────────────────────────
 export const channelsAPI = {
   // Platforms the super admin has enabled for this store
@@ -6217,6 +6284,16 @@ export const channelsAPI = {
   },
   deleteConnection: async (id: string) => {
     const r = await api.delete(`/channels/connections/${id}`); return r.data;
+  },
+  getFulfilment: async (id: string) => {
+    const r = await api.get(`/channels/connections/${id}/fulfilment`); return r.data as ChannelFulfilment;
+  },
+  // Both answer the fresh view, so no second read is needed.
+  saveFulfilment: async (id: string, profile: ChannelProfile) => {
+    const r = await api.put(`/channels/connections/${id}/fulfilment`, { profile }); return r.data as ChannelFulfilment;
+  },
+  resetFulfilment: async (id: string) => {
+    const r = await api.delete(`/channels/connections/${id}/fulfilment`); return r.data as ChannelFulfilment;
   },
   testConnection: async (id: string) => {
     const r = await api.post(`/channels/connections/${id}/test`); return r.data?.data;
@@ -6326,9 +6403,30 @@ export const channelsAPI = {
   /** Everything the daily screen needs to describe one channel, in one call. */
   mappedStock: async (channelId: string): Promise<string> => {
     const r = await api.get(`/channels/${channelId}/mapped-stock`, { responseType: 'blob', timeout: 300000 });
-    if (!(r.data instanceof Blob) || !r.data.size || !r.data.type.includes('csv'))
+    if (!(r.data instanceof Blob) || !r.data.size || !/csv|zip/.test(r.data.type))
       throw new Error('No channel stock CSV received. Check the channel and try again.');
-    return r.data.text();
+    if (!r.data.type.includes('zip')) return r.data.text();
+    // Above the channel's row limit the stock comes as numbered CSV parts in one zip: read them as one file.
+    let parts: Record<string, Uint8Array>;
+    try {
+      parts = unzipSync(new Uint8Array(await r.data.arrayBuffer()));
+    } catch {
+      throw new Error('The file could not be opened. Download it again.');
+    }
+    return joinCsvParts(Object.keys(parts).sort().map((name) => new TextDecoder().decode(parts[name])));
+  },
+  getFileSettings: async (channelId: string) => {
+    const r = await api.get(`/channels/${channelId}/file-settings`); return r.data as ChannelFileSettings;
+  },
+  saveFileSettings: async (channelId: string, values: Record<string, string | number | boolean | null>) => {
+    const r = await api.put(`/channels/${channelId}/file-settings`, { values }); return r.data as ChannelFileSettings;
+  },
+  /** The stock file's rows with no HSN or GST rate of their own, as a CSV. */
+  stockFileGaps: async (channelId: string) => {
+    const r = await api.get(`/channels/${channelId}/export/inventory-gaps`, { responseType: 'blob', timeout: 300000 });
+    const cd = String(r.headers?.['content-disposition'] ?? '');
+    const name = /filename="?([^";]+)"?/.exec(cd)?.[1] ?? 'stock-file-gaps.csv';
+    return { blob: r.data as Blob, fileName: name };
   },
   fileConfig: async (channelId: string) => {
     const r = await api.get(`/channels/${channelId}/file-config`);
@@ -6372,7 +6470,8 @@ export const channelsAPI = {
     }
     if (r.status >= 400) throw new Error('The stock file could not be produced.');
     const cd = String(r.headers?.['content-disposition'] ?? '');
-    const name = /filename="?([^";]+)"?/.exec(cd)?.[1] ?? 'channel-inventory.xlsx';
+    const name = /filename="?([^";]+)"?/.exec(cd)?.[1]
+      ?? `channel-inventory.${extensionOf(r.headers?.['content-type'])}`;
     return { queued: false, blob: new Blob([r.data as ArrayBuffer]), fileName: name };
   },
   /**
@@ -6395,7 +6494,7 @@ export const channelsAPI = {
     });
     if (!(r.data instanceof Blob) || !r.data.size) throw new Error('No stock file came back. Check the product list and try again.');
     const cd = String(r.headers?.['content-disposition'] ?? '');
-    const name = /filename="?([^";]+)"?/.exec(cd)?.[1] ?? fallbackName;
+    const name = /filename="?([^";]+)"?/.exec(cd)?.[1] ?? `${fallbackName}.${extensionOf(r.data.type)}`;
     return { blob: r.data as Blob, fileName: name };
   },
   /** A one-row sample in the marketplace's own stock layout, to check the columns before the first real file. */

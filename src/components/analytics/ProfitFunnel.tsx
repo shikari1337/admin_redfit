@@ -24,6 +24,10 @@ import InfoTip from '@/components/common/InfoTip';
  * RTO, returned and lost orders are steps of their own, the return charges paid are a cost step of their own, every
  * step says how many orders its amount covers, costs and deductions read in one colour and what is left in another,
  * and every hint is the shared (i) that opens on hover and on tap.
+ *
+ * COST-2 (owner, 31 Dec 2026: "PTS is the price to stock means purchase price so feed it in all products as cost price
+ * and calcuate profitiblity"): the Without GST ladder goes on to the product cost at PTS and the profit after it, and
+ * both views state that profit in one line. PTS is before GST, so the With GST ladder has no product cost step.
  */
 
 type View = 'with' | 'without';
@@ -58,7 +62,10 @@ interface Figures {
     other_deductions: number;
     total: { with_gst: number; without_gst: number };
   };
-  left: { with_gst: number; without_gst: number };
+  /** Product cost at the ERP's PTS, before GST (COST-2): kept orders, lost orders, and the kept lines with no PTS. */
+  goods?: { cost: number; lost: number; lines: number; lines_without_cost: number; value_without_cost: number };
+  /** `after_goods`: without GST, less the product cost. */
+  left: { with_gst: number; without_gst: number; after_goods?: number };
   checks: { lines_without_mrp: number; lines_mrp_below_price: number };
   /** How many orders each step's amount covers (insights `domain/profit.rs` COUNTS). */
   counts?: Record<string, number>;
@@ -85,6 +92,13 @@ const RTO_HINT = 'What you paid for parcels that came back to you: the return ch
 const n = (v: unknown) => Number(v ?? 0) || 0;
 const nonZero = (v: number) => Math.abs(v) >= 0.005;
 const count = (v: number) => n(v).toLocaleString('en-IN');
+
+/** What PTS is, said once on the screen. */
+const PTS_HINT = 'PTS is the ERP\'s price to stockist, your purchase price before GST.';
+
+/** Whether the product cost of at least one kept line, or of a lost order, is known; if not, no product cost is shown at all. */
+const hasGoods = (f: Figures) => !!f.goods && f.left.after_goods !== undefined
+  && (n(f.goods.lines) > n(f.goods.lines_without_cost) || nonZero(n(f.goods.lost)));
 
 /** The ladder for one view. Parts with nothing in them are left out; steps always show. */
 function ladder(f: Figures, view: View): Rung[] {
@@ -182,6 +196,18 @@ function ladder(f: Figures, view: View): Rung[] {
     amount: n(view === 'with' ? f.left.with_gst : f.left.without_gst), kind: 'total',
     running: n(view === 'with' ? f.left.with_gst : f.left.without_gst),
   });
+  if (view === 'without' && f.goods && hasGoods(f)) {
+    run = n(f.left.without_gst);
+    const goods = n(f.goods.cost) + n(f.goods.lost);
+    step({ key: 'goods', label: 'Product cost at PTS', amount: goods, kind: 'less', orders: cnt('goods'),
+      hint: 'Every kept line with a known PTS, times the quantity not cancelled, at the PTS of the lot the next sale takes today. Goods lost or damaged in transit are included. The order count is of kept orders.' }, -goods);
+    if (nonZero(n(f.goods.lost))) {
+      part('goods_kept', 'In kept orders', n(f.goods.cost));
+      part('goods_lost', 'In orders lost or damaged in transit', n(f.goods.lost));
+    }
+    out.push({ key: 'after_goods', label: 'Profit after product cost', amount: n(f.left.after_goods), kind: 'total',
+      running: n(f.left.after_goods), orders: cnt('goods') });
+  }
   return out;
 }
 
@@ -252,6 +278,23 @@ const Ladder: React.FC<{ rungs: Rung[]; mrp: number; compact?: boolean }> = ({ r
   </div>
 );
 
+/** The profit after product cost in one line, the same in both views (it exists without GST only). */
+const GoodsSummary: React.FC<{ f: Figures }> = ({ f }) => {
+  if (!hasGoods(f)) return null;
+  const profit = n(f.left.after_goods);
+  const kept = n(f.sales.kept_total) - n(f.gst.on_sales.total);
+  const noPts = n(f.goods?.lines_without_cost);
+  return (
+    <p className="mb-2 text-sm text-gray-800">
+      Profit after product cost:{' '}
+      <span className={cn('font-semibold tabular-nums', profit < 0 ? 'text-bad-ink' : 'text-good-ink')}>{fmtRupees(profit)}</span>
+      {kept > 0 && `, ${(profit / kept * 100).toFixed(1)}% of kept sales without GST`}
+      {noPts > 0 && (noPts === 1 ? '; 1 line has no PTS and is not costed' : `; ${count(noPts)} lines have no PTS and are not costed`)}
+      <InfoTip className="ml-1" text={PTS_HINT} />
+    </p>
+  );
+};
+
 /** GST to pay, GST to claim, and what nobody recorded GST on. */
 const GstBox: React.FC<{ f: Figures }> = ({ f }) => {
   const g = f.gst;
@@ -309,6 +352,9 @@ function gaps(f: Figures, single: boolean): string[] {
   if (r && n(r.returning) > 0) out.push(o(n(r.returning), '1 parcel is on its way back; Growcord Ship charges its return once it is back.', '{n} parcels are on their way back; Growcord Ship charges each return once the parcel is back.'));
   if (r && n(r.not_stated) > 0) out.push(o(n(r.not_stated), '1 parcel that came back on your own courier account has no return charge recorded, so it is missing.', '{n} parcels that came back on your own courier account have no return charge recorded, so it is missing.'));
   if (n(c.cod.orders_charge_unknown) > 0) out.push(o(n(c.cod.orders_charge_unknown), '1 delivered COD order has no COD charge recorded (no payout line and none in the booking).', '{n} delivered COD orders have no COD charge recorded (no payout line and none in the booking).'));
+  if (f.goods && hasGoods(f) && n(f.goods.lines_without_cost) > 0) {
+    out.push(`Product cost is not known for ${count(f.goods.lines_without_cost)} of ${count(f.goods.lines)} lines sold (${fmtRupees(f.goods.value_without_cost)} of sales): the ERP states no PTS for them.`);
+  }
   const noMrp = n(f.checks.lines_without_mrp) + n(f.checks.lines_mrp_below_price);
   if (noMrp > 0) out.push(o(noMrp, '1 order line has no MRP, or an MRP below its price, so its price is used as MRP.', '{n} order lines have no MRP, or an MRP below their price, so their price is used as MRP.'));
   return out;
@@ -345,7 +391,7 @@ export const ProfitFunnel: React.FC<{ range: PanelRange; allowed: boolean }> = (
         <div>
           <h2 className="text-sm font-semibold text-gray-500">Profitability</h2>
           <p className="text-sm text-gray-500">
-            Orders placed in the period, cancelled ones aside: from MRP to what is left after shipping, return (RTO), gateway and COD charges. Product cost is not in it.
+            Orders placed in the period, cancelled ones aside: from MRP to what is left after shipping, return (RTO), gateway and COD charges. {data?.sales && hasGoods(data) ? 'Then the product cost at PTS, without GST.' : 'Product cost is not in it.'}
           </p>
         </div>
         <Segmented label="Show amounts" value={view} onChange={(k) => setView(k as View)} options={VIEW_OPTIONS} />
@@ -365,6 +411,7 @@ export const ProfitFunnel: React.FC<{ range: PanelRange; allowed: boolean }> = (
               <CompareBars rows={funnelBars(data, view)} />
             </ChartCard>
             <ChartCard title="Step by step" sub={`${view === 'with' ? 'Amounts as paid, GST inside' : 'GST on sales to pay and GST the costs state are taken out'}. Costs and deductions are tinted, what is left is green, a loss is red.`} dim={loading}>
+              <GoodsSummary f={data} />
               <Ladder rungs={rungs} mrp={n(data.sales.mrp_value)} />
             </ChartCard>
           </div>
@@ -428,6 +475,7 @@ export const OrderProfitCard: React.FC<{ orderId: string; allowed: boolean }> = 
           <Unavailable>{loading || !inView ? 'Loading...' : 'No figures for this order.'}</Unavailable>
         ) : (
           <div className="space-y-3">
+            <GoodsSummary f={data} />
             <Ladder rungs={rungs} mrp={n(data.sales.mrp_value)} compact />
             <GstBox f={data} />
             {notes.length > 0 && (

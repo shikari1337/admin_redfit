@@ -420,6 +420,7 @@ export const MENU: MenuGroup[] = [
       { label: 'Coupons', to: '/coupons', perm: 'marketing.read', modules: ['coupons'], tip: 'Discount codes and who may use them.', owns: ['/coupons/new', '/coupons/:id/edit'] },
       // HMAPP-3 point 6: discounts only for orders placed in the app (read as coupons are, marketing.read).
       { label: 'App Offers', to: '/app/offers', perm: 'marketing.read', modules: ['coupons'], tip: 'Discounts only for orders placed in the app, shown there as the App price.' },
+      { label: 'App Notifications', to: '/app/notifications', perm: 'marketing.read', modules: ['push'], tip: 'Write and send a notification to people who use your app or website.' },
       { label: 'Meta catalog', to: '/panel/marketing/meta/catalog', perm: 'marketing.read', modules: ['connectors', 'channel_sync'], tip: 'Your products on Facebook, Instagram and WhatsApp, and what Meta refused.' },
     ], undefined, ['Catalog and shopping', 'Offers and channels']),
   ]),

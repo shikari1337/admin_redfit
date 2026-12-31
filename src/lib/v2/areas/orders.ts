@@ -353,6 +353,9 @@ export const ORDER_ROUTES: V2Route[] = [
 
   { m: 'POST', from: '/orders/:id/platform-file', row: 'wms bench platform_file', to: '/api/v2/wms/floor/orders/{id}/platform-file',
     body: c => ({ kind: c.body.kind, carrier: c.body.carrier, awb: c.body.awb, pdf_base64: c.body.pdf_base64 ?? c.body.pdfBase64 }) },
+  // CHANNEL-STEPS-31DEC: what the order's channel asks, and one answer at a time ({key, value?, pdf_base64?}).
+  { m: 'GET', from: '/orders/:id/channel-details', row: 'wms new: CHANNEL-STEPS-31DEC', to: '/api/v2/wms/floor/orders/{id}/channel-details' },
+  { m: 'POST', from: '/orders/:id/channel-details', row: 'wms new: CHANNEL-STEPS-31DEC', to: '/api/v2/wms/floor/orders/{id}/channel-details' },
   { m: 'GET', from: '/orders/:id', row: 'commerce orders.ts:418 (+ /orders/order/:id merged)', to: `${O}/orders/{id}`, reply: orderDetail },
   { m: 'GET', from: '/orders/order/:id', row: 'commerce orders.ts:339 (merged into GET /orders/{id})', to: `${O}/orders/{id}`, reply: orderDetail },
   { m: 'PUT', from: '/orders/:id', row: 'commerce orders.ts:1871', method: 'PATCH', to: `${O}/orders/{id}` },

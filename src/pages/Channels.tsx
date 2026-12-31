@@ -25,6 +25,7 @@ import {
   areaFigureOf, areaGroupOf, areaLink, areaTile, storeMoneyOf, type AreaPanelAnswer,
 } from '../components/panelAnalytics/areaPanel';
 import InfoTip from '../components/common/InfoTip';
+import WarehouseSteps from '../components/channels/WarehouseSteps';
 import { fmtRupees } from '../lib/money';
 import {
   RefreshCw, Trash2, Settings2, Rss, CheckCircle2, ExternalLink, ClipboardList,
@@ -707,6 +708,7 @@ export default function Channels() {
                   </div>
                 </>
               )}
+              {editing && <WarehouseSteps key={editing.id} connectionId={editing.id} />}
             </div>
           )}
           <DialogFooter>

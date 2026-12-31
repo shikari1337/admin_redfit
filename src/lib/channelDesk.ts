@@ -34,6 +34,19 @@ export function setupError(name: string, buffer: unknown, accounts: ChannelRef[]
   return '';
 }
 
+/** Words the order record keeps for itself, so no detail may take them as its key. */
+const RESERVED_DETAIL_KEYS = ['external_stock', 'confirmed', 'answers', 'answer_log', 'label_by', 'manifest_by', 'invoice_by', 'carrier_code'];
+
+/** A new channel detail's key, made once from its label: `^[a-z][a-z0-9_]{0,31}$`, unused and not reserved. */
+export function detailKey(label: string, taken: string[]) {
+  const base = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+/, '').slice(0, 32).replace(/_+$/, '') || 'detail';
+  let key = base;
+  for (let n = 2; taken.includes(key) || RESERVED_DETAIL_KEYS.includes(key); n++) {
+    key = base.slice(0, 31 - String(n).length) + '_' + n;
+  }
+  return key;
+}
+
 export type CapMode = 'none' | 'units' | 'pct';
 export function stockLimit(mode: CapMode, input: string) {
   if (mode === 'none') return { active: false, cap_units: null, cap_pct: null };
@@ -43,4 +56,27 @@ export function stockLimit(mode: CapMode, input: string) {
   if (mode === 'pct' && /^[0-9]+([.][0-9]{1,2})?$/.test(input) && value <= 100)
     return { active: true, cap_units: null, cap_pct: value };
   return null;
+}
+
+/** CSV files that each carry the same header row, read as one: the header once, then every part's rows. */
+export function joinCsvParts(parts: string[]) {
+  return parts.map((part, i) => {
+    const rows = i ? part.slice(part.indexOf('\n') + 1) : part;
+    return rows && !rows.endsWith('\n') ? rows + '\r\n' : rows;
+  }).join('');
+}
+
+/**
+ * The settings fields as the server ordered them, one run per group, so each run gets one heading. A field with no group
+ * is kept, in a run with no heading.
+ */
+export function groupRuns<T extends { group?: string | null; group_label?: string | null }>(fields: T[]) {
+  const runs: Array<{ group: string; label: string; fields: T[] }> = [];
+  for (const f of fields) {
+    const group = f.group ?? '';
+    const last = runs[runs.length - 1];
+    if (last && last.group === group) last.fields.push(f);
+    else runs.push({ group, label: group ? f.group_label ?? '' : '', fields: [f] });
+  }
+  return runs;
 }

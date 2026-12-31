@@ -27,6 +27,8 @@ export interface CatalogItem {
   kind: CatalogKind;
   /** A category's parent id (categories only). */
   parent: string | null;
+  /** Its address word (`/brand/<slug>`), when the list carries one. */
+  slug?: string;
 }
 
 /** The catalogue's form attribute (the slug the storefront's form pages and Products.tsx use). */
@@ -56,6 +58,7 @@ async function fetchKind(kind: CatalogKind): Promise<CatalogItem[]> {
       id: String(r.id ?? r._id ?? ''),
       name: String(r.name ?? r.label ?? r.slug ?? ''),
       kind,
+      slug: r.slug ? String(r.slug) : undefined,
       parent: kind === 'category' && (r.parent ?? r.parent_id) ? String(r.parent ?? r.parent_id) : null,
     }))
     .filter((x) => x.id && x.name);

@@ -64,9 +64,10 @@ interface Props {
   onUseAddress?: (addr: any) => void;
   /**
    * `quote` is a quotation: nobody matching still leaves a quote to send.
-   * The account question belongs to an order, where saving can create a customer.
+   * The account question belongs to an order, where saving can create a customer. `find` only picks
+   * somebody who already exists.
    */
-  mode?: 'order' | 'quote';
+  mode?: 'order' | 'quote' | 'find';
 }
 
 /**
@@ -225,6 +226,7 @@ const CustomerPicker: React.FC<Props> = ({
               <div className="px-3 py-2.5 text-sm text-ink-soft">
                 {mode === 'quote'
                   ? `Nobody here matches "${q.trim()}". Fill the details in below and save the quotation.`
+                  : mode === 'find' ? `Nobody here matches "${q.trim()}".`
                   : `Nobody here matches "${q.trim()}". Fill the details in below. This is a new customer.`}
               </div>
             )}

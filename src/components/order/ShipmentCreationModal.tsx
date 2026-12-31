@@ -7,6 +7,7 @@ import { toMoney } from '../../lib/v2/money';
 import { fmtRupees } from '../../lib/money';
 import { canSpend, storeWalletOf, type StoreWallet } from '../growship/WalletCard';
 import InfoTip from '../common/InfoTip';
+import CourierSelect from '../shipments/CourierSelect';
 
 interface Warehouse {
   _id: string;
@@ -175,8 +176,12 @@ interface ShipmentCreationModalProps {
     packageBoxId?: string;
     /** Manual parcels: what was paid to the carrier, rupees (asked every time; 0 only when typed as 0). */
     manualShippingCharge?: number;
+    /** Manual parcels: the tracked courier's code; absent for a typed name. */
+    manualCarrierCode?: string;
   }) => void;
   loading: boolean;
+  /** The server's refusal of the courier code sent (`ship.courier_not_tracked`), shown at the courier picker. */
+  courierRefusal?: { code: string; words: string } | null;
   selectedShippingProvider: ShipProviderId;
   /**
    * Typed with the three original providers so a caller whose state is that narrower union (Order Detail)
@@ -344,7 +349,10 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
   orderId,
   orderItems = [],
   remainingByKey,
+  courierRefusal,
 }) => {
+  const [manualCarrierCode, setManualCarrierCode] = useState<string | null>(null);
+  useEffect(() => { if (!isOpen) setManualCarrierCode(null); }, [isOpen]);
   const [courierRates, setCourierRates] = useState<CourierRate[]>([]);
   const [delhiveryRates, setDelhiveryRates] = useState<DelhiveryServiceType[]>([]);
   const [selectedDelhiveryType, setSelectedDelhiveryType] = useState<'express' | 'surface' | null>(null);
@@ -1057,6 +1065,7 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
             itemSelections: selectedItemIndices.length > 0 ? buildItemSelections() : undefined,
             packageBoxId: selectedPackageBoxId || undefined,
             manualShippingCharge: selectedShippingProvider === 'manual' ? Number(manualCharge.trim()) : undefined,
+            manualCarrierCode: selectedShippingProvider === 'manual' ? manualCarrierCode || undefined : undefined,
           });
         }}
         disabled={isSubmitDisabled}
@@ -1854,18 +1863,15 @@ const ShipmentCreationModal: React.FC<ShipmentCreationModalProps> = ({
                         onClick={(e) => e.stopPropagation()}
                       />
                     </div>
-                    <div>
-                      <label className="block text-xs font-medium text-gray-700 mb-1">
-                        Carrier name *
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <label htmlFor="manual-courier" className="block text-xs font-medium text-gray-700 mb-1">
+                        Courier *
                       </label>
-                      <input
-                        type="text"
-                        value={manualCarrierName}
-                        onChange={(e) => onManualCarrierNameChange(e.target.value)}
-                        placeholder="e.g., Blue Dart, FedEx"
-                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        onClick={(e) => e.stopPropagation()}
-                      />
+                      <CourierSelect id="manual-courier" value={{ name: manualCarrierName, code: manualCarrierCode }}
+                        onChange={(v) => { setManualCarrierCode(v.code); onManualCarrierNameChange(v.name); }} />
+                      {manualCarrierCode && courierRefusal?.code === manualCarrierCode && (
+                        <p role="alert" className="mt-1 text-xs text-red-700">{courierRefusal.words}</p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-gray-700 mb-1">

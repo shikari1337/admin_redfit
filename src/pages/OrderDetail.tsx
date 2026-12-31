@@ -194,6 +194,7 @@ const OrderDetail: React.FC = () => {
   const [confirmingOrder, setConfirmingOrder] = useState(false);
   const [manualTrackingId, setManualTrackingId] = useState('');
   const [manualCarrierName, setManualCarrierName] = useState('');
+  const [courierRefusal, setCourierRefusal] = useState<{ code: string; words: string } | null>(null);
   const [manualTrackingUrl, setManualTrackingUrl] = useState('');
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [showPaymentVerifyModal, setShowPaymentVerifyModal] = useState(false);
@@ -280,26 +281,33 @@ const OrderDetail: React.FC = () => {
   };
   useEffect(() => { loadParcels(); }, [orderKey, parcelCount, parcelsReadable]);
 
+  // The route has no key, so this page stays mounted from one order to the next: a re-read begun for the
+  // order left behind (after a save on it) must not put that order back under the new address.
+  const idNow = useRef(id);
+  idNow.current = id;
+
   const fetchOrder = async () => {
     try {
       const response = await ordersAPI.getById(id);
+      if (idNow.current !== id) return;
       const orderData = response?.data || response;
       setOrder(orderData);
       // Shareable review-and-pay link — useful while unpaid, or for COD orders
       // that want to pay online before dispatch.
       if (orderData && (orderData.paymentStatus !== 'completed')) {
         ordersAPI.getPayLink(orderData.orderId || id)
-          .then((r: any) => setPayLink(r?.url ?? r?.data?.url ?? null))
-          .catch(() => setPayLink(null));
+          .then((r: any) => { if (idNow.current === id) setPayLink(r?.url ?? r?.data?.url ?? null); })
+          .catch(() => { if (idNow.current === id) setPayLink(null); });
       } else {
         setPayLink(null);
       }
     } catch (error) {
+      if (idNow.current !== id) return;
       console.error('Failed to load order:', error);
       toast({ variant: "destructive", title: "Error", description: 'Failed to load order' });
       navigate('/orders');
     } finally {
-      setLoading(false);
+      if (idNow.current === id) setLoading(false);
     }
   };
 
@@ -845,6 +853,7 @@ const OrderDetail: React.FC = () => {
         shipmentData.manualCarrierName = manualCarrierName;
         shipmentData.manualTrackingUrl = manualTrackingUrl || undefined;
         shipmentData.manualShippingCharge = modalData?.manualShippingCharge;
+        if (modalData?.manualCarrierCode) shipmentData.manualCarrierCode = modalData.manualCarrierCode;
       } else {
         if ((selectedShippingProvider === 'shiprocket' || (selectedShippingProvider as string) === 'growcord_ship') && modalData?.selectedCourierId) shipmentData.courierCompanyId = modalData.selectedCourierId;
         if ((selectedShippingProvider as string) === 'growcord_ship' && modalData?.existingAwb) shipmentData.existingAwb = modalData.existingAwb;
@@ -856,6 +865,7 @@ const OrderDetail: React.FC = () => {
         if (selectedShippingProvider === 'delhivery' && modalData?.selectedDelhiveryType) shipmentData.delhiveryServiceType = modalData.selectedDelhiveryType;
       }
       
+      setCourierRefusal(null);
       const response = await shipmentsAPI.create(shipmentData);
 
       // The shared axios interceptor (services/api.ts normalizeResponse) already
@@ -882,6 +892,10 @@ const OrderDetail: React.FC = () => {
       setManualTrackingUrl('');
       fetchOrder();
     } catch (error: any) {
+      const refused = error.response?.data;
+      if (refused?.code === 'ship.courier_not_tracked' && modalData?.manualCarrierCode) {
+        setCourierRefusal({ code: modalData.manualCarrierCode, words: refused.message });
+      }
       toast({ variant: "destructive", title: "Shipment Failed", description: error.response?.data?.message || 'Failed to create shipment.' });
     } finally {
       setSendingToShiprocket(false);
@@ -2163,7 +2177,14 @@ const OrderDetail: React.FC = () => {
       {canAccess('shipping') && (
         <ShipmentCreationModal
           isOpen={showShipmentModal}
-          onClose={() => setShowShipmentModal(false)}
+          onClose={() => {
+            setShowShipmentModal(false);
+            // The courier's code is cleared by the window; a name left behind would read as "Other courier".
+            setManualCarrierName('');
+            setManualTrackingId('');
+            setManualTrackingUrl('');
+            setCourierRefusal(null);
+          }}
           onSubmit={handleCreateShipment}
           loading={sendingToShiprocket}
           selectedShippingProvider={selectedShippingProvider}
@@ -2174,6 +2195,7 @@ const OrderDetail: React.FC = () => {
           shippingProviders={shippingProviders}
           manualTrackingId={manualTrackingId}
           manualCarrierName={manualCarrierName}
+          courierRefusal={courierRefusal}
           manualTrackingUrl={manualTrackingUrl}
           onManualTrackingIdChange={setManualTrackingId}
           onManualCarrierNameChange={setManualCarrierName}
