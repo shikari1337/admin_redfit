@@ -14,7 +14,7 @@
  * the person has seen that.
  */
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { channelsAPI, exportsAPI } from '../services/api';
+import { blobErrorMessage, channelsAPI, exportsAPI } from '../services/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -29,12 +29,14 @@ import { Link, useLocation } from 'react-router-dom';
 import { useChannelAccount } from '../hooks/useChannelAccount';
 import { channelKind, channelLink } from '../lib/channelDesk';
 import { ChannelHistory, RecentUploads } from './ChannelImport';
+import SheetChanges from '../components/channels/SheetChanges';
+import FileSettings from '../components/channels/FileSettings';
 import { margLayout } from '../lib/tataFiles';
 import { billDay, isMarg, margMapping, margSummary } from '../lib/tataMarg';
 import { parseCsv } from '../lib/csv';
 import { TATA, orderMappingProblem, stockFileCounts } from '../lib/tata1mg';
 import {
-  HEALTHMUG, anyMismatch, channelWords, heldCount, heldOrders, heldSentence, historyCounts, marketReturns, orderTerms, processCounts,
+  HEALTHMUG, anyMismatch, channelWords, heldCount, heldOrders, heldSentence, historyCounts, marketReturns, orderTerms, processCounts, changeCounts, changeTotal, otherChanges, sheetChanges,
   sheetLine, sheetMoney, stockGate, stockListSummary,
 } from '../lib/marketFiles';
 import { fmtMinor, fmtRupees, fmtRupeesOrDash } from '../lib/money';
@@ -117,6 +119,7 @@ interface Plan {
   orders: PlanOrder[];
   /** CONTRACT 2 and 3, read through lib/marketFiles. */
   history?: unknown;
+  changes?: unknown;
   returns?: unknown;
   /** Orders held for the store to fix (a line problem): never created, not in `problems`. */
   held?: unknown;
@@ -145,6 +148,7 @@ interface CreateResult {
   history?: unknown;
   returns?: unknown;
   held?: unknown;
+  changes?: unknown;
 }
 
 const TataInventory = lazy(() => import('./TataInventory'));
@@ -179,6 +183,8 @@ function DailyFiles() {
   const [marg, setMarg] = useState<ReturnType<typeof margSummary> | null>(null);
   const [checked, setChecked] = useState(false);
   const [saved, setSaved] = useState(false);
+  /** File settings changed with a sheet on screen: its plan was dropped and it must be checked again. */
+  const [recheck, setRecheck] = useState(false);
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [showMatch, setShowMatch] = useState(false);
@@ -229,7 +235,7 @@ function DailyFiles() {
   }, [channelId, refreshGate]);
 
   function resetUpload() {
-    setMarg(null); setChecked(false); setSaved(false);
+    setMarg(null); setChecked(false); setSaved(false); setRecheck(false);
     setFile(null); setPreview(null); setMapping({}); setResult(null);
     setResultMessage(''); setShowMatch(false); setMatchEdited(false);
     if (fileInput.current) fileInput.current.value = '';
@@ -257,7 +263,14 @@ function DailyFiles() {
   const sentMatch = outside && !matchEdited ? {} : mapping;
 
   // On the file configuration, not all of `info`: a lock read (refreshGate) keeps it, so a typed date stays.
-  useEffect(() => { setStartDay(orderTerms(info?.fileConfig?.orders).processFrom ?? ''); }, [info?.fileConfig]);
+  // A typed date not yet saved stays when the same channel's card is read again.
+  const savedDay = useRef({ channel: '', day: '' });
+  useEffect(() => {
+    const was = savedDay.current;
+    const now = { channel: info?.channel.id ?? '', day: orderTerms(info?.fileConfig?.orders).processFrom ?? '' };
+    savedDay.current = now;
+    setStartDay((typed) => (was.channel === now.channel && typed !== was.day ? typed : now.day));
+  }, [info?.fileConfig]);
 
   /** CONTRACT 1: save the first bill date to process on the connection (the existing settings write). */
   async function saveStartDay() {
@@ -368,7 +381,7 @@ function DailyFiles() {
 
   async function reRunPlan() {
     if (!activeFile || !file || orderProblem || !canWrite || !preview || !createAllowed || needsStart) return;
-    setBusy('preview');
+    setBusy('preview'); setResult(null); setResultMessage('');
     try {
       const res = await channelsAPI.importOrders(channelId, file, { mapping: sentMatch, dryRun: true });
       if (!res?.totals || !Array.isArray(res.orders)) throw new Error('This channel needs the order import register.');
@@ -391,16 +404,22 @@ function DailyFiles() {
       setResult(res);
       // CONTRACT 3: on a real run each matched return line is a return on the desk.
       const raised = outside ? marketReturns(res.returns)?.linked.returns ?? 0 : 0;
+      // What the sheet changed on orders already held; its returns include the sheet's own return lines.
+      const changes = changeCounts(res.changes);
+      const returns = changes?.returned || raised;
       const done = [
         res.created.length ? `${res.created.length} order${res.created.length === 1 ? '' : 's'} created` : '',
-        raised ? `${raised} return${raised === 1 ? '' : 's'} raised on the returns desk` : '',
+        changes?.cancelled ? `${changes.cancelled} order${plural(changes.cancelled)} cancelled` : '',
+        returns ? `${returns} return${plural(returns)} raised on the returns desk` : '',
+        changes?.delivered ? `${changes.delivered} order${plural(changes.delivered)} marked delivered` : '',
+        changes?.problems ? `${changes.problems} line${plural(changes.problems)} in the list below need your attention` : '',
       ].filter(Boolean).join(', ');
       // BO 22 Dec: an order with a line problem is held, never created; the rest of the sheet is.
       const held = outside ? heldCount(res).orders : 0;
       setResultMessage([done ? `${done}.` : 'Nothing new to create.', heldSentence(held)].filter(Boolean).join(' '));
       toast({
         title: 'Done',
-        description: `${res.created.length} order(s) created, ${res.duplicates.length} already here${raised ? `, ${raised} return(s) raised` : ''}${held ? `, ${held} held for you to fix` : ''}.`,
+        description: `${res.created.length} order(s) created, ${res.duplicates.length} already here${returns ? `, ${returns} return(s) raised` : ''}${changes?.cancelled ? `, ${changes.cancelled} cancelled` : ''}${changes?.delivered ? `, ${changes.delivered} marked delivered` : ''}${held ? `, ${held} held for you to fix` : ''}.`,
       });
     } catch (e: any) {
       // A refusal is a real answer, not a crash: the server sends back the rows
@@ -436,6 +455,41 @@ function DailyFiles() {
     } finally { setBusy(''); }
   }
 
+  async function downloadGaps() {
+    try {
+      const { blob, fileName } = await channelsAPI.stockFileGaps(channelId);
+      saveBlob(blob, fileName);
+    } catch (e: any) {
+      toast({ title: 'Could not download the list', description: await blobErrorMessage(e, 'Please try again.'), variant: 'destructive' });
+    }
+  }
+
+  /** After a settings save: read the channel's card again without blanking the page or the upload in hand. */
+  const refreshInfo = useCallback(async (id: string) => {
+    try {
+      const cfg: ChannelInfo = await channelsAPI.fileConfig(id);
+      if (cfg?.channel?.id === id) setInfo((prev) => (prev && prev.channel.id === id ? cfg : prev));
+    } catch { /* the next visit reads it */ }
+  }, []);
+
+  /** Check the sheet on screen again, keeping a column match a person made. */
+  function checkAgain() {
+    if (!file || !preview) return;
+    if (matchEdited) void reRunPlan();
+    else void runPreview(file);
+  }
+
+  /** The server reads a sheet with the settings of the moment: nothing may be applied from a plan made before them. */
+  function settingsSaved() {
+    void refreshInfo(channelId);
+    if (marg) { if (!saved) setChecked(false); return; }
+    // A sheet refused at its first check has a file and no preview: check it again with the new settings.
+    if (!preview) { if (file) void runPreview(file); return; }
+    setPreview((p) => (p ? { ...p, plan: null } : p));
+    setResult(null); setResultMessage(''); setRecheck(true);
+    checkAgain();
+  }
+
   async function downloadSample() {
     setBusy('export');
     try {
@@ -446,9 +500,9 @@ function DailyFiles() {
     } finally { setBusy(''); }
   }
 
-  async function downloadJob(id: string) {
+  async function downloadJob(id: string, jobFile?: string) {
     try {
-      const { blob, fileName } = await exportsAPI.download(id);
+      const { blob, fileName } = await exportsAPI.download(id, jobFile || undefined);
       saveBlob(blob, fileName);
     } catch (e: any) {
       toast({ title: 'That file is not ready', description: e?.message ?? '', variant: 'destructive' });
@@ -469,7 +523,8 @@ function DailyFiles() {
         title="Daily files"
         description="Review incoming orders and prepare inventory files for your marketplace."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {fileChannel && <FileSettings key={channelId} channelId={channelId} canWrite={canWrite} working={busy !== ''} onSaved={settingsSaved} />}
             {canWrite && channelId && !storeSource && <Button variant="outline" asChild><Link to={channelLink('/channels/mapping',channelId)}>Map SKUs</Link></Button>}
             <Button variant="outline" asChild><Link to="/channels">All channels</Link></Button>
           </div>
@@ -701,6 +756,16 @@ function DailyFiles() {
                       </div>
                     )}
 
+                    {recheck && !plan && !showMatch && (
+                      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+                        <p role="status">File settings changed. The sheet must be checked again.</p>
+                        <Button size="sm" variant="outline" onClick={checkAgain} disabled={!!busy || !canWrite}>
+                          {busy === 'preview' ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+                          Check the file again
+                        </Button>
+                      </div>
+                    )}
+
                     {plan && (
                       <>
                         {outside ? (
@@ -741,7 +806,10 @@ function DailyFiles() {
                             <div className="text-[11px]">
                               {plan.duplicates.slice(0, 20).map((d) => `${d.order_ref}${d.order_number ? ` (order ${d.order_number})` : ''}`).join(', ')}
                             </div>
-                            <p className="mt-1">They will be left exactly as they are. Re-uploading yesterday's file is safe.</p>
+                            <p className="mt-1">
+                              {sheetChanges(plan.changes)?.items.length ? 'They are not created again; what changes on them is listed below.' : 'They will be left exactly as they are.'}
+                              {' '}Re-uploading yesterday's file is safe.
+                            </p>
                           </Notice>
                         )}
 
@@ -795,30 +863,37 @@ function DailyFiles() {
                           </Notice>
                         )}
 
-                        <div className="flex items-center justify-end gap-2">
+                        {!result?.changes && <SheetChanges value={plan.changes} orderNo={words.orderNo} />}
+
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                           {outside ? (() => {
                             // A sheet of returns only is still processed (matched ones go to the returns desk). An order
                             // that does not add up to the file is never processed (CONTRACT 2: the server refuses it too).
                             const todo = processCounts(plan);
                             const mismatch = anyMismatch(plan);
+                            const changed = otherChanges(plan.changes, todo.returns);
                             return <>
                               {mismatch && <span className="text-xs text-red-700">Fix the orders that do not match the file first.</span>}
                               <Button
                                 onClick={createOrders}
-                                disabled={!canWrite || busy !== '' || !(todo.orders + todo.returns) || blockingProblems.length > 0 || !info.registerAvailable || needsStart || mismatch}
+                                disabled={!canWrite || busy !== '' || !(todo.orders + todo.returns + changeTotal(plan.changes)) || blockingProblems.length > 0 || !info.registerAvailable || needsStart || mismatch}
                               >
                                 {busy === 'create' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
                                 Process: {todo.orders} order{todo.orders === 1 ? '' : 's'}
                                 {todo.returns ? `, ${todo.returns} return line${todo.returns === 1 ? '' : 's'}` : ''}
+                                {changed ? `, ${changed} order change${plural(changed)}` : ''}
                               </Button>
                             </>;
                           })() : (
                           <Button
                             onClick={createOrders}
-                            disabled={!canWrite || busy !== '' || !plan.totals.orders || blockingProblems.length > 0 || !info.registerAvailable}
+                            disabled={!canWrite || busy !== '' || !(plan.totals.orders + changeTotal(plan.changes)) || blockingProblems.length > 0 || !info.registerAvailable}
                           >
                             {busy === 'create' ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
-                            Create {plan.totals.orders} order{plan.totals.orders === 1 ? '' : 's'}
+                            {!plan.totals.orders && changeTotal(plan.changes) ? `Apply ${changeTotal(plan.changes)} order change${plural(changeTotal(plan.changes))}` : <>
+                              Create {plan.totals.orders} order{plan.totals.orders === 1 ? '' : 's'}
+                              {changeTotal(plan.changes) ? ` and apply ${changeTotal(plan.changes)} order change${plural(changeTotal(plan.changes))}` : ''}
+                            </>}
                           </Button>
                           )}
                         </div>
@@ -836,7 +911,7 @@ function DailyFiles() {
                 {result && (
                   <div className="mt-4">
                     <Notice
-                      tone={result.rejected || result.partial ? 'bad' : outside && heldCount(result).orders > 0 ? 'warn' : 'good'}
+                      tone={result.rejected || result.partial ? 'bad' : (outside && heldCount(result).orders > 0) || changeCounts(result.changes)?.problems ? 'warn' : 'good'}
                       icon={result.rejected || result.partial ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                       title={resultMessage || (result.rejected ? 'Nothing was created' : 'Orders created')}
                     >
@@ -861,6 +936,7 @@ function DailyFiles() {
                       )}
                       {outside && <SheetMoneyLine totals={result.totals} />}
                     </Notice>
+                    <SheetChanges value={result.changes} orderNo={words.orderNo} done />
                     {outside && <HeldOrdersView value={result.held} total={heldCount(result).orders} words={words} done />}
                     {outside && <HistoryNote value={result.history} />}
                     {outside && <MarketReturnsView value={result.returns} words={words} done />}
@@ -992,15 +1068,18 @@ function DailyFiles() {
                     <div className="mt-4 border-t pt-3">
                       <div className="text-xs font-medium text-gray-600 mb-1">Files produced</div>
                       <ul className="space-y-1">
-                        {exports.slice(0, 8).map((j) => (
+                        {exports.slice(0, 8).map((j, i, shown) => (
                           <li key={j.id} className="text-xs flex items-center justify-between gap-2">
-                            <span className="truncate">
+                            <span className="min-w-0 break-words">
                               {localeDateTime(j.created_at, undefined, 'en-IN')}, {j.status}
                               {jobNote(j) ? `, ${jobNote(j)}` : ''}
                               <StockCounts summary={j.summary} />
+                              {/* The list is read from today's catalogue, so it is offered once, beside the newest file with gaps. */}
+                              <StockGaps summary={j.summary}
+                                onDownload={shown.findIndex((x) => stockGaps(x.summary).length > 0) === i ? downloadGaps : undefined} />
                             </span>
                             {j.status === 'ready' && (
-                              <Button size="sm" variant="ghost" onClick={() => downloadJob(j.id)}>
+                              <Button size="sm" variant="ghost" onClick={() => downloadJob(j.id, j.file_name)}>
                                 <Download className="h-3 w-3" />
                               </Button>
                             )}
@@ -1058,8 +1137,34 @@ function StockCounts({ summary }: { summary: any }) {
     <span className="block text-gray-600">
       {c.rows} rows, {c.zeroRows} with zero stock, {c.leftOut} left out (never had a batch)
       {c.leftOutCodes.length > 0 && <span title={c.leftOutCodes.join(', ')} className="ml-1 inline-flex align-middle"><Info className="h-3 w-3" aria-label={'Left out: ' + c.leftOutCodes.join(', ')} /></span>}
-      , {c.noGstRate} without a GST rate
     </span>
+  );
+}
+
+/** The catalogue gaps of a stock file job, in words; none when every count is 0 or the job states none. */
+function stockGaps(summary: any): string[] {
+  const n = (key: string) => (Number.isFinite(Number(summary?.[key])) ? Number(summary[key]) : 0);
+  const rows = (count: number) => `${count.toLocaleString('en-IN')} row${plural(count)}`;
+  const out: string[] = [];
+  if (n('no_hsn')) out.push(`${rows(n('no_hsn'))} with no HSN code.`);
+  if (n('no_gst_rate')) out.push(`${rows(n('no_gst_rate'))} with no GST rate, left blank.`);
+  if (n('default_gst_rate')) out.push(`${rows(n('default_gst_rate'))} using the store's default GST rate, as no tax rule is set.`);
+  return out;
+}
+
+/** How many files the job's zip holds, and what the catalogue is missing. */
+function StockGaps({ summary, onDownload }: { summary: any; onDownload?: () => void }) {
+  const files = Number(summary?.files) || 0;
+  const each = Number(summary?.max_rows_per_file) || 0;
+  const gaps = stockGaps(summary);
+  return (
+    <>
+      {files > 1 && <span className="block text-gray-600">{files} files{each ? ` of up to ${each.toLocaleString('en-IN')} rows` : ''} in one zip</span>}
+      {gaps.map((words) => <span key={words} className="block text-amber-800">{words}</span>)}
+      {gaps.length > 0 && onDownload && (
+        <button type="button" className="block underline text-primary" onClick={onDownload}>Download the list</button>
+      )}
+    </>
   );
 }
 
@@ -1360,7 +1465,7 @@ function ListStockFile({ channelId, platformCode, market, locked, onRefused }: {
     if (!file || working) return;
     setWorking('download');
     try {
-      const { blob, fileName } = await channelsAPI.stockFromListFile(channelId, file, `${platformCode}-stock-${todayIso()}.csv`);
+      const { blob, fileName } = await channelsAPI.stockFromListFile(channelId, file, `${platformCode}-stock-${todayIso()}`);
       saveBlob(blob, fileName);
       toast({ title: 'Downloaded', description: fileName });
     } catch (e: any) {

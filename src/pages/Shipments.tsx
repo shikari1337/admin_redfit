@@ -255,6 +255,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
   const [manualTrackingId, setManualTrackingId] = useState('');
   const [manualCarrierName, setManualCarrierName] = useState('');
+  const [courierRefusal, setCourierRefusal] = useState<{ code: string; words: string } | null>(null);
   const [manualTrackingUrl, setManualTrackingUrl] = useState('');
   const [statusCounts, setStatusCounts] = useState<StatusCounts>({
     pending_orders: 0,
@@ -780,6 +781,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         shipmentData.manualTrackingUrl = manualTrackingUrl || undefined;
         // What was paid to the carrier: the modal refuses to submit a manual parcel without it (0 typed as 0).
         shipmentData.manualShippingCharge = modalData?.manualShippingCharge;
+        if (modalData?.manualCarrierCode) shipmentData.manualCarrierCode = modalData.manualCarrierCode;
       }
       if ((selectedShippingProvider === 'shiprocket' || (selectedShippingProvider as string) === 'growcord_ship') && modalData?.selectedCourierId) {
         shipmentData.courierCompanyId = modalData.selectedCourierId;
@@ -817,6 +819,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
       if (modalData?.itemSelections?.length) shipmentData.itemSelections = modalData.itemSelections;
 
       console.log('[Shipments] Creating shipment with data:', shipmentData);
+      setCourierRefusal(null);
       const response = await shipmentsAPI.create(shipmentData);
       console.log('[Shipments] Create shipment response:', response);
 
@@ -843,6 +846,10 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
       setActiveTab(next);
       if (next === activeTab && pagination.page === 1) fetchShipments();
     } catch (error: any) {
+      const refused = error.response?.data;
+      if (refused?.code === 'ship.courier_not_tracked' && modalData?.manualCarrierCode) {
+        setCourierRefusal({ code: modalData.manualCarrierCode, words: refused.message });
+      }
       console.error('Failed to create shipment:', error);
       alert(`Error: ${errorText(error, 'Failed to create shipment')}`);
     } finally {
@@ -1368,6 +1375,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
           setManualTrackingId('');
           setManualCarrierName('');
           setManualTrackingUrl('');
+          setCourierRefusal(null);
         }}
         onSubmit={handleCreateShipment}
         loading={creatingShipment}
@@ -1379,6 +1387,7 @@ const Shipments: React.FC<ShipmentsProps> = ({ fixedProvider, title, intro }) =>
         shippingProviders={providers}
         manualTrackingId={manualTrackingId}
         manualCarrierName={manualCarrierName}
+        courierRefusal={courierRefusal}
         manualTrackingUrl={manualTrackingUrl}
         onManualTrackingIdChange={setManualTrackingId}
         onManualCarrierNameChange={setManualCarrierName}

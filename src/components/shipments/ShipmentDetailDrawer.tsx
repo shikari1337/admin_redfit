@@ -21,7 +21,7 @@ import ShipmentTimeline from './ShipmentTimeline';
 import {
   chargeBasisText, chargeEditable, chargeHistory, courierUpdate, customerAnswerLine, hasCarrierDocuments, isRto, isTerminal,
   kindWords, RETURN_KIND_WORDS, returnAnsweredWords, returnFactsOf, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, ndrPhoneOf, needsNdrAnswer, ndrPendingOf, NDR_PENDING_WORDS, nextStep, providerLabel, providerOf,
-  pickupCancelText, pickupChangeable, shipmentAwb, shipmentBoxes, shipmentCharge, shipmentCod, shipmentCourier, shipmentTags,
+  pickupCancelText, pickupChangeable, shipmentAwb, shipmentBoxes, shipmentCharge, shipmentCod, shipmentCourier, shipmentTags, trackStateOf,
 } from './shipmentFacts';
 import { NdrActionButtons, NdrActionDialog, type NdrTarget } from './NdrActions';
 import { deliveryRequestOf } from '@/lib/deliverySupport';
@@ -325,6 +325,8 @@ const ShipmentDetailDrawer: React.FC<ShipmentDetailDrawerProps> = ({ shipmentId,
                 <p className="font-medium text-slate-800">{said.words}</p>
               </div>
             )}
+
+            {manual && trackStateOf(shipment) && <p className="text-sm text-muted-foreground">{trackStateOf(shipment)}</p>}
 
             <div className="grid grid-cols-2 gap-3 text-sm">
               <Fact k="AWB">

@@ -6,6 +6,7 @@ import { useChannelAccount } from '../hooks/useChannelAccount';
 import { Label } from '@/components/ui/label';
 import { localeDateTime } from '../utils/date';
 import { channelLink } from '../lib/channelDesk';
+import { changeCountWords, changeCounts } from '../lib/marketFiles';
 import { isMarg } from '../lib/tataMarg';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -102,6 +103,9 @@ export function RecentUploads({ channelId }: { channelId: string }) {
             <li key={i.id} className="break-words">
               {localeDateTime(i.created_at, undefined, 'en-IN')} · {i.purpose} · {i.file_name ?? 'file'} ·{' '}
               {i.row_count} rows, {i.applied_count} applied, {i.skipped_count} skipped · {i.status}
+              {changeCounts(i.changes) && <span className="block">
+                Orders already here: {changeCountWords(changeCounts(i.changes)!, true).map(([label, n]) => `${label.toLowerCase()} ${n}`).join(', ')}
+              </span>}
             </li>
           ))}
         </ul>}

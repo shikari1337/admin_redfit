@@ -33,7 +33,7 @@ import { formatDate, formatDateTime, formatPickupWhen } from '../../utils/date';
 import {
   type NdrAction, canCancelShipment, chargeBasisText, chargeLine, collectsWithBooking, courierUpdate, customerAnswerLine, hasCarrierDocuments, isTerminal,
   isRto, latestFailedAtOf, ndrActionsFor, ndrCustomerAnswerOf, ndrDetailsOf, needsNdrAnswer, ndrPendingOf, NDR_PENDING_WORDS, nextStatuses, nextStep, pickupChangeable, providerLabel, providerOf,
-  pickedUpAtOf, returnFactsOf, returnLine, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentOrderTotals, shipmentTags, shipmentValue,
+  pickedUpAtOf, returnFactsOf, returnLine, shipmentAwb, shipmentCharge, shipmentCod, shipmentCourier, shipmentOrderTotals, shipmentTags, shipmentValue, trackStateOf,
 } from './shipmentFacts';
 import { NdrActionButtons } from './NdrActions';
 import { BuyerPhone, ParcelFollowUp, parcelPhoneOf } from './ParcelFollowUp';
@@ -270,6 +270,9 @@ const ShipmentTable: React.FC<ShipmentTableProps> = ({
                     <div className="font-medium">{providerLabel(provider, providerNames)}</div>
                     {courier && courier.toLowerCase() !== provider.toLowerCase() && (
                       <div className="text-xs text-muted-foreground">{courier}</div>
+                    )}
+                    {manual && trackStateOf(shipment) && (
+                      <div className="text-xs text-muted-foreground max-w-[200px]">{trackStateOf(shipment)}</div>
                     )}
                   </TableCell>
                   <TableCell>

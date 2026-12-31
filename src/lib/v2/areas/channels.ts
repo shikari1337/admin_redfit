@@ -99,6 +99,8 @@ function briefPlan(p: any): any {
     // BO 22 Dec: orders held for the store to fix (a line problem), never created; not in `problems`.
     held: rowsOf(p.held),
     returns: p.returns ?? null,
+    // CHANNEL-STEPS-31DEC: what the sheet changes on orders we already hold (cancelled, returned, delivered).
+    changes: p.changes ?? null,
   };
 }
 
@@ -165,6 +167,10 @@ export const CHANNEL_ROUTES: V2Route[] = [
       return { __v2raw: true, data: r.data, status: r.status, headers: r.headers };
     },
   },
+  // CHANNEL-STEPS-31DEC: the channel's file settings ({fields}; PUT takes {values}) and the stock file's gaps (CSV).
+  { m: 'GET', from: '/channels/:id/file-settings', row: 'commerce new: CHANNEL-STEPS-31DEC', to: '/api/v2/commerce/channels/{id}/file-settings' },
+  { m: 'PUT', from: '/channels/:id/file-settings', row: 'commerce new: CHANNEL-STEPS-31DEC', to: '/api/v2/commerce/channels/{id}/file-settings' },
+  { m: 'GET', from: '/channels/:id/export/inventory-gaps', row: 'commerce new: CHANNEL-STEPS-31DEC', to: '/api/v2/commerce/channels/{id}/export-inventory/gaps' },
   { m: 'GET', from: '/channels/:id/file-config', row: 'commerce channels.ts:515', to: '/api/v2/commerce/channels/{id}/file-config' },
   // A one-row sample in the channel's layout (commerce api/channels/files.rs:1000, a file download); the caller asks for a blob.
   { m: 'GET', from: '/channels/:id/export/template', row: 'commerce channels.ts:591', to: '/api/v2/commerce/channels/{id}/export-template' },
@@ -206,6 +212,10 @@ export const CHANNEL_ROUTES: V2Route[] = [
   { m: 'POST', from: '/channels/connections', row: 'commerce channels.ts:101', to: '/api/v2/commerce/channels', bs: {'display_name':'s','fields':'j','inventory_buffer_pct':'i','platform_code':'s','pull_schedule':'s','push_schedule':'s','sync_inventory':'b','sync_listings':'b','sync_orders':'b'}, reply: wrapData },
   { m: 'GET', from: '/channels/connections/:id', row: 'commerce channels.ts:93', to: '/api/v2/commerce/channels/{id}', reply: wrapData },
   { m: 'PUT', from: '/channels/connections/:id', row: 'commerce channels.ts:123', method: 'PATCH', to: '/api/v2/commerce/channels/{id}', bs: {'config':'j','display_name':'s','fields':'j','inventory_buffer_pct':'i','is_active':'b','pull_schedule':'s','push_schedule':'s','sync_inventory':'b','sync_listings':'b','sync_orders':'b'}, reply: wrapData },
+  // CHANNEL-STEPS-31DEC: a connection's warehouse steps. PUT takes {profile}; DELETE goes back to the standard steps.
+  { m: 'GET', from: '/channels/connections/:id/fulfilment', row: 'commerce new: CHANNEL-STEPS-31DEC', to: '/api/v2/commerce/channels/{id}/fulfilment' },
+  { m: 'PUT', from: '/channels/connections/:id/fulfilment', row: 'commerce new: CHANNEL-STEPS-31DEC', to: '/api/v2/commerce/channels/{id}/fulfilment' },
+  { m: 'DELETE', from: '/channels/connections/:id/fulfilment', row: 'commerce new: CHANNEL-STEPS-31DEC', to: '/api/v2/commerce/channels/{id}/fulfilment' },
   { m: 'DELETE', from: '/channels/connections/:id', row: 'commerce channels.ts:151', method: 'POST', to: '/api/v2/commerce/channels/{id}/remove', bs: 'j' },
   { m: 'POST', from: '/channels/connections/:id/auto-map', row: 'commerce channels.ts:247', to: '/api/v2/commerce/channels/{id}/auto-map', bs: 'j' },
   { m: 'POST', from: '/channels/connections/:id/feed-token', row: 'commerce channels.ts:184', to: '/api/v2/commerce/channels/{id}/feed-token', bs: 'j', reply: wrapData },

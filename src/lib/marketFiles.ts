@@ -262,3 +262,68 @@ export function stockGate(v: unknown): StockGate {
   const locked = flag(s.required) === true && flag(s.available) === false;
   return { locked, message: locked ? text(s.message) : null };
 }
+
+/**
+ * CHANNEL-STEPS-31DEC: what an order sheet's cancelled, returned, refunded and delivered lines change on orders already
+ * held (the server's `changes`, null when the sheet says nothing but new orders). `items` keeps the server's own keys.
+ */
+export interface SheetChange {
+  row: number | null; orderRef: string; orderNumber: string | null; said: string;
+  from: string | null; to: string | null; action: string | null; outcome: string; message: string | null;
+}
+export interface SheetChangeCounts {
+  cancelled: number; returned: number; delivered: number; unchanged: number; notHeld: number; problems: number;
+}
+
+export function changeCounts(v: unknown): SheetChangeCounts | null {
+  if (!v || typeof v !== 'object') return null;
+  const c = v as Record<string, unknown>;
+  return {
+    cancelled: count(c.cancelled) ?? 0, returned: count(c.returned) ?? 0, delivered: count(c.delivered) ?? 0,
+    unchanged: count(c.unchanged) ?? 0, notHeld: count(c.not_held) ?? 0, problems: count(c.problems) ?? 0,
+  };
+}
+
+/** Problems first, then what cancels, returns and delivers, then the lines that change nothing. */
+const changeRank = (c: SheetChange) => (c.outcome === 'problem' ? 0
+  : c.action === 'cancel' ? 1 : c.action === 'return' ? 2 : c.action === 'deliver' ? 3 : c.outcome === 'not_held' ? 4 : 5);
+
+export function sheetChanges(v: unknown) {
+  const counts = changeCounts(v);
+  if (!counts) return null;
+  const c = v as Record<string, unknown>;
+  const items: SheetChange[] = (Array.isArray(c.items) ? c.items : [])
+    .filter((i): i is Record<string, unknown> => !!i && typeof i === 'object')
+    .map((i) => ({
+      row: count(i.row), orderRef: text(i.order_ref) ?? '', orderNumber: text(i.order_number), said: text(i.said) ?? '',
+      from: text(i.from), to: text(i.to), action: text(i.action), outcome: text(i.outcome) ?? '', message: text(i.message),
+    }))
+    .sort((a, b) => changeRank(a) - changeRank(b) || (a.row ?? 0) - (b.row ?? 0));
+  return { ...counts, items, unknownWords: texts(c.unknown_words) };
+}
+
+/** How many orders the sheet will change (or changed): cancelled, returned and delivered. */
+export function changeTotal(v: unknown): number {
+  const c = changeCounts(v);
+  return c ? c.cancelled + c.returned + c.delivered : 0;
+}
+
+/** The six counts in plain words; `done` once the sheet has been applied. */
+export function changeCountWords(c: SheetChangeCounts, done: boolean): Array<[string, number]> {
+  return [
+    [done ? 'Cancelled' : 'To be cancelled', c.cancelled],
+    [done ? 'Returns raised' : 'Returns to be raised', c.returned],
+    [done ? 'Marked delivered' : 'To be marked delivered', c.delivered],
+    ['No change needed', c.unchanged],
+    ['Not in your orders', c.notHeld],
+    ['Need your attention', c.problems],
+  ];
+}
+
+/**
+ * The order changes named beside the sheet's return lines: the returns among the changes are those same lines, so they
+ * are left out when the lines are already counted.
+ */
+export function otherChanges(v: unknown, returnLines: number): number {
+  return changeTotal(v) - (returnLines ? changeCounts(v)?.returned ?? 0 : 0);
+}
