@@ -137,7 +137,7 @@ export default function AttachmentPicker({ items, onChange, disabled }: {
       if (ok.length >= room) { msgs.push(`Only ${MAX_FILES} files can go at once. ${f.name} was left out.`); continue; }
       if (f.size === 0) { msgs.push(`${f.name} is empty.`); continue; }
       if (f.size > MAX_FILE_BYTES) { msgs.push(`${f.name} is larger than 50 MB.`); continue; }
-      if (/svg|html|xml|javascript/i.test(f.type) || /\.(svg|html?|js)$/i.test(f.name)) {
+      if (/^(?!application\/vnd\.openxmlformats-officedocument\.(spreadsheetml\.sheet|wordprocessingml\.document|presentationml\.presentation)$).*(svg|html|xml|javascript)/i.test(f.type) || /\.(svg|html?|js)$/i.test(f.name)) {
         msgs.push(`${f.name} is not a file a ticket takes.`);
         continue;
       }
