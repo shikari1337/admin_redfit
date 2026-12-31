@@ -68,7 +68,7 @@ const AppOffers: React.FC = () => {
         ) : undefined}
       />
       <Notice tone="info">
-        An app offer is a coupon limited to the app, made and changed on the coupon form like every other discount. All codes are on <Link to="/coupons" className="underline">Coupons</Link>. Prices in the app follow the store's price display settings, and an item that is out of stock cannot be ordered whatever the offer.
+        An app offer is a coupon limited to the app, made and changed on the coupon form like every other discount. All codes are on <Link to="/coupons" className="underline">Coupons</Link>. To give a pack, a product or a category its own price in the app, use <Link to="/pricing/app" className="underline">App prices</Link>. Prices in the app follow the store's price display settings, and an item that is out of stock cannot be ordered whatever the offer.
       </Notice>
       {data.loading && !data.data ? <Loading label="Reading the coupons" /> : data.error ? (
         <ErrorNote error={data.error} what="App offers" onRetry={() => void data.reload()} />

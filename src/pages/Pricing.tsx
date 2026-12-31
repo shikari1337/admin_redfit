@@ -1,9 +1,11 @@
 import PricingEngine from '@/components/pricing/PricingEngine';
 import ErpDiscounts from '@/components/pricing/ErpDiscounts';
+import AppPrices from '@/components/pricing/AppPrices';
 /**
  * Pricing (PRICING-AUTO lane D, DEC-089): competitive repricing and Google automated discounts.
  *
  *   /pricing/engine            Dynamic price rules, unit costs, margins and preview
+ *   /pricing/app               prices only the store's app charges (lane APP-PRICE-1)
  *   /pricing/discovery         Website settings: the discovery switches, Run now, and the whole
  *                              website's pricing policy (the settings registry's page for the key
  *                              `pricingDiscovery`, settings_registry.rs `page.path`)
@@ -30,10 +32,11 @@ import PriceRecommendations from '@/components/pricing/PriceRecommendations';
 import DiscoveryRuns from '@/components/pricing/DiscoveryRuns';
 import { GOOGLE_READ_WORDS, PRICING_PERMS, RUN_STATUS_WORDS, discoveryStatus, wordsOf } from '@/lib/v2/pricing';
 
-type TabKey = 'engine' | 'discounts' | 'discovery' | 'changes' | 'recommendations' | 'runs';
+type TabKey = 'engine' | 'app' | 'discounts' | 'discovery' | 'changes' | 'recommendations' | 'runs';
 
 const TABS: ReadonlyArray<{ key: TabKey; label: string }> = [
   { key: 'engine', label: 'Pricing engine' },
+  { key: 'app', label: 'App prices' },
   { key: 'discovery', label: 'Google & discovery' },
   { key: 'discounts', label: 'ERP & B2B discounts' },
   { key: 'changes', label: 'Changes' },
@@ -52,7 +55,7 @@ const Pricing: React.FC = () => {
 
   const tabs = TABS.filter(t => canManage || t.key !== 'engine');
   const tab = tabs.find(t => t.key === tabParam)?.key ?? tabs[0].key;
-  const showDiscovery = tab !== 'engine' && tab !== 'discounts';
+  const showDiscovery = tab !== 'engine' && tab !== 'discounts' && tab !== 'app';
   const go = (key: TabKey, query?: Record<string, string>) => {
     const qs = query ? `?${new URLSearchParams(query).toString()}` : '';
     navigate(`/pricing/${key}${qs}`);
@@ -169,6 +172,7 @@ const Pricing: React.FC = () => {
         </div>
       )}
 
+      {tab === 'app' && <AppPrices />}
       {tab === 'discounts' && <ErpDiscounts />}
       {tab === 'changes' && (
         <PriceChanges
@@ -185,7 +189,7 @@ const Pricing: React.FC = () => {
 
       {tab === 'runs' && <DiscoveryRuns onShowChanges={(id) => go('changes', { run: id })} />}
 
-      {tab !== 'discovery' && s && !s.enabled && (
+      {tab !== 'discovery' && showDiscovery && s && !s.enabled && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
           Price discovery is off.
           <Btn type="button" size="sm" variant="outline" onClick={() => go('discovery')}>Open Website settings</Btn>
