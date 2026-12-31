@@ -28,7 +28,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import {
-  allStockItems, daysUntil, erpApi, erpConnUrl, errorText, isNotServed, n, plural, stockFeed, unitsNum, unitsText, whenText,
+  allStockItems, daysUntil, erpApi, erpConnUrl, errorText, isItemTotal, isNotServed, n, plural, stockFeed, unitsNum, unitsText, whenText,
   type ErpBranch, type ErpConnection, type ErpFacility, type ErpStockItem,
 } from '../../../lib/v2/erp';
 import ErpBatchTable, { ExpiryChip, branchName } from '../../../components/inventory/ErpBatchTable';
@@ -479,15 +479,18 @@ function ItemDrawer({ c, code, onClose, facilityName }: {
 }) {
   const one = useLoad(() => erpApi.stockItem(c.id, code ?? ''), [c.id, code], !!code);
   const batches = one.data?.batches ?? [];
-  const total = batches.reduce((s, b) => s + unitsNum(b.quantity), 0);
-  const expired = batches.filter((b) => (daysUntil(b.expires_on) ?? 0) < 0).length;
+  // The item total row is the ERP's own figure for its batches: counted once, never as a batch.
+  const batchRows = batches.filter((b) => !isItemTotal(b));
+  const totalRows = batches.filter(isItemTotal);
+  const total = (totalRows.length ? totalRows : batchRows).reduce((s, b) => s + unitsNum(b.quantity), 0);
+  const expired = batchRows.filter((b) => (daysUntil(b.expires_on) ?? 0) < 0).length;
   return (
     <Sheet open={!!code} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
         <SheetHeader>
           <SheetTitle className="break-all font-mono">{code}</SheetTitle>
           <SheetDescription>
-            {one.data && !one.loading ? `${plural(batches.length, 'batch', 'batches')} at the ERP, ${unitsText(total)} units in all branches` : "The ERP's batches of this item, by branch."}
+            {one.data && !one.loading ? `${plural(batchRows.length, 'batch', 'batches')} at the ERP, ${unitsText(total)} units in all branches` : "The ERP's batches of this item, by branch."}
           </SheetDescription>
         </SheetHeader>
         <div className="mt-4 space-y-3">

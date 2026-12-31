@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 import { Chip } from '@/components/erp';
 import { useAuth } from '../../contexts/AuthContext';
 import {
-  erpApi, erpConnUrl, plural, stockBranchIndex, unitsNum, unitsText,
+  erpApi, erpConnUrl, erpStockWords, isItemTotal, plural, priceText, stockBranchIndex, unitsNum, unitsText, whenText,
   type ErpBatch, type ErpBranch,
 } from '../../lib/v2/erp';
 import { useLoad } from '../../pages/panels/erp/shared';
@@ -49,6 +49,9 @@ const ErpAtTheErp: React.FC<{
   const code = (sku ?? '').trim();
   const stock = useLoad(() => erpApi.stockBySku(code), [code], !!code);
   const batches = stock.data?.batches ?? [];
+  // The ERP's item total is the same units as its batches, so it is never drawn or counted as one.
+  const totals = batches.filter(isItemTotal);
+  const batchRows = batches.filter((b) => !isItemTotal(b));
   const needFacilities = batches.some((b) => !!b.facility_id);
   const canReadErp = hasPerm('settings.read');
   // The store's stock connections and their branches: which branches count, and whether this
@@ -67,7 +70,7 @@ const ErpAtTheErp: React.FC<{
       return null;
     };
     const map = new Map<string, Group>();
-    for (const row of batches) {
+    for (const row of batches.filter((b) => !isItemTotal(b))) {
       const key = `${row.connection_id ?? ''}|${row.branch_code}`;
       let g = map.get(key);
       if (!g) {
@@ -92,12 +95,28 @@ const ErpAtTheErp: React.FC<{
   }, [batches, index.data]);
 
   const facilityName = (id: string | null) => (id ? facilities.data?.find((f) => f.id === id)?.name ?? null : null);
-  const allUnits = stock.data?.total_units !== undefined ? unitsNum(stock.data.total_units) : groups.reduce((s, g) => s + g.units, 0);
+  const totalUnits = totals.length ? totals.reduce((s, t) => s + unitsNum(t.quantity), 0) : null;
+  const allUnits = stock.data?.total_units !== undefined ? unitsNum(stock.data.total_units) : totalUnits ?? groups.reduce((s, g) => s + g.units, 0);
   const countedKnown = stock.data?.counted_units !== undefined || (groups.length > 0 && groups.every((g) => g.counted !== null));
   const countedUnits = stock.data?.counted_units !== undefined
     ? unitsNum(stock.data.counted_units)
-    : groups.filter((g) => g.counted).reduce((s, g) => s + g.units, 0);
-  const connId = groups.find((g) => g.connectionId)?.connectionId ?? index.data?.[0]?.connection.id ?? null;
+    : totalUnits ?? groups.filter((g) => g.counted).reduce((s, g) => s + g.units, 0);
+  const connId = groups.find((g) => g.connectionId)?.connectionId ?? totals.find((t) => t.connection_id)?.connection_id
+    ?? index.data?.[0]?.connection.id ?? null;
+  const words = stock.data?.sellable_units !== undefined && countedKnown
+    ? erpStockWords({
+      sellable: stock.data.sellable_units,
+      held: stock.data.held_units,
+      counted: countedUnits,
+      // With no item total the ERP's counted figure is the batches' own.
+      // Not known while any branch is not known to count or not: the sum could take in one that does not.
+      batchUnits: !totals.length ? countedUnits
+        : groups.some((g) => g.counted === null) ? undefined : groups.filter((g) => g.counted).reduce((s, g) => s + g.units, 0),
+      storeStopDays: stock.data.store_stop_days,
+      stopSelling: stock.data.stop_selling,
+      heldRows: groups.filter((g) => g.counted !== false).flatMap((g) => g.batches).filter((b) => b.held && unitsNum(b.quantity) > 0),
+    })
+    : null;
 
   if (!code) return null;
 
@@ -119,28 +138,31 @@ const ErpAtTheErp: React.FC<{
         </p>
       );
     }
-  } else if (groups.length === 0) {
+  } else if (batches.length === 0) {
     if (erpPresent !== true) return null;
     body = <p className="text-sm text-gray-600">The ERP lists no stock for SKU {code}.</p>;
   } else {
     body = (
       <div className="space-y-3">
+        {words && (
+          <p className={cn('text-sm text-gray-900', unitsNum(stock.data?.sellable_units) <= 0 && 'rounded-lg bg-red-50 px-3 py-2')}>{words}</p>
+        )}
         <dl className="grid grid-cols-2 gap-2 sm:max-w-3xl sm:grid-cols-4">
           <div className="rounded-lg bg-gray-50 px-3 py-2">
             <dt className="text-xs text-gray-500">Counted</dt>
             <dd className="text-lg font-semibold tabular-nums text-gray-900">{countedKnown ? unitsText(countedUnits) : '—'}</dd>
-            <dd className="text-[11px] text-gray-500">{countedKnown ? 'what store stock is set from' : 'which branches count is not visible to you'}</dd>
+            <dd className="text-[11px] text-gray-500">{countedKnown ? 'ERP units at the branches that count' : 'which branches count is not visible to you'}</dd>
           </div>
           <div className="rounded-lg bg-gray-50 px-3 py-2">
             <dt className="text-xs text-gray-500">All branches</dt>
             <dd className="text-lg font-semibold tabular-nums text-gray-900">{unitsText(allUnits)}</dd>
-            <dd className="text-[11px] text-gray-500">{plural(groups.length, 'branch', 'branches')}, {plural(batches.length, 'batch', 'batches')}</dd>
+            <dd className="text-[11px] text-gray-500">{plural(groups.length, 'branch', 'branches')}, {plural(batchRows.length, 'batch', 'batches')}</dd>
           </div>
           {stock.data?.sellable_units !== undefined && (
             <div className="rounded-lg bg-gray-50 px-3 py-2">
               <dt className="text-xs text-gray-500">On sale</dt>
-              <dd className="text-lg font-semibold tabular-nums text-gray-900">{unitsText(stock.data.sellable_units)}</dd>
-              <dd className="text-[11px] text-gray-500">counted batches outside the order window</dd>
+              <dd className="text-lg font-semibold tabular-nums text-gray-900">{unitsText(Math.max(0, Math.floor(unitsNum(stock.data.sellable_units))))}</dd>
+              <dd className="text-[11px] text-gray-500">what the stock update sets</dd>
             </div>
           )}
           {stock.data?.held_units !== undefined && (
@@ -155,6 +177,36 @@ const ErpAtTheErp: React.FC<{
             </div>
           )}
         </dl>
+        {totals.map((t, i) => {
+          const own = batchRows.filter((b) => (b.connection_id ?? '') === (t.connection_id ?? ''));
+          const ownText = unitsText(own.reduce((s, b) => s + unitsNum(b.quantity), 0));
+          // Compared as shown (3 decimals), so a float sum never reads as a difference.
+          const differs = own.length > 0 && ownText !== unitsText(unitsNum(t.quantity));
+          const small = [
+            t.mrp === null || t.mrp === '' ? null : `MRP ${priceText(t.mrp)}`,
+            t.modified_us ? `changed ${whenText(t.modified_us)}` : null,
+          ].filter(Boolean).join(', ');
+          return (
+            <div key={`${t.connection_id ?? ''}|${i}`} className="rounded-lg border border-gray-200 px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="min-w-0">
+                  <span className="font-semibold text-gray-900">ERP item total</span>
+                  {t.connection_label && <span className="text-gray-500">, {t.connection_label}</span>}
+                </span>
+                <span className="font-semibold tabular-nums text-gray-900">{unitsText(t.quantity)} units</span>
+              </div>
+              <p className="mt-1 text-sm text-gray-700">
+                {own.length > 0
+                  ? "The ERP's own figure for the whole item. It counts the same units as the batches below, not extra stock, so it has no batch number and no expiry."
+                  : "The ERP's own figure for the whole item. The ERP lists no batch of it, so this total is what the stock update uses."}
+              </p>
+              {differs && (
+                <p className="mt-1 text-sm text-gray-700">The ERP's two figures differ for this item: its total says {unitsText(t.quantity)} and its batches add up to {ownText}.</p>
+              )}
+              {small && <p className="mt-0.5 text-xs text-gray-500">{small}</p>}
+            </div>
+          );
+        })}
         {groups.map((g) => {
           const wh = facilityName(g.facilityId);
           return (
@@ -178,7 +230,7 @@ const ErpAtTheErp: React.FC<{
           );
         })}
         <p className="text-xs text-gray-500">
-          The ERP is the stock master: this SKU's on-hand is set to the counted batches still on sale at each hourly update; a batch inside its order window is held.
+          The ERP is the stock master: this SKU's on-hand is set to the counted batches still on sale at each hourly update; a batch inside its order window is held. Units of the store's own open orders that the ERP has not received yet are taken off after that.
           {canReadErp && connId && <> Which branches count is chosen on the <Link className="font-medium underline" to={erpConnUrl(connId, 'warehouses')}>ERP Warehouses tab</Link>.</>}
         </p>
       </div>

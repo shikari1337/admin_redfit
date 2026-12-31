@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { Btn, Chip } from '@/components/erp';
 import { useAuth } from '../../contexts/AuthContext';
 import {
-  daysUntil, erpApi, errorText, expiryText, expiryTone, priceText, saleWindowText, unitsText, whenText, type ErpBatch,
+  daysUntil, erpApi, errorText, expiryText, expiryTone, isItemTotal, priceText, saleWindowText, unitsText, whenText, type ErpBatch,
 } from '../../lib/v2/erp';
 
 /** A badge for one expiry date. */
@@ -120,6 +120,7 @@ const ErpBatchTable: React.FC<{
         {batches.map((b, i) => {
           const d = daysUntil(b.expires_on);
           const wh = facilityName?.(b.facility_id) ?? null;
+          const total = isItemTotal(b);
           return (
             <tr key={`${b.connection_id ?? ''}|${b.branch_code}|${b.batch_no ?? ''}|${i}`} className={d !== null && d < 0 ? 'bg-red-50/40' : undefined}>
               {showBranch && (
@@ -129,16 +130,20 @@ const ErpBatchTable: React.FC<{
                 </td>
               )}
               <td className="px-3 py-2 align-top">
+                {total ? <span className="text-xs text-gray-800">ERP item total</span> : (
                 <span className="font-mono text-xs text-gray-800">{b.batch_no || '—'}</span>
+                )}
                 {b.modified_us ? <div className="text-[11px] text-gray-400">changed {whenText(b.modified_us)}</div> : null}
               </td>
               <td className="px-3 py-2 text-right align-top tabular-nums">{unitsText(b.quantity)}</td>
               <td className="px-3 py-2 text-right align-top tabular-nums">{priceText(b.mrp, currency)}</td>
               <td className="px-3 py-2 text-right align-top tabular-nums">{priceText(b.ptr, currency)}</td>
               <td className="px-3 py-2 text-right align-top tabular-nums">{priceText(b.pts, currency)}</td>
-              <td className="px-3 py-2 align-top"><ExpiryChip on={b.expires_on} /></td>
+              <td className="px-3 py-2 align-top">{total ? <span className="text-gray-400">not a batch</span> : <ExpiryChip on={b.expires_on} />}</td>
               <td className="px-3 py-2 align-top">
-                <SaleCell b={b} connectionId={b.connection_id ?? connectionId} canEdit={canEdit} onChanged={onWindowChanged} />
+                {total
+                  ? <span className="text-gray-400">{batches.some((x) => !isItemTotal(x) && (x.connection_id ?? '') === (b.connection_id ?? '')) ? 'same units as the batches' : 'the ERP lists no batch'}</span>
+                  : <SaleCell b={b} connectionId={b.connection_id ?? connectionId} canEdit={canEdit} onChanged={onWindowChanged} />}
               </td>
             </tr>
           );

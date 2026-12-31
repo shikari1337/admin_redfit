@@ -406,6 +406,9 @@ export interface ErpItemBatches {
   today?: string;
 }
 
+/** The ERP's item total row, not a batch: growcord-rs `records.rs` `is_item_total`, the same rule. */
+export const isItemTotal = (b: Pick<ErpBatch, 'batch_no' | 'branch_code'>): boolean => !b.batch_no && !b.branch_code;
+
 /** `GET /erp/stock/by-sku/{sku}` → `{ sku, batches, counted_units, total_units }`, across the store's enabled connections. */
 export interface ErpSkuStock {
   sku?: string;
@@ -1128,6 +1131,54 @@ export function expiryText(iso: string | null | undefined): string {
 
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${n(count)} ${count === 1 ? one : many}`;
+}
+
+/** What the hourly stock update sets one SKU to, and why, in one plain sentence. */
+export function erpStockWords(input: {
+  sellable: string | number;
+  held?: string | number;
+  /** The ERP's own units at the branches that count. */
+  counted: string | number;
+  /** The units the batch rows hold at the branches that count; left out when that is not known. */
+  batchUnits?: string | number;
+  storeStopDays?: number;
+  stopSelling?: boolean;
+  /** Held batch rows with units, at branches that count or are not known not to. */
+  heldRows: Pick<ErpBatch, 'batch_no' | 'expires_on' | 'own_stop_days' | 'quantity'>[];
+}): string {
+  const s = unitsNum(input.sellable);
+  const h = unitsNum(input.held);
+  const c = unitsNum(input.counted);
+  // The update sets whole units and never below 0; the cases below go by the raw figure.
+  const set = `The stock update sets this SKU to ${unitsText(Math.max(0, Math.floor(s)))}`;
+  if (c <= 0 && s <= 0) {
+    if (input.batchUnits === undefined) return `The stock update sets this SKU to 0: the ERP's item total is ${unitsText(c)}.`;
+    const inBatches = unitsNum(input.batchUnits);
+    return inBatches > 0
+      ? `The stock update sets this SKU to 0: the ERP's item total is ${unitsText(c)}, though its batches at the branches that count add up to ${unitsText(inBatches)}. The lower figure is used.`
+      : 'The ERP holds no units of this SKU at the branches that count, so the stock update sets it to 0.';
+  }
+  if (s > c) return `${set}: the batches of the ERP's latest change hold more than its item total (${unitsText(c)}), so they are used.`;
+  if (s <= 0 && h > 0) {
+    // The rows speak only when they add up to the held figure: a row of a branch not known to count may be among them.
+    const rows = unitsText(input.heldRows.reduce((sum, r) => sum + unitsNum(r.quantity), 0)) === unitsText(h) ? input.heldRows : [];
+    const count = rows.length;
+    const units = `${unitsText(h)} ${h === 1 ? 'unit' : 'units'}`;
+    const inBrackets = count ? `${plural(count, 'batch', 'batches')}, ${units}` : units;
+    // The reason is stated only as far as the held rows bear it out (a batch can have its own days).
+    let why = '';
+    if (rows.some((r) => r.own_stop_days != null)) why = ": each is inside its order window (the store's days, or the batch's own)";
+    else if (count && input.stopSelling === false) why = ": the store's order window is off, so each is past its expiry";
+    else if (count && typeof input.storeStopDays === 'number') why = `: the store stops selling a batch ${plural(input.storeStopDays, 'day')} before it expires`;
+    const soonest = rows
+      .filter((r) => r.batch_no && r.expires_on)
+      .sort((a, b) => String(a.expires_on).localeCompare(String(b.expires_on)))[0];
+    return `${set}. Every batch that holds units at the branches that count is held for expiry (${inBrackets})${why}.${soonest ? ` Soonest to expire: batch ${soonest.batch_no}, ${expiryText(soonest.expires_on)}.` : ''}`;
+  }
+  if (s <= 0) return `${set} though the ERP's item total is ${unitsText(c)}: none of its batches at the branches that count holds units on sale.`;
+  if (h > 0) return `${set}. ${unitsText(h)} more ${h === 1 ? 'unit is' : 'units are'} held for expiry.`;
+  if (s < c) return `${set}, not the ERP's ${unitsText(c)}: the lower of the item total and the batches still on sale is used.`;
+  return `${set}: every unit the ERP holds at the branches that count is on sale.`;
 }
 
 /** A short line of what a fetch / backfill / remap did. */
