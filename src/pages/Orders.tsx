@@ -32,6 +32,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast"; // Assuming useToast is available, fallback to alert if not
 import { FaCheckCircle } from 'react-icons/fa';
 import OrderBulkBar from '../components/order/OrderBulkBar';
+import { ErrorNotice } from '@/components/messaging/common';
 import BooksInvoices from '../components/order/BooksInvoices';
 import { Pagination } from '@/components/erp';
 import { confirmWaitsForPayment, isOnApprovedCredit } from '@/lib/orderPayment';
@@ -446,6 +447,8 @@ const Orders: React.FC = () => {
     });
   };
   const [loading, setLoading] = useState(true);
+  /** The last list request failed: the list says so, never "no orders". It stays set while the next one loads. */
+  const [loadFailed, setLoadFailed] = useState(false);
   const [statusFilter, setStatusFilter] = useState(() => opened?.status ?? 'all');
   // Retail vs B2B tab — only meaningful (and only shown) when the B2B module is on.
   const [typeFilter, setTypeFilter] = useState<'all' | 'retail' | 'b2b'>(() => opened?.type ?? 'all');
@@ -804,7 +807,8 @@ const Orders: React.FC = () => {
       } else if (response?.data?.data && Array.isArray(response.data.data)) {
         fetchedOrders = response.data.data;
       } else {
-        console.warn('Unexpected orders response structure:', response);
+        // Not a list of orders: a failed read, never an empty one.
+        throw new Error('Unexpected orders response structure');
       }
 
       // The axios interceptor unwraps { success, data, total } to the array
@@ -818,6 +822,7 @@ const Orders: React.FC = () => {
       const lastPage = Math.max(1, Math.ceil(resolvedTotal / pageSize));
       if (page > lastPage) { setPage(lastPage); return; }
       setOrders(fetchedOrders);
+      setLoadFailed(false);
       // The channel picker and this user's scope ride the SAME response, so the
       // page never fires a second call just to know what to draw.
       const ch = (response as any)?.channels ?? (fetchedOrders as any)?.channels;
@@ -852,6 +857,7 @@ const Orders: React.FC = () => {
       });
       setOrders([]);
       setSelectedIds([]);
+      setLoadFailed(true);
     } finally {
       if (seq === fetchSeq.current) setLoading(false);
     }
@@ -1275,7 +1281,19 @@ const Orders: React.FC = () => {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {loading ? (
+            {loadFailed ? (
+              <TableRow>
+                <TableCell colSpan={columnCount} className="h-40 px-3 py-6">
+                  {/* Narrow and on the left, so Try again stays in view when the table is wider than the screen. */}
+                  <div className="max-w-md">
+                    <ErrorNotice
+                      message={loading ? 'Loading the order list again…' : 'The order list could not be loaded.'}
+                      onRetry={loading ? undefined : fetchOrders}
+                    />
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : loading ? (
               Array.from({ length: 8 }).map((_, i) => (
                 <TableRow key={`sk-${i}`}>
                   <TableCell colSpan={columnCount} className="px-3 py-3">
@@ -1493,7 +1511,7 @@ const Orders: React.FC = () => {
             jump
             className="px-0 text-ink-soft"
           />
-        ) : (
+        ) : !loadFailed && (
           <div className="tabular-nums">
             {total > 0 ? `Showing 1 to ${total.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')}` : 'No orders'}
           </div>
