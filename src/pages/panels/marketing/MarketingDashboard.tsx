@@ -109,7 +109,7 @@ const MarketingFigures: React.FC<{ readOrders: boolean; coupons: boolean }> = ({
       'Browsing sessions on the store in these days, from the store\'s own visit log. Each session counts once, however many pages it opened.',
       growthWhere, { to: growth, spark: seriesOf(now, 'sessions') }),
     fig('conversion_rate', 'Conversion',
-      'Orders placed in these days as a share of the visits in the same days. The change is in points.',
+      'Website orders placed in these days as a share of the visits in the same days; orders of other channels are not website visits. The change is in points.',
       growthWhere, { kind: 'percent', to: growth }),
     fig('coupon_orders', 'Coupon orders',
       'Orders placed in these days with a coupon code on them, cancelled orders and replacements left out. Below it, the discounts given on the orders of these days, with a coupon or without.',

@@ -8,11 +8,12 @@ import {
 import InfoTip from '@/components/common/InfoTip';
 import { ErrorNote, Loading, useLoad } from '@/pages/panels/erp/shared';
 import { formatDay } from '@/utils/date';
+import { useAuth } from '@/contexts/AuthContext';
 import {
-  B2B_SOURCE_WORDS, ORIGIN_WORDS, SOURCE_WORDS, listChanges, previewEngine, wordsOf,
-  type EngineRow, type EngineRule, type PriceScenario,
+  B2B_SOURCE_WORDS, ORIGIN_WORDS, SOURCE_WORDS, itemSignals, listChanges, previewEngine, wordsOf,
+  type EngineRow, type EngineRule, type ItemSignals, type PriceScenario, type RuleChannel,
 } from '@/lib/v2/pricing';
-import { BUSINESS, buyerScenario, offMrp, policyUrl, scopeName } from './engineRules';
+import { BUSINESS, buyerScenario, channelName, offMrp, policyUrl, scopeName } from './engineRules';
 import type { CatalogItem } from '@/components/common/CatalogItemPicker';
 
 type Picks = Record<string, string>;
@@ -24,6 +25,7 @@ const issues: Record<string, string> = {
   no_mrp: 'Missing MRP',
   above_mrp: 'Minimum price exceeds MRP',
 };
+const SIGNALS_TIP = 'Visits that opened this item in the last 30 finished days, every visit counted, automated ones too, and the website and app orders it was in. The percent is orders divided by visits, shown from 100 visits on. Sold, 90 days counts units on every channel.';
 const small = 'block text-xs font-normal text-gray-600';
 const negative = (pct?: string | null) => pct != null && Number(pct) < 0;
 
@@ -55,12 +57,33 @@ function costWords(row: EngineRow): string {
   return row.cost_basis === 'pts' ? pct + ' (no PTS: no ERP batch of this item has one)' : pct;
 }
 
-/** "5% off MRP, margin 12.4%" under a price. */
-function PriceNote({ row, price, margin }: { row: EngineRow; price?: number | null; margin?: string | null }) {
+/** A margin in rupees and percent, "₹27.40 (12.4%)"; an older server states the percent only. */
+function marginWords(pct?: string | null, minor?: number | null): string | null {
+  if (pct == null) return null;
+  return minor == null ? pct + '%' : inrMinor(minor) + ' (' + pct + '%)';
+}
+
+/** "5% off MRP, margin ₹27.40 (12.4%)" under a price. */
+function PriceNote({ row, price, margin, minor }: {
+  row: EngineRow; price?: number | null; margin?: string | null; minor?: number | null;
+}) {
   const off = offMrp(row.mrp_minor, price);
-  const parts = [off != null && off + '% off MRP', margin != null && 'margin ' + margin + '%'].filter(Boolean);
+  const parts = [off != null && off + '% off MRP', margin != null && 'margin ' + marginWords(margin, minor)].filter(Boolean);
   if (!parts.length) return null;
   return <span className={small + (negative(margin) ? ' font-medium text-red-800' : '')}>{parts.join(', ')}</span>;
+}
+
+/** What Google last said of the price: its suggestion when it gave one, else the average other sellers ask. */
+function GoogleCell({ row }: { row: EngineRow }) {
+  const said = row.google_suggested ?? row.google_benchmark;
+  if (!said) return null;
+  const today = row.retail_minor;
+  const gap = today != null && said.price_minor > 0
+    ? Math.round(((today - said.price_minor) * 1000) / said.price_minor) / 10 : null;
+  return <>{inrMinor(said.price_minor)}
+    <span className={small}>{row.google_suggested ? 'suggested' : 'average of sellers'}, {formatDay(said.at, '')}</span>
+    {gap != null && gap !== 0 && <span className={small}>yours is {Math.abs(gap)}% {gap > 0 ? 'higher' : 'lower'}</span>}
+  </>;
 }
 
 function History({ id }: { id: string }) {
@@ -136,7 +159,17 @@ function PageFigures({ rows }: { rows: EngineRow[] }) {
   </div>;
 }
 
-function PreviewTable({ rows, selection }: { rows: EngineRow[]; selection?: Selection }) {
+/** Visits of an item and what they led to: undefined while asked for, null when they cannot be read. */
+function SignalCell({ seen }: { seen: ItemSignals | null | undefined }) {
+  if (!seen) return <span className="text-gray-600">{seen === null ? 'Not known' : 'Loading'}</span>;
+  return <>{num(seen.visits ?? 0)}
+    <span className={small}>{num(seen.orders)} {seen.orders === 1 ? 'order' : 'orders'}{seen.conversion_rate != null && ', ' + Math.round(seen.conversion_rate * 10) / 10 + '%'}</span>
+  </>;
+}
+
+function PreviewTable({ rows, selection, signals }: {
+  rows: EngineRow[]; selection?: Selection; signals: Map<string, ItemSignals> | null | undefined;
+}) {
   const [open, setOpen] = useState<string>();
   const all = !!selection && rows.length > 0 && rows.every(r => selection.picks[r.id]);
   const toggle = (items: EngineRow[], include: boolean) => {
@@ -149,7 +182,7 @@ function PreviewTable({ rows, selection }: { rows: EngineRow[]; selection?: Sele
     selection.change(next);
   };
   const check = 'h-4 w-4 accent-brand-700';
-  const columns = selection ? 11 : 10;
+  const columns = selection ? 13 : 12;
   return <TableShell maxHeight="34rem">
     <table className="w-full text-sm">
       <caption className="sr-only">Today's prices, B2B prices, unit cost, the engine's price and margin, sales and the last price change. Open a product for its cost breakdown and price history.</caption>
@@ -158,7 +191,8 @@ function PreviewTable({ rows, selection }: { rows: EngineRow[]; selection?: Sele
           <input type="checkbox" className={check} checked={all} aria-label="Select this page" onChange={e => toggle(rows, e.target.checked)}/>
         </label></Th>}
         <Th>Product or SKU</Th><Th num>MRP</Th><Th num>Today</Th><Th num>B2B price</Th><Th num>Unit cost</Th>
-        <Th num>Engine price</Th><Th num>Margin</Th><Th num>Sold, 90 days</Th><Th>Last change</Th><Th>Rule or issue</Th>
+        <Th num>Engine price</Th><Th num>Margin</Th><Th num>Google's price</Th>
+        <Th num><span className="inline-flex items-center gap-1">Visits, 30 days <InfoTip text={SIGNALS_TIP}/></span></Th><Th num>Sold, 90 days</Th><Th>Last change</Th><Th>Rule or issue</Th>
       </THead>
       <TBody>
         {!rows.length && <EmptyRow colSpan={columns}>No matching SKUs. Try another search or brand.</EmptyRow>}
@@ -178,12 +212,14 @@ function PreviewTable({ rows, selection }: { rows: EngineRow[]; selection?: Sele
               </button>
             </Td>
             <Td num muted>{inrMinor(row.mrp_minor)}</Td>
-            <Td num>{inrMinor(row.retail_minor ?? row.current_minor)}<PriceNote row={row} price={row.retail_minor} margin={row.retail_margin_pct}/></Td>
+            <Td num>{inrMinor(row.retail_minor ?? row.current_minor)}<PriceNote row={row} price={row.retail_minor} margin={row.retail_margin_pct} minor={row.retail_margin_minor}/></Td>
             <Td num>{row.b2b_source === 'retail' ? <span className="text-gray-600">Retail</span> : inrMinor(row.b2b_minor)}
-              {row.b2b_source !== 'retail' && <PriceNote row={row} price={row.b2b_minor} margin={row.b2b_margin_pct}/>}</Td>
+              {row.b2b_source !== 'retail' && <PriceNote row={row} price={row.b2b_minor} margin={row.b2b_margin_pct} minor={row.b2b_margin_minor}/>}</Td>
             <Td num>{inrMinor(row.cost_minor)}{costShort(row) && <span className={small}>{costShort(row)}</span>}</Td>
             <Td num className="font-semibold">{inrMinor(row.price_minor)}{!row.scope && <span className={small}>no rule</span>}</Td>
-            <Td num>{row.margin_pct != null ? row.margin_pct + '%' : num(null)}</Td>
+            <Td num>{marginWords(row.margin_pct, row.margin_minor) ?? num(null)}</Td>
+            <Td num>{row.google_suggested || row.google_benchmark ? <GoogleCell row={row}/> : <span className="text-gray-600">None</span>}</Td>
+            <Td num><SignalCell seen={signals && (signals.get(row.id) ?? null)}/></Td>
             <Td num>{num(row.sold_90_days ?? 0)}</Td>
             <Td className="min-w-32">{row.last_change ? <>
               {formatDay(row.last_change.at, '')}
@@ -191,7 +227,8 @@ function PreviewTable({ rows, selection }: { rows: EngineRow[]; selection?: Sele
               {(row.changes_30_days ?? 0) > 1 && <span className={small}>{num(row.changes_30_days)} changes in 30 days</span>}
             </> : <span className="text-gray-600">None</span>}</Td>
             <Td>{row.issue ? <span className="block min-w-32 text-xs font-medium text-red-800">{wordsOf(row.issue, issues)}</span> :
-              <span className="whitespace-nowrap rounded-md bg-brand-50 px-2 py-1 text-xs">{row.scope && scopeName[row.scope] || 'Catalogue'}</span>}</Td>
+              <span className="whitespace-nowrap rounded-md bg-brand-50 px-2 py-1 text-xs">{row.scope && scopeName[row.scope] || 'Catalogue'}</span>}
+              {row.scope && row.channel && <span className={small}>{channelName[row.channel]}</span>}</Td>
           </Tr>
           {open === row.id && <Tr className="bg-brand-50/40"><Td className="p-5" colSpan={columns}><PriceDetails row={row}/></Td></Tr>}
         </Fragment>)}
@@ -222,13 +259,19 @@ export default function PricePreview({rules, tiers, brands, filter, selection, r
   const page = result.data;
   const flagged = page?.rows.filter(x => x.issue) || [];
   const next = page?.next;
+  const { hasPerm, canAccess, modulesLoaded } = useAuth();
+  const maySee = hasPerm('inventory.read') && (!modulesLoaded || canAccess('analytics'));
+  const ids = page?.rows.map(r => r.id) ?? [];
+  const seen = useLoad(() => itemSignals(ids), [ids.join(',')], maySee && modulesLoaded && ids.length > 0);
+  const signals = !maySee || seen.error ? null : seen.loading ? undefined : seen.data ?? undefined;
   return <div className="space-y-4">
     <form onChange={() => setDirty(true)} onSubmit={e => {
       e.preventDefault();
       const values = new FormData(e.currentTarget);
       const read = (name: string) => String(values.get(name) ?? '').trim() || undefined;
       setHistory([]); setDirty(false); setIssuesOnly(false);
-      setParams({q: read('q'), brand_id: read('brand_id'), postal_code: read('postal_code'), ...buyerScenario(read('buyer'))});
+      setParams({q: read('q'), brand_id: read('brand_id'), postal_code: read('postal_code'),
+        ...(read('channel') ? {channel: read('channel') as RuleChannel} : {}), ...buyerScenario(read('buyer'))});
     }}>
       <FilterBar>
         <Field label="Product or SKU" className="min-w-0 flex-1 basis-44">
@@ -245,6 +288,9 @@ export default function PricePreview({rules, tiers, brands, filter, selection, r
             {tiers.map(t => <option value={t} key={t}>Business buyer, tier {t}</option>)}
           </SelectInput>
         </Field>
+        {!filter?.channel && <Field label="Sold on" className="max-w-full flex-1 basis-32">
+          <SelectInput name="channel" className="h-11"><option value="">Website</option><option value="app">App</option></SelectInput>
+        </Field>}
         <Field label="Destination PIN">
           <TextInput name="postal_code" pattern="[1-9][0-9]{5}" inputMode="numeric" maxLength={6}
             placeholder="Fallback" className="h-11 w-28" title="Use a six-digit PIN or leave blank for the fallback"/>
@@ -264,7 +310,7 @@ export default function PricePreview({rules, tiers, brands, filter, selection, r
           </label>
         </div>
         {issuesOnly && !!review && <p className="text-sm text-gray-700">Show all rows on this page to continue.</p>}
-        <PreviewTable key={after} rows={issuesOnly ? flagged : page.rows} selection={selection}/>
+        <PreviewTable key={after} rows={issuesOnly ? flagged : page.rows} selection={selection} signals={signals}/>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
           <span>Page {history.length + 1}, {page.rows.length} SKUs</span>
           <div className="flex gap-2">
@@ -272,7 +318,7 @@ export default function PricePreview({rules, tiers, brands, filter, selection, r
             <Btn size="lg" variant="outline" disabled={!next || dirty} onClick={() => next && setHistory([...history,next])}>Next <ChevronRight/></Btn>
           </div>
         </div>
-        {!dirty && !issuesOnly && page.rows.length > 0 && review?.(flagged.length, !!next || !!after || !!params.q || !!params.tier || !!params.business || !!params.postal_code)}
+        {!dirty && !issuesOnly && page.rows.length > 0 && review?.(flagged.length, !!next || !!after || !!params.q || !!params.tier || !!params.business || !!params.channel || !!params.postal_code)}
       </>}
   </div>;
 }

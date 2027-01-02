@@ -32,7 +32,7 @@ import InfoTip from '@/components/common/InfoTip';
 
 type View = 'with' | 'without';
 
-interface Figures {
+export interface Figures {
   outcome?: string;
   orders: Record<string, number>;
   sales: {
@@ -94,10 +94,10 @@ const nonZero = (v: number) => Math.abs(v) >= 0.005;
 const count = (v: number) => n(v).toLocaleString('en-IN');
 
 /** What PTS is, said once on the screen. */
-const PTS_HINT = 'PTS is the ERP\'s price to stockist, your purchase price before GST.';
+export const PTS_HINT = 'PTS is the ERP\'s price to stockist, your purchase price before GST.';
 
 /** Whether the product cost of at least one kept line, or of a lost order, is known; if not, no product cost is shown at all. */
-const hasGoods = (f: Figures) => !!f.goods && f.left.after_goods !== undefined
+export const hasGoods = (f: Figures) => !!f.goods && f.left.after_goods !== undefined
   && (n(f.goods.lines) > n(f.goods.lines_without_cost) || nonZero(n(f.goods.lost)));
 
 /** The ladder for one view. Parts with nothing in them are left out; steps always show. */
@@ -335,7 +335,7 @@ const GstBox: React.FC<{ f: Figures }> = ({ f }) => {
 };
 
 /** What the figures could not see, in plain words (only what applies). */
-function gaps(f: Figures, single: boolean): string[] {
+export function gaps(f: Figures, single: boolean): string[] {
   const c = f.costs;
   const out: string[] = [];
   const o = (k: number, one: string, many: string) => (k === 1 ? one : many.replace('{n}', count(k)));

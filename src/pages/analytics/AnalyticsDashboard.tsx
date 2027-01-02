@@ -176,7 +176,7 @@ const AnalyticsDashboard: React.FC = () => {
             <KpiTile label="Registered visitors" value={count(s.registered_visitors)} delta={delta(s.registered_visitors, p?.registered_visitors)}
               sub="Signed in on the visit" />
             <KpiTile label="Conversion" value={`${Number(s.conversion_rate ?? 0).toFixed(1)}%`}
-              delta={delta(s.conversion_rate, p?.conversion_rate, { mode: 'points' })} sub="Every visit, including an old order" />
+              delta={delta(s.conversion_rate, p?.conversion_rate, { mode: 'points' })} sub="Website orders over every visit" />
             <KpiTile label="New-user conversion" value={`${Number(s.new_user_conversion ?? 0).toFixed(1)}%`}
               delta={delta(s.new_user_conversion, p?.new_user_conversion, { mode: 'points' })} sub="First orders over new visits" />
             <KpiTile label="Order checks" value={count(s.order_check_sessions)} delta={delta(s.order_check_sessions, p?.order_check_sessions)}
@@ -184,7 +184,7 @@ const AnalyticsDashboard: React.FC = () => {
             <KpiTile label="New buyers" value={count(s.new_customers)} delta={delta(s.new_customers, p?.new_customers)} sub="First order in the period" />
           </div>
           <p className="max-w-prose text-sm text-gray-500">
-            A new visitor is a visit that looked at the shop, not one that only opened an existing order, tracking, the account, login, or a pay link for an order already placed. A guest counts as new, because that visit is not tied to an earlier order. A signed-in customer counts as new only when they had not ordered before this period. The conversion above still divides orders by every visit, so people checking an old order pull that rate down. New-user conversion is first orders divided by the new visits. A first order with no recorded visit still counts in that rate.
+            A new visitor is a visit that looked at the shop, not one that only opened an existing order, tracking, the account, login, or a pay link for an order already placed. A guest counts as new, because that visit is not tied to an earlier order. A signed-in customer counts as new only when they had not ordered before this period. The conversion above still divides the website's orders by every visit, so people checking an old order pull that rate down. New-user conversion is first orders divided by the new visits. A first order with no recorded visit still counts in that rate.
           </p>
 
           <ProfitFunnel range={range} allowed={hasPerm('accounting.read')} />

@@ -167,7 +167,7 @@ const StoreAnalytics: React.FC = () => {
         <KpiTile label="Average order" value={revenue !== null ? money(aov) : undefined} unavailable={revenue === null ? (error ? 'Not available' : 'Loading...') : undefined} />
         <KpiTile label="Sessions" value={kpis ? count(kpis.totalSessions ?? kpis.sessions) : undefined}
           unavailable={kpis ? undefined : ownerOnly ? OWNER_ONLY : loading ? 'Loading...' : 'Not available'}
-          sub={kpis ? `Conversion ${Number(kpis.conversionRate ?? kpis.conversion_rate ?? 0).toFixed(2)}%` : undefined} />
+          sub={kpis ? `Website conversion ${Number(kpis.conversionRate ?? kpis.conversion_rate ?? 0).toFixed(2)}%` : undefined} />
         <KpiTile label="Cancelled" value={os ? pct(Number(os.cancellation_rate ?? 0)) : undefined} unavailable={os ? undefined : (error ? 'Not available' : 'Loading...')}
           sub={os ? `${count(os.cancelled)} orders` : undefined} />
         <KpiTile label="COD not delivered" value={os ? money(os.cod_value_pending) : undefined} unavailable={os ? undefined : (error ? 'Not available' : 'Loading...')}
@@ -181,7 +181,7 @@ const StoreAnalytics: React.FC = () => {
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="min-w-0 rounded-lg border bg-white p-4 shadow-sm">
           <h2 className="mb-1 font-semibold text-gray-900">Visit funnel</h2>
-          <p className="mb-2 text-xs" style={{ color: INK.secondary }}>Distinct sessions at each step; orders from the orders table.</p>
+          <p className="mb-2 text-xs" style={{ color: INK.secondary }}>Distinct sessions at each step; orders placed on the website.</p>
           {ownerOnly && !funnel ? <Unavailable>{OWNER_ONLY}.</Unavailable> : <FunnelChart data={funnelData} loading={loading} />}
         </section>
         <div className="min-w-0 lg:col-span-2">

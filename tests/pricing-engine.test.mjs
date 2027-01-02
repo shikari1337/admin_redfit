@@ -47,3 +47,21 @@ test('the buyer choice maps to retail, a business buyer with no tier, or a tier'
   assert.equal(offMrp(0, 100), null);
   assert.equal(offMrp(10000, null), null);
 });
+
+test('a rule of one channel is set, replaced and removed without touching the others', () => {
+  const app = {scope:'store', ids:[], names:['Whole store'], channel:'app'};
+  const both = replaceRules(initial, app, {...store, margin_pct:'9'});
+  assert.equal(both.length, 4);
+  assert.deepEqual(both.at(-1), {...store, margin_pct:'9', channel:'app'});
+  assert.deepEqual(selectedRules(both, {...app, channel:undefined}), [store]);
+  assert.deepEqual(replaceRules(both, app, null), initial);
+  assert.deepEqual(targetFilter(app), {channel:'app'});
+});
+
+test('a rule for every channel names none, and a category is previewed by its products', () => {
+  const category = {scope:'category', ids:['c'], names:['C']};
+  const [rule] = replaceRules([], category, {...store, channel:'app'});
+  assert.equal('channel' in rule, false);
+  assert.deepEqual([rule.scope, rule.id], ['category', 'c']);
+  assert.deepEqual(targetFilter(category), {category_ids:['c']});
+});

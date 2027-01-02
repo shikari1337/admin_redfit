@@ -5,7 +5,7 @@ import { Btn, Field, SectionCard, TextInput, inrMinor } from '@/components/erp';
 import { ErrorNote, Notice } from '@/pages/panels/erp/shared';
 import { majorToMinor, minorToMajor } from '@/lib/v2/money';
 import { saveEngine, type EngineConfig, type EngineRule, type PriceScenario } from '@/lib/v2/pricing';
-import { replaceRules, selectedRules, targetFilter, targetName, type Target } from './engineRules';
+import { channelName, replaceRules, selectedRules, targetFilter, targetName, type Target } from './engineRules';
 import PricePreview from './PricePreview';
 
 interface Props {
@@ -73,7 +73,7 @@ function Confirmation({ issues, sampled, target, proposal, config, onSaved }: Pr
   return <div className="space-y-3">
     <Notice tone="warn" title={issues ? issues + ' affected SKUs on this page need attention' : 'Check the full scope before applying'}>
       {sampled && <p>This preview shows a sample. Your filters, buyer and PIN only affect the preview.</p>}
-      <p>The change applies to {name}, including items outside this page. An unknown unit cost or a minimum price above MRP stops that item from being sold.</p>
+      <p>The change applies to {name} ({channelName[target.channel ?? ''].toLowerCase()}), including items outside this page. An unknown unit cost or a minimum price above MRP stops that item from being sold.</p>
     </Notice>
     {error ? <ErrorNote error={error} what="Saving price rules"/> : null}
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -118,7 +118,7 @@ export default function EngineEditor(props: Props) {
       <Btn size="lg" variant="outline" onClick={() => proposal ? showProposal() : onBack()}>
         <ArrowLeft/>{proposal ? 'Edit rule' : 'Choose products'}
       </Btn>
-      <h2 ref={heading} tabIndex={-1} className="min-w-0 scroll-mt-24 break-words text-lg font-bold outline-none">{proposal ? 'Review prices' : 'Set a rule'}: {name}</h2>
+      <h2 ref={heading} tabIndex={-1} className="min-w-0 scroll-mt-24 break-words text-lg font-bold outline-none">{proposal ? 'Review prices' : 'Set a rule'}: {name}, {channelName[target.channel ?? ''].toLowerCase()}</h2>
     </div>
     {target.names.length > 1 && <details className="rounded-lg border bg-white p-3 text-sm">
       <summary className="cursor-pointer">Selected {name}: {selected.length} existing rules {proposal && !draft ? 'will be removed' : 'will be replaced in full'}</summary>

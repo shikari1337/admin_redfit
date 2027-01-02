@@ -412,9 +412,15 @@ export function wordsOf(code: string, table: Record<string, string> = {}): strin
 
 /* Dynamic prices. The server owns all price, tier, floor and margin calculations.
    These private merchant endpoints require products.manage, including preview. */
+/** What an engine rule covers; a category has no price policy of its own (PolicyScope). */
+export type RuleScope = PolicyScope | 'category';
+/** The channel an engine rule names; absent = every channel. */
+export type RuleChannel = 'online_store' | 'app';
+
 export interface EngineRule {
-  scope: PolicyScope;
+  scope: RuleScope;
   id: string | null;
+  channel?: RuleChannel | null;
   enabled: boolean;
   margin_pct: string;
   target_discount_pct: string | null;
@@ -436,7 +442,10 @@ export interface PriceScenario {
   q?: string;
   brand_id?: string;
   brand_ids?: string[];
+  category_ids?: string[];
   ids?: string[];
+  /** The sale priced: the app, else the website. */
+  channel?: RuleChannel;
   after?: string;
   postal_code?: string;
   /** A buyer tier the store has set up. */
@@ -457,6 +466,9 @@ export interface LastChange {
 /** What gave an item's unit cost (growcord-rs `domain/pricing/policy.rs` `CostFrom`, COST-1). */
 export type CostFrom = 'pts_lot' | 'pts_newest' | 'percent_of_mrp' | 'ledger';
 
+/** One price Google stated and when it was read. */
+export interface GooglePrice { price_minor: number; at: string }
+
 export interface EngineRow {
   id: string;
   sku: string | null;
@@ -474,18 +486,29 @@ export interface EngineRow {
   floor_minor: number | null;
   price_minor: number | null;
   margin_pct: string | null;
+  /** What `margin_pct` is in paise per unit, after every cost of the rule. */
+  margin_minor?: number | null;
   issue: string | null;
-  scope: PolicyScope | null;
+  scope: RuleScope | null;
+  /** The channel the rule in force names; null = it covers every channel. */
+  channel?: RuleChannel | null;
   google_min_minor: number | null;
   /** Today's retail price (before any rule). */
   retail_minor?: number | null;
   /** Margin left after the unit cost at today's retail price, net of included tax, before fees and delivery. */
   retail_margin_pct?: string | null;
+  /** The same in paise per unit (PRICING-3). */
+  retail_margin_minor?: number | null;
   /** A business buyer's price today (the product's B2B price, else the store's B2B rule). */
   b2b_minor?: number | null;
   /** Which B2B rung priced it (B2B_SOURCE_WORDS). */
   b2b_source?: string | null;
   b2b_margin_pct?: string | null;
+  b2b_margin_minor?: number | null;
+  /** The average price other sellers ask on Google, and when it was read; null = Google stated none. */
+  google_benchmark?: GooglePrice | null;
+  /** The price Google suggests; null = Google stated none. */
+  google_suggested?: GooglePrice | null;
   /** One unit's cost under the store's pricing policy. */
   cost_minor?: number | null;
   /** `percent_of_mrp`, `ledger` or `pts` (the ERP's price to stockist). */
@@ -520,5 +543,15 @@ const engine = C + '/pricing/engine';
 export const loadEngine = () => v2call<EngineConfig>('GET', engine);
 export const previewEngine = (rules: EngineRule[], scenario: PriceScenario) =>
   v2call<{ rows: EngineRow[]; next: string | null }>('POST', engine + '/preview', { data: { rules, ...scenario } });
+/** What shoppers did with one item over the last 30 finished days (Insights, PRICING-3). */
+export interface ItemSignals {
+  variation_id: string; visits: number | null; cart_visits: number | null; orders: number; conversion_rate: number | null;
+}
+/** The signals of a page of items (at most 50); empty until the store's visit summary is kept. */
+export const itemSignals = async (ids: string[]): Promise<Map<string, ItemSignals>> => {
+  const r = await v2call<{ figures?: { items?: ItemSignals[] } }>(
+    'GET', '/api/v2/insights/panels/inventory/signals?variations=' + ids.map(enc).join(','));
+  return new Map((r?.figures?.items ?? []).map((i) => [i.variation_id, i]));
+};
 export const saveEngine = (revision: number, rules: EngineRule[]) =>
   v2call<EngineConfig>('PUT', engine, { data: { revision, rules } });

@@ -31,10 +31,11 @@ import {
 import {
   BlockTitle, FilterRow, fmtInt, fmtPct, orderTypeColor, orderTypeLabel, paymentColor, paymentLabel,
 } from './shared';
-import { ChannelSales } from './ChannelSales';
+import { type ChannelRow, ChannelSales, takesCosts } from './ChannelSales';
 import { BuyersByPlace } from './BuyersByPlace';
 import { Shoppers } from './Shoppers';
 import { ShippingBlock } from './ShippingBlock';
+import { CostsBlock } from './CostsBlock';
 import { WalletSpend } from './WalletSpend';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -151,6 +152,7 @@ export const OverviewTab: React.FC = () => {
   const reviewsEnabled = modulesLoaded && canAccess('reviews') && hasPerm('content.read');
   const inventoryEnabled = below && modulesLoaded && canAccess('inventory') && hasPerm('inventory.read');
   const shippingEnabled = opsNear && modulesLoaded && canAccess('shipping') && hasPerm('shipments.read');
+  const costsEnabled = opsNear && hasPerm('accounting.read');
   const walletEnabled = opsNear && hasPerm('billing.read');
   const marketingEnabled = below && modulesLoaded && canAccess('marketing') && hasPerm('marketing.read');
   // The marketing panel (about 15 statements over raw events) only for its funnel, and only while the server
@@ -279,7 +281,7 @@ export const OverviewTab: React.FC = () => {
 
           <Shoppers s={s} p={p ?? null} funnel={data.funnel} prevReady={!!prev.data?.funnel?.ready}
             oldFunnel={oldFunnelEnabled ? (marketing?.funnel ?? null) : null} vsLabel={vsLabel}
-            conversionPartial={conversionPartial}
+            conversionPartial={conversionPartial} byChannel={data.visits_by_channel}
             gaUsers={ga?.totals ? (
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <KpiTile label="Active users (Google Analytics)" value={Number(ga.totals.activeUsers ?? 0).toLocaleString('en-IN')}
@@ -289,6 +291,8 @@ export const OverviewTab: React.FC = () => {
 
           <div ref={opsRef} aria-hidden className="h-px" />
           {shippingEnabled && shipping && <ShippingBlock shipping={shipping} />}
+          <CostsBlock range={range} enabled={costsEnabled} channelCosts={data.channel_total?.costs ?? null}
+            costsIncomplete={(data.channel_split ?? []).some((r: ChannelRow) => takesCosts(r) && !r.costs)} />
           <WalletSpend range={range} enabled={walletEnabled} />
 
           {/* Sales over time + splits */}

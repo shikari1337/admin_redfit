@@ -70,7 +70,7 @@ const ShareBar: React.FC<{ pct: number; label: string }> = ({ pct, label }) => (
 
 const LEFT_TIP = 'Sales, less returned orders, less the estimated commission and fees. An order marked returned has no commission, no fee on each order and no percentage fee in the estimate, only the fees set on each returned order. Refunds are shown beside it and are not taken off. Commission and fees are estimates from the rates you set on each channel, not what the channel has billed.';
 /** Commission and fees belong to a connection, so a channel without one has none to show. */
-const takesCosts = (r: ChannelRow) => !!r.costs || r.connection_id !== null;
+export const takesCosts = (r: ChannelRow) => !!r.costs || r.connection_id !== null;
 const ordersWord = (n: number) => `${fmtInt(n)} ${n === 1 ? 'order' : 'orders'}`;
 
 /**
