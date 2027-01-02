@@ -15,6 +15,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import StatusBadge from '@/components/order/StatusBadge';
 import { formatDate } from '../../utils/date';
 import { isOnFloor, ON_FLOOR_WORDS } from '@/lib/bulkShip';
+import { orderTown } from '@/lib/orderAddress';
 
 interface PendingOrder {
   _id: string;
@@ -136,8 +137,8 @@ const PendingOrdersTable: React.FC<PendingOrdersTableProps> = ({ orders, onCreat
                   )}
                 </TableCell>
                 <TableCell className="text-sm">
-                  {(order.shippingAddress?.district || order.shippingAddress?.city) && order.shippingAddress?.pincode
-                    ? `${order.shippingAddress.district || order.shippingAddress.city}, ${order.shippingAddress.pincode}`
+                  {orderTown(order.shippingAddress) && order.shippingAddress?.pincode
+                    ? `${orderTown(order.shippingAddress)}, ${order.shippingAddress.pincode}`
                     : order.shippingAddress?.pincode || 'N/A'}
                 </TableCell>
                 <TableCell className="text-sm">

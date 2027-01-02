@@ -22,6 +22,7 @@ import { Loader2, AlertTriangle, Pencil } from 'lucide-react';
 import { ordersAPI } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { addressForm, editedAddress, orderPhone } from '@/lib/orderAddress';
 
 export type AddressKind = 'shipping' | 'billing';
 
@@ -64,17 +65,18 @@ export const OrderAddressEditor: React.FC<Props> = ({
 
   const dispatched = DISPATCHED.includes(String(orderStatus ?? '').toLowerCase());
 
+  // A marketplace order has no phone, so its address is saved without one.
+  const required = (f: (typeof FIELDS)[number]) => !!f.required && (f.key !== 'mobileNumber' || !!orderPhone(address));
+
   const openEditor = () => {
     // Seed from the stored address, preserving any keys we don't render so a
     // save never drops data the checkout captured (lat/long, place ids…).
-    const seed: Record<string, string> = {};
-    for (const f of FIELDS) seed[f.key] = String(address?.[f.key] ?? '');
-    setForm(seed);
+    setForm(addressForm(address, FIELDS.map((f) => f.key)));
     setOpen(true);
   };
 
   const save = async () => {
-    const missing = FIELDS.filter((f) => f.required && !form[f.key]?.trim()).map((f) => f.label);
+    const missing = FIELDS.filter((f) => required(f) && !form[f.key]?.trim()).map((f) => f.label);
     if (missing.length) {
       toast({ variant: 'destructive', title: 'Missing details', description: missing.join(', ') });
       return;
@@ -82,11 +84,7 @@ export const OrderAddressEditor: React.FC<Props> = ({
     setSaving(true);
     try {
       // Merge over the ORIGINAL object so unrendered keys survive.
-      const next: Record<string, any> = { ...(address ?? {}) };
-      for (const f of FIELDS) {
-        const v = form[f.key]?.trim() ?? '';
-        if (v) next[f.key] = v; else delete next[f.key];
-      }
+      const next = editedAddress(address, form);
       const field = kind === 'shipping' ? 'shipping_address' : 'billing_address';
       await ordersAPI.update(orderId, { [field]: next });
       onSaved(next);
@@ -135,7 +133,7 @@ export const OrderAddressEditor: React.FC<Props> = ({
             {FIELDS.map((f) => (
               <div key={f.key} className={f.wide ? 'sm:col-span-2' : undefined}>
                 <Label htmlFor={`addr-${f.key}`} className="text-xs">
-                  {f.label}{f.required && <span className="text-red-600"> *</span>}
+                  {f.label}{required(f) && <span className="text-red-600"> *</span>}
                 </Label>
                 <Input
                   id={`addr-${f.key}`}

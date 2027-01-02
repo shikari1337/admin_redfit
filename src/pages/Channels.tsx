@@ -26,6 +26,7 @@ import {
 } from '../components/panelAnalytics/areaPanel';
 import InfoTip from '../components/common/InfoTip';
 import WarehouseSteps from '../components/channels/WarehouseSteps';
+import ChannelCosts from '../components/channels/ChannelCosts';
 import { fmtRupees } from '../lib/money';
 import {
   RefreshCw, Trash2, Settings2, Rss, CheckCircle2, ExternalLink, ClipboardList,
@@ -203,6 +204,8 @@ export default function Channels() {
   const [dialogPlatform, setDialogPlatform] = useState<Platform | null>(null);
   const [editing, setEditing] = useState<Connection | null>(null);
   const [form, setForm] = useState<Record<string, any>>({});
+  /** The configure window was opened by a "not set" link, so its commission and expenses open at once. */
+  const [openCosts, setOpenCosts] = useState(false);
   const [saving, setSaving] = useState(false);
   // The connection an action (test, sync, feed, remove) is running on, so its buttons show it and cannot double fire.
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -224,7 +227,7 @@ export default function Channels() {
 
   const openConfigure = (platform: Platform, conn?: Connection) => {
     if (!manage) return;
-    setValidation(''); setPick(false);
+    setValidation(''); setPick(false); setOpenCosts(false);
     setDialogPlatform(platform);
     setEditing(conn ?? null);
     // A native channel never pushes, so it is created with the sync flags OFF
@@ -246,6 +249,26 @@ export default function Channels() {
     }
     setForm(base);
   };
+
+  // CHANNEL-MONEY-2JAN: the dashboard's "Not set" link names a connection (`?costs=<id>`; a sales channel's code from an
+  // older server). It opens on its commission and expenses; with several accounts, or none, the page says what to do. The word then leaves the
+  // address, as `?state=` does.
+  const costsOf = params.get('costs');
+  useEffect(() => {
+    if (!costsOf || loading || problem) return;
+    setParams({}, { replace: true });
+    if (!manage) return;
+    const byId = connections.filter((c) => c.id === costsOf);
+    const mine = byId.length ? byId : connections.filter((c) => c.platform_code === costsOf);
+    const code = mine[0]?.platform_code;
+    const platform = platforms.find((p) => p.code === code) ?? (code === 'custom' ? custom : undefined);
+    if (mine.length === 1 && platform) { openConfigure(platform, mine[0]); setOpenCosts(true); return; }
+    if (mine.length > 1) setQuery(costsOf);
+    toast(mine.length
+      ? { title: 'Choose the account', description: 'Open its actions, then Configure, to set its commission and expenses.' }
+      : { title: 'This channel is not connected', description: 'Commission and expenses are set on a channel connected on this page.' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [costsOf, loading, problem]);
 
   const save = async () => {
     if (!dialogPlatform || !manage || saving) return;
@@ -709,6 +732,7 @@ export default function Channels() {
                 </>
               )}
               {editing && <WarehouseSteps key={editing.id} connectionId={editing.id} />}
+              {editing && <ChannelCosts key={`costs-${editing.id}`} connectionId={editing.id} startOpen={openCosts} />}
             </div>
           )}
           <DialogFooter>

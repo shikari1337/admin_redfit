@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FaWhatsapp, FaWarehouse, FaRegCopy, FaCheck, FaMapMarkerAlt, FaFileInvoiceDollar } from 'react-icons/fa';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { orderStreet, orderTown } from '@/lib/orderAddress';
 
 /**
  * Shipping and billing addresses, side by side.
@@ -19,6 +20,9 @@ import { Badge } from '@/components/ui/badge';
 interface Address {
   fullName?: string; full_name?: string;
   address?: string;
+  /** A marketplace order holds its street and town under these (lib/orderAddress.ts). */
+  addressLine1?: string; address_line1?: string;
+  city?: string;
   addressLine2?: string; address_line2?: string;
   district?: string;
   state?: string;
@@ -82,10 +86,10 @@ interface OrderAddressPanelProps {
 
 const line = (a: Address) => [
   a.fullName || a.full_name,
-  a.address,
+  orderStreet(a),
   a.addressLine2 || a.address_line2,
   a.landmark ? `Landmark: ${a.landmark}` : '',
-  [a.district, a.state, a.pincode].filter(Boolean).join(' '),
+  [orderTown(a), a.state, a.pincode].filter(Boolean).join(' '),
   a.mobileNumber || a.mobile_number,
   a.email,
   (() => { const p = pinOf(a); return p ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}` : ''; })(),
@@ -118,14 +122,15 @@ const AddressBlock: React.FC<{
   const phone = address.mobileNumber || address.mobile_number;
   const name = address.fullName || address.full_name;
   const l2 = address.addressLine2 || address.address_line2;
+  const street = orderStreet(address);
   const pin = pinOf(address);
   return (
     <div className="space-y-1 text-sm leading-relaxed">
       <p className="text-base font-bold leading-tight text-slate-900">{name || '—'}</p>
-      {address.address && <p className="font-medium text-slate-700">{address.address}</p>}
+      {street && <p className="font-medium text-slate-700">{street}</p>}
       {l2 && <p className="font-medium text-slate-700">{l2}</p>}
       <p className="font-medium text-slate-700">
-        {[address.district, address.state].filter(Boolean).join(', ')}
+        {[orderTown(address), address.state].filter(Boolean).join(', ')}
         {address.pincode && <span className="ml-1.5 font-semibold tabular-nums text-slate-900">{address.pincode}</span>}
       </p>
       {address.landmark && <p className="font-medium text-slate-600">Landmark: {address.landmark}</p>}

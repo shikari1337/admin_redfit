@@ -55,7 +55,7 @@ function hintsFor(row: Row, rows: Row[]): string[] {
   return out;
 }
 
-function WordSelect({ id, value, words, onChange, disabled }: {
+export function WordSelect({ id, value, words, onChange, disabled }: {
   id: string; value: string; words: ChannelWord[]; onChange: (v: string) => void; disabled: boolean;
 }) {
   return (

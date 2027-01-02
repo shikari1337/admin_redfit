@@ -45,7 +45,9 @@ export const ProductPicker: React.FC<{
   placeholder?: string;
   autoFocus?: boolean;
   error?: string;
-}> = ({ value, onChange, label = 'Product', placeholder = 'Search by product name, brand or SKU…', autoFocus, error }) => {
+  /** The line under the empty box, for a screen that is not about reviews. */
+  hint?: string;
+}> = ({ value, onChange, label = 'Product', placeholder = 'Search by product name, brand or SKU…', autoFocus, error, hint }) => {
   const [q, setQ] = React.useState('');
   const [results, setResults] = React.useState<PickedProduct[]>([]);
   const [loading, setLoading] = React.useState(false);
@@ -187,7 +189,7 @@ export const ProductPicker: React.FC<{
       {error && <p className="text-xs text-red-600">{error}</p>}
       {!value && !error && (
         <p className="text-xs text-gray-400">
-          Type at least 3 characters. Results are specific packs, so the review carries the store's own SKU.
+          {hint ?? "Type at least 3 characters. Results are specific packs, so the review carries the store's own SKU."}
         </p>
       )}
     </div>

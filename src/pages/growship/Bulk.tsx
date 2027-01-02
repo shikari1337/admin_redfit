@@ -13,6 +13,7 @@ import { WalletCard, WalletRechargeBox, canSpend, useStoreWallet, type StoreWall
 import { courierRatesOf, type CourierRate } from '../../components/order/ShipmentCreationModal';
 import { shipmentAwb } from '../../components/shipments/shipmentFacts';
 import { downloadCsv } from '@/lib/csv';
+import { orderTown } from '@/lib/orderAddress';
 import { GS_SHEET_HEADERS, growshipAPI, paiseToRupees, type GsAccount, type GsBulkRun } from '@/lib/v2/growship';
 import {
   ON_FLOOR_WORDS, bookOrder, boxLabel, evenBoxes, isOnFloor, liveParcels, listOf, orderNo, orderWeightKg, pickOffers, pickedBy, pooled, recheckOrder, unwrap, type Outcome, type PickBy,
@@ -603,7 +604,7 @@ const GrowshipBulk: React.FC = () => {
                           <div className="text-xs text-gray-500">{o.customerName || o.customer_name || a.fullName || ''}</div>
                           {isOnFloor(o) && <div className="mt-0.5" title={ON_FLOOR_WORDS}><Chip tone="amber">On the floor</Chip></div>}
                         </Td>
-                        <Td className="text-xs">{[a.district || a.city, a.pincode].filter(Boolean).join(', ')}</Td>
+                        <Td className="text-xs">{[orderTown(a), a.pincode].filter(Boolean).join(', ')}</Td>
                         <Td>{o.paymentMethod === 'cod' ? <Chip tone="amber">COD</Chip> : <Chip tone="neutral">Prepaid</Chip>}</Td>
                         <Td num>{o.total != null ? fmtRupees(o.total) : ''}</Td>
                         <Td>

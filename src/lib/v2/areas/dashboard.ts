@@ -90,6 +90,11 @@ export const DASHBOARD_ROUTES: V2Route[] = [
     reply: lift,
   },
   {
+    // CHANNEL-MONEY-2JAN D: buyers by place. Raw: up to 1,000 rows read by the contract's own keys.
+    m: 'GET', from: '/analytics/panels/places', row: 'insights panels.rs: GET /api/v2/insights/panels/places (CHANNEL-MONEY-2JAN)',
+    to: '/api/v2/insights/panels/places', query: (c) => pick(c, ['from', 'to', 'channel', 'level']), reply: lift, raw: true,
+  },
+  {
     // TSUM-1 (owner 26 Nov 2026): the dashboard's Refresh button fills the traffic summary again. No body.
     // TrafficRefreshView {ready, busy, filled_through, refreshed_at, days, rows, ms} (insights views.rs).
     m: 'POST', from: '/analytics/panels/refresh', row: 'insights panels.rs: POST /api/v2/insights/panels/refresh',

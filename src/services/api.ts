@@ -9,6 +9,7 @@ import { installV2, v2OnRequest, v2OnError, isV2Response } from '../lib/v2/clien
 import { v2http } from '../lib/v2/http';
 import { unzipSync } from 'fflate';
 import { joinCsvParts } from '../lib/channelDesk';
+import type { ChannelCosts, ChannelCostsView } from '../lib/channelCosts';
 import { resolveTenant as resolveV2Tenant, storeKeyNow as v2StoreKey } from '../lib/v2/tenant';
 
 // API Configuration
@@ -6299,6 +6300,16 @@ export const channelsAPI = {
   },
   resetFulfilment: async (id: string) => {
     const r = await api.delete(`/channels/connections/${id}/fulfilment`); return r.data as ChannelFulfilment;
+  },
+  // CHANNEL-MONEY-2JAN B: amounts stay the wire's `{minor, currency}`, so a save writes back the currency it read.
+  getCosts: async (id: string) => {
+    const r = await api.get(`/channels/connections/${id}/costs`); return r.data as ChannelCostsView;
+  },
+  saveCosts: async (id: string, costs: ChannelCosts) => {
+    const r = await api.put(`/channels/connections/${id}/costs`, { costs }); return r.data as ChannelCostsView;
+  },
+  removeCosts: async (id: string) => {
+    const r = await api.delete(`/channels/connections/${id}/costs`); return r.data as ChannelCostsView;
   },
   testConnection: async (id: string) => {
     const r = await api.post(`/channels/connections/${id}/test`); return r.data?.data;

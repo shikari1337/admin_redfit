@@ -32,6 +32,7 @@ import {
   BlockTitle, FilterRow, fmtInt, fmtPct, orderTypeColor, orderTypeLabel, paymentColor, paymentLabel,
 } from './shared';
 import { ChannelSales } from './ChannelSales';
+import { BuyersByPlace } from './BuyersByPlace';
 import { Shoppers } from './Shoppers';
 import { ShippingBlock } from './ShippingBlock';
 import { WalletSpend } from './WalletSpend';
@@ -272,8 +273,9 @@ export const OverviewTab: React.FC = () => {
               delta={d('refund_due', 'down')} />
           </div>
 
-          <ChannelSales rows={data.channel_split} previous={prevRange ? (prev.data?.channel_split ?? null) : null}
+          <ChannelSales rows={data.channel_split} channelTotal={data.channel_total} previous={prevRange ? (prev.data?.channel_split ?? null) : null}
             range={range} vsLabel={vsLabel} />
+          <BuyersByPlace range={range} channels={data.channel_split} />
 
           <Shoppers s={s} p={p ?? null} funnel={data.funnel} prevReady={!!prev.data?.funnel?.ready}
             oldFunnel={oldFunnelEnabled ? (marketing?.funnel ?? null) : null} vsLabel={vsLabel}

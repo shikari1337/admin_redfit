@@ -7,7 +7,7 @@
  * answered without `success`); a `gap` row is a NAMED refusal (docs/PORT_NOTES/ADMIN-V2-2.md, "gaps").
  */
 import type { V2Route } from '../routes';
-import { v2http, mapList, normaliseEnvelope } from '../http';
+import { v2call, v2http, mapList, normaliseEnvelope } from '../http';
 import { majorToMinor, moneyToMajorDeep } from '../money';
 import type { Spec } from '../shape';
 import { wrapData, shapeBody, pageAs } from '../shape';
@@ -216,6 +216,14 @@ export const CHANNEL_ROUTES: V2Route[] = [
   { m: 'GET', from: '/channels/connections/:id/fulfilment', row: 'commerce new: CHANNEL-STEPS-31DEC', to: '/api/v2/commerce/channels/{id}/fulfilment' },
   { m: 'PUT', from: '/channels/connections/:id/fulfilment', row: 'commerce new: CHANNEL-STEPS-31DEC', to: '/api/v2/commerce/channels/{id}/fulfilment' },
   { m: 'DELETE', from: '/channels/connections/:id/fulfilment', row: 'commerce new: CHANNEL-STEPS-31DEC', to: '/api/v2/commerce/channels/{id}/fulfilment' },
+  // CHANNEL-MONEY-2JAN B: a connection's commission and expenses. PUT takes {costs}; DELETE removes them. Money is kept
+  // as the wire's {minor, currency} both ways.
+  ...(['GET', 'PUT', 'DELETE'] as const).map((m): V2Route => ({
+    m, from: '/channels/connections/:id/costs', row: 'commerce new: CHANNEL-MONEY-2JAN', raw: true,
+    run: (c) => v2call(m, `/api/v2/commerce/channels/${encodeURIComponent(c.params.id)}/costs`, {
+      keepMoney: true, ...(m === 'PUT' ? { data: c.body } : {}),
+    }),
+  })),
   { m: 'DELETE', from: '/channels/connections/:id', row: 'commerce channels.ts:151', method: 'POST', to: '/api/v2/commerce/channels/{id}/remove', bs: 'j' },
   { m: 'POST', from: '/channels/connections/:id/auto-map', row: 'commerce channels.ts:247', to: '/api/v2/commerce/channels/{id}/auto-map', bs: 'j' },
   { m: 'POST', from: '/channels/connections/:id/feed-token', row: 'commerce channels.ts:184', to: '/api/v2/commerce/channels/{id}/feed-token', bs: 'j', reply: wrapData },

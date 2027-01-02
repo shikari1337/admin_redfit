@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FaTruck, FaSpinner, FaTimes } from 'react-icons/fa';
 import { warehousesAPI } from '../../services/api';
+import { orderTown } from '@/lib/orderAddress';
 
 interface Warehouse {
   _id: string;
@@ -108,7 +109,7 @@ const CreateShipmentModal: React.FC<CreateShipmentModalProps> = ({
   if (!isOpen || !order) return null;
 
   const destination = order.shippingAddress
-    ? `${order.shippingAddress.district || order.shippingAddress.city || ''}, ${order.shippingAddress.pincode || ''}`
+    ? `${orderTown(order.shippingAddress)}, ${order.shippingAddress.pincode || ''}`
     : 'N/A';
 
   return (
