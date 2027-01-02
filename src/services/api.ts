@@ -6208,6 +6208,11 @@ export const walletAPI = {
     const response = await api.get('/wallet/recharges');
     return response.data;
   },
+  /** DASH-2JAN: what the wallet spent and took in over store days `from` to `to` (both inclusive), by category and day. */
+  getSpend: async (params: { from?: string; to?: string }) => {
+    const response = await api.get('/wallet/spend', { params });
+    return response.data;
+  },
 };
 
 export const packagesAPI = {

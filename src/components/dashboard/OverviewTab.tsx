@@ -6,6 +6,10 @@
  * each carry a change vs the NAMED previous period and a small trend; the
  * charts each have a table twin. Every source is gated on the viewer's
  * permission and the store's modules exactly as before.
+ *
+ * DASH-2JAN (owner 2 Jan 2027): under the headline tiles, sales by channel, then the shoppers (real visitors, the
+ * automated visits beside them, the funnel), then shipping and the wallet. The channels and the shoppers ride on the
+ * commerce panel already asked for; the whole marketing panel is asked for only while the server answers no `funnel`.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -16,18 +20,21 @@ import {
 import { SERIES, fmtBucket } from '../panelAnalytics/vizTheme';
 import { useInView } from '../panelAnalytics/useInView';
 import { fmtRupees } from '@/lib/money';
-import InfoTip from '@/components/common/InfoTip';
 import { cssVar } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { inventoryAPI } from '@/services/api';
 import { PeriodPicker } from './PeriodPicker';
 import {
-  type Granularity, type PanelRange, PERIODS, compareLabel, daysBetween, periodByKey, rangeLabel, shortDay,
+  type Granularity, type PanelRange, PERIODS, compareLabel, daysBetween, periodByKey, rangeLabel,
 } from './periods';
 import {
   BlockTitle, FilterRow, fmtInt, fmtPct, orderTypeColor, orderTypeLabel, paymentColor, paymentLabel,
 } from './shared';
+import { ChannelSales } from './ChannelSales';
+import { Shoppers } from './Shoppers';
+import { ShippingBlock } from './ShippingBlock';
+import { WalletSpend } from './WalletSpend';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -50,52 +57,6 @@ function trend(rows: Row[] | undefined, num: string, den?: string, max = 24): Ar
 
 const bucketLabel = (b: string, g: 'day' | 'week' | 'month') =>
   (g === 'week' ? `Week of ${fmtBucket(b, 'day')}` : g === 'month' ? fmtBucket(b, 'month') : fmtBucket(b, 'day'));
-
-const FUNNEL_MARKETING: Array<[string, string]> = [
-  ['visitors', 'Sessions'], ['product_viewers', 'Viewed a product'], ['cart_adders', 'Added to cart'],
-  ['checkout_starters', 'Began checkout'], ['payment_reached', 'Reached payment'], ['orders', 'Placed an order'],
-];
-const FUNNEL_SHIPPING: Array<[string, string]> = [
-  ['shipped', 'Shipped'], ['left_warehouse', 'Left the warehouse'], ['delivered', 'Delivered'],
-];
-
-/** What the shipping panel's two courier cost tiles count (GET /api/v2/insights/panels/shipping). */
-const FORWARD_COST_TIP = 'What the parcels created in this period cost to send: the charge Growcord Ship billed (a return it charged is in RTO cost), otherwise the courier quote saved when each was booked, or the amount entered for a manual parcel. Cancelled parcels and return pickups are left out.';
-const RTO_COST_TIP = 'For each parcel on its way back or back with you, in this order: what Growcord Ship charged for its return, else the return charge quoted when it was booked, else its forward cost as an estimate.';
-/** The failed delivery attempt share (review 1 N2): parcels, not orders. */
-const NDR_TIP = 'Shipments created in this period that are waiting after a failed delivery attempt right now, out of every shipment created in the period. It counts parcels, not orders: an order can have several.';
-/**
- * The delivered and RTO rates (ANALYTICS-RTO-1, owner 12 Dec 2026): the backend's own, over the orders placed in the
- * period whose outcome is decided (GET /panels/shipping `orders`, the Delivery and RTO page's classification).
- */
-const DECIDED_TIP = 'Of the orders placed in this period that reached a final outcome: delivered, returned by the customer, returned to origin (RTO), or lost or damaged. Orders still on their way and cancelled orders are not in the rate; they are counted on their own.';
-
-/** Narrowing funnel: one hue, each step's share of the first, and of the step before. */
-const FunnelBars: React.FC<{ steps: Array<[string, string]>; values: Record<string, number> }> = ({ steps, values }) => (
-  <div className="space-y-2">
-    {steps.map(([key, label], i) => {
-      const val = Number(values[key] ?? 0);
-      const base = Number(values[steps[0][0]] ?? 0);
-      const prev = i > 0 ? Number(values[steps[i - 1][0]] ?? 0) : val;
-      const widthPct = base > 0 ? Math.max(1.5, (val / base) * 100) : 0;
-      return (
-        <div key={key} className="grid grid-cols-[minmax(0,8.5rem)_1fr_auto] items-center gap-3 text-sm">
-          <div className="truncate text-right text-gray-600">{label}</div>
-          <div className="relative h-6 rounded bg-gray-50">
-            <div className="h-6 rounded" style={{ width: `${widthPct}%`, background: SERIES[0] }} />
-          </div>
-          <div className="w-28 text-right">
-            <span className="font-medium tabular-nums text-gray-900">{val.toLocaleString('en-IN')}</span>
-            <span className="ml-1.5 text-xs tabular-nums text-gray-400">
-              {i === 0 ? '' : prev > 0 ? `${Math.round((val / prev) * 100)}%` : '—'}
-            </span>
-          </div>
-        </div>
-      );
-    })}
-    <p className="pt-1 text-xs text-gray-400">The percentage is each step against the step before it.</p>
-  </div>
-);
 
 /** A one-bucket period has no line to draw; say so in one quiet line instead of an empty plot. */
 const SingleBucket: React.FC<{ bucket: 'day' | 'week' | 'month' }> = ({ bucket }) => (
@@ -183,11 +144,17 @@ export const OverviewTab: React.FC = () => {
 
   // ── below the fold ──
   const [belowRef, below] = useInView<HTMLDivElement>();
+  // Shipping and the wallet sit right under the shoppers (DASH-2JAN); they too are asked for only once near.
+  const [opsRef, opsNear] = useInView<HTMLDivElement>();
   const qaEnabled = modulesLoaded && canAccess('product_qa') && hasPerm('content.read');
   const reviewsEnabled = modulesLoaded && canAccess('reviews') && hasPerm('content.read');
   const inventoryEnabled = below && modulesLoaded && canAccess('inventory') && hasPerm('inventory.read');
-  const shippingEnabled = below && modulesLoaded && canAccess('shipping') && hasPerm('shipments.read');
+  const shippingEnabled = opsNear && modulesLoaded && canAccess('shipping') && hasPerm('shipments.read');
+  const walletEnabled = opsNear && hasPerm('billing.read');
   const marketingEnabled = below && modulesLoaded && canAccess('marketing') && hasPerm('marketing.read');
+  // The marketing panel (about 15 statements over raw events) only for its funnel, and only while the server
+  // answers the real-visitor funnel on the commerce panel no more (an older server).
+  const oldFunnelEnabled = marketingEnabled && !!data && data.funnel === undefined;
   // GA4 reads go through the Google connector; a 409 "not connected" is swallowed by design.
   // All time has no window GA can match (it would answer the last 28 days), so it is not asked.
   const gaEnabled = below && modulesLoaded && canAccess('connectors') && hasPerm('reports.read') && !!range.from;
@@ -195,7 +162,7 @@ export const OverviewTab: React.FC = () => {
   const { data: qa } = useRangedGet<any>('/product-questions/admin/counts', range, qaEnabled);
   const { data: reviews } = useRangedGet<any>('/reviews/admin/counts', range, reviewsEnabled);
   const { data: shipping } = usePanelStats<any>('shipping', range, shippingEnabled);
-  const { data: marketing } = usePanelStats<any>('marketing', range, marketingEnabled);
+  const { data: marketing } = usePanelStats<any>('marketing', range, oldFunnelEnabled);
   const { data: campaignRows } = useRangedGet<any[]>('/marketing-hub/analytics/campaigns', range, marketingEnabled);
   const { data: ga } = useRangedGet<any>('/connectors/google/analytics/overview', range, gaEnabled);
 
@@ -218,17 +185,6 @@ export const OverviewTab: React.FC = () => {
     clicked: acc.clicked + Number(c.clicked || 0),
     converted: acc.converted + Number(c.converted || 0),
   }), { sent: 0, failed: 0, opened: 0, clicked: 0, converted: 0 });
-
-  // Shipping isn't a strict funnel (it branches into delivered vs NDR vs RTO) —
-  // "left the warehouse" = everything past pickup, regardless of outcome.
-  const sc = shipping?.status_counts;
-  const shippingValues = shipping && sc ? {
-    shipped: shipping.total_shipments,
-    left_warehouse: Math.max(0, shipping.total_shipments - sc.ready_to_pick - sc.pickup_scheduled),
-    delivered: sc.delivered,
-  } : { shipped: 0, left_warehouse: 0, delivered: 0 };
-  const decided = shipping?.orders;
-  const decidedN = Number(decided?.resolved ?? 0);
 
   // ── derived tile values ──
   const placed = s ? s.orders + s.cancelled_orders : 0;
@@ -316,27 +272,22 @@ export const OverviewTab: React.FC = () => {
               delta={d('refund_due', 'down')} />
           </div>
 
-          {/* Traffic */}
-          <div className="space-y-2">
-            <BlockTitle aside="Visits are recorded only when a shopper allows it">Traffic</BlockTitle>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-              <KpiTile testId="tile-sessions" label="Sessions" value={s.sessions.toLocaleString('en-IN')} delta={d('sessions')} />
-              <KpiTile testId="tile-page-views" label="Page views" value={s.page_views.toLocaleString('en-IN')} delta={d('page_views')} />
-              <KpiTile testId="tile-conversion" className="col-span-2 lg:col-span-1" label="Conversion"
-                value={s.sessions > 0 ? fmtPct(s.conversion_rate) : undefined}
-                unavailable={s.sessions > 0 ? undefined : 'No visits were recorded in this period, so conversion cannot be worked out.'}
-                sub={s.sessions > 0 ? (conversionPartial
-                  ? `${fmtInt(s.conversion_orders)} orders ÷ ${fmtInt(s.sessions)} sessions, counting only days with visits recorded (since ${shortDay(s.conversion_since)})`
-                  : `${fmtInt(s.conversion_orders)} orders ÷ ${fmtInt(s.sessions)} sessions`) : undefined}
-                delta={p && p.sessions > 0 && s.sessions > 0 ? d('conversion_rate') : null} />
-            </div>
-            {ga?.totals && (
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <ChannelSales rows={data.channel_split} previous={prevRange ? (prev.data?.channel_split ?? null) : null}
+            range={range} vsLabel={vsLabel} />
+
+          <Shoppers s={s} p={p ?? null} funnel={data.funnel} prevReady={!!prev.data?.funnel?.ready}
+            oldFunnel={oldFunnelEnabled ? (marketing?.funnel ?? null) : null} vsLabel={vsLabel}
+            conversionPartial={conversionPartial}
+            gaUsers={ga?.totals ? (
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <KpiTile label="Active users (Google Analytics)" value={Number(ga.totals.activeUsers ?? 0).toLocaleString('en-IN')}
                   sub={ga.deltas?.activeUsers !== undefined ? `${ga.deltas.activeUsers > 0 ? '+' : ''}${ga.deltas.activeUsers}% vs the period before` : undefined} />
               </div>
-            )}
-          </div>
+            ) : null} />
+
+          <div ref={opsRef} aria-hidden className="h-px" />
+          {shippingEnabled && shipping && <ShippingBlock shipping={shipping} />}
+          <WalletSpend range={range} enabled={walletEnabled} />
 
           {/* Sales over time + splits */}
           <div className="grid gap-5 lg:grid-cols-3">
@@ -420,51 +371,17 @@ export const OverviewTab: React.FC = () => {
             </div>
           ) : null}
 
-          {shippingEnabled && shipping && (
-            <div className="grid gap-5 lg:grid-cols-3">
-              <div className="min-w-0 lg:col-span-2">
-                <ChartCard title="Deliveries" sub={`${shipping.total_shipments.toLocaleString('en-IN')} shipments created in this period`} testId="chart-shipping">
-                  <FunnelBars steps={FUNNEL_SHIPPING} values={shippingValues} />
-                </ChartCard>
-              </div>
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-                <KpiTile label={<>Delivered <InfoTip text={DECIDED_TIP} /></>}
-                  value={decidedN > 0 ? fmtPct(shipping.delivery_rate) : 'None yet'}
-                  sub={`of ${fmtInt(decidedN)} decided orders`} />
-                <KpiTile label={<>Failed delivery attempts <InfoTip text={NDR_TIP} /></>} value={fmtPct(shipping.ndr_rate)}
-                  sub={`${fmtInt(sc.ndr_failed_delivery)} of ${fmtInt(shipping.total_shipments)} shipments${shipping.ndr_rate > 5 ? ', above 5%, worth a look' : ''}`} />
-                <KpiTile label={<>Returned to origin (RTO) <InfoTip text={DECIDED_TIP} /></>}
-                  value={decidedN > 0 ? fmtPct(shipping.rto_rate) : 'None yet'}
-                  sub={`${fmtInt(Number(decided?.rto ?? 0))} of ${fmtInt(decidedN)} decided orders${shipping.rto_rate > 5 ? ', above 5%, worth a look' : ''}`} />
-                <KpiTile label="Not decided yet" value={fmtInt(Number(decided?.open ?? 0))}
-                  sub={`orders on their way or not shipped yet; ${fmtInt(Number(decided?.cancelled ?? 0))} cancelled`} />
-                <KpiTile label={<>Forward cost <InfoTip text={FORWARD_COST_TIP} /></>}
-                  value={fmtRupees(Number(shipping.forward_cost ?? 0))}
-                  sub={Number(shipping.unpriced_shipments ?? 0) > 0
-                    ? `${Number(shipping.unpriced_shipments).toLocaleString('en-IN')} ${Number(shipping.unpriced_shipments) === 1 ? 'shipment has' : 'shipments have'} no charge saved`
-                    : 'To send the parcels'} />
-                <KpiTile label={<>RTO cost <InfoTip text={RTO_COST_TIP} /></>}
-                  value={fmtRupees(Number(shipping.rto_cost ?? 0))}
-                  sub="Charged or estimated" />
+          {marketingEnabled && campaignRows && campaignRows.length > 0 && (
+            <div className="space-y-2">
+              <BlockTitle>Campaigns</BlockTitle>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                <KpiTile label="Campaign messages sent" value={campaignTotals.sent.toLocaleString('en-IN')} />
+                <KpiTile label="Failed" value={campaignTotals.failed.toLocaleString('en-IN')} />
+                <KpiTile label="Opened" value={campaignTotals.opened.toLocaleString('en-IN')} />
+                <KpiTile label="Clicked" value={campaignTotals.clicked.toLocaleString('en-IN')} />
+                <KpiTile className="col-span-2 md:col-span-1" label="Led to an order" value={campaignTotals.converted.toLocaleString('en-IN')} />
               </div>
             </div>
-          )}
-
-          {marketingEnabled && marketing && (
-            <>
-              <ChartCard title="From visit to order" sub="Sessions reaching each step; orders from the orders table" testId="chart-funnel">
-                <FunnelBars steps={FUNNEL_MARKETING} values={marketing.funnel ?? {}} />
-              </ChartCard>
-              {campaignRows && campaignRows.length > 0 && (
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-                  <KpiTile label="Campaign messages sent" value={campaignTotals.sent.toLocaleString('en-IN')} />
-                  <KpiTile label="Failed" value={campaignTotals.failed.toLocaleString('en-IN')} />
-                  <KpiTile label="Opened" value={campaignTotals.opened.toLocaleString('en-IN')} />
-                  <KpiTile label="Clicked" value={campaignTotals.clicked.toLocaleString('en-IN')} />
-                  <KpiTile className="col-span-2 md:col-span-1" label="Led to an order" value={campaignTotals.converted.toLocaleString('en-IN')} />
-                </div>
-              )}
-            </>
           )}
 
           <div className="grid gap-5 lg:grid-cols-2">

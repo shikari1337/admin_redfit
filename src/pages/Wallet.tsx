@@ -13,7 +13,7 @@ import { localeDateTime } from '../utils/date';
 import InfoTip from '@/components/common/InfoTip';
 import { WithdrawToBankLink } from './growship/CodWithdrawSection';
 import { downloadCsv, type CsvColumn } from '@/lib/csv';
-import { fmtCurrencyMinor, fmtRupees } from '@/lib/money';
+import { fmtMajor } from '@/lib/money';
 // WALLET-PAY-1: one wording of a wallet category for both wallet pages (growcord_invoice reads Growcord invoice).
 import { walletCategoryText as categoryText } from '@/lib/walletCategory';
 import {
@@ -70,8 +70,7 @@ const SERVICE_LABELS: Record<string, string> = {
 };
 
 /** Money in rupees (the v2 envelope turns each Money into its major figure) through the one formatter. */
-const fmtMoney = (n: number | null | undefined, currency?: string | null) =>
-  (!currency || currency === 'INR' ? fmtRupees(n ?? 0) : fmtCurrencyMinor(Math.round(Number(n ?? 0) * 100), currency, 'en-IN'));
+const fmtMoney = fmtMajor;
 /** A per-unit rate (platform ServicePriceView: an exact decimal, never rounded to paise): up to 4 decimals. */
 const fmtRate = (n: number | undefined) =>
   (typeof n === 'number' && Number.isFinite(n)

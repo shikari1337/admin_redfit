@@ -101,19 +101,20 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="space-y-6" data-dashboard>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-sm text-gray-500">What needs you first, then how sales compare, then the details.</p>
+      {/* One compact line (DASH-2JAN): the title, when the visit summary was filled, and Refresh. The period row
+          is the Overview tab's own, one for the whole tab. */}
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h1 className="text-xl font-bold text-gray-900">Dashboard</h1>
+          <div className="flex items-center gap-3">
+            {summaryAt && <span className="text-xs text-gray-500" data-testid="dashboard-updated">Updated {formatTime(summaryAt)}</span>}
+            <button type="button" onClick={refresh} disabled={refreshing} aria-busy={refreshing} data-testid="dashboard-refresh"
+              className="inline-flex items-center gap-1.5 rounded-md border bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60">
+              <RefreshCw className={refreshing ? 'size-4 animate-spin' : 'size-4'} aria-hidden /> {refreshing ? 'Refreshing...' : 'Refresh'}
+            </button>
+          </div>
         </div>
-        <div className="flex flex-col items-end gap-1">
-          <button type="button" onClick={refresh} disabled={refreshing} aria-busy={refreshing} data-testid="dashboard-refresh"
-            className="inline-flex items-center gap-1.5 rounded-md border bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60">
-            <RefreshCw className={refreshing ? 'size-4 animate-spin' : 'size-4'} aria-hidden /> {refreshing ? 'Refreshing...' : 'Refresh'}
-          </button>
-          {summaryAt && <span className="text-xs text-gray-500" data-testid="dashboard-updated">Updated {formatTime(summaryAt)}</span>}
-          {refreshNote && <span role="status" className="max-w-xs text-right text-xs text-amber-700">{refreshNote}</span>}
-        </div>
+        {refreshNote && <p role="status" className="text-right text-xs text-amber-700">{refreshNote}</p>}
       </div>
 
       <AttentionBoard feed={feed} commerce={allTime.data?.summary ?? null} />

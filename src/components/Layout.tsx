@@ -3,7 +3,7 @@
  *
  * Header: the sidebar trigger, then the TAB STRIP the admin always had at the top, each tab now another Growcord
  * product (Books, Ship, WMS, Make, CRM, Comms, Reach and others) linking there; E-commerce is this app and stays the
- * active tab (`ProductTabs.tsx`, owner 2026-09-25). Right: My attendance (`MyAttendanceLink.tsx`, the person's own
+ * active tab (`ProductTabs.tsx`, owner 2026-09-25). Right: the wallet balance (`WalletChip.tsx`, DASH-2JAN), My attendance (`MyAttendanceLink.tsx`, the person's own
  * punch, attendance, leave and payslips in Growcord People), notifications and the store switcher. Under it the muted
  * breadcrumb row (Area, then Tab, then the record) with the Pin button.
  *
@@ -38,6 +38,7 @@ import { useNavMemory } from './menu/navMemory';
 import { Banners, CommandPalette, HotkeySheet, useShellHotkeys, useDocumentTitle } from './menu/ShellChrome';
 import { ProductTabs } from './ProductTabs';
 import { MyAttendanceLink } from './MyAttendanceLink';
+import { WalletChip } from './WalletChip';
 import { ScopeSwitcher } from './organisation/ScopeSwitcher';
 import { Toaster } from '@/components/ui/toaster';
 import { Search } from 'lucide-react';
@@ -157,6 +158,8 @@ const Layout: React.FC = () => {
                 <span className="flex-1 truncate text-left">Search or jump</span>
                 <kbd className="rounded border border-line bg-surface px-1.5 py-px text-[11px] font-medium text-ink-mute">{PALETTE_KEY}</kbd>
               </button>
+              {/* The wallet balance, red when it cannot cover a usual day's spend (DASH-2JAN); opens the wallet page. */}
+              <WalletChip />
               {/* Every staff login's own punch, attendance, leave and payslips, in Growcord People (PEOPLE-2P). */}
               <MyAttendanceLink />
               <NotificationBell />
